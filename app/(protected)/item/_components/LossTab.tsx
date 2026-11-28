@@ -567,8 +567,8 @@ export function ItemDetail({ item, groups, allItems, currentAliases, currentMatc
   // ── Ledger filters: each chip keeps only the rows that match, with the count on the chip. ──
   const hasNoteIn = (hi: string, lo: string | null) => prezohoNotes.some(n => { const d = String(n.cell_date).slice(0, 10); return d <= hi && (lo == null || d > lo) })
   const FILTERS: { key: string; label: string; test: (r: NonNullable<typeof computed>[number], i: number) => boolean }[] = [
-    { key: 'loss', label: 'Losses', test: r => r.loss !== null && r.loss > 0.001 },
-    { key: 'gain', label: 'Gains', test: r => r.loss !== null && r.loss < -0.001 },
+    // Losses and gains are always shown together: a loss and the gain that offsets it only make sense side by side (net).
+    { key: 'lg', label: 'Loss/Gain', test: r => r.loss !== null && Math.abs(r.loss) > 0.001 },
     { key: 'vcp', label: 'VCP jump', test: r => vcpJumps.has(r.date) },
     { key: 'below', label: 'Sold below cost', test: r => !!r.sold_below_cost },
     { key: 'count', label: 'Counts', test: r => r.qty_counted !== null },
@@ -771,7 +771,7 @@ export function ItemDetail({ item, groups, allItems, currentAliases, currentMatc
       )}
 
       {dayRows && computed && computed.length > 0 && (!showPackChainTable || singleServiceChain) && (() => {
-        const chips = showPackChainTable ? FILTERS.filter(f => f.key === 'loss' || f.key === 'gain') : FILTERS
+        const chips = showPackChainTable ? FILTERS.filter(f => f.key === 'lg') : FILTERS
         const countOf = (f: typeof FILTERS[number]) => computed.filter((r, i) => f.test(r, i)).length
         return (
           <div className="border-b border-gray-200 bg-white px-2 py-1.5">
@@ -791,6 +791,12 @@ export function ItemDetail({ item, groups, allItems, currentAliases, currentMatc
                 )
               })}
             </div>
+            {rowFilter === 'lg' && !showPackChainTable && (() => {
+              const ls = computed.filter(r => r.loss !== null && r.loss > 0.001), gs = computed.filter(r => r.loss !== null && r.loss < -0.001)
+              const lq = ls.reduce((a, r) => a + (r.loss ?? 0), 0), gq = gs.reduce((a, r) => a - (r.loss ?? 0), 0)
+              const net = lq - gq
+              return <p className="pt-1 text-[12px] text-gray-700"><b className={net > 0 ? 'text-red-600' : net < 0 ? 'text-green-600' : ''}>Net {net > 0 ? '-' : net < 0 ? '+' : ''}{fmtN(Math.abs(net))} (₵{fmtN(Math.abs(net * sp))})</b>: {ls.length} loss{ls.length === 1 ? '' : 'es'} -{fmtN(lq)} (₵{fmtN(lq * sp)}), {gs.length} gain{gs.length === 1 ? '' : 's'} +{fmtN(gq)} (₵{fmtN(gq * sp)})</p>
+            })()}
             {activeFilter && displayedRows && displayedRows.length === 0 && <p className="py-2 text-center text-[12px] text-gray-400">No rows match this filter.</p>}
           </div>
         )
@@ -814,8 +820,8 @@ export function ItemDetail({ item, groups, allItems, currentAliases, currentMatc
             onDateClick={onDateClick}
             packChainBreakdownNames={packChainBreakdownNames}
             showPrices={showPrices ?? false}
-            lossOnly={(lossOnly ?? false) || rowFilter === 'loss'}
-            gainOnly={(gainOnly ?? false) || rowFilter === 'gain'}
+            lossOnly={(lossOnly ?? false) || rowFilter === 'lg'}
+            gainOnly={(gainOnly ?? false) || rowFilter === 'lg'}
           />
         ) : (
           <>

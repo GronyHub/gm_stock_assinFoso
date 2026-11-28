@@ -637,7 +637,8 @@ export function SingleServicePackChainTable({
   const singlesColSpan = showPrices ? 9 : 5
   const totalColSpan = 1 + packColSpan + singlesColSpan + 5 // date + pack + singles + total + 2 count cols + 2 alias cols
 
-  const visibleRows = lossOnly ? packChainRows.filter(r => rowHasLoss(r, packCyclesByStart))
+  const visibleRows = lossOnly && gainOnly ? packChainRows.filter(r => rowHasLoss(r, packCyclesByStart) || rowHasGain(r, packCyclesByStart))
+    : lossOnly ? packChainRows.filter(r => rowHasLoss(r, packCyclesByStart))
     : gainOnly ? packChainRows.filter(r => rowHasGain(r, packCyclesByStart))
     : packChainRows
 
