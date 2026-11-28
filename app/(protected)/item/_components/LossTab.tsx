@@ -579,6 +579,9 @@ export function ItemDetail({ item, groups, allItems, currentAliases, currentMatc
     { key: 'trade', label: 'Trade-off', test: r => !!tradeOffRecords?.some(t => t.count_date === r.date) },
     { key: 'note', label: 'Notes', test: (r, i) => hasNoteIn(r.date, computed![i + 1]?.date ?? null) },
   ]
+  // The Alias column only earns its width when some row used a name different from the item's own.
+  const ownName = (item.item_name ?? '').trim().toLowerCase()
+  const showAliasCol = !!computed && computed.some(r => !!r.aliases && r.aliases.trim().toLowerCase() !== ownName)
   const activeFilter = FILTERS.find(f => f.key === rowFilter)
   const filteredRows = computed ? (activeFilter ? computed.filter((r, _x) => activeFilter.test(r, computed.indexOf(r))) : computed) : computed
   const displayedRows = maxRows && filteredRows ? filteredRows.slice(0, maxRows) : filteredRows
@@ -696,32 +699,21 @@ export function ItemDetail({ item, groups, allItems, currentAliases, currentMatc
       )}
 
       {needsReview && reviewVerdict !== 'correct' && (
-        <div className="px-3 py-2 border-b border-gray-200 bg-fuchsia-50 space-y-1.5">
-          <p className="text-[12px] font-bold text-fuchsia-800">🔍 Created from an unidentified pre-Zoho ledger name -- please confirm this is a real, standalone item.</p>
-          {item.description && (
-            <p className="text-[12px] text-gray-600 whitespace-pre-wrap break-words">{item.description}</p>
-          )}
-          <div className="flex flex-wrap items-center gap-3 text-[12px]">
-            <label className="flex items-center gap-1 cursor-pointer">
-              <input type="radio" name={`needs-review-${item.item_id}`} className="cursor-pointer"
-                checked={false} disabled={reviewSaving}
-                onChange={() => confirmNeedsReviewCorrect()} />
-              <span className="font-semibold text-gray-700">Correct -- it's its own item</span>
-            </label>
-            <label className="flex items-center gap-1 cursor-pointer">
-              <input type="radio" name={`needs-review-${item.item_id}`} className="cursor-pointer"
-                checked={reviewVerdict === 'wrong'} disabled={reviewSaving}
-                onChange={() => setReviewVerdict('wrong')} />
-              <span className="font-semibold text-gray-700">Wrong -- I'll merge it myself</span>
-            </label>
-            {reviewVerdict === 'wrong' && (
-              <span className="text-gray-500">Use the Merge tool (✎ Edit above) to fold it into the right item.</span>
-            )}
-          </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-gray-200 bg-fuchsia-50 px-3 py-1.5 text-[12px]" title={item.description ?? undefined}>
+          <span className="font-bold text-fuchsia-800">🔍 Unidentified pre-Zoho item -- is it real?</span>
+          <label className="flex cursor-pointer items-center gap-1">
+            <input type="radio" name={`needs-review-${item.item_id}`} checked={false} disabled={reviewSaving} onChange={() => confirmNeedsReviewCorrect()} />
+            <span className="font-semibold text-gray-700">Yes, its own item</span>
+          </label>
+          <label className="flex cursor-pointer items-center gap-1">
+            <input type="radio" name={`needs-review-${item.item_id}`} checked={reviewVerdict === 'wrong'} disabled={reviewSaving} onChange={() => setReviewVerdict('wrong')} />
+            <span className="font-semibold text-gray-700">No, I'll merge it</span>
+          </label>
+          {reviewVerdict === 'wrong' && <span className="text-gray-500">Use ✎ Edit above to merge.</span>}
         </div>
       )}
 
-      {unreviewedPrezohoNotes.length > 0 && (
+      {unreviewedPrezohoNotes.length > 0 && showPackChainTable && (
         <div className="px-3 py-2 border-b border-gray-200 bg-teal-50 space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <button type="button" onClick={() => { if (showPackChainTable) setNotesOpen(o => !o) }} className="min-w-0 flex-1 text-left text-[12px] font-bold text-teal-800">📝 {unreviewedPrezohoNotes.length} pre-Zoho ledger note{unreviewedPrezohoNotes.length !== 1 ? 's' : ''} <span className="font-semibold text-teal-600">{showPackChainTable ? (notesOpen ? '▾ hide' : '▸ show') : '· written in the ledger below, under their dates'}</span></button>
@@ -786,11 +778,18 @@ export function ItemDetail({ item, groups, allItems, currentAliases, currentMatc
                 return (
                   <button key={f.key} type="button" onClick={() => setRowFilter(rowFilter === f.key ? 'all' : f.key)}
                     className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] font-semibold ${rowFilter === f.key ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>
-                    {f.label} {n}
+                    {f.label} {n}{f.key === 'note' && unreviewedPrezohoNotes.length > 0 ? ` · ${unreviewedPrezohoNotes.length} new` : ''}
                   </button>
                 )
               })}
             </div>
+            {rowFilter === 'note' && unreviewedPrezohoNotes.length > 0 && (
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <span className="text-[12px] text-teal-800">📝 {unreviewedPrezohoNotes.length} unread pre-Zoho note{unreviewedPrezohoNotes.length === 1 ? '' : 's'}, written under their dates</span>
+                <button onClick={markPrezohoNotesReviewed} disabled={prezohoNotesMarking}
+                  className="shrink-0 rounded bg-teal-600 px-2 py-0.5 text-[12px] font-semibold text-white disabled:opacity-50">{prezohoNotesMarking ? '…' : '✓ Mark all reviewed'}</button>
+              </div>
+            )}
             {rowFilter === 'lg' && !showPackChainTable && (() => {
               const ls = computed.filter(r => r.loss !== null && r.loss > 0.001), gs = computed.filter(r => r.loss !== null && r.loss < -0.001)
               const lq = ls.reduce((a, r) => a + (r.loss ?? 0), 0), gq = gs.reduce((a, r) => a - (r.loss ?? 0), 0)
@@ -1095,7 +1094,7 @@ export function ItemDetail({ item, groups, allItems, currentAliases, currentMatc
               {!isGmcItem && <th className="px-1 py-0 text-right" title="Direct bills/purchases received">BL</th>}
               {isGmcItem && <th className="px-1 py-0 text-left text-teal-600" title="Which pack was converted to create this CNV">Source Pack</th>}
               {!isGmcItem && <th className="px-1 py-0 text-left" title="Trade-off records for this date">Trade-Off</th>}
-              <th className="px-1 py-0 text-left">Alias</th>
+              {showAliasCol && <th className="px-1 py-0 text-left">Alias</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100 text-[12px]">
@@ -1240,9 +1239,9 @@ export function ItemDetail({ item, groups, allItems, currentAliases, currentMatc
                       </div>
                     ) : <span className="text-gray-300">—</span>}
                   </td>}
-                  <td className="px-1 py-0 text-purple-700 font-medium">
+                  {showAliasCol && <td className="px-1 py-0 text-purple-700 font-medium">
                     <span className="block truncate max-w-[180px]" title={row.aliases ?? ''}>{row.aliases ?? <span className="text-gray-300">—</span>}</span>
-                  </td>
+                  </td>}
                 </tr>
                 {noteLines(row.date, nextOlderDate(row.date))}
                 </Fragment>
@@ -1285,7 +1284,7 @@ export function ItemDetail({ item, groups, allItems, currentAliases, currentMatc
               {!isService && isGmcItem && <th className="px-1 py-0 text-right" title="Converted in from another item's GMC take">CNV</th>}
               {!isService && <th className="px-1 py-0 text-right" title={isGmcItem ? 'Stock On Hand -- current stock physically at the shop, running day to day' : undefined}>{isGmcItem ? 'SOH' : 'Exp'}</th>}
               {!isGmcItem && !isService && <th className="px-1 py-0 text-left" title="Trade-off records for this date">Trade-Off</th>}
-              <th className="px-1 py-0 text-left">Alias</th>
+              {showAliasCol && <th className="px-1 py-0 text-left">Alias</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100 text-[12px]">
@@ -1396,9 +1395,9 @@ export function ItemDetail({ item, groups, allItems, currentAliases, currentMatc
                       </div>
                     ) : <span className="text-gray-300">—</span>}
                   </td>}
-                  <td className="px-1 py-0 text-purple-700 font-medium">
+                  {showAliasCol && <td className="px-1 py-0 text-purple-700 font-medium">
                     <span className="block truncate max-w-[180px]" title={row.aliases ?? ''}>{row.aliases ?? <span className="text-gray-300">—</span>}</span>
-                  </td>
+                  </td>}
                 </tr>
                 {noteLines(row.date, nextOlderDate(row.date))}
                 </Fragment>
