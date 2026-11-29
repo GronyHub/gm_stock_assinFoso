@@ -7,6 +7,7 @@ import CustomerBox from '../_components/CustomerBox'
 import { formatPrice, shortCountInterval, formatLoss, itemAttentionFlags, type Tap } from './hubShared'
 import type { HubCtx } from './useHubState'
 import { useFeatures } from '@/lib/useFeatures'
+import HubCatalogueList from './HubCatalogueList'
 
 // The photo strip at the top of a tile in Pictures view: the small copy of the item's photo (falls back to the full photo).
 // The whole photo is shown (not cropped to the strip) so the item is easy to recognise; an item with no photo gets a slim,
@@ -29,6 +30,14 @@ export default function HubCatalogueGrid({ h }: { h: HubCtx }) {
   const [pics, setPics] = useState(false)
   useEffect(() => { try { setPics(localStorage.getItem('livePictures') === '1') } catch { /* ignore */ } }, [])
   const setView = (on: boolean) => { setPics(on); try { localStorage.setItem('livePictures', on ? '1' : '0') } catch { /* ignore */ } }
+  // List view: one row per item under shared headers, for reviewing and fixing flags (selling stays on the tiles).
+  const [listView, setListView] = useState(false)
+  useEffect(() => { try { setListView(localStorage.getItem('liveList') === '1') } catch { /* ignore */ } }, [])
+  useEffect(() => {
+    const onList = (e: Event) => { const on = !!(e as CustomEvent).detail; setListView(on); try { localStorage.setItem('liveList', on ? '1' : '0') } catch { /* ignore */ } }
+    window.addEventListener('live-list', onList)
+    return () => window.removeEventListener('live-list', onList)
+  }, [])
   // On a phone the View choice lives in the Cash top row's More menu, which sends it here.
   useEffect(() => {
     const onView = (e: Event) => setView(!!(e as CustomEvent).detail)
@@ -71,6 +80,7 @@ export default function HubCatalogueGrid({ h }: { h: HubCtx }) {
     io.observe(el)
     return () => io.disconnect()
   }, [shown, total])
+  if (listView) return <HubCatalogueList h={h} />
   return (<>{liveSortedCatalogueItems.slice(0, shown).map((item, idx) => {
                     const count = liveSalesCounts.get(item.id) ?? 0
                     const due = liveCountStatus.get(item.id)
@@ -108,6 +118,7 @@ export default function HubCatalogueGrid({ h }: { h: HubCtx }) {
                           <div className="col-span-2 sm:col-span-3 md:col-span-6 flex items-center justify-end gap-1 border-b border-gray-200 bg-gray-50 px-2 py-0.5">
                             <span className="mr-auto text-[11px] text-gray-500">Hold an item to select several</span>
                             <span className="mr-1 text-[12px] font-semibold text-gray-500">View</span>
+                            <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('live-list', { detail: true }))} className="rounded border border-gray-300 bg-white px-2 py-0.5 text-[12px] font-bold text-gray-600">List</button>
                             <button type="button" onClick={() => setView(false)} className={`rounded px-2 py-0.5 text-[12px] font-bold ${!pics ? 'bg-gray-800 text-white' : 'bg-white text-gray-600 border border-gray-300'}`}>Compact</button>
                             <button type="button" onClick={() => setView(true)} className={`rounded px-2 py-0.5 text-[12px] font-bold ${pics ? 'bg-gray-800 text-white' : 'bg-white text-gray-600 border border-gray-300'}`}>Pictures</button>
                           </div>

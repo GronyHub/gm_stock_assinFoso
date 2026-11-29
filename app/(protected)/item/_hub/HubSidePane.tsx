@@ -24,7 +24,8 @@ export default function HubSidePane({ h }: { h: HubCtx }) {
   const flat = !isDesktop && !!(h as { stripAll?: boolean }).stripAll
   const [pics, setPics] = useState(false)
   const [stripMore, setStripMore] = useState(false)
-  useEffect(() => { try { setPics(localStorage.getItem('livePictures') === '1') } catch { /* ignore */ } }, [lossView])
+  const [listOn, setListOn] = useState(false)
+  useEffect(() => { try { setPics(localStorage.getItem('livePictures') === '1'); setListOn(localStorage.getItem('liveList') === '1') } catch { /* ignore */ } }, [lossView])
   // In the phone's New sale strip they are always there: the strip is not shown on the Bills pages, so there would be no way to open them.
   const purchasingOpen = !!(h as { stripAll?: boolean }).stripAll || paneActive(modeActive('bills')) || lossView === 'purchaseOrders' || lossView === 'vendors'
   const perms: SidebarPerms = { isOwnerOrJoe, canSeeCash, canSeePL, showFlags, canSeeCH, canSeeCaretake, careLog: perm('care_log'), canOpenSettings, isCaretakerOnly, canSeeUK, canSeeCHTab }
@@ -108,7 +109,9 @@ export default function HubSidePane({ h }: { h: HubCtx }) {
               {flat && <SidePaneButton icon="⋯" label={stripMore ? 'Less' : 'More'} mode={cashDisplayMode} active={stripMore} noNewTab onClick={() => setStripMore(o => !o)} />}
               {flat && stripMore && <StripMoreMenu onClose={() => setStripMore(false)} showView={false} />}
               {flat && lossView === 'items' && !h.inCountTab && <SidePaneButton icon={pics ? '🖼️' : '▦'} label={pics ? 'Pictures' : 'Compact'} mode={cashDisplayMode} noNewTab active={false}
-                onClick={() => { const on = !pics; setPics(on); window.dispatchEvent(new CustomEvent('live-pictures', { detail: on })) }} />}
+                onClick={() => { const on = !pics; setPics(on); setListOn(false); window.dispatchEvent(new CustomEvent('live-list', { detail: false })); window.dispatchEvent(new CustomEvent('live-pictures', { detail: on })) }} />}
+              {flat && lossView === 'items' && !h.inCountTab && <SidePaneButton icon="☰" label={listOn ? 'Tiles' : 'List'} mode={cashDisplayMode} noNewTab active={listOn}
+                onClick={() => { const on = !listOn; setListOn(on); window.dispatchEvent(new CustomEvent('live-list', { detail: on })) }} />}
             </div>
             )}
 
