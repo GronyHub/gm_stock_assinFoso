@@ -133,18 +133,19 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
             <div className="sticky left-0 z-10 bg-gray-50 pl-2" style={{ width: W_NAME }}>{head('name', 'Item', null)}</div>
             {COLS_DEF.map(c => <span key={c.key}>{head(c.key, c.label, c.w, c.tip)}</span>)}
           </div>
-          {visible.slice(0, shown).map(r => {
+          {visible.slice(0, shown).map((r, idx) => {
             const item = r.item
             const canSell = item.product_type === 'service' || r.soh > 0
             const goods = item.product_type !== 'service'
             const box = 'min-w-0 rounded-md border border-gray-300 bg-white px-1 py-0.5 flex items-center gap-0.5 focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-200'
             const inp = 'w-full min-w-0 text-[13px] font-semibold text-gray-900 outline-none bg-transparent disabled:opacity-50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none'
+            const fill = idx % 2 === 0 ? 'bg-white' : 'bg-slate-100'   // alternate fills tell one row from the next
             const edge = r.overdue ? 'border-l-red-500' : r.due ? 'border-l-amber-400' : r.flags.length ? 'border-l-orange-400' : 'border-l-transparent'
             const cell = (w: number, content: React.ReactNode) => <span className="shrink-0 px-0.5 text-right" style={{ width: w }}>{content}</span>
             return (
-            <div key={item.id} className={`border-b border-gray-100 border-l-4 ${edge}`}>
-              <div onClick={open(item.id, 'overview')} className="flex min-h-[36px] cursor-pointer items-center py-1 text-[12px] tabular-nums active:bg-gray-100">
-                <span className={`sticky left-0 z-[1] min-w-0 truncate bg-white pl-1.5 font-semibold ${goods && r.soh === 0 ? 'text-gray-400 line-through' : 'text-blue-700'}`} style={{ width: W_NAME - 4 }}>{item.name}{r.flags.length > 0 && <span className="ml-1 text-orange-600" title={r.flags.join(', ')}>⚠{r.flags.length > 1 ? r.flags.length : ''}</span>}</span>
+            <div key={item.id} className={`border-b border-slate-200 border-l-4 ${edge} ${fill}`}>
+              <div onClick={open(item.id, 'overview')} className="flex min-h-[36px] cursor-pointer items-center py-1 text-[12px] tabular-nums active:bg-blue-100">
+                <span className={`sticky left-0 z-[1] min-w-0 truncate ${fill} pl-1.5 font-semibold ${goods && r.soh === 0 ? 'text-gray-400 line-through' : 'text-blue-700'}`} style={{ width: W_NAME - 4 }}>{item.name}{r.flags.length > 0 && <span className="ml-1 text-orange-600" title={r.flags.join(', ')}>⚠{r.flags.length > 1 ? r.flags.length : ''}</span>}</span>
                 {cell(42, <span className={r.soh < 0 ? 'font-bold text-red-600' : 'text-gray-700'}>{goods ? Math.ceil(r.soh) : '—'}</span>)}
                 {cell(46, goods ? <button type="button" onClick={has(r, 'ACP > SP') ? open(item.id, 'stock') : undefined} className={has(r, 'ACP > SP') ? 'font-bold text-orange-600' : 'text-green-700'}>{formatACP(item.acp_price ?? item.cost_price)}</button> : '—')}
                 {cell(46, <span className="text-blue-700">{formatPrice(item.selling_price)}</span>)}
