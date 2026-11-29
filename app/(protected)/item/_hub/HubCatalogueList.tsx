@@ -20,7 +20,7 @@ type Row = {
 
 // Every figure the ledger summary shows for an item, one column each (swipe sideways; the item name stays put).
 const W_NAME = 120
-const W_QTY = 46, W_PRICE = 68, W_WHO = 76, W_TICK = 42
+const W_TICK = 42
 const COLS_DEF: { key: SortKey; label: string; w: number; tip: string }[] = [
   { key: 'soh', label: 'Stk', w: 42, tip: 'Stock on hand' },
   { key: 'acp', label: 'ACP', w: 46, tip: 'Adjusted cost price' },
@@ -41,7 +41,6 @@ const COLS_DEF: { key: SortKey; label: string; w: number; tip: string }[] = [
   { key: 'lastsold', label: 'Last sold', w: 62, tip: 'Days since the last sale (the ledger summary\'s Last sold)' },
   { key: 'avgmo', label: 'Avg/mo', w: 54, tip: 'Average units sold per month (the ledger summary\'s Avg monthly sales)' },
 ]
-const statsW = COLS_DEF.reduce((a, c) => a + c.w, 0)
 
 export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const { liveSortedCatalogueItems, liveCountStatus, liveLossByItemId, liveDuplicateItemIds, liveUnlinkedNamedIds, liveServiceViolationIdSet, liveNetGainByItemId, liveEmptyRowCountByItemId,
@@ -95,9 +94,6 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     return list
   }, [rows, active, sort])
 
-  const whoOn = !miOn && !!features.live_who
-  const SALE_W = W_QTY + W_PRICE + (whoOn ? W_WHO : 0)
-  const TOTAL_W = W_NAME + SALE_W + statsW + W_TICK + 8
   const wrapEl = useRef<HTMLDivElement | null>(null)
   const [wrapW, setWrapW] = useState(0)
   useEffect(() => {
@@ -109,6 +105,23 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
+  const whoOn = !miOn && !!features.live_who
+  // Sideways swiping moves one whole page at a time: page 1 is the sale boxes with the green tick, then each page holds as many
+  // figure columns as fit the screen. The item name stays put on the left.
+  const pageW = Math.max(240, (wrapW || 360) - W_NAME)
+  const statPages = useMemo(() => {
+    const pages: { col: typeof COLS_DEF[number]; w: number }[][] = []
+    let cur: typeof COLS_DEF[number][] = [], used = 0
+    const flush = () => {
+      if (cur.length === 0) return
+      const sum = cur.reduce((a, c) => a + c.w, 0)
+      pages.push(cur.map(c => ({ col: c, w: (c.w * pageW) / sum })))
+      cur = []; used = 0
+    }
+    for (const c of COLS_DEF) { if (used + c.w > pageW) flush(); cur.push(c); used += c.w }
+    flush()
+    return pages
+  }, [pageW])
   const head = (key: SortKey, label: string, w: number | null, tip?: string) => (
     <button type="button" title={tip} onClick={() => setSort(s => s?.key === key ? (s.dir === -1 ? { key, dir: 1 } : null) : { key, dir: key === 'name' ? 1 : -1 })}
       style={w ? { width: w } : undefined}
@@ -131,15 +144,21 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
           })}
         </div>
       </div>
-      <div ref={wrapEl} className="overflow-x-auto">
-        <div style={{ minWidth: TOTAL_W }}>
+      <div ref={wrapEl} className="snap-x snap-mandatory overflow-x-auto" style={{ scrollPaddingLeft: W_NAME }}>
+        <div style={{ width: W_NAME + (1 + statPages.length) * pageW }}>
           <div className="flex items-center border-b border-gray-200 bg-gray-50 py-1">
             <div className="sticky left-0 z-10 bg-gray-50 pl-2" style={{ width: W_NAME }}>{head('name', 'Item', null)}</div>
-            <span className="shrink-0 px-0.5 text-[11px] font-bold uppercase text-gray-500" style={{ width: W_QTY }}>Qty</span>
-            <span className="shrink-0 px-0.5 text-[11px] font-bold uppercase text-gray-500" style={{ width: W_PRICE }}>Price</span>
-            {whoOn && <span className="shrink-0 px-0.5 text-[11px] font-bold uppercase text-gray-500" style={{ width: W_WHO }}>Who</span>}
-            {COLS_DEF.map(c => <span key={c.key}>{head(c.key, c.label, c.w, c.tip)}</span>)}
-            <span className="sticky right-0 shrink-0 bg-gray-50" style={{ width: W_TICK }}>&nbsp;</span>
+            <div className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>
+              <span className="flex-[0.8] px-0.5 text-[11px] font-bold uppercase text-gray-500">Qty</span>
+              <span className="flex-[1.2] px-0.5 text-[11px] font-bold uppercase text-gray-500">Price</span>
+              {whoOn && <span className="flex-[1.6] px-0.5 text-[11px] font-bold uppercase text-gray-500">Who</span>}
+              <span className="shrink-0 text-center text-[11px] font-bold text-gray-400" style={{ width: W_TICK }}>1/{1 + statPages.length}</span>
+            </div>
+            {statPages.map((pg, i) => (
+              <div key={i} className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>
+                {pg.map(({ col, w }) => <span key={col.key} className="shrink-0">{head(col.key, col.label, w, col.tip)}</span>)}
+              </div>
+            ))}
           </div>
           {visible.slice(0, shown).map((r, idx) => {
             const item = r.item
@@ -149,13 +168,33 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
             const inp = 'w-full min-w-0 text-[13px] font-semibold text-gray-900 outline-none bg-transparent disabled:opacity-50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none'
             const fill = idx % 2 === 0 ? 'bg-white' : 'bg-slate-100'   // alternate fills tell one row from the next
             const edge = r.overdue ? 'border-l-red-500' : r.due ? 'border-l-amber-400' : r.flags.length ? 'border-l-orange-400' : 'border-l-transparent'
-            const cell = (w: number, content: React.ReactNode) => <span className="shrink-0 px-0.5 text-right" style={{ width: w }}>{content}</span>
+            const stat: Record<Exclude<SortKey, 'name'>, React.ReactNode> = {
+              soh: <span className={goods && r.soh < 0 ? 'font-bold text-red-600' : 'text-gray-700'}>{goods ? Math.ceil(r.soh) : '—'}</span>,
+              acp: goods ? <button type="button" onClick={has(r, 'ACP > SP') ? open(item.id, 'stock') : undefined} className={has(r, 'ACP > SP') ? 'font-bold text-orange-600' : 'text-green-700'}>{formatACP(item.acp_price ?? item.cost_price)}</button> : '—',
+              sp: <span className="text-blue-700">{formatPrice(item.selling_price)}</span>,
+              days: r.due ? <button type="button" onClick={open(item.id, 'count')} className={`font-extrabold ${r.overdue ? 'text-red-600' : 'text-amber-600'}`}>⏱{r.days != null && r.days > 0 ? `${r.days}d` : 'now'}</button> : <span className="text-gray-300">—</span>,
+              netc: r.netc === 0 ? <span className="text-gray-300">—</span> : <button type="button" onClick={open(item.id, 'stock')} className={`font-bold ${r.netc > 0 ? 'text-red-600' : 'text-green-600'}`}>{r.netc > 0 ? '-' : '+'}{Math.round(Math.abs(r.netc)).toLocaleString('en-GH')}</button>,
+              netq: r.netq === 0 ? <span className="text-gray-300">—</span> : <span className={r.netq > 0 ? 'text-red-600' : 'text-green-600'}>{r.netq > 0 ? '-' : '+'}{Math.round(Math.abs(r.netq) * 100) / 100}</span>,
+              lossd: f0(r.lossd),
+              gaind: f0(r.gaind),
+              sold90: f0(r.sold90),
+              wic: f0(r.wic),
+              gmc: f0(r.gmc),
+              bl: f0(r.bl),
+              cnv: f0(r.cnv),
+              vcp: r.vcp ? <button type="button" onClick={open(item.id, 'stock')} className="font-bold text-orange-600">{r.vcp}</button> : <span className="text-gray-300">—</span>,
+              below: r.below ? <button type="button" onClick={open(item.id, 'stock')} className="font-bold text-purple-700">{r.below}</button> : <span className="text-gray-300">—</span>,
+              empty: f0(r.empty),
+              lastsold: !goods ? '—' : r.lastsold == null ? <span className="text-gray-400">never</span> : <span className={r.lastsold > 60 ? 'font-semibold text-amber-600' : 'text-gray-700'}>{r.lastsold === 0 ? 'today' : `${r.lastsold}d`}</span>,
+              avgmo: goods ? f0(r.avgmo) : '—',
+            }
             return (
             <div key={item.id} className={`border-b border-slate-200 border-l-4 ${edge} ${fill}`}>
               <div onClick={open(item.id, 'overview')} className="flex min-h-[44px] cursor-pointer items-center py-1 text-[12px] tabular-nums active:bg-blue-100">
                 <span className={`sticky left-0 z-[1] min-w-0 truncate ${fill} pl-1.5 font-semibold ${goods && r.soh === 0 ? 'text-gray-400 line-through' : 'text-blue-700'}`} style={{ width: W_NAME - 4 }}>{item.name}{r.flags.length > 0 && <span className="ml-1 text-orange-600" title={r.flags.join(', ')}>⚠{r.flags.length > 1 ? r.flags.length : ''}</span>}</span>
+                <div className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>
                 {canSell ? (<>
-                  <span className="shrink-0 px-0.5" style={{ width: W_QTY }} onClick={e => e.stopPropagation()}>
+                  <span className="flex-[0.8] px-0.5" onClick={e => e.stopPropagation()}>
                     <label className={box}>
                       <input type="number" inputMode="decimal" placeholder="Qty" disabled={!session}
                         value={liveInlineQtyByItemId[item.id] ?? '1'}
@@ -165,7 +204,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
                         className={inp} />
                     </label>
                   </span>
-                  <span className="shrink-0 px-0.5" style={{ width: W_PRICE }} onClick={e => e.stopPropagation()}>
+                  <span className="flex-[1.2] px-0.5" onClick={e => e.stopPropagation()}>
                     <label className={box}>
                       <span className="text-[12px] text-gray-400">₵</span>
                       <input type="number" inputMode="decimal" disabled={!session}
@@ -177,7 +216,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
                     </label>
                   </span>
                   {whoOn && (
-                    <span className="shrink-0 px-0.5" style={{ width: W_WHO }} onClick={e => e.stopPropagation()}>
+                    <span className="flex-[1.6] px-0.5" onClick={e => e.stopPropagation()}>
                       <label className={box}>
                         <CustomerBox disabled={!session} value={liveInlineCIDByItemId[item.id] ?? ''}
                           onChange={v => setLiveInlineCIDByItemId(prev => ({ ...prev, [item.id]: v }))}
@@ -190,29 +229,17 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
                       </label>
                     </span>
                   )}
-                </>) : <span className="shrink-0 px-1 text-[11px] text-gray-400" style={{ width: SALE_W }}>no stock</span>}
-                {cell(42, <span className={goods && r.soh < 0 ? 'font-bold text-red-600' : 'text-gray-700'}>{goods ? Math.ceil(r.soh) : '—'}</span>)}
-                {cell(46, goods ? <button type="button" onClick={has(r, 'ACP > SP') ? open(item.id, 'stock') : undefined} className={has(r, 'ACP > SP') ? 'font-bold text-orange-600' : 'text-green-700'}>{formatACP(item.acp_price ?? item.cost_price)}</button> : '—')}
-                {cell(46, <span className="text-blue-700">{formatPrice(item.selling_price)}</span>)}
-                {cell(50, r.due ? <button type="button" onClick={open(item.id, 'count')} className={`font-extrabold ${r.overdue ? 'text-red-600' : 'text-amber-600'}`}>⏱{r.days != null && r.days > 0 ? `${r.days}d` : 'now'}</button> : <span className="text-gray-300">—</span>)}
-                {cell(62, r.netc === 0 ? <span className="text-gray-300">—</span> : <button type="button" onClick={open(item.id, 'stock')} className={`font-bold ${r.netc > 0 ? 'text-red-600' : 'text-green-600'}`}>{r.netc > 0 ? '-' : '+'}{Math.round(Math.abs(r.netc)).toLocaleString('en-GH')}</button>)}
-                {cell(54, r.netq === 0 ? <span className="text-gray-300">—</span> : <span className={r.netq > 0 ? 'text-red-600' : 'text-green-600'}>{r.netq > 0 ? '-' : '+'}{Math.round(Math.abs(r.netq) * 100) / 100}</span>)}
-                {cell(50, f0(r.lossd))}
-                {cell(50, f0(r.gaind))}
-                {cell(62, f0(r.sold90))}
-                {cell(54, f0(r.wic))}
-                {cell(50, f0(r.gmc))}
-                {cell(50, f0(r.bl))}
-                {cell(46, f0(r.cnv))}
-                {cell(48, r.vcp ? <button type="button" onClick={open(item.id, 'stock')} className="font-bold text-orange-600">{r.vcp}</button> : <span className="text-gray-300">—</span>)}
-                {cell(50, r.below ? <button type="button" onClick={open(item.id, 'stock')} className="font-bold text-purple-700">{r.below}</button> : <span className="text-gray-300">—</span>)}
-                {cell(50, f0(r.empty))}
-                {cell(62, !goods ? '—' : r.lastsold == null ? <span className="text-gray-400">never</span> : <span className={r.lastsold > 60 ? 'font-semibold text-amber-600' : 'text-gray-700'}>{r.lastsold === 0 ? 'today' : `${r.lastsold}d`}</span>)}
-                {cell(54, goods ? f0(r.avgmo) : '—')}
-                <span className={`sticky right-0 z-[1] flex shrink-0 items-center justify-center ${fill}`} style={{ width: W_TICK }} onClick={e => e.stopPropagation()}>
+                </>) : <span className="flex-1 px-1 text-[11px] text-gray-400">no stock</span>}
+                <span className={`flex shrink-0 items-center justify-center`} style={{ width: W_TICK }} onClick={e => e.stopPropagation()}>
                   {canSell && <button type="button" disabled={liveSaving || !session} onClick={() => recordInlineTap(item)} aria-label={`Record sale for ${item.name}`}
                     className={`flex h-8 w-8 items-center justify-center rounded-full text-[14px] font-bold text-white disabled:opacity-50 ${justTappedItemIds.has(item.id) ? 'bg-green-900 ring-2 ring-green-300' : 'bg-green-600 hover:bg-green-700'}`}>✓</button>}
                 </span>
+                </div>
+                {statPages.map((pg, i) => (
+                  <div key={i} className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>
+                    {pg.map(({ col, w }) => <span key={col.key} className="shrink-0 px-0.5 text-right" style={{ width: w }}>{stat[col.key as Exclude<SortKey, 'name'>]}</span>)}
+                  </div>
+                ))}
               </div>
             </div>
             )
