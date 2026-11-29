@@ -476,22 +476,7 @@ export function ItemDetail({ item, groups, allItems, currentAliases, currentMatc
   // Picking "Wrong" deliberately does nothing server-side: the fix is the
   // existing Merge picker further down this same panel, not a state flip
   // here.
-  const [reviewSaving, setReviewSaving] = useState(false)
-  const [reviewVerdict, setReviewVerdict] = useState<'correct' | 'wrong' | null>(null)
-  async function confirmNeedsReviewCorrect() {
-    setReviewSaving(true)
-    const res = await fetch('/api/flags/confirm-needs-review', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ itemId: item.item_id }),
-    })
-    setReviewSaving(false)
-    if (res.ok) {
-      setReviewVerdict('correct')
-      onSaved({ needs_review: false })
-    } else {
-      alert((await res.json().catch(() => null))?.error ?? 'Could not save.')
-    }
-  }
+
 
   async function confirmVcpJump(billId: number) {
     setDismissedVcpJumpBillIds(prev => new Set(prev).add(billId))
@@ -695,21 +680,6 @@ export function ItemDetail({ item, groups, allItems, currentAliases, currentMatc
           <p className="text-[12px] font-semibold text-blue-700">
             <span className="text-gray-500">Derived from pack:</span> {parentPackName}
           </p>
-        </div>
-      )}
-
-      {needsReview && reviewVerdict !== 'correct' && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-gray-200 bg-fuchsia-50 px-3 py-1.5 text-[12px]" title={item.description ?? undefined}>
-          <span className="font-bold text-fuchsia-800">🔍 Unidentified pre-Zoho item -- is it real?</span>
-          <label className="flex cursor-pointer items-center gap-1">
-            <input type="radio" name={`needs-review-${item.item_id}`} checked={false} disabled={reviewSaving} onChange={() => confirmNeedsReviewCorrect()} />
-            <span className="font-semibold text-gray-700">Yes, its own item</span>
-          </label>
-          <label className="flex cursor-pointer items-center gap-1">
-            <input type="radio" name={`needs-review-${item.item_id}`} checked={reviewVerdict === 'wrong'} disabled={reviewSaving} onChange={() => setReviewVerdict('wrong')} />
-            <span className="font-semibold text-gray-700">No, I'll merge it</span>
-          </label>
-          {reviewVerdict === 'wrong' && <span className="text-gray-500">Use ✎ Edit above to merge.</span>}
         </div>
       )}
 
