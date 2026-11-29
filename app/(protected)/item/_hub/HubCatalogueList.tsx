@@ -19,7 +19,8 @@ type Row = {
 }
 
 // Every figure the ledger summary shows for an item, one column each (swipe sideways; the item name stays put).
-const W_NAME = 150
+const W_NAME = 132
+const W_QTY = 50, W_PRICE = 68, W_WHO = 84, W_TICK = 42
 const COLS_DEF: { key: SortKey; label: string; w: number; tip: string }[] = [
   { key: 'soh', label: 'Stk', w: 42, tip: 'Stock on hand' },
   { key: 'acp', label: 'ACP', w: 46, tip: 'Adjusted cost price' },
@@ -40,7 +41,7 @@ const COLS_DEF: { key: SortKey; label: string; w: number; tip: string }[] = [
   { key: 'lastsold', label: 'Last sold', w: 62, tip: 'Days since the last sale (the ledger summary\'s Last sold)' },
   { key: 'avgmo', label: 'Avg/mo', w: 54, tip: 'Average units sold per month (the ledger summary\'s Avg monthly sales)' },
 ]
-const TOTAL_W = W_NAME + COLS_DEF.reduce((a, c) => a + c.w, 0) + 8
+const statsW = COLS_DEF.reduce((a, c) => a + c.w, 0)
 
 export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const { liveSortedCatalogueItems, liveCountStatus, liveLossByItemId, liveDuplicateItemIds, liveUnlinkedNamedIds, liveServiceViolationIdSet, liveNetGainByItemId, liveEmptyRowCountByItemId,
@@ -94,6 +95,9 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     return list
   }, [rows, active, sort])
 
+  const whoOn = !miOn && !!features.live_who
+  const SALE_W = W_QTY + W_PRICE + (whoOn ? W_WHO : 0)
+  const TOTAL_W = W_NAME + SALE_W + statsW + W_TICK + 8
   const wrapEl = useRef<HTMLDivElement | null>(null)
   const [wrapW, setWrapW] = useState(0)
   useEffect(() => {
@@ -131,7 +135,11 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
         <div style={{ minWidth: TOTAL_W }}>
           <div className="flex items-center border-b border-gray-200 bg-gray-50 py-1">
             <div className="sticky left-0 z-10 bg-gray-50 pl-2" style={{ width: W_NAME }}>{head('name', 'Item', null)}</div>
+            <span className="shrink-0 px-0.5 text-[11px] font-bold uppercase text-gray-500" style={{ width: W_QTY }}>Qty</span>
+            <span className="shrink-0 px-0.5 text-[11px] font-bold uppercase text-gray-500" style={{ width: W_PRICE }}>Price</span>
+            {whoOn && <span className="shrink-0 px-0.5 text-[11px] font-bold uppercase text-gray-500" style={{ width: W_WHO }}>Who</span>}
             {COLS_DEF.map(c => <span key={c.key}>{head(c.key, c.label, c.w, c.tip)}</span>)}
+            <span className="sticky right-0 shrink-0 bg-gray-50" style={{ width: W_TICK }}>&nbsp;</span>
           </div>
           {visible.slice(0, shown).map((r, idx) => {
             const item = r.item
@@ -144,8 +152,45 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
             const cell = (w: number, content: React.ReactNode) => <span className="shrink-0 px-0.5 text-right" style={{ width: w }}>{content}</span>
             return (
             <div key={item.id} className={`border-b border-slate-200 border-l-4 ${edge} ${fill}`}>
-              <div onClick={open(item.id, 'overview')} className="flex min-h-[36px] cursor-pointer items-center py-1 text-[12px] tabular-nums active:bg-blue-100">
+              <div onClick={open(item.id, 'overview')} className="flex min-h-[44px] cursor-pointer items-center py-1 text-[12px] tabular-nums active:bg-blue-100">
                 <span className={`sticky left-0 z-[1] min-w-0 truncate ${fill} pl-1.5 font-semibold ${goods && r.soh === 0 ? 'text-gray-400 line-through' : 'text-blue-700'}`} style={{ width: W_NAME - 4 }}>{item.name}{r.flags.length > 0 && <span className="ml-1 text-orange-600" title={r.flags.join(', ')}>⚠{r.flags.length > 1 ? r.flags.length : ''}</span>}</span>
+                {canSell ? (<>
+                  <span className="shrink-0 px-0.5" style={{ width: W_QTY }} onClick={e => e.stopPropagation()}>
+                    <label className={box}>
+                      <input type="number" inputMode="decimal" placeholder="Qty" disabled={!session}
+                        value={liveInlineQtyByItemId[item.id] ?? '1'}
+                        onChange={e => setLiveInlineQtyByItemId(prev => ({ ...prev, [item.id]: e.target.value }))}
+                        onKeyDown={e => { if (e.key === 'Enter') recordInlineTap(item) }}
+                        onFocus={e => { const el = e.currentTarget; setTimeout(() => el.select(), 0) }}
+                        className={inp} />
+                    </label>
+                  </span>
+                  <span className="shrink-0 px-0.5" style={{ width: W_PRICE }} onClick={e => e.stopPropagation()}>
+                    <label className={box}>
+                      <span className="text-[12px] text-gray-400">₵</span>
+                      <input type="number" inputMode="decimal" disabled={!session}
+                        value={liveInlinePriceByItemId[item.id] ?? formatPrice(item.selling_price)}
+                        onChange={e => setLiveInlinePriceByItemId(prev => ({ ...prev, [item.id]: e.target.value }))}
+                        onKeyDown={e => { if (e.key === 'Enter') recordInlineTap(item) }}
+                        onFocus={e => { const el = e.currentTarget; setTimeout(() => el.select(), 0) }}
+                        className={inp} />
+                    </label>
+                  </span>
+                  {whoOn && (
+                    <span className="shrink-0 px-0.5" style={{ width: W_WHO }} onClick={e => e.stopPropagation()}>
+                      <label className={box}>
+                        <CustomerBox disabled={!session} value={liveInlineCIDByItemId[item.id] ?? ''}
+                          onChange={v => setLiveInlineCIDByItemId(prev => ({ ...prev, [item.id]: v }))}
+                          onName={n => { custNameRef.current = n }}
+                          label={liveLabelByKey[String(item.id)] ?? ''}
+                          onLabel={l => setLiveLabelByKey(prev => ({ ...prev, [String(item.id)]: l ?? '' }))}
+                          onRegister={(phone, done) => setRegisterFor({ phone, done })}
+                          onEnter={() => recordInlineTap(item)} placeholder="Who?"
+                          className="w-full min-w-0 text-[13px] font-semibold text-gray-900 outline-none bg-transparent disabled:opacity-50" />
+                      </label>
+                    </span>
+                  )}
+                </>) : <span className="shrink-0 px-1 text-[11px] text-gray-400" style={{ width: SALE_W }}>no stock</span>}
                 {cell(42, <span className={goods && r.soh < 0 ? 'font-bold text-red-600' : 'text-gray-700'}>{goods ? Math.ceil(r.soh) : '—'}</span>)}
                 {cell(46, goods ? <button type="button" onClick={has(r, 'ACP > SP') ? open(item.id, 'stock') : undefined} className={has(r, 'ACP > SP') ? 'font-bold text-orange-600' : 'text-green-700'}>{formatACP(item.acp_price ?? item.cost_price)}</button> : '—')}
                 {cell(46, <span className="text-blue-700">{formatPrice(item.selling_price)}</span>)}
@@ -164,42 +209,11 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
                 {cell(50, f0(r.empty))}
                 {cell(62, !goods ? '—' : r.lastsold == null ? <span className="text-gray-400">never</span> : <span className={r.lastsold > 60 ? 'font-semibold text-amber-600' : 'text-gray-700'}>{r.lastsold === 0 ? 'today' : `${r.lastsold}d`}</span>)}
                 {cell(54, goods ? f0(r.avgmo) : '—')}
+                <span className={`sticky right-0 z-[1] flex shrink-0 items-center justify-center ${fill}`} style={{ width: W_TICK }} onClick={e => e.stopPropagation()}>
+                  {canSell && <button type="button" disabled={liveSaving || !session} onClick={() => recordInlineTap(item)} aria-label={`Record sale for ${item.name}`}
+                    className={`flex h-8 w-8 items-center justify-center rounded-full text-[14px] font-bold text-white disabled:opacity-50 ${justTappedItemIds.has(item.id) ? 'bg-green-900 ring-2 ring-green-300' : 'bg-green-600 hover:bg-green-700'}`}>✓</button>}
+                </span>
               </div>
-          {canSell && (
-            <div className="sticky left-0 flex items-center gap-1 px-2 pb-1.5" style={{ width: wrapW || undefined }} onClick={e => e.stopPropagation()}>
-              <label className={`${box} flex-[0.8]`}>
-                <input type="number" inputMode="decimal" placeholder="Qty" disabled={!session}
-                  value={liveInlineQtyByItemId[item.id] ?? '1'}
-                  onChange={e => setLiveInlineQtyByItemId(prev => ({ ...prev, [item.id]: e.target.value }))}
-                  onKeyDown={e => { if (e.key === 'Enter') recordInlineTap(item) }}
-                  onFocus={e => { const el = e.currentTarget; setTimeout(() => el.select(), 0) }}
-                  className={inp} />
-              </label>
-              <label className={`${box} flex-[1.8]`}>
-                <span className="text-[12px] text-gray-400">₵</span>
-                <input type="number" inputMode="decimal" disabled={!session}
-                  value={liveInlinePriceByItemId[item.id] ?? formatPrice(item.selling_price)}
-                  onChange={e => setLiveInlinePriceByItemId(prev => ({ ...prev, [item.id]: e.target.value }))}
-                  onKeyDown={e => { if (e.key === 'Enter') recordInlineTap(item) }}
-                  onFocus={e => { const el = e.currentTarget; setTimeout(() => el.select(), 0) }}
-                  className={inp} />
-              </label>
-              {!miOn && features.live_who && (
-                <label className={`${box} flex-[1.4]`}>
-                  <CustomerBox disabled={!session} value={liveInlineCIDByItemId[item.id] ?? ''}
-                    onChange={v => setLiveInlineCIDByItemId(prev => ({ ...prev, [item.id]: v }))}
-                    onName={n => { custNameRef.current = n }}
-                    label={liveLabelByKey[String(item.id)] ?? ''}
-                    onLabel={l => setLiveLabelByKey(prev => ({ ...prev, [String(item.id)]: l ?? '' }))}
-                    onRegister={(phone, done) => setRegisterFor({ phone, done })}
-                    onEnter={() => recordInlineTap(item)} placeholder="Who?"
-                    className="w-full min-w-0 text-[13px] font-semibold text-gray-900 outline-none bg-transparent disabled:opacity-50" />
-                </label>
-              )}
-              <button type="button" disabled={liveSaving || !session} onClick={() => recordInlineTap(item)} aria-label={`Record sale for ${item.name}`}
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[14px] font-bold text-white disabled:opacity-50 ${justTappedItemIds.has(item.id) ? 'bg-green-900 ring-2 ring-green-300' : 'bg-green-600 hover:bg-green-700'}`}>✓</button>
-            </div>
-          )}
             </div>
             )
           })}
