@@ -10,11 +10,11 @@ import type { HubCtx } from './useHubState'
 // Each row also has the same Qty / Price / Who? boxes and green tick as a tile, so selling works here too.
 // Tapping a row opens the item sheet; tapping a flagged cell goes straight to where it is fixed
 // (Count tab for a due count, Ledger tab for losses and cost problems).
-type SortKey = 'name' | 'soh' | 'acp' | 'sp' | 'days' | 'netc' | 'netq' | 'lossd' | 'gaind' | 'sold90' | 'wic' | 'gmc' | 'bl' | 'cnv' | 'vcp' | 'below' | 'empty'
+type SortKey = 'name' | 'soh' | 'acp' | 'sp' | 'days' | 'netc' | 'netq' | 'lossd' | 'gaind' | 'sold90' | 'wic' | 'gmc' | 'bl' | 'cnv' | 'vcp' | 'below' | 'empty' | 'lastsold' | 'avgmo'
 type Row = {
   item: HubCtx['liveSortedCatalogueItems'][number]
   soh: number; acp: number; sp: number; days: number | null; overdue: boolean; due: boolean; loss: number
-  netc: number; netq: number; lossd: number; gaind: number; sold90: number; wic: number; gmc: number; bl: number; cnv: number; vcp: number; below: number; empty: number
+  netc: number; netq: number; lossd: number; gaind: number; sold90: number; wic: number; gmc: number; bl: number; cnv: number; vcp: number; below: number; empty: number; lastsold: number | null; avgmo: number
   flags: string[]
 }
 
@@ -37,6 +37,8 @@ const COLS_DEF: { key: SortKey; label: string; w: number; tip: string }[] = [
   { key: 'vcp', label: 'VCP j', w: 48, tip: 'Number of VCP jumps (20%+ cost rises)' },
   { key: 'below', label: 'Below', w: 50, tip: 'Days sold at or under cost' },
   { key: 'empty', label: 'Empty', w: 50, tip: 'Empty-data rows in the ledger' },
+  { key: 'lastsold', label: 'Last sold', w: 62, tip: 'Days since the last sale (the ledger summary\'s Last sold)' },
+  { key: 'avgmo', label: 'Avg/mo', w: 54, tip: 'Average units sold per month (the ledger summary\'s Avg monthly sales)' },
 ]
 const TOTAL_W = W_NAME + COLS_DEF.reduce((a, c) => a + c.w, 0) + 8
 
@@ -49,6 +51,13 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const [filter, setFilter] = useState('all')
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 } | null>(null)
   const [shown, setShown] = useState(80)
+  // Last sold date and average monthly sales per item: the same cached bulk list the ledger summary reads (/api/items/sale-history).
+  const [saleHist, setSaleHist] = useState<Map<number, { last: string; avg: number }>>(new Map())
+  useEffect(() => {
+    fetch('/api/items/sale-history').then(r => r.json())
+      .then((d: { item_id: number; last_sale_date: string; avg_monthly_qty: number }[]) => setSaleHist(new Map((Array.isArray(d) ? d : []).map(x => [x.item_id, { last: x.last_sale_date, avg: Number(x.avg_monthly_qty) || 0 }]))))
+      .catch(() => {})
+  }, [])
 
   const rows: Row[] = useMemo(() => liveSortedCatalogueItems.map(item => {
     const st = liveCountStatus.get(item.id)
@@ -60,8 +69,9 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
       netc: lg?.lgAmt ?? 0, netq: lg?.lgQty ?? 0, lossd: lg?.lossCount ?? 0, gaind: lg?.gainCount ?? 0, sold90: liveSalesCounts.get(item.id) ?? 0,
       wic: lg?.wic ?? 0, gmc: lg?.gmc ?? 0, bl: lg?.bl ?? 0, cnv: lg?.cnv ?? 0, vcp: liveVcpJumpDatesByItemId.get(item.id)?.length ?? 0,
       below: liveSoldBelowCostDatesByItemId.get(item.id)?.length ?? 0, empty: lg?.emptyRowCount ?? 0,
+      lastsold: saleHist.get(item.id)?.last ? Math.floor((Date.now() - new Date(saleHist.get(item.id)!.last.slice(0, 10) + 'T00:00:00Z').getTime()) / 86400000) : null, avgmo: saleHist.get(item.id)?.avg ?? 0,
     }
-  }), [liveSortedCatalogueItems, liveCountStatus, liveLossByItemId, liveSalesCounts, liveDuplicateItemIds, liveUnlinkedNamedIds, liveServiceViolationIdSet, liveNetGainByItemId, liveEmptyRowCountByItemId, liveSoldBelowCostDatesByItemId, liveVcpJumpDatesByItemId, liveGmcTargetStock, liveGmcOpenOverage, liveLowConfidenceAliasIds, livePrezohoNotesIds])
+  }), [liveSortedCatalogueItems, liveCountStatus, liveLossByItemId, liveSalesCounts, saleHist, liveDuplicateItemIds, liveUnlinkedNamedIds, liveServiceViolationIdSet, liveNetGainByItemId, liveEmptyRowCountByItemId, liveSoldBelowCostDatesByItemId, liveVcpJumpDatesByItemId, liveGmcTargetStock, liveGmcOpenOverage, liveLowConfidenceAliasIds, livePrezohoNotesIds])
 
   const has = (r: Row, s: string) => r.flags.some(f => f.includes(s))
   const FILTERS: { key: string; label: string; test: (r: Row) => boolean }[] = [
@@ -78,7 +88,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const visible = useMemo(() => {
     let list = active ? rows.filter(active.test) : rows
     if (sort) {
-      const v = (r: Row): number | string => sort.key === 'name' ? r.item.name.toLowerCase() : sort.key === 'days' ? (r.days ?? -1) : (r[sort.key] as number)
+      const v = (r: Row): number | string => sort.key === 'name' ? r.item.name.toLowerCase() : sort.key === 'days' ? (r.days ?? -1) : sort.key === 'lastsold' ? (r.lastsold ?? 99999) : (r[sort.key] as number)
       list = [...list].sort((a, b) => { const x = v(a), y = v(b); return (x < y ? -1 : x > y ? 1 : 0) * sort.dir })
     }
     return list
@@ -151,6 +161,8 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
                 {cell(48, r.vcp ? <button type="button" onClick={open(item.id, 'stock')} className="font-bold text-orange-600">{r.vcp}</button> : <span className="text-gray-300">—</span>)}
                 {cell(50, r.below ? <button type="button" onClick={open(item.id, 'stock')} className="font-bold text-purple-700">{r.below}</button> : <span className="text-gray-300">—</span>)}
                 {cell(50, f0(r.empty))}
+                {cell(62, !goods ? '—' : r.lastsold == null ? <span className="text-gray-400">never</span> : <span className={r.lastsold > 60 ? 'font-semibold text-amber-600' : 'text-gray-700'}>{r.lastsold === 0 ? 'today' : `${r.lastsold}d`}</span>)}
+                {cell(54, goods ? f0(r.avgmo) : '—')}
               </div>
           {canSell && (
             <div className="sticky left-0 flex items-center gap-1 px-2 pb-1.5" style={{ width: wrapW || undefined }} onClick={e => e.stopPropagation()}>
