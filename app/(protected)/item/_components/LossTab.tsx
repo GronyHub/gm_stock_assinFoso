@@ -348,7 +348,8 @@ export function ItemDetail({ item, groups, allItems, currentAliases, currentMatc
   // existing as an export to cross-reference by hand.
   const [prezohoNotes, setPrezohoNotes] = useState<{ id: number; cell_date: string; raw_text: string; total: string | null; cp: string | null; category: string; reviewed: boolean }[]>([])
   const [prezohoNotesMarking, setPrezohoNotesMarking] = useState(false)
-  const [rowFilter, setRowFilter] = useState<string>('all')   // ledger filter chip
+  const [rowFilter, setRowFilter] = useState<string>('all')
+  const [aliasesOn, setAliasesOn] = useState(false)   // the Alias column is hidden so the table can be wider; a chip brings it back   // ledger filter chip
   const [notesOpen, setNotesOpen] = useState(false)   // the pre-Zoho notes stay folded until asked for
   useEffect(() => {
     fetch(`/api/prezoho-notes?itemId=${item.item_id}`).then(r => r.json())
@@ -566,7 +567,7 @@ export function ItemDetail({ item, groups, allItems, currentAliases, currentMatc
   ]
   // The Alias column only earns its width when some row used a name different from the item's own.
   const ownName = (item.item_name ?? '').trim().toLowerCase()
-  const showAliasCol = !!computed && computed.some(r => !!r.aliases && r.aliases.trim().toLowerCase() !== ownName)
+  const showAliasCol = aliasesOn && !!computed && computed.some(r => !!r.aliases && r.aliases.trim().toLowerCase() !== ownName)
   const activeFilter = FILTERS.find(f => f.key === rowFilter)
   const filteredRows = computed ? (activeFilter ? computed.filter((r, _x) => activeFilter.test(r, computed.indexOf(r))) : computed) : computed
   const displayedRows = maxRows && filteredRows ? filteredRows.slice(0, maxRows) : filteredRows
@@ -752,6 +753,10 @@ export function ItemDetail({ item, groups, allItems, currentAliases, currentMatc
                   </button>
                 )
               })}
+              <button type="button" onClick={() => setAliasesOn(o => !o)}
+                className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] font-semibold ${aliasesOn ? 'border-purple-600 bg-purple-600 text-white' : 'border-gray-300 bg-white text-gray-500'}`}>
+                Aliases
+              </button>
             </div>
             {rowFilter === 'note' && unreviewedPrezohoNotes.length > 0 && (
               <div className="flex items-center justify-between gap-2 pt-1">
