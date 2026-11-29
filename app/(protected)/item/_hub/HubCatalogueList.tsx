@@ -19,8 +19,8 @@ type Row = {
 }
 
 // Every figure the ledger summary shows for an item, one column each (swipe sideways; the item name stays put).
-const W_NAME = 132
-const W_QTY = 50, W_PRICE = 68, W_WHO = 84, W_TICK = 42
+const W_NAME = 120
+const W_QTY = 46, W_PRICE = 68, W_WHO = 76, W_TICK = 42
 const COLS_DEF: { key: SortKey; label: string; w: number; tip: string }[] = [
   { key: 'soh', label: 'Stk', w: 42, tip: 'Stock on hand' },
   { key: 'acp', label: 'ACP', w: 46, tip: 'Adjusted cost price' },
