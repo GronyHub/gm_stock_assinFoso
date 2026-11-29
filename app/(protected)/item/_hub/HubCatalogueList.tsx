@@ -108,7 +108,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const whoOn = !miOn && !!features.live_who
   // Sideways swiping moves one whole page at a time: page 1 is the sale boxes with the green tick, then each page holds as many
   // figure columns as fit the screen. The item name stays put on the left.
-  const pageW = Math.max(240, (wrapW || 360) - W_NAME)
+  const pageW = Math.max(200, wrapW || 360 - W_NAME)
   const statPages = useMemo(() => {
     const pages: { col: typeof COLS_DEF[number]; w: number }[][] = []
     let cur: typeof COLS_DEF[number][] = [], used = 0
@@ -132,35 +132,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const open = (id: number, tab: 'stock' | 'count' | 'overview') => (e: React.MouseEvent) => { e.stopPropagation(); setLiveGridEditStartTab(tab); openEditGridItem(id) }
   const f0 = (n: number) => (n === 0 ? <span className="text-gray-300">—</span> : <>{Math.round(n * 100) / 100}</>)
 
-  return (
-    <div className="col-span-2 sm:col-span-3 md:col-span-6 bg-white">
-      <div className="sticky top-0 z-20 border-b border-gray-200 bg-white px-2 py-1.5">
-        <div className="flex gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label="Filter items">
-          <button type="button" onClick={() => setFilter('all')} className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] font-semibold ${filter === 'all' ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>All {rows.length}</button>
-          {FILTERS.map(f => {
-            const n = rows.filter(f.test).length
-            if (n === 0 && filter !== f.key) return null
-            return <button key={f.key} type="button" onClick={() => setFilter(filter === f.key ? 'all' : f.key)} className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] font-semibold ${filter === f.key ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>{f.label} {n}</button>
-          })}
-        </div>
-      </div>
-      <div ref={wrapEl} className="snap-x snap-mandatory overflow-x-auto" style={{ scrollPaddingLeft: W_NAME }}>
-        <div style={{ width: W_NAME + (1 + statPages.length) * pageW }}>
-          <div className="flex items-center border-b border-gray-200 bg-gray-50 py-1">
-            <div className="sticky left-0 z-10 bg-gray-50 pl-2" style={{ width: W_NAME }}>{head('name', 'Item', null)}</div>
-            <div className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>
-              <span className="flex-[0.8] px-0.5 text-[11px] font-bold uppercase text-gray-500">Qty</span>
-              <span className="flex-[1.2] px-0.5 text-[11px] font-bold uppercase text-gray-500">Price</span>
-              {whoOn && <span className="flex-[1.6] px-0.5 text-[11px] font-bold uppercase text-gray-500">Who</span>}
-              <span className="shrink-0 text-center text-[11px] font-bold text-gray-400" style={{ width: W_TICK }}>1/{1 + statPages.length}</span>
-            </div>
-            {statPages.map((pg, i) => (
-              <div key={i} className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>
-                {pg.map(({ col, w }) => <span key={col.key} className="shrink-0">{head(col.key, col.label, w, col.tip)}</span>)}
-              </div>
-            ))}
-          </div>
-          {visible.slice(0, shown).map((r, idx) => {
+  const rowsOut = visible.slice(0, shown).map((r, idx) => {
             const item = r.item
             const canSell = item.product_type === 'service' || r.soh > 0
             const goods = item.product_type !== 'service'
@@ -188,10 +160,14 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
               lastsold: !goods ? '—' : r.lastsold == null ? <span className="text-gray-400">never</span> : <span className={r.lastsold > 60 ? 'font-semibold text-amber-600' : 'text-gray-700'}>{r.lastsold === 0 ? 'today' : `${r.lastsold}d`}</span>,
               avgmo: goods ? f0(r.avgmo) : '—',
             }
-            return (
-            <div key={item.id} className={`border-b border-slate-200 border-l-4 ${edge} ${fill}`}>
-              <div onClick={open(item.id, 'overview')} className="flex min-h-[44px] cursor-pointer items-center py-1 text-[12px] tabular-nums active:bg-blue-100">
-                <span className={`sticky left-0 z-[1] min-w-0 truncate ${fill} pl-1.5 font-semibold ${goods && r.soh === 0 ? 'text-gray-400 line-through' : 'text-blue-700'}`} style={{ width: W_NAME - 4 }}>{item.name}{r.flags.length > 0 && <span className="ml-1 text-orange-600" title={r.flags.join(', ')}>⚠{r.flags.length > 1 ? r.flags.length : ''}</span>}</span>
+            return {
+            left: (
+              <div key={item.id} onClick={open(item.id, 'overview')} className={`flex h-11 cursor-pointer items-center border-b border-slate-200 border-l-4 text-[12px] active:bg-blue-100 ${edge} ${fill}`}>
+                <span className={`min-w-0 truncate ${fill} pl-1.5 font-semibold ${goods && r.soh === 0 ? 'text-gray-400 line-through' : 'text-blue-700'}`} style={{ width: W_NAME - 4 }}>{item.name}{r.flags.length > 0 && <span className="ml-1 text-orange-600" title={r.flags.join(', ')}>⚠{r.flags.length > 1 ? r.flags.length : ''}</span>}</span>
+              </div>
+            ),
+            right: (
+            <div key={item.id} onClick={open(item.id, 'overview')} className={`flex h-11 cursor-pointer items-center border-b border-slate-200 text-[12px] tabular-nums ${fill}`}>
                 <div className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>
                 {canSell ? (<>
                   <span className="flex-[0.8] px-0.5" onClick={e => e.stopPropagation()}>
@@ -240,11 +216,46 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
                     {pg.map(({ col, w }) => <span key={col.key} className="shrink-0 px-0.5 text-right" style={{ width: w }}>{stat[col.key as Exclude<SortKey, 'name'>]}</span>)}
                   </div>
                 ))}
-              </div>
             </div>
-            )
+            ),
+            }
+          })
+
+  return (
+    <div className="col-span-2 sm:col-span-3 md:col-span-6 bg-white">
+      <div className="sticky top-0 z-20 border-b border-gray-200 bg-white px-2 py-1.5">
+        <div className="flex gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label="Filter items">
+          <button type="button" onClick={() => setFilter('all')} className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] font-semibold ${filter === 'all' ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>All {rows.length}</button>
+          {FILTERS.map(f => {
+            const n = rows.filter(f.test).length
+            if (n === 0 && filter !== f.key) return null
+            return <button key={f.key} type="button" onClick={() => setFilter(filter === f.key ? 'all' : f.key)} className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] font-semibold ${filter === f.key ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>{f.label} {n}</button>
           })}
         </div>
+      </div>
+      <div className="flex">
+        <div className="shrink-0" style={{ width: W_NAME }}>
+          <div className="flex h-8 items-center border-b border-gray-200 bg-gray-50 pl-2">{head('name', 'Item', null)}</div>
+          {rowsOut.map(x => x.left)}
+        </div>
+      <div ref={wrapEl} className="min-w-0 flex-1 snap-x snap-mandatory overflow-x-auto">
+        <div style={{ width: (1 + statPages.length) * pageW }}>
+          <div className="flex h-8 items-center border-b border-gray-200 bg-gray-50">
+            <div className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>
+              <span className="flex-[0.8] px-0.5 text-[11px] font-bold uppercase text-gray-500">Qty</span>
+              <span className="flex-[1.2] px-0.5 text-[11px] font-bold uppercase text-gray-500">Price</span>
+              {whoOn && <span className="flex-[1.6] px-0.5 text-[11px] font-bold uppercase text-gray-500">Who</span>}
+              <span className="shrink-0 text-center text-[11px] font-bold text-gray-400" style={{ width: W_TICK }}>1/{1 + statPages.length}</span>
+            </div>
+            {statPages.map((pg, i) => (
+              <div key={i} className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>
+                {pg.map(({ col, w }) => <span key={col.key} className="shrink-0">{head(col.key, col.label, w, col.tip)}</span>)}
+              </div>
+            ))}
+          </div>
+          {rowsOut.map(x => x.right)}
+        </div>
+      </div>
       </div>
       {visible.length === 0 && <p className="py-6 text-center text-sm text-gray-400">No items match this filter.</p>}
       {shown < visible.length && <button type="button" onClick={() => setShown(n => n + 80)} className="w-full py-3 text-sm font-semibold text-blue-600">Show more ({visible.length - shown} left)</button>}
