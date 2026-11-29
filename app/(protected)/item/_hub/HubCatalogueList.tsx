@@ -1,5 +1,5 @@
 'use client'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatACP } from '@/lib/fmtNumber'
 import { useFeatures } from '@/lib/useFeatures'
 import CustomerBox from '../_components/CustomerBox'
@@ -10,17 +10,40 @@ import type { HubCtx } from './useHubState'
 // Each row also has the same Qty / Price / Who? boxes and green tick as a tile, so selling works here too.
 // Tapping a row opens the item sheet; tapping a flagged cell goes straight to where it is fixed
 // (Count tab for a due count, Ledger tab for losses and cost problems).
-type SortKey = 'name' | 'soh' | 'acp' | 'sp' | 'days' | 'loss'
+type SortKey = 'name' | 'soh' | 'acp' | 'sp' | 'days' | 'netc' | 'netq' | 'lossd' | 'gaind' | 'sold90' | 'wic' | 'gmc' | 'bl' | 'cnv' | 'vcp' | 'below' | 'empty'
 type Row = {
   item: HubCtx['liveSortedCatalogueItems'][number]
   soh: number; acp: number; sp: number; days: number | null; overdue: boolean; due: boolean; loss: number
+  netc: number; netq: number; lossd: number; gaind: number; sold90: number; wic: number; gmc: number; bl: number; cnv: number; vcp: number; below: number; empty: number
   flags: string[]
 }
+
+// Every figure the ledger summary shows for an item, one column each (swipe sideways; the item name stays put).
+const W_NAME = 150
+const COLS_DEF: { key: SortKey; label: string; w: number; tip: string }[] = [
+  { key: 'soh', label: 'Stk', w: 42, tip: 'Stock on hand' },
+  { key: 'acp', label: 'ACP', w: 46, tip: 'Adjusted cost price' },
+  { key: 'sp', label: 'SP', w: 46, tip: 'Selling price' },
+  { key: 'days', label: 'Cnt', w: 50, tip: 'Count due / days overdue' },
+  { key: 'netc', label: 'Net ₵', w: 62, tip: 'Net loss (red) or gain (green) in cedis -- same as the ledger badge' },
+  { key: 'netq', label: 'Net qty', w: 54, tip: 'Net loss (red, -) or gain (green, +) in units' },
+  { key: 'lossd', label: 'Loss d', w: 50, tip: 'Number of loss days' },
+  { key: 'gaind', label: 'Gain d', w: 50, tip: 'Number of gain days' },
+  { key: 'sold90', label: 'Sold 90d', w: 62, tip: 'Units sold in the last 90 days from live sales -- the blue badge on the tile' },
+  { key: 'wic', label: 'WIC', w: 54, tip: 'All-time units sold to customers (ledger WIC)' },
+  { key: 'gmc', label: 'GMC', w: 50, tip: 'All-time units taken for internal use (ledger GMC)' },
+  { key: 'bl', label: 'Bills', w: 50, tip: 'All-time units bought' },
+  { key: 'cnv', label: 'CNV', w: 46, tip: 'Units converted in from another item' },
+  { key: 'vcp', label: 'VCP j', w: 48, tip: 'Number of VCP jumps (20%+ cost rises)' },
+  { key: 'below', label: 'Below', w: 50, tip: 'Days sold at or under cost' },
+  { key: 'empty', label: 'Empty', w: 50, tip: 'Empty-data rows in the ledger' },
+]
+const TOTAL_W = W_NAME + COLS_DEF.reduce((a, c) => a + c.w, 0) + 8
 
 export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const { liveSortedCatalogueItems, liveCountStatus, liveLossByItemId, liveDuplicateItemIds, liveUnlinkedNamedIds, liveServiceViolationIdSet, liveNetGainByItemId, liveEmptyRowCountByItemId,
     liveSoldBelowCostDatesByItemId, liveVcpJumpDatesByItemId, liveGmcTargetStock, liveGmcOpenOverage, liveLowConfidenceAliasIds, livePrezohoNotesIds, openEditGridItem, setLiveGridEditStartTab,
-    liveInlineQtyByItemId, setLiveInlineQtyByItemId, liveInlinePriceByItemId, setLiveInlinePriceByItemId, liveInlineCIDByItemId, setLiveInlineCIDByItemId, liveLabelByKey, setLiveLabelByKey,
+    liveSalesCounts, liveInlineQtyByItemId, setLiveInlineQtyByItemId, liveInlinePriceByItemId, setLiveInlinePriceByItemId, liveInlineCIDByItemId, setLiveInlineCIDByItemId, liveLabelByKey, setLiveLabelByKey,
     justTappedItemIds, session, custNameRef, miOn, setRegisterFor, liveSaving, recordInlineTap } = h
   const features = useFeatures()
   const [filter, setFilter] = useState('all')
@@ -34,8 +57,11 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     return {
       item, soh: Number(item.soh) || 0, acp: parseFloat(String(item.acp_price ?? item.cost_price)) || 0, sp: parseFloat(String(item.selling_price)) || 0,
       days: st?.days_overdue ?? null, overdue: st?.level === 'overdue', due: !!st, loss: lg && lg.lgAmt > 0.005 ? lg.lgAmt : 0, flags,
+      netc: lg?.lgAmt ?? 0, netq: lg?.lgQty ?? 0, lossd: lg?.lossCount ?? 0, gaind: lg?.gainCount ?? 0, sold90: liveSalesCounts.get(item.id) ?? 0,
+      wic: lg?.wic ?? 0, gmc: lg?.gmc ?? 0, bl: lg?.bl ?? 0, cnv: lg?.cnv ?? 0, vcp: liveVcpJumpDatesByItemId.get(item.id)?.length ?? 0,
+      below: liveSoldBelowCostDatesByItemId.get(item.id)?.length ?? 0, empty: lg?.emptyRowCount ?? 0,
     }
-  }), [liveSortedCatalogueItems, liveCountStatus, liveLossByItemId, liveDuplicateItemIds, liveUnlinkedNamedIds, liveServiceViolationIdSet, liveNetGainByItemId, liveEmptyRowCountByItemId, liveSoldBelowCostDatesByItemId, liveVcpJumpDatesByItemId, liveGmcTargetStock, liveGmcOpenOverage, liveLowConfidenceAliasIds, livePrezohoNotesIds])
+  }), [liveSortedCatalogueItems, liveCountStatus, liveLossByItemId, liveSalesCounts, liveDuplicateItemIds, liveUnlinkedNamedIds, liveServiceViolationIdSet, liveNetGainByItemId, liveEmptyRowCountByItemId, liveSoldBelowCostDatesByItemId, liveVcpJumpDatesByItemId, liveGmcTargetStock, liveGmcOpenOverage, liveLowConfidenceAliasIds, livePrezohoNotesIds])
 
   const has = (r: Row, s: string) => r.flags.some(f => f.includes(s))
   const FILTERS: { key: string; label: string; test: (r: Row) => boolean }[] = [
@@ -52,24 +78,36 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const visible = useMemo(() => {
     let list = active ? rows.filter(active.test) : rows
     if (sort) {
-      const v = (r: Row): number | string => sort.key === 'name' ? r.item.name.toLowerCase() : sort.key === 'soh' ? r.soh : sort.key === 'acp' ? r.acp : sort.key === 'sp' ? r.sp : sort.key === 'days' ? (r.days ?? -1) : r.loss
+      const v = (r: Row): number | string => sort.key === 'name' ? r.item.name.toLowerCase() : sort.key === 'days' ? (r.days ?? -1) : (r[sort.key] as number)
       list = [...list].sort((a, b) => { const x = v(a), y = v(b); return (x < y ? -1 : x > y ? 1 : 0) * sort.dir })
     }
     return list
   }, [rows, active, sort])
 
-  const head = (key: SortKey, label: string, cls: string) => (
-    <button type="button" onClick={() => setSort(s => s?.key === key ? (s.dir === -1 ? { key, dir: 1 } : null) : { key, dir: key === 'name' ? 1 : -1 })}
-      className={`${cls} text-[11px] font-bold uppercase tracking-tight ${sort?.key === key ? 'text-blue-700' : 'text-gray-500'}`}>
+  const wrapEl = useRef<HTMLDivElement | null>(null)
+  const [wrapW, setWrapW] = useState(0)
+  useEffect(() => {
+    const el = wrapEl.current
+    if (!el) return
+    const measure = () => setWrapW(el.clientWidth)
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const head = (key: SortKey, label: string, w: number | null, tip?: string) => (
+    <button type="button" title={tip} onClick={() => setSort(s => s?.key === key ? (s.dir === -1 ? { key, dir: 1 } : null) : { key, dir: key === 'name' ? 1 : -1 })}
+      style={w ? { width: w } : undefined}
+      className={`shrink-0 whitespace-nowrap px-0.5 text-[11px] font-bold uppercase tracking-tight ${key === 'name' ? 'text-left' : 'text-right'} ${sort?.key === key ? 'text-blue-700' : 'text-gray-500'}`}>
       {label}{sort?.key === key ? (sort.dir === -1 ? '▼' : '▲') : ''}
     </button>
   )
   const open = (id: number, tab: 'stock' | 'count' | 'overview') => (e: React.MouseEvent) => { e.stopPropagation(); setLiveGridEditStartTab(tab); openEditGridItem(id) }
-  const COLS = 'grid grid-cols-[minmax(0,1fr)_38px_40px_40px_40px_58px] items-center gap-x-1.5 px-2'
+  const f0 = (n: number) => (n === 0 ? <span className="text-gray-300">—</span> : <>{Math.round(n * 100) / 100}</>)
 
   return (
     <div className="col-span-2 sm:col-span-3 md:col-span-6 bg-white">
-      <div className="sticky top-0 z-10 border-b border-gray-200 bg-white px-2 py-1.5">
+      <div className="sticky top-0 z-20 border-b border-gray-200 bg-white px-2 py-1.5">
         <div className="flex gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label="Filter items">
           <button type="button" onClick={() => setFilter('all')} className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] font-semibold ${filter === 'all' ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>All {rows.length}</button>
           {FILTERS.map(f => {
@@ -79,26 +117,43 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
           })}
         </div>
       </div>
-      <div className={`${COLS} sticky top-[41px] z-10 border-b border-gray-200 bg-gray-50 py-1`}>
-        {head('name', 'Item', 'text-left')}{head('soh', 'Stk', 'text-right')}{head('acp', 'ACP', 'text-right')}{head('sp', 'SP', 'text-right')}{head('days', 'Cnt', 'text-right')}{head('loss', 'Loss ₵', 'text-right')}
-      </div>
-      {visible.slice(0, shown).map(r => {
-        const item = r.item
-        const canSell = item.product_type === 'service' || r.soh > 0
-        const box = 'min-w-0 rounded-md border border-gray-300 bg-white px-1 py-0.5 flex items-center gap-0.5 focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-200'
-        const inp = 'w-full min-w-0 text-[13px] font-semibold text-gray-900 outline-none bg-transparent disabled:opacity-50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none'
-        return (
-        <div key={item.id} className={`border-b border-gray-100 ${r.overdue ? 'border-l-4 border-l-red-500' : r.due ? 'border-l-4 border-l-amber-400' : r.flags.length ? 'border-l-4 border-l-orange-400' : ''}`}>
-          <div onClick={open(item.id, 'overview')} className={`${COLS} min-h-[36px] cursor-pointer py-1 text-[12px] tabular-nums active:bg-gray-100`}>
-            <span className={`min-w-0 truncate font-semibold ${item.product_type !== 'service' && r.soh === 0 ? 'text-gray-400 line-through' : 'text-blue-700'}`}>{item.name}{r.flags.length > 0 && <span className="ml-1 text-orange-600" title={r.flags.join(', ')}>⚠{r.flags.length > 1 ? r.flags.length : ''}</span>}</span>
-            <span className={`text-right ${r.soh < 0 ? 'font-bold text-red-600' : 'text-gray-700'}`}>{item.product_type === 'service' ? '—' : Math.ceil(r.soh)}</span>
-            <span className={`text-right ${has(r, 'ACP > SP') ? 'font-bold text-orange-600' : 'text-green-700'}`}>{item.product_type === 'service' ? '—' : <button type="button" onClick={has(r, 'ACP > SP') ? open(item.id, 'stock') : undefined}>{formatACP(item.acp_price ?? item.cost_price)}</button>}</span>
-            <span className="text-right text-blue-700">{formatPrice(item.selling_price)}</span>
-            <span className="text-right">{r.due ? <button type="button" onClick={open(item.id, 'count')} className={`font-extrabold ${r.overdue ? 'text-red-600' : 'text-amber-600'}`}>⏱{r.days != null && r.days > 0 ? `${r.days}d` : 'now'}</button> : <span className="text-gray-300">—</span>}</span>
-            <span className="text-right">{r.loss > 0 ? <button type="button" onClick={open(item.id, 'stock')} className="font-bold text-red-600">▼{Math.round(r.loss).toLocaleString('en-GH')}</button> : <span className="text-gray-300">—</span>}</span>
+      <div ref={wrapEl} className="overflow-x-auto">
+        <div style={{ minWidth: TOTAL_W }}>
+          <div className="flex items-center border-b border-gray-200 bg-gray-50 py-1">
+            <div className="sticky left-0 z-10 bg-gray-50 pl-2" style={{ width: W_NAME }}>{head('name', 'Item', null)}</div>
+            {COLS_DEF.map(c => <span key={c.key}>{head(c.key, c.label, c.w, c.tip)}</span>)}
           </div>
+          {visible.slice(0, shown).map(r => {
+            const item = r.item
+            const canSell = item.product_type === 'service' || r.soh > 0
+            const goods = item.product_type !== 'service'
+            const box = 'min-w-0 rounded-md border border-gray-300 bg-white px-1 py-0.5 flex items-center gap-0.5 focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-200'
+            const inp = 'w-full min-w-0 text-[13px] font-semibold text-gray-900 outline-none bg-transparent disabled:opacity-50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none'
+            const edge = r.overdue ? 'border-l-red-500' : r.due ? 'border-l-amber-400' : r.flags.length ? 'border-l-orange-400' : 'border-l-transparent'
+            const cell = (w: number, content: React.ReactNode) => <span className="shrink-0 px-0.5 text-right" style={{ width: w }}>{content}</span>
+            return (
+            <div key={item.id} className={`border-b border-gray-100 border-l-4 ${edge}`}>
+              <div onClick={open(item.id, 'overview')} className="flex min-h-[36px] cursor-pointer items-center py-1 text-[12px] tabular-nums active:bg-gray-100">
+                <span className={`sticky left-0 z-[1] min-w-0 truncate bg-white pl-1.5 font-semibold ${goods && r.soh === 0 ? 'text-gray-400 line-through' : 'text-blue-700'}`} style={{ width: W_NAME - 4 }}>{item.name}{r.flags.length > 0 && <span className="ml-1 text-orange-600" title={r.flags.join(', ')}>⚠{r.flags.length > 1 ? r.flags.length : ''}</span>}</span>
+                {cell(42, <span className={r.soh < 0 ? 'font-bold text-red-600' : 'text-gray-700'}>{goods ? Math.ceil(r.soh) : '—'}</span>)}
+                {cell(46, goods ? <button type="button" onClick={has(r, 'ACP > SP') ? open(item.id, 'stock') : undefined} className={has(r, 'ACP > SP') ? 'font-bold text-orange-600' : 'text-green-700'}>{formatACP(item.acp_price ?? item.cost_price)}</button> : '—')}
+                {cell(46, <span className="text-blue-700">{formatPrice(item.selling_price)}</span>)}
+                {cell(50, r.due ? <button type="button" onClick={open(item.id, 'count')} className={`font-extrabold ${r.overdue ? 'text-red-600' : 'text-amber-600'}`}>⏱{r.days != null && r.days > 0 ? `${r.days}d` : 'now'}</button> : <span className="text-gray-300">—</span>)}
+                {cell(62, r.netc === 0 ? <span className="text-gray-300">—</span> : <button type="button" onClick={open(item.id, 'stock')} className={`font-bold ${r.netc > 0 ? 'text-red-600' : 'text-green-600'}`}>{r.netc > 0 ? '-' : '+'}{Math.round(Math.abs(r.netc)).toLocaleString('en-GH')}</button>)}
+                {cell(54, r.netq === 0 ? <span className="text-gray-300">—</span> : <span className={r.netq > 0 ? 'text-red-600' : 'text-green-600'}>{r.netq > 0 ? '-' : '+'}{Math.round(Math.abs(r.netq) * 100) / 100}</span>)}
+                {cell(50, f0(r.lossd))}
+                {cell(50, f0(r.gaind))}
+                {cell(62, f0(r.sold90))}
+                {cell(54, f0(r.wic))}
+                {cell(50, f0(r.gmc))}
+                {cell(50, f0(r.bl))}
+                {cell(46, f0(r.cnv))}
+                {cell(48, r.vcp ? <button type="button" onClick={open(item.id, 'stock')} className="font-bold text-orange-600">{r.vcp}</button> : <span className="text-gray-300">—</span>)}
+                {cell(50, r.below ? <button type="button" onClick={open(item.id, 'stock')} className="font-bold text-purple-700">{r.below}</button> : <span className="text-gray-300">—</span>)}
+                {cell(50, f0(r.empty))}
+              </div>
           {canSell && (
-            <div className="flex items-center gap-1 px-2 pb-1.5" onClick={e => e.stopPropagation()}>
+            <div className="sticky left-0 flex items-center gap-1 px-2 pb-1.5" style={{ width: wrapW || undefined }} onClick={e => e.stopPropagation()}>
               <label className={`${box} flex-[0.8]`}>
                 <input type="number" inputMode="decimal" placeholder="Qty" disabled={!session}
                   value={liveInlineQtyByItemId[item.id] ?? '1'}
@@ -132,9 +187,11 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
                 className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[14px] font-bold text-white disabled:opacity-50 ${justTappedItemIds.has(item.id) ? 'bg-green-900 ring-2 ring-green-300' : 'bg-green-600 hover:bg-green-700'}`}>✓</button>
             </div>
           )}
+            </div>
+            )
+          })}
         </div>
-        )
-      })}
+      </div>
       {visible.length === 0 && <p className="py-6 text-center text-sm text-gray-400">No items match this filter.</p>}
       {shown < visible.length && <button type="button" onClick={() => setShown(n => n + 80)} className="w-full py-3 text-sm font-semibold text-blue-600">Show more ({visible.length - shown} left)</button>}
     </div>

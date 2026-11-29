@@ -2630,13 +2630,13 @@ export function useHubState() {
   // stock/count-interval so a loss-prone item is visible without opening
   // its Item 360 detail. Fetched once, same as the GMC id set above.
   // Deferred to avoid blocking on expensive aggregation query.
-  const [liveLossByItemId, setLiveLossByItemId] = useState<Map<number, { lossCount: number; lgAmt: number; lgQty: number; gainCount: number; emptyRowCount: number }>>(new Map())
+  const [liveLossByItemId, setLiveLossByItemId] = useState<Map<number, { lossCount: number; lgAmt: number; lgQty: number; gainCount: number; emptyRowCount: number; wic: number; gmc: number; bl: number; cnv: number }>>(new Map())
   useEffect(() => {
     const t = setTimeout(() => {
       fetch('/api/losses/summary')
         .then(r => r.json())
-        .then((d: { item_id: number; lossCount: number; lgAmt: number; lgQty: number; gainCount: number; emptyRowCount: number }[]) => {
-          setLiveLossByItemId(new Map(Array.isArray(d) ? d.map(r => [r.item_id, { lossCount: r.lossCount, lgAmt: r.lgAmt, lgQty: r.lgQty, gainCount: r.gainCount, emptyRowCount: r.emptyRowCount }]) : []))
+        .then((d: { item_id: number; lossCount: number; lgAmt: number; lgQty: number; gainCount: number; emptyRowCount: number; wic: number; gmc: number; bl: number; cnv: number }[]) => {
+          setLiveLossByItemId(new Map(Array.isArray(d) ? d.map(r => [r.item_id, { lossCount: r.lossCount, lgAmt: r.lgAmt, lgQty: r.lgQty, gainCount: r.gainCount, emptyRowCount: r.emptyRowCount, wic: Number(r.wic) || 0, gmc: Number(r.gmc) || 0, bl: Number(r.bl) || 0, cnv: Number(r.cnv) || 0 }]) : []))
         })
         .catch(() => {})
     }, 2000)
