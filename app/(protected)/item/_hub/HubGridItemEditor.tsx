@@ -13,18 +13,18 @@ import type { HubCtx } from './useHubState'
 // Overview (the facts), Stock (count, backdate a sale, history), Links (aliases, services used, merge, barcodes), Photo.
 type Tab = 'details' | 'count' | 'ledger'
 const TABS: { key: Tab; label: string }[] = [
-  { key: 'details', label: 'Details' },
-  { key: 'count', label: 'Count' },
   { key: 'ledger', label: 'Ledger' },
+  { key: 'count', label: 'Count' },
+  { key: 'details', label: 'Details' },
 ]
 
 export default function HubGridItemEditor({ h }: { h: HubCtx }) {
-  const [tab, setTab] = useState<Tab>('details')
+  const [tab, setTab] = useState<Tab>('ledger')
   const [showBackdate, setShowBackdate] = useState(false)   // backdating a sale is rare: folded until asked for
   const [showAliases, setShowAliases] = useState(false)
   const { liveCountStatus, openEditGridItem, isOwnerOrJoe: seesMoney, items, groups, session, liveAllItems, liveEditingGridItemId, setLiveEditingGridItemId, liveGridEditSaleTapRef, liveGridEditQtyInputRef, liveGridEditLoading, liveGridEditError, liveGridEditAliases, setLiveGridEditAliases, liveGridEditMatches, setLiveGridEditMatches, liveGridEditRelationsOpen, setLiveGridEditRelationsOpen, liveGridEditConfirmDelete, setLiveGridEditConfirmDelete, liveGridEditDeleting, liveGridEditDeleteError, setLiveGridEditDeleteError, liveGridEditCountQty, setLiveGridEditCountQty, liveGridEditCountError, liveGridEditCountSaving, liveQty, setLiveQty, livePrice, setLivePrice, liveSaving, liveTapStatus, liveTapTime, setLiveTapTime, setLiveTapTimeTouched, liveEditForm, setLiveEditForm, liveEditCurrentCountInterval, liveEditCurrentSoh, liveEditSaving, showToast, liveOverdueItems, liveGmcItemIds, recordTap, liveEditGroups, liveEditAllItemsList, deleteGridEditItem, recordCountFromModal, saveConversionTargetOnly, saveGridEditItem, liveGridEditStartTab, setLiveGridEditStartTab } = h
-  // A different item opens on Overview, or on Photo when it was opened from a tile's photo strip.
-  useEffect(() => { setTab(liveGridEditStartTab === 'stock' ? 'ledger' : liveGridEditStartTab === 'count' ? 'count' : 'details'); setLiveGridEditStartTab('overview'); setShowAliases(false) }, [liveEditingGridItemId])
+  // A different item opens on its Ledger (Count when sent from a due count, Details when opened from a tile's photo strip).
+  useEffect(() => { setTab(liveGridEditStartTab === 'count' ? 'count' : liveGridEditStartTab === 'photo' ? 'details' : 'ledger');   // tapping an item's name opens its Ledger; Count and Photo open their own tab setLiveGridEditStartTab('overview'); setShowAliases(false) }, [liveEditingGridItemId])
   return (<>{liveEditingGridItemId != null && (() => {
             const editItem = liveAllItems.find(i => i.id === liveEditingGridItemId)
             const ownerLevel = isOwnerLevel(session?.user as any)
