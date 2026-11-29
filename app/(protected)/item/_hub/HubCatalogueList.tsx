@@ -19,7 +19,7 @@ type Row = {
 }
 
 // Every figure the ledger summary shows for an item, one column each (swipe sideways; the item name stays put).
-const W_NAME = 120
+const W_NAME = 148
 const W_TICK = 42
 const COLS_DEF: { key: SortKey; label: string; w: number; tip: string }[] = [
   { key: 'soh', label: 'Stk', w: 42, tip: 'Stock on hand' },
@@ -95,6 +95,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   }, [rows, active, sort])
 
   const wrapEl = useRef<HTMLDivElement | null>(null)
+  const hdrInner = useRef<HTMLDivElement | null>(null)
   const [wrapW, setWrapW] = useState(0)
   useEffect(() => {
     const el = wrapEl.current
@@ -170,7 +171,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
             <div key={item.id} onClick={open(item.id, 'overview')} className={`flex h-11 cursor-pointer items-center border-b border-slate-200 text-[12px] tabular-nums ${fill}`}>
                 <div className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>
                 {canSell ? (<>
-                  <span className="flex-[0.8] px-0.5" onClick={e => e.stopPropagation()}>
+                  <span className="flex-[0.75] px-0.5" onClick={e => e.stopPropagation()}>
                     <label className={box}>
                       <input type="number" inputMode="decimal" placeholder="Qty" disabled={!session}
                         value={liveInlineQtyByItemId[item.id] ?? '1'}
@@ -180,7 +181,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
                         className={inp} />
                     </label>
                   </span>
-                  <span className="flex-[1.2] px-0.5" onClick={e => e.stopPropagation()}>
+                  <span className="flex-[1.15] px-0.5" onClick={e => e.stopPropagation()}>
                     <label className={box}>
                       <span className="text-[12px] text-gray-400">₵</span>
                       <input type="number" inputMode="decimal" disabled={!session}
@@ -192,7 +193,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
                     </label>
                   </span>
                   {whoOn && (
-                    <span className="flex-[1.6] px-0.5" onClick={e => e.stopPropagation()}>
+                    <span className="flex-[0.95] px-0.5" onClick={e => e.stopPropagation()}>
                       <label className={box}>
                         <CustomerBox disabled={!session} value={liveInlineCIDByItemId[item.id] ?? ''}
                           onChange={v => setLiveInlineCIDByItemId(prev => ({ ...prev, [item.id]: v }))}
@@ -223,7 +224,8 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
 
   return (
     <div className="col-span-2 sm:col-span-3 md:col-span-6 bg-white">
-      <div className="sticky top-0 z-20 border-b border-gray-200 bg-white px-2 py-1.5">
+      <div className="sticky top-0 z-20 bg-white">
+      <div className="border-b border-gray-200 px-2 py-1.5">
         <div className="flex gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label="Filter items">
           <button type="button" onClick={() => setFilter('all')} className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] font-semibold ${filter === 'all' ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>All {rows.length}</button>
           {FILTERS.map(f => {
@@ -233,18 +235,14 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
           })}
         </div>
       </div>
-      <div className="flex">
-        <div className="shrink-0" style={{ width: W_NAME }}>
-          <div className="flex h-8 items-center border-b border-gray-200 bg-gray-50 pl-2">{head('name', 'Item', null)}</div>
-          {rowsOut.map(x => x.left)}
-        </div>
-      <div ref={wrapEl} className="min-w-0 flex-1 snap-x snap-mandatory overflow-x-auto">
-        <div style={{ width: (1 + statPages.length) * pageW }}>
-          <div className="flex h-8 items-center border-b border-gray-200 bg-gray-50">
+        <div className="flex border-b border-gray-200 bg-gray-50">
+          <div className="flex h-8 shrink-0 items-center pl-2" style={{ width: W_NAME }}>{head('name', 'Item', null)}</div>
+          <div className="min-w-0 flex-1 overflow-hidden">
+          <div ref={hdrInner} className="flex h-8 items-center will-change-transform" style={{ width: (1 + statPages.length) * pageW }}>
             <div className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>
-              <span className="flex-[0.8] px-0.5 text-[11px] font-bold uppercase text-gray-500">Qty</span>
-              <span className="flex-[1.2] px-0.5 text-[11px] font-bold uppercase text-gray-500">Price</span>
-              {whoOn && <span className="flex-[1.6] px-0.5 text-[11px] font-bold uppercase text-gray-500">Who</span>}
+              <span className="flex-[0.75] px-0.5 text-[11px] font-bold uppercase text-gray-500">Qty</span>
+              <span className="flex-[1.15] px-0.5 text-[11px] font-bold uppercase text-gray-500">Price</span>
+              {whoOn && <span className="flex-[0.95] px-0.5 text-[11px] font-bold uppercase text-gray-500">Who</span>}
               <span className="shrink-0 text-center text-[11px] font-bold text-gray-400" style={{ width: W_TICK }}>1/{1 + statPages.length}</span>
             </div>
             {statPages.map((pg, i) => (
@@ -253,6 +251,15 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
               </div>
             ))}
           </div>
+          </div>
+        </div>
+      </div>
+      <div className="flex">
+        <div className="shrink-0" style={{ width: W_NAME }}>
+          {rowsOut.map(x => x.left)}
+        </div>
+      <div ref={wrapEl} onScroll={e => { if (hdrInner.current) hdrInner.current.style.transform = `translateX(${-e.currentTarget.scrollLeft}px)` }} className="min-w-0 flex-1 snap-x snap-mandatory overflow-x-auto">
+        <div style={{ width: (1 + statPages.length) * pageW }}>
           {rowsOut.map(x => x.right)}
         </div>
       </div>
