@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatACP } from '@/lib/fmtNumber'
+import { thumbUrlOf } from '@/lib/itemThumb'
 import { useFeatures } from '@/lib/useFeatures'
 import CustomerBox from '../_components/CustomerBox'
 import { formatPrice, itemAttentionFlags, shortCountInterval } from './hubShared'
@@ -22,7 +23,7 @@ type Row = {
 }
 
 // The list reads like a story, one swipe page per question. Page 1 is for selling; the rest answer "is it moving?", "are we making money?" and "what's wrong?".
-const W_NAME = 148
+const W_NAME_BASE = 148, W_NAME_PIC = 188   // the name column is wider when item pictures are on
 const W_TICK = 42
 const COLS: Record<Exclude<SortKey, 'name'>, { label: string; w: number; tip: string }> = {
   soh: { label: 'Stk', w: 46, tip: 'Stock on hand' },
@@ -117,6 +118,10 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     justTappedItemIds, session, custNameRef, miOn, setRegisterFor, liveSaving, recordInlineTap } = h
   const features = useFeatures()
   const [filter, setFilter] = useState('all')
+  // Item pictures in the list: each staff member's choice on this device (on by default).
+  const [picsOn, setPicsOn] = useState(true)
+  useEffect(() => { try { setPicsOn(localStorage.getItem('liveListPics') !== '0') } catch { /* ignore */ } }, [])
+  const togglePics = () => setPicsOn(o => { const n = !o; try { localStorage.setItem('liveListPics', n ? '1' : '0') } catch { /* ignore */ } return n })
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 } | null>(null)
   const [shown, setShown] = useState(80)
   // Last sold date and average monthly sales per item: the same cached bulk list the ledger summary reads (/api/items/sale-history).
@@ -200,6 +205,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const whoOn = !miOn && !!features.live_who
   // Sideways swiping moves one whole page at a time: page 1 is the sale boxes with the green tick, then each page holds as many
   // figure columns as fit the screen. The item name stays put on the left.
+  const W_NAME = picsOn ? W_NAME_PIC : W_NAME_BASE
   const pageW = Math.max(200, wrapW || 360 - W_NAME)
   // With a chip active the list has two pages: Sell it, and a "Fix it" page with only that flag's columns.
   const fixDef = filter !== 'all' ? (FIX[filter] ?? null) : null
@@ -285,7 +291,14 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
             return {
             left: (
               <div key={item.id} onClick={open(item.id, 'overview')} className={`flex h-11 cursor-pointer items-center border-b border-slate-200 border-l-4 text-[12px] active:bg-blue-100 ${edge} ${fill}`}>
-                <span className={`min-w-0 truncate ${fill} pl-1.5 pr-1.5 font-semibold ${goods && r.soh === 0 ? 'text-gray-400 line-through' : 'text-blue-700'}`} style={{ width: W_NAME - 4 }}>{item.name}{r.flags.length > 0 && <span className="ml-1 text-orange-600" title={r.flags.join(', ')}>⚠{r.flags.length > 1 ? r.flags.length : ''}</span>}</span>
+                {picsOn && (
+                  <button type="button" onClick={open(item.id, 'photo')} aria-label={`Photo of ${item.name}`} className="chip-sm ml-1 flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded bg-gray-100">
+                    {(item as { image_url?: string | null }).image_url
+                      ? <img src={thumbUrlOf((item as { image_url?: string | null }).image_url!)} alt="" loading="lazy" onError={e => { const el = e.currentTarget; if (!el.dataset.fb) { el.dataset.fb = '1'; el.src = (item as { image_url?: string | null }).image_url! } }} className="h-full w-full object-cover" />
+                      : <span className="text-[13px] text-gray-400" aria-hidden="true">📷</span>}
+                  </button>
+                )}
+                <span className={`min-w-0 truncate ${fill} pl-1.5 pr-1.5 font-semibold ${goods && r.soh === 0 ? 'text-gray-400 line-through' : 'text-blue-700'}`} style={{ width: W_NAME - (picsOn ? 46 : 4) }}>{item.name}{r.flags.length > 0 && <span className="ml-1 text-orange-600" title={r.flags.join(', ')}>⚠{r.flags.length > 1 ? r.flags.length : ''}</span>}</span>
               </div>
             ),
             right: (
@@ -380,6 +393,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
       </div>
         <div className="flex items-center justify-between gap-2 bg-slate-800 px-3 py-1 text-white">
           <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-bold">{pageIdx + 1}. {pages[pageIdx]?.title}</span><span className="block truncate text-[11px] text-white/75">{helps[pageIdx]?.line}</span></span>
+          <button type="button" onClick={togglePics} aria-label={picsOn ? 'Hide item pictures' : 'Show item pictures'} aria-pressed={picsOn} className={`chip-sm flex h-6 shrink-0 items-center justify-center rounded-full border px-2 text-[11px] font-bold ${picsOn ? 'border-white bg-white text-slate-800' : 'border-white/60 text-white'}`}>🖼 Pics</button>
           <button type="button" onClick={() => setHelpOpen(true)} aria-label="How this page works" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/60 text-[13px] font-bold">i</button>
           <span className="flex shrink-0 gap-1" aria-hidden="true">{pages.map((_, i) => <span key={i} className={`h-1.5 rounded-full ${i === pageIdx ? 'w-4 bg-white' : 'w-1.5 bg-white/40'}`} />)}</span>
         </div>
