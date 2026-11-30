@@ -45,6 +45,34 @@ const STORY: { title: string; keys: Exclude<SortKey, 'name'>[] }[] = [
   { title: "What's wrong?", keys: ['flcost', 'vcp', 'below', 'missing', 'review'] },
 ]
 
+// One line of instruction per page, and the "how" behind each figure (opened with the ⓘ button).
+const PAGE_HELP: { line: string; how: { what: string; text: string }[] }[] = [
+  { line: 'Type the quantity, check the price, tap the green ✓.', how: [
+    { what: 'Qty', text: 'How many were sold. It starts at 1.' },
+    { what: 'Price', text: 'The selling price is filled in. Change it only if the customer really paid a different price.' },
+    { what: 'Who?', text: 'The customer, if you know them. Leave it empty otherwise.' },
+    { what: '✓', text: 'Records the sale. It turns dark green for a moment so you know it went through. Undo is in the Sales Log.' } ] },
+  { line: 'Tap a red or amber count to count that item now.', how: [
+    { what: 'Stk', text: 'Stock the system thinks is on the shelf. Red means it is below zero: count it.' },
+    { what: 'Count', text: 'Days a count is overdue. Tap it, count what is on the shelf, and save.' },
+    { what: 'Last sold', text: 'Days since the last sale. Amber after 60 days: dead stock, tell Joe.' },
+    { what: 'Avg/mo', text: 'Average units sold per month.' },
+    { what: 'Days left', text: 'How long the stock lasts at that rate. Red under 14 days: tell Joe to reorder.' } ] },
+  { line: 'Margin under 15% means the price needs a look.', how: [
+    { what: 'ACP', text: 'What the item really costs us, with its share of expenses.' },
+    { what: 'SP', text: 'The selling price.' },
+    { what: 'Margin', text: 'What is left of each sale after cost, as a percentage. Amber under 15%, red at zero or below: the price is wrong or the cost is.' },
+    { what: 'Net ₵', text: 'Cedis lost (red) or gained (green) from counts. Tap it to open the ledger and see which days caused it.' } ] },
+  { line: 'Tap a ⚠ to open the item and fix it.', how: [
+    { what: 'Cost', text: 'The cost is at or above the selling price. Check the price, or the latest bill.' },
+    { what: 'VCP', text: 'The vendor cost jumped 20% or more. Open the ledger, check the bill, and confirm the jump if it is real.' },
+    { what: 'Below', text: 'Days the item sold at or under cost. Open the ledger and see which days.' },
+    { what: 'Missing', text: 'No selling price, no cost price or no group. Open Details and fill it in.' },
+    { what: 'Review', text: 'An unidentified old-ledger item. Joe confirms it in the Alias Wide page.' } ] },
+]
+// A flag law's key to the list's filter chip, so a "Today" chip lands on the right rows.
+const FLAG_TO_FILTER: Record<string, string> = { needs_review: 'review', cost_gte_sp: 'cost', neg_soh: 'neg', vcp_jump: 'vcp', no_sp: 'missing', no_cp: 'missing', no_group: 'missing', to_count: 'due', net_loss: 'loss', empty_row: 'any', net_gain: 'any', service_violation: 'any' }
+
 export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const { liveSortedCatalogueItems, liveCountStatus, liveLossByItemId, liveDuplicateItemIds, liveUnlinkedNamedIds, liveServiceViolationIdSet, liveNetGainByItemId, liveEmptyRowCountByItemId,
     liveSoldBelowCostDatesByItemId, liveVcpJumpDatesByItemId, liveGmcTargetStock, liveGmcOpenOverage, liveLowConfidenceAliasIds, livePrezohoNotesIds, openEditGridItem, setLiveGridEditStartTab,
@@ -128,6 +156,25 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     return pg.keys.map(k => ({ key: k, col: COLS[k], w: (COLS[k].w * pageW) / sum }))
   }), [pageW])
   const [pageIdx, setPageIdx] = useState(0)
+  const [helpOpen, setHelpOpen] = useState(false)
+  // Today: what the laws expect of this person (the same list as Waiting), limited to what can be done from here.
+  const [today, setToday] = useState<{ key: string; title: string; done: boolean; filter: string }[]>([])
+  const [moreInWaiting, setMoreInWaiting] = useState(0)
+  useEffect(() => {
+    const load = () => fetch('/api/my-day?lens=all', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then((d: { items?: { key: string; title: string; category?: string; state?: string; count: number; urgency: string }[] } | null) => {
+      const items = d?.items ?? []
+      const mine = items.filter(i => i.category === 'Flag' || i.category === 'Weekly target')
+      setToday(mine.map(i => {
+        const fk = i.key.includes('s:flag:') ? i.key.split(':').pop() ?? '' : ''
+        return { key: i.key, title: i.title, done: i.state === 'done' || /done, more are welcome/.test(i.title), filter: fk ? (FLAG_TO_FILTER[fk] ?? 'any') : /count/i.test(i.title) ? 'due' : '' }
+      }))
+      setMoreInWaiting(items.filter(i => i.category !== 'Flag' && i.category !== 'Weekly target' && i.state !== 'done' && i.urgency !== 'later').length)
+    }).catch(() => {})
+    load()
+    const onVis = () => { if (document.visibilityState === 'visible') load() }
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [])
   const head = (key: SortKey, label: string, w: number | null, tip?: string) => (
     <button type="button" title={tip} onClick={() => setSort(s => s?.key === key ? (s.dir === -1 ? { key, dir: 1 } : null) : { key, dir: key === 'name' ? 1 : -1 })}
       style={w ? { width: w } : undefined}
@@ -226,6 +273,18 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   return (
     <div className="col-span-2 sm:col-span-3 md:col-span-6 bg-white">
       <div className="sticky top-0 z-20 bg-white">
+      {(today.length > 0 || moreInWaiting > 0) && (
+        <div className="flex items-center gap-1.5 overflow-x-auto border-b border-amber-200 bg-amber-50 px-2 py-1" role="group" aria-label="Today's tasks">
+          <span className="shrink-0 text-[11px] font-bold uppercase text-amber-800">Today</span>
+          {today.map(t => (
+            <button key={t.key} type="button" onClick={() => t.filter && setFilter(t.filter)}
+              className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[12px] font-semibold ${t.done ? 'border-green-600 bg-green-100 text-green-800' : 'border-amber-500 bg-white text-amber-900'}`}>
+              {t.done ? '✓ ' : ''}{t.title.length > 46 ? t.title.slice(0, 44) + '…' : t.title}
+            </button>
+          ))}
+          {moreInWaiting > 0 && <span className="shrink-0 whitespace-nowrap text-[12px] text-amber-800">+{moreInWaiting} more in Waiting</span>}
+        </div>
+      )}
       <div className="border-b border-gray-200 px-2 py-1.5">
         <div className="flex gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label="Filter items">
           <button type="button" onClick={() => setFilter('all')} className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] font-semibold ${filter === 'all' ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>All {rows.length}</button>
@@ -237,7 +296,8 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
         </div>
       </div>
         <div className="flex items-center justify-between gap-2 bg-slate-800 px-3 py-1 text-white">
-          <span className="min-w-0 truncate text-[13px] font-bold">{pageIdx + 1}. {STORY[pageIdx]?.title}</span>
+          <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-bold">{pageIdx + 1}. {STORY[pageIdx]?.title}</span><span className="block truncate text-[11px] text-white/75">{PAGE_HELP[pageIdx]?.line}</span></span>
+          <button type="button" onClick={() => setHelpOpen(true)} aria-label="How this page works" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/60 text-[13px] font-bold">i</button>
           <span className="flex shrink-0 gap-1" aria-hidden="true">{STORY.map((_, i) => <span key={i} className={`h-1.5 rounded-full ${i === pageIdx ? 'w-4 bg-white' : 'w-1.5 bg-white/40'}`} />)}</span>
         </div>
         <div className="flex border-b border-gray-200 bg-gray-50">
@@ -271,6 +331,21 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
       </div>
       {visible.length === 0 && <p className="py-6 text-center text-sm text-gray-400">No items match this filter.</p>}
       {shown < visible.length && <button type="button" onClick={() => setShown(n => n + 80)} className="w-full py-3 text-sm font-semibold text-blue-600">Show more ({visible.length - shown} left)</button>}
+      {helpOpen && (
+        <div className="fixed inset-0 z-[80] flex items-end bg-black/40" onClick={() => setHelpOpen(false)}>
+          <div className="max-h-[75vh] w-full overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}>
+            <div className="mb-2 flex items-start justify-between gap-2">
+              <div><p className="text-[15px] font-bold text-gray-900">{pageIdx + 1}. {STORY[pageIdx]?.title}</p><p className="text-[13px] text-gray-600">{PAGE_HELP[pageIdx]?.line}</p></div>
+              <button type="button" onClick={() => setHelpOpen(false)} className="shrink-0 rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button>
+            </div>
+            <dl className="space-y-2">
+              {PAGE_HELP[pageIdx]?.how.map(h2 => (
+                <div key={h2.what} className="rounded-lg bg-gray-50 px-3 py-2"><dt className="text-[13px] font-bold text-blue-700">{h2.what}</dt><dd className="text-[13px] text-gray-700">{h2.text}</dd></div>
+              ))}
+            </dl>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
