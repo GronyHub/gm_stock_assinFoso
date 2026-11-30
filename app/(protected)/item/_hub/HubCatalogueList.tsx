@@ -335,7 +335,11 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
                   {sold > 0 && <span className="pointer-events-none absolute -right-1 -top-1 min-w-[16px] rounded-full bg-blue-600 px-1 text-center text-[10px] font-bold leading-4 text-white" title="Units sold in the last 90 days">{sold > 999 ? '999+' : sold}</span>}
                   </span>
                 )}
-                <span className={`min-w-0 truncate ${fill} pl-1.5 pr-1.5 font-semibold ${goods && r.soh === 0 ? 'text-gray-400 line-through' : 'text-blue-700'}`} style={{ width: W_NAME - (picsOn ? 50 : 4) - (selected ? 24 : 0) }}>{item.name}{!picsOn && sold > 0 && <span className="ml-1 rounded-full bg-blue-600 px-1 text-[10px] font-bold text-white" title="Units sold in the last 90 days">{sold > 999 ? '999+' : sold}</span>}{r.flags.length > 0 && <span className="ml-1 text-orange-600" title={r.flags.join(', ')}>⚠{r.flags.length > 1 ? r.flags.length : ''}</span>}</span>
+                <span className={`flex min-w-0 items-center ${fill} pl-1.5 pr-1.5 font-semibold ${goods && r.soh === 0 ? 'text-gray-400 line-through' : 'text-blue-700'}`} style={{ width: W_NAME - (picsOn ? 50 : 4) - (selected ? 24 : 0) }}>
+                  <span className="min-w-0 truncate">{item.name}</span>
+                  {!picsOn && sold > 0 && <span className="ml-1 shrink-0 rounded-full bg-blue-600 px-1 text-[10px] font-bold leading-4 text-white no-underline" title="Units sold in the last 90 days">{sold > 999 ? '999+' : sold}</span>}
+                  {r.flags.length > 0 && <span className="ml-1 shrink-0 text-orange-600 no-underline" title={r.flags.join(', ')}>⚠{r.flags.length > 1 ? r.flags.length : ''}</span>}
+                </span>
               </div>
             ),
             right: (
