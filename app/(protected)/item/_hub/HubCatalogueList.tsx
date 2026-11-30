@@ -63,7 +63,9 @@ const PAGE_HELP: { line: string; how: { what: string; text: string }[] }[] = [
     { what: 'Qty', text: 'How many were sold. It starts at 1.' },
     { what: 'Price', text: 'The selling price is filled in. Change it only if the customer really paid a different price.' },
     { what: 'Who?', text: 'The customer, if you know them. Leave it empty otherwise.' },
-    { what: '✓', text: 'Records the sale. It turns dark green for a moment so you know it went through. Undo is in the Sales Log.' } ] },
+    { what: '✓', text: 'Records the sale. It turns dark green for a moment so you know it went through. Undo is in the Sales Log.' },
+    { what: 'Hold a row', text: 'Hold an item for half a second to select it, then tap others to add them. A bar appears to sell them together or make a job.' },
+    { what: 'Blue number', text: 'Units sold in the last 90 days, shown on the picture.' } ] },
   { line: 'Tap a red or amber count to count that item now.', how: [
     { what: 'Stk', text: 'Stock the system thinks is on the shelf. Red means it is below zero: count it.' },
     { what: 'Count', text: 'Days a count is overdue. Tap it, count what is on the shelf, and save.' },
@@ -115,8 +117,37 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const { liveSortedCatalogueItems, liveCountStatus, liveLossByItemId, liveDuplicateItemIds, liveUnlinkedNamedIds, liveServiceViolationIdSet, liveNetGainByItemId, liveEmptyRowCountByItemId,
     liveSoldBelowCostDatesByItemId, liveVcpJumpDatesByItemId, liveGmcTargetStock, liveGmcOpenOverage, liveLowConfidenceAliasIds, livePrezohoNotesIds, openEditGridItem, setLiveGridEditStartTab,
     liveSalesCounts, liveLastCountDateByItemId, liveInlineQtyByItemId, setLiveInlineQtyByItemId, liveInlinePriceByItemId, setLiveInlinePriceByItemId, liveInlineCIDByItemId, setLiveInlineCIDByItemId, liveLabelByKey, setLiveLabelByKey,
-    justTappedItemIds, session, custNameRef, miOn, setRegisterFor, liveSaving, recordInlineTap } = h
+    justTappedItemIds, session, custNameRef, miOn, setRegisterFor, liveSaving, recordInlineTap,
+    liveSelectedIds, toggleLiveSelect, liveSaleType } = h
   const features = useFeatures()
+  // Hold an item for half a second (finger not moving) to start selecting; once something is selected a tap selects or unselects.
+  const selecting = liveSelectedIds.length > 0
+  const pressTimer = useRef<number | null>(null)
+  const pressFrom = useRef({ x: 0, y: 0 })
+  const suppressClick = useRef(false)
+  const cancelPress = () => { if (pressTimer.current !== null) { window.clearTimeout(pressTimer.current); pressTimer.current = null } }
+  const startPress = (e: React.PointerEvent, id: number) => {
+    if (selecting || liveSaleType === 'GMC' || (e.target as HTMLElement).closest('input,select,textarea,[aria-label^="Record sale"]')) return
+    pressFrom.current = { x: e.clientX, y: e.clientY }
+    cancelPress()
+    pressTimer.current = window.setTimeout(() => {
+      pressTimer.current = null
+      suppressClick.current = true
+      window.setTimeout(() => { suppressClick.current = false }, 800)
+      toggleLiveSelect(id)
+      try { navigator.vibrate?.(30) } catch { /* ignore */ }
+    }, 500)
+  }
+  const movePress = (e: React.PointerEvent) => { if (pressTimer.current !== null && Math.hypot(e.clientX - pressFrom.current.x, e.clientY - pressFrom.current.y) > 10) cancelPress() }
+  const pressProps = (id: number) => ({
+    onPointerDown: (e: React.PointerEvent) => startPress(e, id),
+    onPointerMove: movePress, onPointerUp: cancelPress, onPointerCancel: cancelPress, onPointerLeave: cancelPress,
+    onContextMenu: (e: React.MouseEvent) => { if (!(e.target as HTMLElement).closest('input,textarea')) e.preventDefault() },
+    onClickCapture: (e: React.MouseEvent) => {
+      if (suppressClick.current) { suppressClick.current = false; e.preventDefault(); e.stopPropagation(); return }
+      if (selecting && !(e.target as HTMLElement).closest('input,select,textarea')) { e.preventDefault(); e.stopPropagation(); toggleLiveSelect(id) }
+    },
+  })
   const [filter, setFilter] = useState('all')
   // Item pictures in the list: each staff member's choice on this device (on by default).
   const [picsOn, setPicsOn] = useState(true)
@@ -261,7 +292,9 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
             const goods = item.product_type !== 'service'
             const box = 'min-w-0 rounded-md border border-gray-300 bg-white px-1 py-0.5 flex items-center gap-0.5 focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-200'
             const inp = 'w-full min-w-0 text-[13px] font-semibold text-gray-900 outline-none bg-transparent disabled:opacity-50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none'
-            const fill = idx % 2 === 0 ? 'bg-white' : 'bg-slate-100'   // alternate fills tell one row from the next
+            const selected = liveSelectedIds.includes(item.id)
+            const sold = liveSalesCounts.get(item.id) ?? 0   // the blue badge: units sold in the last 90 days
+            const fill = selected ? 'bg-green-100' : idx % 2 === 0 ? 'bg-white' : 'bg-slate-100'   // alternate fills tell one row from the next; green when selected
             const edge = r.overdue ? 'border-l-red-500' : r.due ? 'border-l-amber-400' : r.flags.length ? 'border-l-orange-400' : 'border-l-transparent'
             const stat: Record<Exclude<SortKey, 'name'>, React.ReactNode> = {
               soh: <span className={goods && r.soh < 0 ? 'font-bold text-red-600' : 'text-gray-800'}>{goods ? Math.ceil(r.soh) : '—'}</span>,
@@ -290,19 +323,23 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
             }
             return {
             left: (
-              <div key={item.id} onClick={open(item.id, 'overview')} className={`flex h-11 cursor-pointer items-center border-b border-slate-200 border-l-4 text-[12px] active:bg-blue-100 ${edge} ${fill}`}>
+              <div key={item.id} onClick={open(item.id, 'overview')} {...pressProps(item.id)} className={`flex h-11 cursor-pointer select-none items-center border-b border-slate-200 border-l-4 text-[12px] [-webkit-touch-callout:none] active:bg-blue-100 ${edge} ${fill}`}>
+                {selected && <span className="ml-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-green-600 text-[12px] font-bold text-white" aria-label="Selected">✓</span>}
                 {picsOn && (
-                  <button type="button" onClick={open(item.id, 'photo')} aria-label={`Photo of ${item.name}`} className="chip-sm ml-1 flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded bg-gray-100">
+                  <span className="relative ml-1 shrink-0">
+                  <button type="button" onClick={open(item.id, 'photo')} aria-label={`Photo of ${item.name}`} className="chip-sm flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded bg-gray-100">
                     {(item as { image_url?: string | null }).image_url
                       ? <img src={thumbUrlOf((item as { image_url?: string | null }).image_url!)} alt="" loading="lazy" onError={e => { const el = e.currentTarget; if (!el.dataset.fb) { el.dataset.fb = '1'; el.src = (item as { image_url?: string | null }).image_url! } }} className="h-full w-full object-cover" />
                       : <span className="text-[13px] text-gray-400" aria-hidden="true">📷</span>}
                   </button>
+                  {sold > 0 && <span className="pointer-events-none absolute -right-1 -top-1 min-w-[16px] rounded-full bg-blue-600 px-1 text-center text-[10px] font-bold leading-4 text-white" title="Units sold in the last 90 days">{sold > 999 ? '999+' : sold}</span>}
+                  </span>
                 )}
-                <span className={`min-w-0 truncate ${fill} pl-1.5 pr-1.5 font-semibold ${goods && r.soh === 0 ? 'text-gray-400 line-through' : 'text-blue-700'}`} style={{ width: W_NAME - (picsOn ? 46 : 4) }}>{item.name}{r.flags.length > 0 && <span className="ml-1 text-orange-600" title={r.flags.join(', ')}>⚠{r.flags.length > 1 ? r.flags.length : ''}</span>}</span>
+                <span className={`min-w-0 truncate ${fill} pl-1.5 pr-1.5 font-semibold ${goods && r.soh === 0 ? 'text-gray-400 line-through' : 'text-blue-700'}`} style={{ width: W_NAME - (picsOn ? 50 : 4) - (selected ? 24 : 0) }}>{item.name}{!picsOn && sold > 0 && <span className="ml-1 rounded-full bg-blue-600 px-1 text-[10px] font-bold text-white" title="Units sold in the last 90 days">{sold > 999 ? '999+' : sold}</span>}{r.flags.length > 0 && <span className="ml-1 text-orange-600" title={r.flags.join(', ')}>⚠{r.flags.length > 1 ? r.flags.length : ''}</span>}</span>
               </div>
             ),
             right: (
-            <div key={item.id} onClick={open(item.id, 'overview')} className={`flex h-11 cursor-pointer items-center border-b border-slate-200 text-[12px] tabular-nums ${fill}`}>
+            <div key={item.id} onClick={open(item.id, 'overview')} {...pressProps(item.id)} className={`flex h-11 cursor-pointer select-none items-center border-b border-slate-200 text-[12px] tabular-nums [-webkit-touch-callout:none] [&_input]:select-text ${fill}`}>
                 {sellOn && <div className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>
                 {canSell ? (<>
                   <span className="flex-[0.75] px-0.5" onClick={e => e.stopPropagation()}>
