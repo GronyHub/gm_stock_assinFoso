@@ -112,18 +112,18 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   }), [liveSortedCatalogueItems, liveCountStatus, liveLossByItemId, liveSalesCounts, saleHist, liveDuplicateItemIds, liveUnlinkedNamedIds, liveServiceViolationIdSet, liveNetGainByItemId, liveEmptyRowCountByItemId, liveSoldBelowCostDatesByItemId, liveVcpJumpDatesByItemId, liveGmcTargetStock, liveGmcOpenOverage, liveLowConfidenceAliasIds, livePrezohoNotesIds])
 
   const has = (r: Row, s: string) => r.flags.some(f => f.includes(s))
-  const FILTERS: { key: string; label: string; test: (r: Row) => boolean }[] = [
-    { key: 'due', label: 'Count due', test: r => r.due },
-    { key: 'loss', label: 'Net loss', test: r => r.loss > 0 },
-    { key: 'cost', label: 'Cost ≥ price', test: r => has(r, 'ACP > SP') },
-    { key: 'neg', label: 'Negative stock', test: r => has(r, 'NEGATIVE STOCK') },
-    { key: 'below', label: 'Sold below cost', test: r => has(r, 'SOLD BELOW COST') },
-    { key: 'vcp', label: 'VCP jump', test: r => has(r, 'VCP JUMP') },
-    { key: 'review', label: 'Needs review', test: r => has(r, 'NEEDS REVIEW') },
-    { key: 'missing', label: 'Missing value', test: r => r.missing },
-    { key: 'dead', label: 'Dead stock', test: r => r.item.product_type !== 'service' && r.soh > 0 && (r.lastsold == null || r.lastsold > 60) },
-    { key: 'short', label: 'Running out', test: r => r.daysleft != null && r.daysleft < 14 },
-    { key: 'any', label: 'Any flag', test: r => r.flags.length > 0 },
+  const FILTERS: { key: string; label: string; kind: 'flag' | 'info'; test: (r: Row) => boolean }[] = [
+    { key: 'due', kind: 'flag', label: 'Count due', test: r => r.due },
+    { key: 'loss', kind: 'info', label: 'Net loss', test: r => r.loss > 0 },
+    { key: 'cost', kind: 'flag', label: 'Cost ≥ price', test: r => has(r, 'ACP > SP') },
+    { key: 'neg', kind: 'flag', label: 'Negative stock', test: r => has(r, 'NEGATIVE STOCK') },
+    { key: 'below', kind: 'flag', label: 'Sold below cost', test: r => has(r, 'SOLD BELOW COST') },
+    { key: 'vcp', kind: 'flag', label: 'VCP jump', test: r => has(r, 'VCP JUMP') },
+    { key: 'review', kind: 'flag', label: 'Needs review', test: r => has(r, 'NEEDS REVIEW') },
+    { key: 'missing', kind: 'flag', label: 'Missing value', test: r => r.missing },
+    { key: 'dead', kind: 'info', label: 'Dead stock', test: r => r.item.product_type !== 'service' && r.soh > 0 && (r.lastsold == null || r.lastsold > 60) },
+    { key: 'short', kind: 'info', label: 'Running out', test: r => r.daysleft != null && r.daysleft < 14 },
+    { key: 'any', kind: 'flag', label: 'Any flag', test: r => r.flags.length > 0 },
   ]
   const active = FILTERS.find(f => f.key === filter)
   const visible = useMemo(() => {
@@ -288,10 +288,20 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
       <div className="border-b border-gray-200 px-2 py-1.5">
         <div className="flex gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label="Filter items">
           <button type="button" onClick={() => setFilter('all')} className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] font-semibold ${filter === 'all' ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>All {rows.length}</button>
-          {FILTERS.map(f => {
-            const n = rows.filter(f.test).length
-            if (n === 0 && filter !== f.key) return null
-            return <button key={f.key} type="button" onClick={() => setFilter(filter === f.key ? 'all' : f.key)} className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] font-semibold ${filter === f.key ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>{f.label} {n}</button>
+          {(['flag', 'info'] as const).map(kind => {
+            const chips = FILTERS.filter(f => f.kind === kind && (filter === f.key || rows.some(f.test)))
+            if (chips.length === 0) return null
+            return (
+              <div key={kind} className="flex shrink-0 items-center gap-1.5">
+                {kind === 'info' && <span className="mx-0.5 h-6 w-px shrink-0 bg-gray-300" aria-hidden="true" />}
+                {chips.map(f => {
+                  const n = rows.filter(f.test).length, on = filter === f.key
+                  const cls = on ? (kind === 'flag' ? 'border-amber-600 bg-amber-600 text-white' : 'border-sky-700 bg-sky-700 text-white')
+                    : kind === 'flag' ? 'border-amber-400 bg-amber-50 text-amber-900' : 'border-sky-300 bg-sky-50 text-sky-900'
+                  return <button key={f.key} type="button" onClick={() => setFilter(on ? 'all' : f.key)} className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] font-semibold ${cls}`}>{kind === 'flag' ? '⚠ ' : ''}{f.label} {n}</button>
+                })}
+              </div>
+            )
           })}
         </div>
       </div>
