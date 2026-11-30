@@ -41,7 +41,7 @@ export async function openKeysAll(): Promise<OpenKeys> {
   await route(() => import('@/app/api/aliases/audit/route'), 'alias_flagged')
   await route(() => import('@/app/api/aliases/ambiguous/route'), 'alias_ambiguous')
   await route(() => import('@/app/api/aliases/leaks/route'), 'alias_name_conflicts')
-  // The loss summary (one row per item) gives four flags: service violations, empty rows, net gains and net losses.
+  // The loss summary (one row per item) gives three flags: service violations, empty rows and net gains (net losses are information, not a flag law).
   try {
     type L = { item_id?: number; product_type?: string; cnt?: number; gmc?: number; bl?: number; lgAmt?: number; emptyRowCount?: number }
     const rows = await asArr(await (await import('@/app/api/losses/summary/route')).GET()) as L[]
@@ -49,7 +49,6 @@ export async function openKeysAll(): Promise<OpenKeys> {
     put('service_violation', ids(r => r.product_type === 'service' && (Number(r.cnt) !== 0 || Number(r.gmc) !== 0 || Number(r.bl) !== 0), 'svc'))
     put('empty_row', ids(r => Number(r.emptyRowCount ?? 0) > 0, 'er'))
     put('net_gain', ids(r => Number(r.lgAmt ?? 0) < -0.005, 'ng'))
-    put('net_loss', ids(r => Number(r.lgAmt ?? 0) > 0.005, 'nl'))
   } catch { /* left out */ }
   // Expenses: the same five checks the Expenses tab makes.
   try {
