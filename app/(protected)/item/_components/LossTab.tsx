@@ -740,7 +740,7 @@ export function ItemDetail({ item, groups, allItems, currentAliases, currentMatc
           <div className="border-b border-gray-200 bg-white px-2 py-1.5">
             <div className="flex gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label="Filter ledger rows">
               <button type="button" onClick={() => setRowFilter('all')}
-                className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] font-semibold ${rowFilter === 'all' ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>
+                className={`chip-sm shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${rowFilter === 'all' ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>
                 All {computed.length}
               </button>
               {chips.map(f => {
@@ -748,13 +748,13 @@ export function ItemDetail({ item, groups, allItems, currentAliases, currentMatc
                 if (n === 0 && rowFilter !== f.key) return null
                 return (
                   <button key={f.key} type="button" onClick={() => setRowFilter(rowFilter === f.key ? 'all' : f.key)}
-                    className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] font-semibold ${rowFilter === f.key ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>
+                    className={`chip-sm shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${rowFilter === f.key ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>
                     {f.label} {n}{f.key === 'note' && unreviewedPrezohoNotes.length > 0 ? ` · ${unreviewedPrezohoNotes.length} new` : ''}
                   </button>
                 )
               })}
               <button type="button" onClick={() => setAliasesOn(o => !o)}
-                className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] font-semibold ${aliasesOn ? 'border-purple-600 bg-purple-600 text-white' : 'border-gray-300 bg-white text-gray-500'}`}>
+                className={`chip-sm shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${aliasesOn ? 'border-purple-600 bg-purple-600 text-white' : 'border-gray-300 bg-white text-gray-500'}`}>
                 Aliases
               </button>
             </div>

@@ -338,7 +338,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
           <span className="shrink-0 text-[11px] font-bold uppercase text-amber-800">Today</span>
           {today.map(t => (
             <button key={t.key} type="button" onClick={() => t.filter && setFilter(t.filter)}
-              className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[12px] font-semibold ${t.done ? 'border-green-600 bg-green-100 text-green-800' : 'border-amber-500 bg-white text-amber-900'}`}>
+              className={`chip-sm shrink-0 whitespace-nowrap rounded-full border px-2 py-0 text-[11px] font-semibold ${t.done ? 'border-green-600 bg-green-100 text-green-800' : 'border-amber-500 bg-white text-amber-900'}`}>
               {t.done ? '✓ ' : ''}{t.title.length > 46 ? t.title.slice(0, 44) + '…' : t.title}
             </button>
           ))}
@@ -347,7 +347,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
       )}
       <div className="border-b border-gray-200 px-2 py-1.5">
         <div className="flex gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label="Filter items">
-          <button type="button" onClick={() => setFilter('all')} className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] font-semibold ${filter === 'all' ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>All {rows.length}</button>
+          <button type="button" onClick={() => setFilter('all')} className={`chip-sm shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${filter === 'all' ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>All {rows.length}</button>
           {(['flag', 'info'] as const).map(kind => {
             const chips = FILTERS.filter(f => f.kind === kind && (filter === f.key || rows.some(f.test)))
             if (chips.length === 0) return null
@@ -358,7 +358,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
                   const n = rows.filter(f.test).length, on = filter === f.key
                   const cls = on ? (kind === 'flag' ? 'border-amber-600 bg-amber-600 text-white' : 'border-sky-700 bg-sky-700 text-white')
                     : kind === 'flag' ? 'border-amber-400 bg-amber-50 text-amber-900' : 'border-sky-300 bg-sky-50 text-sky-900'
-                  return <button key={f.key} type="button" onClick={() => setFilter(on ? 'all' : f.key)} className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] font-semibold ${cls}`}>{kind === 'flag' && <span className="mr-0.5 text-[11px]" aria-hidden="true">🚩</span>}{f.label} {n}</button>
+                  return <button key={f.key} type="button" onClick={() => setFilter(on ? 'all' : f.key)} className={`chip-sm shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${cls}`}>{kind === 'flag' && <span className="mr-0.5 text-[11px]" aria-hidden="true">🚩</span>}{f.label} {n}</button>
                 })}
               </div>
             )
