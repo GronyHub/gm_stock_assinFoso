@@ -189,10 +189,10 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   // Sideways swiping moves one whole page at a time: page 1 is the sale boxes with the green tick, then each page holds as many
   // figure columns as fit the screen. The item name stays put on the left.
   const pageW = Math.max(200, wrapW || 360 - W_NAME)
-  // With a chip active, a "Fix it" page sits right after Sell it, with only that flag's columns.
+  // With a chip active the list has two pages: Sell it, and a "Fix it" page with only that flag's columns.
   const fixDef = filter !== 'all' ? (FIX[filter] ?? FIX_OTHER) : null
-  const pages = useMemo(() => (fixDef ? [STORY[0], { title: fixDef.title, keys: fixDef.keys }, ...STORY.slice(1)] : STORY), [fixDef])
-  const helps = useMemo(() => (fixDef ? [PAGE_HELP[0], { line: fixDef.line, how: fixDef.how }, ...PAGE_HELP.slice(1)] : PAGE_HELP), [fixDef])
+  const pages = useMemo(() => (fixDef ? [STORY[0], { title: fixDef.title, keys: fixDef.keys }] : STORY), [fixDef])   // a chip hides the other story pages: Sell it and the flag's own columns only
+  const helps = useMemo(() => (fixDef ? [PAGE_HELP[0], { line: fixDef.line, how: fixDef.how }] : PAGE_HELP), [fixDef])
   const statPages = useMemo(() => pages.slice(1).map(pg => {
     const sum = pg.keys.reduce((a, k) => a + COLS[k].w, 0)
     return pg.keys.map(k => ({ key: k, col: COLS[k], w: (COLS[k].w * pageW) / sum }))
