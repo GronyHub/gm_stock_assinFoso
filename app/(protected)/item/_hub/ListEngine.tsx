@@ -1,0 +1,183 @@
+'use client'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+
+// The shared list engine: one machine that draws any list the same way, so every page behaves alike and a fix is made once.
+//   Rows under fixed column headers (the first column stays put; the rest swipe page by page), a title strip that says what each page is,
+//   flag and information chips with counters, a "Fix it" page per chip (only that flag's columns, worst first), sorting by header,
+//   a how-this-page-works sheet. Each list only supplies a description: its rows, its pages, its chips, and what a tap does.
+export type EngineCol<T> = { label: string; w: number; tip?: string; render: (r: T) => ReactNode; sort?: (r: T) => number | string | null }
+export type EnginePage = { title: string; line: string; keys: string[]; how: { what: string; text: string }[] }
+export type EngineChip<T> = { key: string; label: string; kind: 'flag' | 'info'; test: (r: T) => boolean; fix?: EnginePage; sort?: { key: string; dir: 1 | -1 } }
+export type EngineExtra = { key: string; label: string; n: number; go: () => void }
+
+export type EngineProps<T> = {
+  rows: T[]
+  rowKey: (r: T) => string
+  leftHeader: string
+  leftCell: (r: T, idx: number) => ReactNode
+  leftWidth?: number
+  cols: Record<string, EngineCol<T>>
+  pages: EnginePage[]
+  chips: EngineChip<T>[]
+  extras?: EngineExtra[]
+  onRowClick?: (r: T) => void
+  edgeClass?: (r: T) => string        // a Tailwind border-l colour for the row's left edge
+  topSlot?: ReactNode                 // e.g. the Today strip
+  belowChips?: (activeChip: string) => ReactNode
+  emptyText?: string
+}
+
+const CHIP = 'chip-sm shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold'
+
+export default function ListEngine<T>(p: EngineProps<T>) {
+  const W_LEFT = p.leftWidth ?? 150
+  const [filter, setFilter] = useState('all')
+  const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null)
+  const [shown, setShown] = useState(80)
+  const [helpOpen, setHelpOpen] = useState(false)
+  const [pageIdx, setPageIdx] = useState(0)
+  const wrapEl = useRef<HTMLDivElement | null>(null)
+  const hdrInner = useRef<HTMLDivElement | null>(null)
+  const [wrapW, setWrapW] = useState(0)
+  useEffect(() => {
+    const el = wrapEl.current
+    if (!el) return
+    const measure = () => setWrapW(el.clientWidth)
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const pageW = Math.max(200, wrapW || 360 - W_LEFT)
+
+  const active = p.chips.find(c => c.key === filter) ?? null
+  const fixPage = active?.fix ?? null
+  const pages = useMemo(() => (fixPage ? [fixPage] : p.pages), [fixPage, p.pages])
+  const laid = useMemo(() => pages.map(pg => {
+    const sum = pg.keys.reduce((a, k) => a + (p.cols[k]?.w ?? 50), 0) || 1
+    return pg.keys.map(k => ({ key: k, col: p.cols[k], w: ((p.cols[k]?.w ?? 50) * pageW) / sum })).filter(x => x.col)
+  }), [pages, pageW, p.cols])
+
+  const visible = useMemo(() => {
+    let list = active ? p.rows.filter(active.test) : p.rows
+    if (sort) {
+      const col = p.cols[sort.key]
+      if (col?.sort) {
+        const f = col.sort
+        list = [...list].sort((a, b) => { const x = f(a), y = f(b); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * sort.dir })
+      }
+    }
+    return list
+  }, [p.rows, active, sort, p.cols])
+
+  useEffect(() => {
+    wrapEl.current?.scrollTo({ left: 0 })
+    setSort(active?.sort ?? null)
+    setShown(80)
+    setPageIdx(0)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filter])
+
+  const head = (key: string, col: EngineCol<T>, w: number) => (
+    <button key={key} type="button" title={col.tip} disabled={!col.sort}
+      onClick={() => setSort(s => s?.key === key ? (s.dir === -1 ? { key, dir: 1 } : null) : { key, dir: -1 })}
+      style={{ width: w }}
+      className={`shrink-0 whitespace-nowrap px-0.5 text-right text-[11px] font-bold uppercase tracking-tight ${sort?.key === key ? 'text-blue-700' : 'text-gray-500'}`}>
+      {col.label}{sort?.key === key ? (sort.dir === -1 ? '▼' : '▲') : ''}
+    </button>
+  )
+  const chipsOf = (kind: 'flag' | 'info') => p.chips.filter(c => c.kind === kind && (filter === c.key || p.rows.some(c.test)))
+  const help = pages[pageIdx]
+
+  return (
+    <div className="bg-white">
+      <div className="sticky top-0 z-20 bg-white">
+        {p.topSlot}
+        <div className="border-b border-gray-200 px-2 py-1.5">
+          <div className="flex gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label="Filter rows">
+            <button type="button" onClick={() => setFilter('all')} className={`${CHIP} ${filter === 'all' ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>All {p.rows.length}</button>
+            {(['flag', 'info'] as const).map(kind => {
+              const cs = chipsOf(kind)
+              if (cs.length === 0) return null
+              return (
+                <div key={kind} className="flex shrink-0 items-center gap-1.5">
+                  {kind === 'info' && <span className="mx-0.5 h-6 w-px shrink-0 bg-gray-300" aria-hidden="true" />}
+                  {cs.map(c => {
+                    const n = p.rows.filter(c.test).length, on = filter === c.key
+                    const cls = on ? (kind === 'flag' ? 'border-amber-600 bg-amber-600 text-white' : 'border-sky-700 bg-sky-700 text-white') : kind === 'flag' ? 'border-amber-400 bg-amber-50 text-amber-900' : 'border-sky-300 bg-sky-50 text-sky-900'
+                    return <button key={c.key} type="button" onClick={() => setFilter(on ? 'all' : c.key)} className={`${CHIP} ${cls}`}>{kind === 'flag' && <span className="mr-0.5 text-[11px]" aria-hidden="true">🚩</span>}{c.label} {n}</button>
+                  })}
+                </div>
+              )
+            })}
+            {(p.extras ?? []).some(x => x.n > 0) && (
+              <div className="flex shrink-0 items-center gap-1.5">
+                <span className="mx-0.5 h-6 w-px shrink-0 bg-gray-300" aria-hidden="true" />
+                {(p.extras ?? []).filter(x => x.n > 0).map(x => (
+                  <button key={x.key} type="button" onClick={x.go} title="Opens the page where this is fixed" className={`${CHIP} border-red-300 bg-red-50 text-red-900`}>
+                    <span className="mr-0.5 text-[11px]" aria-hidden="true">🚩</span>{x.label} {x.n > 999 ? '999+' : x.n}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="flex items-center justify-between gap-2 bg-slate-800 px-3 py-1 text-white">
+          <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-bold">{pageIdx + 1}. {help?.title}</span><span className="block truncate text-[11px] text-white/75">{help?.line}</span></span>
+          <button type="button" onClick={() => setHelpOpen(true)} aria-label="How this page works" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/60 text-[13px] font-bold">i</button>
+          <span className="flex shrink-0 gap-1" aria-hidden="true">{pages.map((_, i) => <span key={i} className={`h-1.5 rounded-full ${i === pageIdx ? 'w-4 bg-white' : 'w-1.5 bg-white/40'}`} />)}</span>
+        </div>
+        <div className="flex border-b border-gray-200 bg-gray-50">
+          <div className="flex h-8 shrink-0 items-center pl-2 text-[11px] font-bold uppercase text-gray-500" style={{ width: W_LEFT }}>{p.leftHeader}</div>
+          <div className="min-w-0 flex-1 overflow-hidden">
+            <div ref={hdrInner} className="flex h-8 items-center will-change-transform" style={{ width: laid.length * pageW }}>
+              {laid.map((pg, i) => (
+                <div key={i} className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>
+                  {pg.map(({ key, col, w }) => head(key, col, w))}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+      {p.belowChips?.(filter)}
+      <div className="flex">
+        <div className="shrink-0" style={{ width: W_LEFT }}>
+          {visible.slice(0, shown).map((r, i) => (
+            <div key={p.rowKey(r)} onClick={() => p.onRowClick?.(r)} className={`flex h-11 cursor-pointer items-center border-b border-slate-200 border-l-4 text-[12px] active:bg-blue-100 ${p.edgeClass?.(r) ?? 'border-l-transparent'} ${i % 2 === 0 ? 'bg-white' : 'bg-slate-100'}`}>
+              {p.leftCell(r, i)}
+            </div>
+          ))}
+        </div>
+        <div ref={wrapEl} onScroll={e => { const sl = e.currentTarget.scrollLeft; if (hdrInner.current) hdrInner.current.style.transform = `translateX(${-sl}px)`; const i = Math.max(0, Math.min(pages.length - 1, Math.round(sl / pageW))); setPageIdx(q => (q === i ? q : i)) }} className="min-w-0 flex-1 snap-x snap-mandatory overflow-x-auto">
+          <div style={{ width: laid.length * pageW }}>
+            {visible.slice(0, shown).map((r, i) => (
+              <div key={p.rowKey(r)} onClick={() => p.onRowClick?.(r)} className={`flex h-11 cursor-pointer items-center border-b border-slate-200 text-[12px] tabular-nums ${i % 2 === 0 ? 'bg-white' : 'bg-slate-100'}`}>
+                {laid.map((pg, pi) => (
+                  <div key={pi} className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>
+                    {pg.map(({ key, col, w }) => <span key={key} className="shrink-0 px-0.5 text-right" style={{ width: w }}>{col.render(r)}</span>)}
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      {visible.length === 0 && <p className="py-6 text-center text-sm text-gray-400">{p.emptyText ?? 'Nothing matches this filter.'}</p>}
+      {shown < visible.length && <button type="button" onClick={() => setShown(n => n + 80)} className="w-full py-3 text-sm font-semibold text-blue-600">Show more ({visible.length - shown} left)</button>}
+      {helpOpen && (
+        <div className="fixed inset-0 z-[80] flex items-end bg-black/40" onClick={() => setHelpOpen(false)}>
+          <div className="max-h-[75vh] w-full overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}>
+            <div className="mb-2 flex items-start justify-between gap-2">
+              <div><p className="text-[15px] font-bold text-gray-900">{pageIdx + 1}. {help?.title}</p><p className="text-[13px] text-gray-600">{help?.line}</p></div>
+              <button type="button" onClick={() => setHelpOpen(false)} className="shrink-0 rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button>
+            </div>
+            <dl className="space-y-2">
+              {help?.how.map(h2 => <div key={h2.what} className="rounded-lg bg-gray-50 px-3 py-2"><dt className="text-[13px] font-bold text-blue-700">{h2.what}</dt><dd className="text-[13px] text-gray-700">{h2.text}</dd></div>)}
+            </dl>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

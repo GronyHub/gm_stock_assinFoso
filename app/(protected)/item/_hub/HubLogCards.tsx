@@ -1,5 +1,6 @@
 'use client'
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
+import HubLogDaysList from './HubLogDaysList'
 import { fmtTime } from '@/lib/fmtDate'
 import { formatGapMins } from '@/lib/fmtGap'
 import DayCashCell from '../_components/DayCashCell'
@@ -29,10 +30,29 @@ export default function HubLogCards({ h }: { h: HubCtx }) {
   // Bank filter (owner and Joe, once there are bank figures): all days, only the days whose bank is confirmed, or only those still to confirm.
   const { days: money, newestBankDay } = useDayMoney()
   const [bankFilter, setBankFilter] = useState<'all' | 'confirmed' | 'unconfirmed' | 'loss'>('all')
+  // Days list (the shared list engine) or the day cards; each person's choice on this device.
+  const [listMode, setListMode] = useState(true)
+  useEffect(() => { try { setListMode(localStorage.getItem('logListMode') !== '0') } catch { /* ignore */ } }, [])
+  const chooseMode = (on: boolean) => { setListMode(on); try { localStorage.setItem('logListMode', on ? '1' : '0') } catch { /* ignore */ } }
+  const modeBar = (
+    <div className="flex items-center justify-end gap-1 border-b border-gray-100 bg-white px-3 py-1">
+      <span className="mr-auto text-[11px] font-semibold text-gray-500">View</span>
+      {([[true, '☰ Days'], [false, '▤ Cards']] as const).map(([on, label]) => (
+        <button key={label} type="button" onClick={() => chooseMode(on)} className={`chip-sm rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${listMode === on ? 'border-[#14213D] bg-[#14213D] text-white' : 'border-gray-300 bg-white text-gray-600'}`}>{label}</button>
+      ))}
+    </div>
+  )
+  if (listMode) return (
+    <div className="sm:hidden">
+      {modeBar}
+      <HubLogDaysList h={h} onOpenDay={date => { chooseMode(false); window.setTimeout(() => document.getElementById(`log-day-${date}`)?.scrollIntoView({ block: 'start' }), 250) }} />
+    </div>
+  )
   const anyLoss = [...money.values()].some(m => (m.pl?.loss ?? 0) > 0)
   const shownDays = bankFilter === 'all' ? logDays : bankFilter === 'loss' ? logDays.filter(([d]) => (money.get(d)?.pl?.loss ?? 0) > 0) : logDays.filter(([d]) => { const b = money.get(d)?.bank; return !!b && (bankFilter === 'confirmed' ? b.total != null : b.total == null) })
   return (
     <div className="sm:hidden">
+      {modeBar}
       {(newestBankDay || anyLoss) && (
         <div className="flex items-center gap-1.5 border-b border-gray-100 bg-white px-3 py-1.5 text-[12px] font-bold">
           <span className="text-gray-500">Show</span>
