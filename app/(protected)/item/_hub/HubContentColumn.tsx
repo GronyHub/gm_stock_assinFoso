@@ -135,6 +135,7 @@ export default function HubContentColumn({ h }: { h: HubCtx }) {
                 ...(h.canViewPortalAs ? [{ icon: '👁', label: 'View Portal As', detail: 'See the app as a staff member sees it', onClick: () => h.pickLossView('viewPortalAs') }] : []),
                 ...(h.canManage ? [{ icon: '↕️', label: 'Reorder & Rename Lists', detail: 'The order and names of the sidebar lists', onClick: () => h.pickLossView('reorderLists') },
                 ] : []),
+                ...(isOwnerLevel(h.session?.user as never) ? [{ icon: '⏱️', label: 'Activity times', detail: 'The minutes each activity counts for in everyone\'s worked time', onClick: () => h.pickLossView('activityDurations') }] : []),
                 ...(isOwnerLevel(h.session?.user as never) ? [{ icon: '🔔', label: 'Push devices', detail: 'Which phones and computers get notifications', onClick: () => h.openEmbed('/notifications') }] : []),
                 ...(h.canSeeCash && h.isOwnerOrJoe ? [{ icon: '🏷️', label: 'Barcode labels', detail: 'Print item barcode labels', onClick: () => h.openEmbed('/barcode-labels') }] : []),
               ]} />

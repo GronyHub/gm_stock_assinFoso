@@ -316,8 +316,6 @@ export const CASH_ITEMS: { key: LossView; label: string; icon: string; group?: s
   // its own row (not folded under Items) since it's a distinct destination
   // now, not just a mode inside the Sale/Log/Sales/Bills switcher.
   { key: 'counts',   label: 'To count', icon: '🔢' },
-  // Owner-level only (filtered in useHubState): the minutes each Grony Cash activity counts for in everyone's worked time.
-  { key: 'activityDurations', label: 'Activity times', icon: '⏱️' },
 ]
 
 // flattenPaneRuns needs a group->label lookup to build each run's header
@@ -335,7 +333,7 @@ export const IDENTITY_GROUP_LABELS: Record<string, string> = new Proxy({}, { get
 // pickLossView('vendors' | 'customers' | 'purchaseOrders' | 'pl' | 'cab')
 // directly -- listed here explicitly so this bounce still catches an
 // account without Cash access landing on one of them.
-export const CASH_VIEW_KEYS = new Set<LossView>([...CASH_ITEMS.map(v => v.key), 'item360', 'vendors', 'customers', 'purchaseOrders', 'pl', 'cab'])
+export const CASH_VIEW_KEYS = new Set<LossView>([...CASH_ITEMS.map(v => v.key), 'activityDurations', 'item360', 'vendors', 'customers', 'purchaseOrders', 'pl', 'cab'])
 
 // Feeds the green bar's search placeholder ("Search Items", "Search
 // Sales", ...) so it reads as this page's own filter box, distinct from

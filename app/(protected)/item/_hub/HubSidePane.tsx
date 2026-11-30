@@ -1,7 +1,6 @@
 'use client'
 import { SIDEBAR_RULES, type SidebarPerms, type SidebarRule } from '@/lib/sidebarAccess'
 import { Fragment, useEffect, useState } from 'react'
-import StripMoreMenu from './StripMoreMenu'
 import { signOut } from 'next-auth/react'
 import { isOwnerLevel } from '@/lib/roles'
 import PaneDaily from '../_components/PaneDaily'
@@ -22,7 +21,6 @@ export default function HubSidePane({ h }: { h: HubCtx }) {
   const { isDesktop, activeStaff, waitingBy, liveTapsStatus, liveTodaySalesTotal } = h
   // Phone top row (stripAll): every Cash page is its own tab in one row that scrolls sideways, none nested inside another (see the .cash-strip rules in globals.css).
   const flat = !isDesktop && !!(h as { stripAll?: boolean }).stripAll
-  const [stripMore, setStripMore] = useState(false)
   // In the phone's New sale strip they are always there: the strip is not shown on the Bills pages, so there would be no way to open them.
   const purchasingOpen = !!(h as { stripAll?: boolean }).stripAll || paneActive(modeActive('bills')) || lossView === 'purchaseOrders' || lossView === 'vendors'
   const perms: SidebarPerms = { isOwnerOrJoe, canSeeCash, canSeePL, showFlags, canSeeCH, canSeeCaretake, careLog: perm('care_log'), canOpenSettings, isCaretakerOnly, canSeeUK, canSeeCHTab }
@@ -103,8 +101,6 @@ export default function HubSidePane({ h }: { h: HubCtx }) {
                     onClick={() => cashItemClick(v.key)} />
                 </Fragment>
               ))}
-              {flat && <SidePaneButton icon="⋯" label={stripMore ? 'Less' : 'More'} mode={cashDisplayMode} active={stripMore} noNewTab onClick={() => setStripMore(o => !o)} />}
-              {flat && stripMore && <StripMoreMenu onClose={() => setStripMore(false)} showView={false} />}
             </div>
             )}
 
