@@ -191,17 +191,18 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const pageW = Math.max(200, wrapW || 360 - W_NAME)
   // With a chip active the list has two pages: Sell it, and a "Fix it" page with only that flag's columns.
   const fixDef = filter !== 'all' ? (FIX[filter] ?? FIX_OTHER) : null
-  const pages = useMemo(() => (fixDef ? [STORY[0], { title: fixDef.title, keys: fixDef.keys }] : STORY), [fixDef])   // a chip hides the other story pages: Sell it and the flag's own columns only
-  const helps = useMemo(() => (fixDef ? [PAGE_HELP[0], { line: fixDef.line, how: fixDef.how }] : PAGE_HELP), [fixDef])
-  const statPages = useMemo(() => pages.slice(1).map(pg => {
+  const pages = useMemo(() => (fixDef ? [{ title: fixDef.title, keys: fixDef.keys }] : STORY), [fixDef])   // a chip leaves one page: the flag's own columns (Sell it and the story pages are hidden)
+  const helps = useMemo(() => (fixDef ? [{ line: fixDef.line, how: fixDef.how }] : PAGE_HELP), [fixDef])
+  const sellOn = !fixDef
+  const statPages = useMemo(() => (fixDef ? pages : pages.slice(1)).map(pg => {
     const sum = pg.keys.reduce((a, k) => a + COLS[k].w, 0)
     return pg.keys.map(k => ({ key: k, col: COLS[k], w: (COLS[k].w * pageW) / sum }))
-  }), [pages, pageW])
+  }), [pages, pageW, fixDef])
   // Tapping a chip jumps to its Fix-it page; clearing it goes back to Sell it.
   // ...and puts the worst first (a header tap still changes the order).
   const FIX_SORT: Record<string, { key: SortKey; dir: 1 | -1 }> = { due: { key: 'days', dir: -1 }, cost: { key: 'margin', dir: 1 }, neg: { key: 'soh', dir: 1 }, gain: { key: 'netc', dir: 1 }, loss: { key: 'netc', dir: -1 }, vcp: { key: 'vcp', dir: -1 }, below: { key: 'below', dir: -1 }, dead: { key: 'tied', dir: -1 }, short: { key: 'daysleft', dir: 1 } }
   useEffect(() => {
-    wrapEl.current?.scrollTo({ left: filter !== 'all' ? pageW : 0 })
+    wrapEl.current?.scrollTo({ left: 0 })
     setSort(FIX_SORT[filter] ?? null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filter])
@@ -276,7 +277,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
             ),
             right: (
             <div key={item.id} onClick={open(item.id, 'overview')} className={`flex h-11 cursor-pointer items-center border-b border-slate-200 text-[12px] tabular-nums ${fill}`}>
-                <div className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>
+                {sellOn && <div className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>
                 {canSell ? (<>
                   <span className="flex-[0.75] px-0.5" onClick={e => e.stopPropagation()}>
                     <label className={box}>
@@ -318,7 +319,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
                   {canSell && <button type="button" disabled={liveSaving || !session} onClick={() => recordInlineTap(item)} aria-label={`Record sale for ${item.name}`}
                     className={`flex h-8 w-8 items-center justify-center rounded-full text-[14px] font-bold text-white disabled:opacity-50 ${justTappedItemIds.has(item.id) ? 'bg-green-900 ring-2 ring-green-300' : 'bg-green-600 hover:bg-green-700'}`}>✓</button>}
                 </span>
-                </div>
+                </div>}
                 {statPages.map((pg, i) => (
                   <div key={i} className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>
                     {pg.map(({ key, w }) => <span key={key} className="shrink-0 px-0.5 text-right" style={{ width: w }}>{stat[key]}</span>)}
@@ -372,13 +373,13 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
         <div className="flex border-b border-gray-200 bg-gray-50">
           <div className="flex h-8 shrink-0 items-center pl-2" style={{ width: W_NAME }}>{head('name', 'Item', null)}</div>
           <div className="min-w-0 flex-1 overflow-hidden">
-          <div ref={hdrInner} className="flex h-8 items-center will-change-transform" style={{ width: (1 + statPages.length) * pageW }}>
-            <div className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>
+          <div ref={hdrInner} className="flex h-8 items-center will-change-transform" style={{ width: ((sellOn ? 1 : 0) + statPages.length) * pageW }}>
+            {sellOn && <div className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>
               <span className="flex-[0.75] px-0.5 text-[11px] font-bold uppercase text-gray-500">Qty</span>
               <span className="flex-[1.15] px-0.5 text-[11px] font-bold uppercase text-gray-500">Price</span>
               {whoOn && <span className="flex-[0.95] px-0.5 text-[11px] font-bold uppercase text-gray-500">Who</span>}
               <span className="shrink-0" style={{ width: W_TICK }} />
-            </div>
+            </div>}
             {statPages.map((pg, i) => (
               <div key={i} className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>
                 {pg.map(({ key, col, w }) => <span key={key} className="shrink-0">{head(key, col.label, w, col.tip)}</span>)}
@@ -393,7 +394,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
           {rowsOut.map(x => x.left)}
         </div>
       <div ref={wrapEl} onScroll={e => { const sl = e.currentTarget.scrollLeft; if (hdrInner.current) hdrInner.current.style.transform = `translateX(${-sl}px)`; const i = Math.max(0, Math.min(pages.length - 1, Math.round(sl / pageW))); setPageIdx(p => (p === i ? p : i)) }} className="min-w-0 flex-1 snap-x snap-mandatory overflow-x-auto">
-        <div style={{ width: (1 + statPages.length) * pageW }}>
+        <div style={{ width: ((sellOn ? 1 : 0) + statPages.length) * pageW }}>
           {rowsOut.map(x => x.right)}
         </div>
       </div>
