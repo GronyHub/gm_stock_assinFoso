@@ -224,6 +224,27 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     { key: 'any', kind: 'flag', label: 'Any flag', test: r => r.flags.length > 0 },
   ]
   const active = FILTERS.find(f => f.key === filter)
+  // The flags that are not about one item on this list (the old Flags page rows): tapping one opens the page where it is fixed, with the same count the Flags page showed.
+  const vc = h.violationCounts as Record<string, number>
+  const EXTRAS: { key: string; label: string; n: number; go: () => void }[] = [
+    ...h.liveSaleFlagList.filter(f => f.key === 'unknownQty' || f.key.startsWith('alias_')).map(f => ({ key: 'x:' + f.key, label: f.label, n: f.n, go: () => { h.pickLossView('items'); h.pickLiveFlag(f.value) } })),
+    { key: 'x:no_cash', label: 'Log: No cash recorded', n: vc['no_cash'] ?? 0, go: () => h.goItemsMode('log') },
+    { key: 'x:missing_days', label: 'Log: Missing days', n: vc['missing_days'] ?? 0, go: () => h.goItemsMode('log') },
+    { key: 'x:dup_receipts', label: 'Log: Duplicate receipts', n: vc['dup_receipts'] ?? 0, go: () => h.goItemsMode('log') },
+    { key: 'x:high_wnw', label: 'Log: High walk-in share', n: vc['high_wnw'] ?? 0, go: () => h.goItemsMode('log') },
+    { key: 'x:no_vendor', label: 'Bills: No vendor', n: vc['no_vendor'] ?? 0, go: () => h.goItemsMode('bills') },
+    { key: 'x:no_items_bills', label: 'Bills: No items', n: vc['no_items_bills'] ?? 0, go: () => h.goItemsMode('bills') },
+    { key: 'x:bill_total_mismatch', label: 'Bills: Total mismatch', n: vc['bill_total_mismatch'] ?? 0, go: () => h.goItemsMode('bills') },
+    { key: 'x:bill_no_attachment', label: 'Bills: No attachment', n: vc['bill_no_attachment'] ?? 0, go: () => h.goItemsMode('bills') },
+    { key: 'x:bill_no_expense', label: 'Bills: No expense', n: vc['bill_no_expense'] ?? 0, go: () => h.goItemsMode('bills') },
+    { key: 'x:cab', label: 'Bank: Not checked', n: h.cabFlagsCount, go: () => h.pickLossView('cab') },
+    { key: 'x:losses', label: 'Losses: Gains / cost above price', n: h.lossByDateFlagsCount, go: () => h.goLossSubView('loss_by_date') },
+    { key: 'x:staff_times', label: 'Team: Missing staff times', n: h.staffTimesFlagsCount, go: () => h.pickLossView('teamTimes') },
+    { key: 'x:dress', label: 'Team: Dress code', n: h.dressFlagsCount, go: () => h.pickLossView('staff_dress' as never) },
+    { key: 'x:expenses', label: 'Expenses', n: h.expensesFlagsCount, go: () => h.goItemsMode('expenses') },
+    { key: 'x:customers', label: 'Customers: Missing details', n: h.customersFlagsCount, go: () => h.jumpToCustomersTab() },
+    { key: 'x:vendors', label: 'Vendors: Missing details', n: h.vendorsFlagsCount, go: () => h.pickLossView('vendors') },
+  ]
   const visible = useMemo(() => {
     let list = active ? rows.filter(active.test) : rows
     if (sort) {
@@ -440,6 +461,16 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
                     : kind === 'flag' ? 'border-amber-400 bg-amber-50 text-amber-900' : 'border-sky-300 bg-sky-50 text-sky-900'
                   return <button key={f.key} type="button" onClick={() => setFilter(on ? 'all' : f.key)} className={`chip-sm shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${cls}`}>{kind === 'flag' && <span className="mr-0.5 text-[11px]" aria-hidden="true">🚩</span>}{f.label} {n}</button>
                 })}
+          {EXTRAS.some(x => x.n > 0) && (
+            <div className="flex shrink-0 items-center gap-1.5">
+              <span className="mx-0.5 h-6 w-px shrink-0 bg-gray-300" aria-hidden="true" />
+              {EXTRAS.filter(x => x.n > 0).map(x => (
+                <button key={x.key} type="button" onClick={x.go} title="Opens the page where this is fixed" className="chip-sm shrink-0 whitespace-nowrap rounded-full border border-red-300 bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-900">
+                  <span className="mr-0.5 text-[11px]" aria-hidden="true">🚩</span>{x.label} {x.n > 999 ? '999+' : x.n}
+                </button>
+              ))}
+            </div>
+          )}
               </div>
             )
           })}
