@@ -7,7 +7,7 @@ import type { Tap } from './hubShared'
 import type { HubCtx } from './useHubState'
 
 // One day of the Sales Log as a sheet: its sales and profit, the cash counted, the photos, the bank confirmation, and Edit. Opened from a row of the Days list.
-export default function HubLogDaySheet({ h, date, onClose, onShowSales }: { h: HubCtx; date: string; onClose: () => void; onShowSales: (date: string) => void }) {
+export default function HubLogDaySheet({ h, date, onClose }: { h: HubCtx; date: string; onClose: () => void }) {
   const entry = h.logDays.find(([d]) => d === date)
   const logDay = entry?.[1]
   const dateTaps = (logDay?.taps ?? []).filter((t): t is Tap => t != null)
@@ -51,8 +51,7 @@ export default function HubLogDaySheet({ h, date, onClose, onShowSales }: { h: H
           <WeekHeader date={date} />
           <DayMoney date={date} className="mt-1" />
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <button type="button" onClick={() => { onShowSales(date) }} className="rounded-xl bg-gray-100 px-3 py-2.5 text-[14px] font-semibold text-blue-700">🧾 This day's sales</button>
+        <div className="grid grid-cols-1 gap-2">
           <button type="button" onClick={() => { h.setLiveEditingFullTapId(-1); h.setLiveEditingCurrentDate(date); onClose() }} className="rounded-xl bg-gray-100 px-3 py-2.5 text-[14px] font-semibold text-green-800">✎ Edit day</button>
         </div>
       </div>

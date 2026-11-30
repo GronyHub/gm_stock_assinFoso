@@ -14,7 +14,7 @@ export type EngineProps<T> = {
   rows: T[]
   rowKey: (r: T) => string
   leftHeader: string
-  leftCell: (r: T, idx: number) => ReactNode
+  leftCell: (r: T, idx: number, ctx: { depth: number; hasChildren: boolean; expanded: boolean; toggle: () => void }) => ReactNode
   leftWidth?: number
   cols: Record<string, EngineCol<T>>
   pages: EnginePage[]
@@ -32,6 +32,7 @@ export type EngineProps<T> = {
   titleExtra?: ReactNode                         // extra buttons on the title strip
   controlRef?: MutableRefObject<((chipKey: string) => void) | null>   // lets the list set the active chip from outside (the Today strip)
   leftSort?: (r: T) => string | number           // makes the first column's header sort
+  childrenOf?: (r: T) => T[]                     // parent and child rows: a row can expand to show its children (a day and its sales)
 }
 
 const CHIP = 'chip-sm shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold'
@@ -43,6 +44,8 @@ export default function ListEngine<T>(p: EngineProps<T>) {
   const [shown, setShown] = useState(80)
   const [helpOpen, setHelpOpen] = useState(false)
   const [pageIdx, setPageIdx] = useState(0)
+  const [openKeys, setOpenKeys] = useState<Set<string>>(new Set())
+  const [allOpen, setAllOpen] = useState(false)
   const wrapEl = useRef<HTMLDivElement | null>(null)
   const hdrInner = useRef<HTMLDivElement | null>(null)
   const [wrapW, setWrapW] = useState(0)
@@ -66,17 +69,32 @@ export default function ListEngine<T>(p: EngineProps<T>) {
   }), [pages, pageW, p.cols])
   if (p.controlRef) p.controlRef.current = setFilter
 
+  const kids = (r: T): T[] => p.childrenOf?.(r) ?? []
+  const isOpen = (r: T) => allOpen || openKeys.has(p.rowKey(r))
+  const toggleKey = (k: string) => setOpenKeys(prev => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n })
+  // Every row the chips can count: the parents and their children.
+  const everyRow = useMemo(() => p.rows.flatMap(r => [r, ...kids(r)]), [p.rows, p.childrenOf]) // eslint-disable-line react-hooks/exhaustive-deps
   const visible = useMemo(() => {
-    let list = active ? p.rows.filter(active.test) : p.rows
+    let tops = p.rows
+    if (active) tops = tops.filter(r => active.test(r) || kids(r).some(active.test))
     if (sort) {
       const col = sort.key === '__left' ? (p.leftSort ? { sort: p.leftSort } : undefined) : p.cols[sort.key]
       if (col?.sort) {
         const f = col.sort
-        list = [...list].sort((a, b) => { const x = f(a), y = f(b); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * sort.dir })
+        tops = [...tops].sort((a, b) => { const x = f(a), y = f(b); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * sort.dir })
       }
     }
-    return list
-  }, [p.rows, active, sort, p.cols])
+    const out: { row: T; depth: number }[] = []
+    for (const r of tops) {
+      out.push({ row: r, depth: 0 })
+      const ks = kids(r)
+      if (ks.length === 0) continue
+      const shownKids = isOpen(r) ? ks : active ? ks.filter(active.test) : []
+      for (const k of shownKids) out.push({ row: k, depth: 1 })
+    }
+    return out
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.rows, active, sort, p.cols, openKeys, allOpen, p.childrenOf])
 
   useEffect(() => {
     wrapEl.current?.scrollTo({ left: 0 })
@@ -94,7 +112,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
       {col.label}{sort?.key === key ? (sort.dir === -1 ? '▼' : '▲') : ''}
     </button>
   )
-  const chipsOf = (kind: 'flag' | 'info') => p.chips.filter(c => c.kind === kind && (filter === c.key || p.rows.some(c.test)))
+  const chipsOf = (kind: 'flag' | 'info') => p.chips.filter(c => c.kind === kind && (filter === c.key || everyRow.some(c.test)))
   const help = pages[pageIdx]
 
   return (
@@ -111,7 +129,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
                 <div key={kind} className="flex shrink-0 items-center gap-1.5">
                   {kind === 'info' && <span className="mx-0.5 h-6 w-px shrink-0 bg-gray-300" aria-hidden="true" />}
                   {cs.map(c => {
-                    const n = p.rows.filter(c.test).length, on = filter === c.key
+                    const n = everyRow.filter(c.test).length, on = filter === c.key
                     const cls = on ? (kind === 'flag' ? 'border-amber-600 bg-amber-600 text-white' : 'border-sky-700 bg-sky-700 text-white') : kind === 'flag' ? 'border-amber-400 bg-amber-50 text-amber-900' : 'border-sky-300 bg-sky-50 text-sky-900'
                     return <button key={c.key} type="button" onClick={() => setFilter(on ? 'all' : c.key)} className={`${CHIP} ${cls}`}>{kind === 'flag' && <span className="mr-0.5 text-[11px]" aria-hidden="true">🚩</span>}{c.label} {n}</button>
                   })}
@@ -133,6 +151,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
         <div className="flex items-center justify-between gap-2 bg-slate-800 px-3 py-1 text-white">
           <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-bold">{pageIdx + 1}. {help?.title}</span><span className="block truncate text-[11px] text-white/75">{help?.line}</span></span>
           {p.titleExtra}
+          {p.childrenOf && <button type="button" onClick={() => setAllOpen(o => !o)} aria-pressed={allOpen} className="chip-sm flex h-6 shrink-0 items-center justify-center rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">{allOpen ? '▾ Collapse' : '▸ Expand'}</button>}
           <button type="button" onClick={() => setHelpOpen(true)} aria-label="How this page works" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/60 text-[13px] font-bold">i</button>
           <span className="flex shrink-0 gap-1" aria-hidden="true">{pages.map((_, i) => <span key={i} className={`h-1.5 rounded-full ${i === pageIdx ? 'w-4 bg-white' : 'w-1.5 bg-white/40'}`} />)}</span>
         </div>
@@ -156,15 +175,15 @@ export default function ListEngine<T>(p: EngineProps<T>) {
       {p.belowChips?.(filter)}
       <div className="flex">
         <div className="shrink-0" style={{ width: W_LEFT }}>
-          {visible.slice(0, shown).map((r, i) => (
+          {visible.slice(0, shown).map(({ row: r, depth }, i) => (
             <div key={p.rowKey(r)} onClick={() => p.onRowClick?.(r)} {...(p.rowProps?.(r) ?? {})} className={`flex h-11 cursor-pointer select-none items-center border-b border-slate-200 border-l-4 text-[12px] [-webkit-touch-callout:none] active:bg-blue-100 ${p.edgeClass?.(r) ?? 'border-l-transparent'} ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
-              {p.leftCell(r, i)}
+              {p.leftCell(r, i, { depth, hasChildren: kids(r).length > 0, expanded: isOpen(r), toggle: () => toggleKey(p.rowKey(r)) })}
             </div>
           ))}
         </div>
         <div ref={wrapEl} onScroll={e => { const sl = e.currentTarget.scrollLeft; if (hdrInner.current) hdrInner.current.style.transform = `translateX(${-sl}px)`; const i = Math.max(0, Math.min(pages.length - 1, Math.round(sl / pageW))); setPageIdx(q => (q === i ? q : i)) }} className="min-w-0 flex-1 snap-x snap-mandatory overflow-x-auto">
           <div style={{ width: laid.length * pageW }}>
-            {visible.slice(0, shown).map((r, i) => (
+            {visible.slice(0, shown).map(({ row: r }, i) => (
               <div key={p.rowKey(r)} onClick={() => p.onRowClick?.(r)} {...(p.rowProps?.(r) ?? {})} className={`flex h-11 cursor-pointer select-none items-center border-b border-slate-200 text-[12px] tabular-nums [-webkit-touch-callout:none] [&_input]:select-text ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
                 {laid.map((pg, pi) => (
                   <div key={pi} className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>

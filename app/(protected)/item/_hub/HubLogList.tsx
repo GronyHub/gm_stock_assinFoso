@@ -1,0 +1,172 @@
+'use client'
+import { useMemo, useState, type ReactNode } from 'react'
+import { fmtTime } from '@/lib/fmtDate'
+import { useDayMoney } from '../_components/DayMoney'
+import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
+import type { Tap } from './hubShared'
+import type { HubCtx } from './useHubState'
+
+// The Sales Log as one list on the shared engine: a row per day, and each day expands in place to show its sales.
+// A day row shows the day's money; a sale row shows the sale. Both read down the same five pages.
+type Row = {
+  kind: 'day' | 'sale'; key: string; date: string
+  // day
+  sales?: number; gprofit?: number; margin?: number | null; cash?: number | null; gap?: number | null; rcpt?: number; bills?: number | null; exp?: number | null; loss?: number | null; net?: number | null
+  bankConfirmed?: boolean; bankPending?: boolean; bankEst?: number | null; noCash?: boolean; wnw?: boolean; dup?: boolean
+  // sale
+  rec?: boolean; ts?: string; item?: string; itemId?: number | null; qty?: number | null; price?: number | null; total?: number; cost?: number | null; profit?: number | null
+  customer?: string | null; staff?: string; stock?: number | null; undone?: boolean; gmc?: boolean; tap?: Tap | null
+  kids?: Row[]
+}
+const c0 = (v: number) => `₵${Math.round(v).toLocaleString('en-GH')}`
+const c2 = (v: number) => `₵${v.toLocaleString('en-GH', { maximumFractionDigits: 2 })}`
+const sgn = (v: number) => (v > 0 ? `+${c0(v)}` : v < 0 ? `-${c0(Math.abs(v))}` : '₵0')
+const dash = <span className="text-gray-300">—</span>
+const dayLabel = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+const dayShort = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+const nm = (n: string | null | undefined) => (n ? n.charAt(0).toUpperCase() + n.slice(1) : '')
+const isDay = (r: Row) => r.kind === 'day'
+const belowCost = (r: Row) => r.kind === 'sale' && !r.rec && !r.undone && r.profit != null && r.profit <= 0
+
+const COLS: Record<string, EngineCol<Row>> = {
+  total: { label: 'Total', w: 70, tip: 'A day: everything sold. A sale: price times quantity.', render: r => (isDay(r) ? <span className="font-semibold text-blue-700">{c0(r.sales ?? 0)}</span> : <span className={`${r.undone ? 'text-red-600 line-through' : 'text-blue-700'}`}>{c2(r.total ?? 0)}</span>), sort: r => (isDay(r) ? r.sales ?? 0 : r.total ?? 0) },
+  cash: { label: 'Cash', w: 62, tip: 'A day: the cash counted on the walk-in receipt', render: r => (!isDay(r) ? null : r.cash != null ? <span className="text-gray-800">{c0(r.cash)}</span> : r.noCash ? <span className="font-bold text-red-600">none</span> : dash), sort: r => (isDay(r) ? r.cash ?? null : null) },
+  gap: { label: 'Gap', w: 58, tip: 'A day: cash counted minus the walk-in receipt (negative: cash is short)', render: r => (!isDay(r) ? null : r.gap == null ? dash : <span className={r.gap < -0.5 ? 'font-bold text-red-600' : r.gap > 0.5 ? 'text-green-600' : 'text-gray-500'}>{sgn(r.gap)}</span>), sort: r => (isDay(r) ? r.gap ?? null : null) },
+  count: { label: 'Qty', w: 48, tip: 'A day: how many sale lines. A sale: the quantity.', render: r => (isDay(r) ? <span className="text-gray-700">{r.rcpt}</span> : r.qty != null ? <span className="text-gray-800">{r.qty}</span> : dash), sort: r => (isDay(r) ? r.rcpt ?? 0 : r.qty ?? null) },
+  time: { label: 'Time', w: 60, tip: 'When the sale was tapped', render: r => (r.kind === 'sale' && !r.rec && r.ts ? <span className="text-gray-700">{fmtTime(r.ts)}</span> : null) },
+  customer: { label: 'Customer', w: 92, tip: 'Who bought', render: r => (r.kind !== 'sale' ? null : r.customer ? <span className="block truncate text-green-800">{r.customer}</span> : !r.rec && !r.undone ? <span className="text-gray-400">＋ walk-in</span> : dash) },
+  staff: { label: 'Staff', w: 54, tip: 'Who tapped the sale', render: r => (r.kind === 'sale' ? <span className="text-gray-700">{r.staff || '—'}</span> : null) },
+  stock: { label: 'Stock', w: 48, tip: 'Stock left after the sale', render: r => (r.kind === 'sale' ? (r.stock != null ? <span className="text-gray-700">{Math.ceil(r.stock)}</span> : dash) : null) },
+  bills: { label: 'Bills', w: 60, tip: 'A day: goods bills paid', render: r => (isDay(r) ? (r.bills ? <span className="text-gray-800">{c0(r.bills)}</span> : dash) : null), sort: r => (isDay(r) ? r.bills ?? null : null) },
+  exp: { label: 'Expenses', w: 66, tip: 'A day: expenses paid', render: r => (isDay(r) ? (r.exp ? <span className="text-gray-800">{c0(r.exp)}</span> : dash) : null), sort: r => (isDay(r) ? r.exp ?? null : null) },
+  loss: { label: 'Loss', w: 56, tip: 'A day: stock lost (from counts)', render: r => (isDay(r) ? (r.loss ? <span className="font-bold text-red-600">{c0(r.loss)}</span> : dash) : null), sort: r => (isDay(r) ? r.loss ?? null : null) },
+  price: { label: 'Price', w: 54, tip: 'A sale: the selling price', render: r => (r.kind === 'sale' ? (r.price != null ? <span className="text-blue-700">{c2(r.price)}</span> : dash) : null) },
+  cost: { label: 'Cost', w: 54, tip: 'A sale: what the item costs us', render: r => (r.kind === 'sale' ? (r.cost != null ? <span className="text-gray-700">{c2(r.cost)}</span> : dash) : null) },
+  profit: { label: 'Profit', w: 64, tip: 'Goods profit: sales minus the cost of what was sold', render: r => { const v = isDay(r) ? r.gprofit : r.profit; return v == null ? dash : <span className={v < 0 ? 'font-bold text-red-600' : 'text-emerald-700'}>{isDay(r) ? c0(v) : c2(v)}</span> }, sort: r => (isDay(r) ? r.gprofit ?? null : r.profit ?? null) },
+  margin: { label: 'Margin', w: 54, tip: 'Profit as a share of the total. Amber under 20%.', render: r => { const v = isDay(r) ? r.margin : (r.profit != null && (r.total ?? 0) > 0 ? Math.round((r.profit / (r.total ?? 1)) * 100) : null); return v == null ? dash : <span className={v <= 0 ? 'font-bold text-red-600' : v < 20 ? 'text-amber-600' : 'text-gray-700'}>{v}%</span> } },
+  net: { label: 'Net', w: 62, tip: 'A day: cash counted, minus bills and expenses, minus the loss', render: r => (isDay(r) ? (r.net == null ? dash : <span className={r.net < 0 ? 'font-bold text-red-600' : 'text-green-700'}>{sgn(r.net)}</span>) : null), sort: r => (isDay(r) ? r.net ?? null : null) },
+  nocash: { label: 'Cash', w: 46, tip: 'Flag: no cash counted that day', render: r => (isDay(r) ? (r.noCash ? <span className="font-bold text-red-600">⚠</span> : dash) : null) },
+  wnw: { label: 'Walk-in', w: 54, tip: 'Flag: too many sales to the walk-in customer', render: r => (isDay(r) ? (r.wnw ? <span className="font-bold text-orange-600">⚠</span> : dash) : null) },
+  dup: { label: 'Dupes', w: 48, tip: 'Flag: a receipt recorded twice', render: r => (isDay(r) ? (r.dup ? <span className="font-bold text-orange-600">⚠</span> : dash) : null) },
+  bank: { label: 'Bank', w: 72, tip: 'Bank: ✓ confirmed, an amber estimate while it is still to confirm', render: r => (isDay(r) ? (r.bankConfirmed ? <span className="font-bold text-green-700">✓</span> : r.bankPending ? <span className="font-semibold text-amber-600">{r.bankEst != null ? c0(r.bankEst) : 'confirm'}</span> : dash) : null) },
+  sale: { label: 'Sale', w: 66, tip: 'Flag on a sale: sold at or under cost, for nothing, or cancelled', render: r => (r.kind !== 'sale' ? null : r.undone ? <span className="font-bold text-red-600">cancelled</span> : r.total === 0 ? <span className="font-bold text-red-600">⚠ zero</span> : belowCost(r) ? <span className="font-bold text-purple-700">⚠ cost</span> : r.rec ? <span className="text-gray-500">record</span> : <span className="text-gray-300">ok</span>) },
+}
+const how = (a: string, b: string) => ({ what: a, text: b })
+const PAGES: EnginePage[] = [
+  { title: 'What came in?', line: 'Tap a day to open it, or ▸ to see its sales.', keys: ['total', 'cash', 'gap', 'count'], how: [how('Total', 'A day: everything sold. A sale: price times quantity.'), how('Cash', 'The cash counted for the day. Red "none" means nobody entered it: tap the day.'), how('Gap', 'Cash counted minus the walk-in receipt. Red means cash is short.'), how('Qty', 'A day: how many sale lines. A sale: the quantity.')] },
+  { title: 'Who and when?', line: 'Sales only. Tap a sale to name the customer or change the time.', keys: ['time', 'customer', 'staff', 'stock'], how: [how('Time', 'When it was tapped.'), how('Customer', '"＋ walk-in" means nobody is named: tap the sale and add them.'), how('Staff', 'Who tapped it.'), how('Stock', 'What was left after the sale.')] },
+  { title: 'What went out?', line: 'Days only: bills, expenses and stock lost.', keys: ['bills', 'exp', 'loss'], how: [how('Bills', 'Goods paid for that day.'), how('Expenses', 'Expenses paid that day.'), how('Loss', 'Stock lost, found at counts.')] },
+  { title: 'Did it make money?', line: 'Profit is sales minus cost. Net is what is left after bills, expenses and loss.', keys: ['price', 'cost', 'profit', 'margin', 'net'], how: [how('Price, Cost', 'On a sale: what it sold for and what it cost.'), how('Profit', 'Sales minus the cost of what was sold.'), how('Margin', 'Profit as a share of the total. Amber under 20%.'), how('Net', 'A day: cash counted minus bills, expenses and loss. Red means the day lost money.')] },
+  { title: "What's wrong?", line: 'Tap a ⚠ to open it and fix it.', keys: ['nocash', 'wnw', 'dup', 'bank', 'sale'], how: [how('Cash', 'No cash was counted for that day.'), how('Walk-in', 'Too many sales went to the walk-in customer, not a named one.'), how('Dupes', 'A receipt was recorded twice.'), how('Bank', 'Whether the bank was confirmed for that day.'), how('Sale', 'A sale at or under cost, for nothing, or cancelled.')] },
+]
+const fix = (title: string, line: string, keys: string[]): EnginePage => ({ title, line, keys, how: [] })
+const CHIPS: EngineChip<Row>[] = [
+  { key: 'nocash', kind: 'flag', label: 'No cash recorded', test: r => isDay(r) && !!r.noCash, sort: { key: 'total', dir: -1 }, fix: fix('Days with no cash counted', 'Tap a day and enter the cash counted. The biggest days first.', ['total', 'cash', 'count']) },
+  { key: 'bank', kind: 'flag', label: 'Bank to confirm', test: r => isDay(r) && !!r.bankPending, fix: fix('Bank to confirm', 'Tap a day and confirm the bank for it.', ['total', 'cash', 'bank']) },
+  { key: 'wnw', kind: 'flag', label: 'High walk-in share', test: r => isDay(r) && !!r.wnw, sort: { key: 'total', dir: -1 }, fix: fix('Too many walk-in sales', 'Tap the day and name the customers who bought.', ['total', 'cash', 'gap']) },
+  { key: 'dup', kind: 'flag', label: 'Duplicate receipts', test: r => isDay(r) && !!r.dup, fix: fix('Duplicate receipts', 'Tap the day and remove the receipt that was recorded twice.', ['total', 'count']) },
+  { key: 'below', kind: 'flag', label: 'Sold below cost', test: r => belowCost(r), sort: { key: 'profit', dir: 1 }, fix: fix('Sold at or under cost', 'Each day with such a sale, and the sale. Tap one to correct the price.', ['price', 'cost', 'profit']) },
+  { key: 'zero', kind: 'flag', label: 'Zero price', test: r => r.kind === 'sale' && !r.undone && r.total === 0, fix: fix('Sold for nothing', 'Tap a sale and set the price.', ['count', 'total', 'sale']) },
+  { key: 'loss', kind: 'info', label: 'With loss', test: r => isDay(r) && (r.loss ?? 0) > 0, sort: { key: 'loss', dir: -1 }, fix: fix('Days with stock loss', 'Biggest losses first. Tap a day to see where it came from.', ['loss', 'total', 'net']) },
+  { key: 'losing', kind: 'info', label: 'Losing days', test: r => isDay(r) && (r.net ?? 0) < 0, sort: { key: 'net', dir: 1 }, fix: fix('Days that lost money', 'Net below zero, worst first.', ['net', 'total', 'bills', 'exp']) },
+  { key: 'confirmed', kind: 'info', label: 'Bank confirmed', test: r => isDay(r) && !!r.bankConfirmed, fix: fix('Bank confirmed days', 'Days whose bank was confirmed.', ['bank', 'cash']) },
+  { key: 'undone', kind: 'info', label: 'Undone', test: r => r.kind === 'sale' && !!r.undone, fix: fix('Cancelled sales', 'Sales that were undone, under their day.', ['count', 'total', 'staff']) },
+  { key: 'nocust', kind: 'info', label: 'No customer', test: r => r.kind === 'sale' && !r.rec && !r.undone && !r.customer, fix: fix('Sales with no customer', 'Tap a sale and name who bought.', ['customer', 'total', 'staff']) },
+  { key: 'big', kind: 'info', label: 'Big sales', test: r => r.kind === 'sale' && !r.undone && (r.total ?? 0) >= 100, sort: { key: 'total', dir: -1 }, fix: fix('Big sales', 'Sales of ₵100 or more, under their day.', ['total', 'customer', 'count']) },
+]
+
+export default function HubLogList({ h, onOpenDay }: { h: HubCtx; onOpenDay: (date: string) => void }) {
+  const { days: money } = useDayMoney()
+  const [sel, setSel] = useState<Row | null>(null)
+  const flags = h.globalFlags as Record<string, { receipt_date?: string }[] | undefined> | null
+  const rows: Row[] = useMemo(() => {
+    const dates = (k: string) => new Set((flags?.[k] ?? []).map(x => String(x.receipt_date ?? '').slice(0, 10)))
+    const noCash = dates('noCash'), wnw = dates('highWnw'), dup = dates('dupReceipts')
+    return h.logDays.map(([date, logDay]) => {
+      const dateTaps = (logDay.taps || []).filter((t): t is Tap => t != null)
+      const recTotal = logDay.lines.reduce((s, l) => s + Number(l.item_total ?? 0), 0)
+      const recProfit = logDay.lines.reduce((s, l) => { const cp = l.item_id ? h.liveCostPriceByItemId.get(l.item_id) : undefined; return s + (cp !== undefined && l.quantity != null ? Number(l.item_total ?? 0) - cp * Number(l.quantity) : 0) }, 0)
+      const live = dateTaps.filter(t => !t.undone)
+      const sales = live.reduce((s, t) => s + Number(t.price) * t.quantity, 0) + recTotal + h.jobMoneyOn(date)
+      const gprofit = live.reduce((s, t) => s + (Number(t.price) - (h.liveCostPriceByItemId.get(t.item_id) ?? 0)) * t.quantity, 0) + recProfit
+      const wicRec = logDay.receipts.find(r => !r.is_gmc) ?? null
+      const wic = dateTaps.filter(t => !t.is_gmc)
+      const rid = wicRec?.id ?? wic.find(t => t.receipt_id)?.receipt_id ?? null
+      const ccRaw = wicRec ? wicRec.cash_counted : wic.find(t => t.receipt_id === rid)?.receipt_cash_counted
+      const cash = ccRaw === null || ccRaw === undefined || ccRaw === '' ? null : Number(ccRaw)
+      const rtRaw = wicRec ? wicRec.total : wic.find(t => t.receipt_id === rid)?.receipt_total
+      const wicTotal = rtRaw !== null && rtRaw !== undefined && rtRaw !== '' ? Number(rtRaw) : wic.filter(t => !t.undone).reduce((s, t) => s + Number(t.price) * t.quantity, 0)
+      const m = money.get(date), pl = m?.pl ?? null, bank = m?.bank ?? null
+      const kids: Row[] = []
+      for (const t of dateTaps) {
+        const cost = h.liveCostPriceByItemId.get(t.item_id) ?? null, total = Number(t.price) * t.quantity
+        kids.push({ kind: 'sale', key: `${date}:t${t.id}`, date, ts: t.tapped_at, item: t.item_name, itemId: t.item_id, qty: t.quantity, price: Number(t.price), total, cost, profit: cost != null ? (Number(t.price) - cost) * t.quantity : null,
+          customer: t.customer_name ?? t.buyer_name ?? t.customer_id_code ?? t.buyer_phone ?? null, staff: nm(t.staff_name), stock: t.soh ?? null, undone: !!t.undone, gmc: !!t.is_gmc, tap: t })
+      }
+      for (const l of logDay.lines) {
+        const q = l.quantity == null ? null : Number(l.quantity), amt = Number(l.item_total ?? 0), cp = l.item_id ? (h.liveCostPriceByItemId.get(l.item_id) ?? null) : null
+        kids.push({ kind: 'sale', key: `${date}:r${l.id}`, date, rec: true, item: l.item_name, itemId: l.item_id, qty: q, price: l.item_price != null ? Number(l.item_price) : null, total: amt, cost: cp, profit: q !== null && cp !== null ? amt - cp * q : null, gmc: !!l.is_gmc })
+      }
+      return {
+        kind: 'day' as const, key: date, date, sales, gprofit, margin: sales > 0 ? Math.round((gprofit / sales) * 100) : null, cash, gap: cash != null ? cash - wicTotal : null, rcpt: live.length + logDay.lines.length,
+        bills: pl ? pl.bills : null, exp: pl ? pl.expenses : null, loss: pl ? pl.loss : null, net: pl ? pl.profit : null,
+        bankConfirmed: !!bank && bank.total != null, bankPending: !!bank && bank.total == null, bankEst: bank?.running ?? null,
+        noCash: noCash.has(date), wnw: wnw.has(date), dup: dup.has(date), kids,
+      }
+    })
+  }, [h.logDays, h.liveCostPriceByItemId, h.jobMoneyOn, money, flags])
+
+  const itemOf = (r: Row) => (r.itemId != null ? h.liveAllItems.find(i => i.id === r.itemId) : h.liveAllItems.find(i => i.name.toLowerCase() === (r.item ?? '').toLowerCase())) ?? null
+  const leftCell = (r: Row, _i: number, ctx: { depth: number; hasChildren: boolean; expanded: boolean; toggle: () => void }): ReactNode => {
+    if (r.kind === 'day') return (
+      <>
+        {ctx.hasChildren
+          ? <button type="button" onClick={e => { e.stopPropagation(); ctx.toggle() }} aria-label={ctx.expanded ? 'Hide sales' : 'Show sales'} aria-expanded={ctx.expanded} className="chip-sm ml-0.5 flex h-8 w-6 shrink-0 items-center justify-center text-[13px] font-bold text-gray-500">{ctx.expanded ? '▾' : '▸'}</button>
+          : <span className="w-6 shrink-0" />}
+        <span className="min-w-0 truncate pr-1 font-semibold text-blue-700">{dayLabel(r.date)}</span>
+      </>
+    )
+    return (
+      <span className="flex min-w-0 items-center gap-1 pl-5 pr-1">
+        <span className={`shrink-0 rounded px-1 text-[10px] font-bold ${r.gmc ? 'bg-purple-100 text-purple-700' : r.rec ? 'bg-gray-200 text-gray-600' : 'bg-blue-100 text-blue-700'}`}>{r.gmc ? 'GMC' : r.rec ? 'REC' : 'WIC'}</span>
+        <span className={`min-w-0 truncate text-[12px] ${r.undone ? 'text-red-600 line-through' : 'text-gray-800'}`}>{r.item}</span>
+      </span>
+    )
+  }
+  const t = sel?.tap ?? null
+  return (
+    <>
+      <ListEngine<Row> rows={rows} rowKey={r => r.key} leftHeader="Day / sale" leftWidth={150}
+        leftCell={leftCell} cols={COLS} pages={PAGES} chips={CHIPS} childrenOf={r => r.kids ?? []}
+        onRowClick={r => (r.kind === 'day' ? onOpenDay(r.date) : setSel(r))}
+        rowFill={r => (r.kind === 'sale' ? 'bg-sky-50' : undefined)}
+        edgeClass={r => (r.kind === 'sale' ? (r.undone ? 'border-l-red-400' : belowCost(r) ? 'border-l-purple-500' : 'border-l-sky-200') : r.noCash ? 'border-l-red-500' : r.dup || r.wnw ? 'border-l-orange-400' : r.bankPending ? 'border-l-amber-400' : 'border-l-transparent')}
+        emptyText="No days match." />
+      {sel && (
+        <div className="fixed inset-0 z-[85] flex items-end bg-black/40" onClick={() => setSel(null)}>
+          <div className="w-full rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}>
+            <div className="mb-2 flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className={`truncate text-[16px] font-bold ${sel.undone ? 'text-red-600 line-through' : 'text-gray-900'}`}>{sel.item}</p>
+                <p className="text-[13px] text-gray-600">{dayShort(sel.date)}{sel.ts ? ` · ${fmtTime(sel.ts)}` : ''} · {sel.qty ?? '–'} × {sel.price != null ? c2(sel.price) : '–'} = <b>{c2(sel.total ?? 0)}</b>{sel.profit != null ? ` · profit ${c2(sel.profit)}` : ''}</p>
+                <p className="text-[13px] text-gray-600">{sel.customer ? `Customer: ${sel.customer}` : 'No customer named'}{sel.staff ? ` · Staff ${sel.staff}` : ''}</p>
+              </div>
+              <button type="button" onClick={() => setSel(null)} className="shrink-0 rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button>
+            </div>
+            {sel.rec && <p className="mb-2 rounded-lg bg-gray-50 p-2 text-[12px] text-gray-600">Recorded on the day receipt (not tapped). It is read-only.</p>}
+            {sel.undone && <p className="mb-2 text-[12px] font-bold text-red-600">CANCELLED</p>}
+            <div className="grid grid-cols-2 gap-2">
+              {t && !sel.undone && <button type="button" onClick={() => { h.setLiveEditingTapId(t.id); h.setLiveEditingTapTime(t.tapped_at.slice(0, 16)); setSel(null) }} className="rounded-xl bg-gray-100 px-3 py-2.5 text-[14px] font-semibold text-blue-700">🕐 Edit time</button>}
+              {t && !sel.undone && <button type="button" onClick={() => { h.setTapCustomerSheet(t); setSel(null) }} className="rounded-xl bg-gray-100 px-3 py-2.5 text-[14px] font-semibold text-green-800">＋ Customer</button>}
+              {t && !sel.undone && <button type="button" onClick={() => { h.openEmbed(`/pending-jobs?fromTap=${t.id}`); setSel(null) }} className="rounded-xl bg-gray-100 px-3 py-2.5 text-[14px] font-semibold text-amber-700">🧾 Make a job</button>}
+              {t && !sel.undone && <button type="button" onClick={() => { h.undoTap(t.id); setSel(null) }} className="rounded-xl bg-gray-100 px-3 py-2.5 text-[14px] font-semibold text-red-600">↩ Undo</button>}
+              {itemOf(sel) && <button type="button" onClick={() => { h.openEditGridItem(itemOf(sel)!.id); setSel(null) }} className="rounded-xl bg-gray-100 px-3 py-2.5 text-[14px] font-semibold text-gray-800">📦 Open item</button>}
+              <button type="button" onClick={() => { const d = sel.date; setSel(null); onOpenDay(d) }} className="rounded-xl bg-gray-100 px-3 py-2.5 text-[14px] font-semibold text-gray-800">📅 Open day</button>
+              {t?.invoice_id && <a href={`/receipts/${t.invoice_id}/print`} target="_blank" rel="noopener noreferrer" className="rounded-xl bg-gray-100 px-3 py-2.5 text-center text-[14px] font-semibold text-orange-600">🧾 {t.invoice_number ?? 'Receipt'}</a>}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
