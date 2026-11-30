@@ -11,13 +11,13 @@ import type { HubCtx } from './useHubState'
 // Tapping a row opens the item sheet; tapping a flagged cell goes straight to where it is fixed
 // (Count tab for a due count, Ledger tab for losses and cost problems).
 type SortKey = 'name' | 'soh' | 'days' | 'lastsold' | 'avgmo' | 'daysleft' | 'acp' | 'sp' | 'margin' | 'netc' | 'flcost' | 'vcp' | 'below' | 'missing' | 'review'
-  | 'netq' | 'tied' | 'lastcnt' | 'interval' | 'grp' | 'vcplast' | 'belowlast' | 'flagtext'
+  | 'netq' | 'tied' | 'lastcnt' | 'interval' | 'grp' | 'vcplast' | 'belowlast' | 'flagtext' | 'why'
 type Row = {
   item: HubCtx['liveSortedCatalogueItems'][number]
   soh: number; acp: number; sp: number; days: number | null; overdue: boolean; due: boolean; loss: number
   netc: number; vcp: number; below: number; lastsold: number | null; avgmo: number
   daysleft: number | null; margin: number | null; flcost: boolean; missing: boolean; review: boolean
-  netq: number; tied: number; lastcnt: string | null; interval: string; grp: string; vcplast: string | null; belowlast: string | null; flagtext: string
+  why?: string; netq: number; tied: number; lastcnt: string | null; interval: string; grp: string; vcplast: string | null; belowlast: string | null; flagtext: string
   flags: string[]
 }
 
@@ -47,6 +47,7 @@ const COLS: Record<Exclude<SortKey, 'name'>, { label: string; w: number; tip: st
   vcplast: { label: 'Last jump', w: 66, tip: 'Date of the latest VCP jump' },
   belowlast: { label: 'Last', w: 56, tip: 'Date it last sold at or under cost' },
   flagtext: { label: 'Flags', w: 150, tip: 'What is flagged on this item' },
+  why: { label: 'What is wrong', w: 200, tip: 'The detail of this flag on the item' },
 }
 const STORY: { title: string; keys: Exclude<SortKey, 'name'>[] }[] = [
   { title: 'Sell it', keys: [] },
@@ -84,17 +85,28 @@ const PAGE_HELP: { line: string; how: { what: string; text: string }[] }[] = [
 type FixDef = { title: string; line: string; keys: Exclude<SortKey, 'name'>[]; how: { what: string; text: string }[] }
 const FIX: Record<string, FixDef> = {
   missing: { title: 'Fill in the blanks', line: 'Tap a row and fill in what shows "none". It drops off the list once it is filled.', keys: ['sp', 'acp', 'grp'], how: [{ what: 'SP, ACP, Group', text: 'Red "none" means that value is missing. Open the item (Details tab) and fill it in.' }] },
-  due: { title: 'Count these', line: 'Tap the red count, count what is on the shelf, and save.', keys: ['soh', 'days', 'lastcnt', 'interval'], how: [{ what: 'Cnt', text: 'Days the count is overdue.' }, { what: 'Counted', text: 'The date it was last counted.' }, { what: 'Every', text: 'How often it should be counted.' }] },
-  cost: { title: 'Fix the price or the cost', line: 'The cost is at or above the price. Check the latest bill, then correct whichever is wrong.', keys: ['acp', 'sp', 'margin', 'soh'], how: [{ what: 'Margin', text: 'Zero or negative here is the fault.' }] },
-  neg: { title: 'Negative stock: count it', line: 'Count the shelf, find the cause (a missing bill, an unrecorded take) and fix it.', keys: ['soh', 'days', 'netc', 'lastsold'], how: [{ what: 'Stk', text: 'Below zero: the books say more went out than came in.' }] },
-  gain: { title: 'Gains need a cause', line: 'A net gain means a bill or take was never recorded, or a count was wrong. Open the ledger.', keys: ['netc', 'netq', 'soh', 'days'], how: [{ what: 'Net ₵', text: 'Green: more counted than the books expected.' }] },
-  loss: { title: 'Where the money went', line: 'Tap Net ₵ to open the ledger and see which days caused the loss.', keys: ['netc', 'netq', 'soh', 'days'], how: [{ what: 'Net ₵', text: 'Red: less counted than the books expected.' }] },
-  vcp: { title: 'Check the bill behind each jump', line: 'Open the ledger, check the bill, and confirm the jump if it is real.', keys: ['vcp', 'vcplast', 'acp', 'sp'], how: [{ what: 'Last jump', text: 'The date of the latest 20%+ cost rise.' }] },
+  due: { title: 'Count these', line: 'Tap the red count, count what is on the shelf, and save.', keys: ['days', 'lastcnt', 'interval'], how: [{ what: 'Cnt', text: 'Days the count is overdue.' }, { what: 'Counted', text: 'The date it was last counted.' }, { what: 'Every', text: 'How often it should be counted.' }] },
+  cost: { title: 'Fix the price or the cost', line: 'The cost is at or above the price. Check the latest bill, then correct whichever is wrong.', keys: ['acp', 'sp', 'margin'], how: [{ what: 'Margin', text: 'Zero or negative here is the fault.' }] },
+  neg: { title: 'Negative stock: count it', line: 'Count the shelf, find the cause (a missing bill, an unrecorded take) and fix it.', keys: ['soh', 'lastcnt'], how: [{ what: 'Stk', text: 'Below zero: the books say more went out than came in.' }] },
+  gain: { title: 'Gains need a cause', line: 'A net gain means a bill or take was never recorded, or a count was wrong. Open the ledger.', keys: ['netc', 'netq'], how: [{ what: 'Net ₵', text: 'Green: more counted than the books expected.' }] },
+  loss: { title: 'Where the money went', line: 'Tap Net ₵ to open the ledger and see which days caused the loss.', keys: ['netc', 'netq'], how: [{ what: 'Net ₵', text: 'Red: less counted than the books expected.' }] },
+  vcp: { title: 'Check the bill behind each jump', line: 'Open the ledger, check the bill, and confirm the jump if it is real.', keys: ['vcp', 'vcplast', 'acp'], how: [{ what: 'Last jump', text: 'The date of the latest 20%+ cost rise.' }] },
   below: { title: 'Sold under cost', line: 'Open the ledger to see which days sold at or under cost.', keys: ['below', 'belowlast', 'acp', 'sp'], how: [{ what: 'Below', text: 'Number of days sold at or under cost.' }] },
-  dead: { title: 'Dead stock', line: 'No sale in 60 days. Tell Joe what to do with it.', keys: ['soh', 'lastsold', 'avgmo', 'tied'], how: [{ what: 'Tied ₵', text: 'Money sitting on the shelf.' }] },
-  short: { title: 'Running out', line: 'Under 14 days of stock at the average rate. Tell Joe to reorder.', keys: ['soh', 'avgmo', 'daysleft', 'lastsold'], how: [{ what: 'Left', text: 'Days the stock will last.' }] },
+  dead: { title: 'Dead stock', line: 'No sale in 60 days. Tell Joe what to do with it.', keys: ['soh', 'lastsold', 'tied'], how: [{ what: 'Tied ₵', text: 'Money sitting on the shelf.' }] },
+  short: { title: 'Running out', line: 'Under 14 days of stock at the average rate. Tell Joe to reorder.', keys: ['soh', 'avgmo', 'daysleft'], how: [{ what: 'Left', text: 'Days the stock will last.' }] },
 }
-const FIX_OTHER: FixDef = { title: "What's flagged here", line: 'Tap a row to open the item and fix what is listed.', keys: ['flagtext', 'soh', 'days'], how: [{ what: 'Flags', text: 'Each item lists what is wrong with it.' }] }
+const WHY = (title: string, line: string): FixDef => ({ title, line, keys: ['why'], how: [{ what: 'What is wrong', text: 'The detail of this flag on each item. Tap the row to open the item and fix it.' }] })
+FIX.review = WHY('Items to review', 'Tap the item, check it is a real standalone item, and confirm or merge it.')
+FIX.dup = WHY('Possible duplicates', 'Tap the item, check whether it is the same as another, and merge it if so.')
+FIX.unlinked = WHY('Unlinked sales', 'Tap the item and link the sale to the right item.')
+FIX.svc = WHY('Service violations', 'A service should have no stock counts, GMC use or bills. Tap the item to see which.')
+FIX.empty = WHY('Empty data', 'Days with nothing in them. Tap the item and clear them.')
+FIX.alias = WHY('Aliases to check', 'Tap the item and confirm the alias points to the right item.')
+FIX.notes = WHY('Ledger notes to read', 'Tap the item, read its old-ledger notes, then mark them reviewed.')
+FIX.gmcstock = WHY('GMC stock', 'The pack or sheet stock behind this service is low or empty. Tell Joe to restock.')
+FIX.pack = WHY('Pack usage over what was given', 'Count the packs to find a shortage, or a pack that was opened but never tapped in.')
+FIX.any = { title: "Everything flagged", line: 'Tap a row to open the item and fix what is listed.', keys: ['flagtext'], how: [{ what: 'Flags', text: 'Everything that is wrong with each item.' }] }
+const WHY_PATTERN: Record<string, string> = { review: 'NEEDS REVIEW', dup: 'DUPLICATE', unlinked: 'UNLINKED', svc: 'SERVICE VIOLATION', empty: 'EMPTY DATA', alias: 'ALIAS NEEDS CHECK', notes: 'LEDGER NOTES', gmcstock: 'GMC STOCK', pack: 'USAGE EXCEEDS PACK' }
 // A flag law's key to the list's filter chip, so a "Today" chip lands on the right rows.
 const FLAG_TO_FILTER: Record<string, string> = { needs_review: 'review', cost_gte_sp: 'cost', neg_soh: 'neg', vcp_jump: 'vcp', no_sp: 'missing', no_cp: 'missing', no_group: 'missing', to_count: 'due', net_loss: 'loss', empty_row: 'empty', net_gain: 'gain', service_violation: 'svc', duplicates: 'dup', unlinked_named: 'unlinked', low_confidence_alias: 'alias', prezoho_notes: 'notes', gmc_overage: 'pack' }
 
@@ -190,7 +202,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   // figure columns as fit the screen. The item name stays put on the left.
   const pageW = Math.max(200, wrapW || 360 - W_NAME)
   // With a chip active the list has two pages: Sell it, and a "Fix it" page with only that flag's columns.
-  const fixDef = filter !== 'all' ? (FIX[filter] ?? FIX_OTHER) : null
+  const fixDef = filter !== 'all' ? (FIX[filter] ?? null) : null
   const pages = useMemo(() => (fixDef ? [{ title: fixDef.title, keys: fixDef.keys }] : STORY), [fixDef])   // a chip leaves one page: the flag's own columns (Sell it and the story pages are hidden)
   const helps = useMemo(() => (fixDef ? [{ line: fixDef.line, how: fixDef.how }] : PAGE_HELP), [fixDef])
   const sellOn = !fixDef
@@ -266,6 +278,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
               grp: r.grp ? <span className="block truncate text-gray-700">{r.grp}</span> : <button type="button" onClick={open(item.id, 'photo')} className="font-bold text-red-600">none</button>,
               vcplast: r.vcplast ? <span className="text-gray-700">{shortDate(r.vcplast)}</span> : '—',
               belowlast: r.belowlast ? <span className="text-gray-700">{shortDate(r.belowlast)}</span> : '—',
+              why: <span className="line-clamp-2 block text-left text-[11px] leading-tight text-orange-800">{(r.flags.filter(f => f.includes(WHY_PATTERN[filter] ?? '\u0000')).map(f => f.replace(/^[^A-Za-z0-9]+/, '').trim())).join(' · ') || '—'}</span>,
               flagtext: <span className="block truncate text-left text-[11px] text-orange-800" title={r.flagtext}>{r.flagtext || '—'}</span>,
               review: r.review ? <span className="font-bold text-fuchsia-700">⚠</span> : <span className="text-gray-300">—</span>,
             }
