@@ -312,10 +312,7 @@ export const REPORT_VIEWS = new Set<LossView>([
 // result.
 export const CASH_ITEMS: { key: LossView; label: string; icon: string; group?: string }[] = [
   { key: 'items',    label: 'Live',     icon: '📦' },
-  // The full Counts page -- see LossView's own 'counts' comment. Kept as
-  // its own row (not folded under Items) since it's a distinct destination
-  // now, not just a mode inside the Sale/Log/Sales/Bills switcher.
-  { key: 'counts',   label: 'To count', icon: '🔢' },
+  // The To count page is no longer a menu entry: it lives inside the Count due chip on Live (the lossView 'counts' stays for deep links).
 ]
 
 // flattenPaneRuns needs a group->label lookup to build each run's header
@@ -333,7 +330,7 @@ export const IDENTITY_GROUP_LABELS: Record<string, string> = new Proxy({}, { get
 // pickLossView('vendors' | 'customers' | 'purchaseOrders' | 'pl' | 'cab')
 // directly -- listed here explicitly so this bounce still catches an
 // account without Cash access landing on one of them.
-export const CASH_VIEW_KEYS = new Set<LossView>([...CASH_ITEMS.map(v => v.key), 'activityDurations', 'item360', 'vendors', 'customers', 'purchaseOrders', 'pl', 'cab'])
+export const CASH_VIEW_KEYS = new Set<LossView>([...CASH_ITEMS.map(v => v.key), 'counts', 'activityDurations', 'item360', 'vendors', 'customers', 'purchaseOrders', 'pl', 'cab'])
 
 // Feeds the green bar's search placeholder ("Search Items", "Search
 // Sales", ...) so it reads as this page's own filter box, distinct from

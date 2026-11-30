@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatACP } from '@/lib/fmtNumber'
 import { thumbUrlOf } from '@/lib/itemThumb'
+import { CountsTab } from './hubShared'
 import { useFeatures } from '@/lib/useFeatures'
 import CustomerBox from '../_components/CustomerBox'
 import { formatPrice, itemAttentionFlags, shortCountInterval } from './hubShared'
@@ -12,13 +13,13 @@ import type { HubCtx } from './useHubState'
 // Tapping a row opens the item sheet; tapping a flagged cell goes straight to where it is fixed
 // (Count tab for a due count, Ledger tab for losses and cost problems).
 type SortKey = 'name' | 'soh' | 'days' | 'lastsold' | 'avgmo' | 'daysleft' | 'acp' | 'sp' | 'margin' | 'netc' | 'flcost' | 'vcp' | 'below' | 'missing' | 'review'
-  | 'netq' | 'tied' | 'lastcnt' | 'interval' | 'grp' | 'vcplast' | 'belowlast' | 'flagtext' | 'why' | 'sold90'
+  | 'netq' | 'tied' | 'lastcnt' | 'interval' | 'grp' | 'vcplast' | 'belowlast' | 'flagtext' | 'why' | 'sold90' | 'dueorder'
 type Row = {
   item: HubCtx['liveSortedCatalogueItems'][number]
   soh: number; acp: number; sp: number; days: number | null; overdue: boolean; due: boolean; loss: number
   netc: number; vcp: number; below: number; lastsold: number | null; avgmo: number
   daysleft: number | null; margin: number | null; flcost: boolean; missing: boolean; review: boolean
-  why?: string; nosp: boolean; nocp: boolean; nogrp: boolean; photo: boolean; sold90: number; netq: number; tied: number; lastcnt: string | null; interval: string; grp: string; vcplast: string | null; belowlast: string | null; flagtext: string
+  dueorder: number; why?: string; nosp: boolean; nocp: boolean; nogrp: boolean; photo: boolean; sold90: number; netq: number; tied: number; lastcnt: string | null; interval: string; grp: string; vcplast: string | null; belowlast: string | null; flagtext: string
   flags: string[]
 }
 
@@ -48,6 +49,7 @@ const COLS: Record<Exclude<SortKey, 'name'>, { label: string; w: number; tip: st
   vcplast: { label: 'Last jump', w: 66, tip: 'Date of the latest VCP jump' },
   belowlast: { label: 'Last', w: 56, tip: 'Date it last sold at or under cost' },
   flagtext: { label: 'Flags', w: 150, tip: 'What is flagged on this item' },
+  dueorder: { label: '', w: 0, tip: '' },
   sold90: { label: 'Sold 90d', w: 70, tip: 'Units sold through Live in the last 90 days (the old blue badge)' },
   why: { label: 'What is wrong', w: 200, tip: 'The detail of this flag on the item' },
 }
@@ -93,9 +95,8 @@ const FIX: Record<string, FixDef> = {
   nosp: { title: 'No selling price', line: 'Tap a row, set the selling price in Details, and it drops off the list.', keys: ['sp'], how: [{ what: 'SP', text: 'A red "none" means there is no selling price. Open the item (Details tab) and set it.' }] },
   nocp: { title: 'No cost price', line: 'Tap a row, set the cost price in Details (or add the bill), and it drops off the list.', keys: ['acp'], how: [{ what: 'ACP', text: 'A red "none" means there is no cost price. Open the item (Details tab) and set it.' }] },
   nogrp: { title: 'No group', line: 'Tap a row, pick its group in Details, and it drops off the list.', keys: ['grp'], how: [{ what: 'Group', text: 'A red "none" means the item belongs to no group. Open the item (Details tab) and choose one.' }] },
-  due: { title: 'Count these', line: 'Tap the red count, count what is on the shelf, and save.', keys: ['days', 'lastcnt', 'interval'], how: [{ what: 'Cnt', text: 'Days the count is overdue.' }, { what: 'Counted', text: 'The date it was last counted.' }, { what: 'Every', text: 'How often it should be counted.' }] },
+  due: { title: 'Count these', line: 'Below-zero items first, then the most overdue. Tap one, count the shelf, save.', keys: ['days', 'lastcnt', 'interval'], how: [{ what: 'Cnt', text: 'Days the count is overdue.' }, { what: 'Counted', text: 'The date it was last counted.' }, { what: 'Every', text: 'How often it should be counted.' }] },
   cost: { title: 'Fix the price or the cost', line: 'The cost is at or above the price. Check the latest bill, then correct whichever is wrong.', keys: ['acp', 'sp', 'margin'], how: [{ what: 'Margin', text: 'Zero or negative here is the fault.' }] },
-  neg: { title: 'Negative stock: count it', line: 'Count the shelf, find the cause (a missing bill, an unrecorded take) and fix it.', keys: ['soh', 'lastcnt'], how: [{ what: 'Stk', text: 'Below zero: the books say more went out than came in.' }] },
   gain: { title: 'Gains need a cause', line: 'A net gain means a bill or take was never recorded, or a count was wrong. Open the ledger.', keys: ['netc', 'netq'], how: [{ what: 'Net ₵', text: 'Green: more counted than the books expected.' }] },
   loss: { title: 'Where the money went', line: 'Tap Net ₵ to open the ledger and see which days caused the loss.', keys: ['netc', 'netq'], how: [{ what: 'Net ₵', text: 'Red: less counted than the books expected.' }] },
   vcp: { title: 'Check the bill behind each jump', line: 'Open the ledger, check the bill, and confirm the jump if it is real.', keys: ['vcp', 'vcplast', 'acp'], how: [{ what: 'Last jump', text: 'The date of the latest 20%+ cost rise.' }] },
@@ -117,7 +118,7 @@ FIX.pack = WHY('Pack usage over what was given', 'Count the packs to find a shor
 FIX.any = { title: "Everything flagged", line: 'Tap a row to open the item and fix what is listed.', keys: ['flagtext'], how: [{ what: 'Flags', text: 'Everything that is wrong with each item.' }] }
 const WHY_PATTERN: Record<string, string> = { review: 'NEEDS REVIEW', dup: 'DUPLICATE', unlinked: 'UNLINKED', svc: 'SERVICE VIOLATION', empty: 'EMPTY DATA', alias: 'ALIAS NEEDS CHECK', notes: 'LEDGER NOTES', gmcstock: 'GMC STOCK', pack: 'USAGE EXCEEDS PACK' }
 // A flag law's key to the list's filter chip, so a "Today" chip lands on the right rows.
-const FLAG_TO_FILTER: Record<string, string> = { needs_review: 'review', cost_gte_sp: 'cost', neg_soh: 'neg', vcp_jump: 'vcp', no_sp: 'nosp', no_cp: 'nocp', no_group: 'nogrp', to_count: 'due', net_loss: 'loss', empty_row: 'empty', net_gain: 'gain', service_violation: 'svc', duplicates: 'dup', unlinked_named: 'unlinked', low_confidence_alias: 'alias', prezoho_notes: 'notes', gmc_overage: 'pack' }
+const FLAG_TO_FILTER: Record<string, string> = { needs_review: 'review', cost_gte_sp: 'cost', neg_soh: 'due', vcp_jump: 'vcp', no_sp: 'nosp', no_cp: 'nocp', no_group: 'nogrp', to_count: 'due', net_loss: 'loss', empty_row: 'empty', net_gain: 'gain', service_violation: 'svc', duplicates: 'dup', unlinked_named: 'unlinked', low_confidence_alias: 'alias', prezoho_notes: 'notes', gmc_overage: 'pack' }
 
 export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const { liveSortedCatalogueItems, liveCountStatus, liveLossByItemId, liveDuplicateItemIds, liveUnlinkedNamedIds, liveServiceViolationIdSet, liveNetGainByItemId, liveEmptyRowCountByItemId,
@@ -188,6 +189,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
       missing: flags.some(f => f.includes('MISSING')),
       nosp: flags.some(f => f.includes('MISSING SELLING PRICE')), nocp: flags.some(f => f.includes('MISSING COST PRICE')), nogrp: flags.some(f => f.includes('MISSING GROUP')),
       review: flags.some(f => f.includes('NEEDS REVIEW')),
+      dueorder: soh < 0 && goods ? 1e6 + Math.abs(soh) : (st?.days_overdue ?? -1),
       photo: !!(item as { image_url?: string | null }).image_url, sold90: liveSalesCounts.get(item.id) ?? 0,
       netq: lg?.lgQty ?? 0, tied: goods ? Math.max(0, soh) * acp : 0, lastcnt: liveLastCountDateByItemId.get(item.id) ?? null,
       interval: item.count_interval ? shortCountInterval(item.count_interval) : '', grp: String((item as { cf_group?: string | null }).cf_group ?? ''),
@@ -198,10 +200,9 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
 
   const has = (r: Row, s: string) => r.flags.some(f => f.includes(s))
   const FILTERS: { key: string; label: string; kind: 'flag' | 'info'; test: (r: Row) => boolean }[] = [
-    { key: 'due', kind: 'flag', label: 'Count due', test: r => r.due },
+    { key: 'due', kind: 'flag', label: 'Count due', test: r => r.due || has(r, 'NEGATIVE STOCK') },   // to count: due or overdue, plus anything below zero
     { key: 'loss', kind: 'info', label: 'Net loss', test: r => r.loss > 0 },
     { key: 'cost', kind: 'flag', label: 'Cost ≥ price', test: r => has(r, 'ACP > SP') },
-    { key: 'neg', kind: 'flag', label: 'Negative stock', test: r => has(r, 'NEGATIVE STOCK') },
     { key: 'below', kind: 'flag', label: 'Sold below cost', test: r => has(r, 'SOLD BELOW COST') },
     { key: 'vcp', kind: 'flag', label: 'VCP jump', test: r => has(r, 'VCP JUMP') },
     { key: 'review', kind: 'flag', label: 'Needs review', test: r => has(r, 'NEEDS REVIEW') },
@@ -260,7 +261,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   }), [pages, pageW, fixDef])
   // Tapping a chip jumps to its Fix-it page; clearing it goes back to Sell it.
   // ...and puts the worst first (a header tap still changes the order).
-  const FIX_SORT: Record<string, { key: SortKey; dir: 1 | -1 }> = { nophoto: { key: 'sold90', dir: -1 }, due: { key: 'days', dir: -1 }, cost: { key: 'margin', dir: 1 }, neg: { key: 'soh', dir: 1 }, gain: { key: 'netc', dir: 1 }, loss: { key: 'netc', dir: -1 }, vcp: { key: 'vcp', dir: -1 }, below: { key: 'below', dir: -1 }, dead: { key: 'tied', dir: -1 }, short: { key: 'daysleft', dir: 1 } }
+  const FIX_SORT: Record<string, { key: SortKey; dir: 1 | -1 }> = { nophoto: { key: 'sold90', dir: -1 }, due: { key: 'dueorder', dir: -1 }, cost: { key: 'margin', dir: 1 }, gain: { key: 'netc', dir: 1 }, loss: { key: 'netc', dir: -1 }, vcp: { key: 'vcp', dir: -1 }, below: { key: 'below', dir: -1 }, dead: { key: 'tied', dir: -1 }, short: { key: 'daysleft', dir: 1 } }
   useEffect(() => {
     wrapEl.current?.scrollTo({ left: 0 })
     setSort(FIX_SORT[filter] ?? null)
@@ -268,6 +269,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   }, [filter])
   const [pageIdx, setPageIdx] = useState(0)
   const [helpOpen, setHelpOpen] = useState(false)
+  const [recordsOpen, setRecordsOpen] = useState(false)   // the old To count page's records (edit, delete, history), opened from the Count due page
   // Today: what the laws expect of this person (the same list as Waiting), limited to what can be done from here.
   const [today, setToday] = useState<{ key: string; title: string; done: boolean; filter: string }[]>([])
   const [moreInWaiting, setMoreInWaiting] = useState(0)
@@ -329,6 +331,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
               vcplast: r.vcplast ? <span className="text-gray-700">{shortDate(r.vcplast)}</span> : '—',
               belowlast: r.belowlast ? <span className="text-gray-700">{shortDate(r.belowlast)}</span> : '—',
               sold90: r.sold90 > 0 ? <span className="font-semibold text-blue-700">{r.sold90 > 999 ? '999+' : r.sold90}</span> : <span className="text-gray-300">—</span>,
+              dueorder: null,
               why: <span className="line-clamp-2 block text-left text-[11px] leading-tight text-orange-800">{(r.flags.filter(f => f.includes(WHY_PATTERN[filter] ?? '\u0000')).map(f => f.replace(/^[^A-Za-z0-9]+/, '').trim())).join(' · ') || '—'}</span>,
               flagtext: <span className="block truncate text-left text-[11px] text-orange-800" title={r.flagtext}>{r.flagtext || '—'}</span>,
               review: r.review ? <span className="font-bold text-fuchsia-700">⚠</span> : <span className="text-gray-300">—</span>,
@@ -467,6 +470,12 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
           </div>
         </div>
       </div>
+      {filter === 'due' && (
+        <div className="flex items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[12px] text-amber-900">
+          <span className="min-w-0 truncate font-semibold">{today.find(t => /count/i.test(t.title))?.title ?? 'Counts this week'}</span>
+          <button type="button" onClick={() => setRecordsOpen(true)} className="chip-sm shrink-0 rounded-full border border-amber-500 bg-white px-2.5 py-0.5 text-[11px] font-bold">Count records ▸</button>
+        </div>
+      )}
       <div className="flex">
         <div className="shrink-0" style={{ width: W_NAME }}>
           {rowsOut.map(x => x.left)}
@@ -491,6 +500,20 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
                 <div key={h2.what} className="rounded-lg bg-gray-50 px-3 py-2"><dt className="text-[13px] font-bold text-blue-700">{h2.what}</dt><dd className="text-[13px] text-gray-700">{h2.text}</dd></div>
               ))}
             </dl>
+          </div>
+        </div>
+      )}
+      {recordsOpen && (
+        <div className="fixed inset-0 z-[85] flex flex-col bg-white">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-gray-200 px-3 py-2">
+            <p className="text-[15px] font-bold text-gray-900">Count records</p>
+            <button type="button" onClick={() => setRecordsOpen(false)} className="rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-24 pt-2">
+            <CountsTab items={h.liveCountsItems} groupFilter={h.liveGroupFilter} search={h.liveEmbeddedSearch} violation={null}
+              onFixRecords={(view) => { setRecordsOpen(false); if (view === 'sales') h.jumpToLiveSaleTab('sales'); else if (view === 'bills') h.jumpToLiveSaleTab('bills') }}
+              jumpToCountId={h.jumpToCountId} onJumpDone={() => h.setJumpToCountId(null)}
+              onClearFilters={() => { h.setLiveGroupFilter(null); h.setLiveEmbeddedSearch('') }} />
           </div>
         </div>
       )}
