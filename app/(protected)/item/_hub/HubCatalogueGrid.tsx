@@ -31,8 +31,8 @@ export default function HubCatalogueGrid({ h }: { h: HubCtx }) {
   useEffect(() => { try { setPics(localStorage.getItem('livePictures') === '1') } catch { /* ignore */ } }, [])
   const setView = (on: boolean) => { setPics(on); try { localStorage.setItem('livePictures', on ? '1' : '0') } catch { /* ignore */ } }
   // List view: one row per item under shared headers, for reviewing and fixing flags (selling stays on the tiles).
-  const [listView, setListView] = useState(false)
-  useEffect(() => { try { setListView(localStorage.getItem('liveList') === '1') } catch { /* ignore */ } }, [])
+  const [listView, setListView] = useState(true)   // the list is the Live view; tiles are one tap away
+  useEffect(() => { try { setListView(localStorage.getItem('liveList') !== '0') } catch { /* ignore */ } }, [])
   useEffect(() => {
     const onList = (e: Event) => { const on = !!(e as CustomEvent).detail; setListView(on); try { localStorage.setItem('liveList', on ? '1' : '0') } catch { /* ignore */ } }
     window.addEventListener('live-list', onList)
@@ -114,13 +114,10 @@ export default function HubCatalogueGrid({ h }: { h: HubCtx }) {
                     const selected = liveSelectedIds.includes(item.id)
                     return (
                       <Fragment key={item.id}>
-                        {idx === 0 && h.isDesktop && (
+                        {idx === 0 && (
                           <div className="col-span-2 sm:col-span-3 md:col-span-6 flex items-center justify-end gap-1 border-b border-gray-200 bg-gray-50 px-2 py-0.5">
                             <span className="mr-auto text-[11px] text-gray-500">Hold an item to select several</span>
-                            <span className="mr-1 text-[12px] font-semibold text-gray-500">View</span>
-                            <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('live-list', { detail: true }))} className="rounded border border-gray-300 bg-white px-2 py-0.5 text-[12px] font-bold text-gray-600">List</button>
-                            <button type="button" onClick={() => setView(false)} className={`rounded px-2 py-0.5 text-[12px] font-bold ${!pics ? 'bg-gray-800 text-white' : 'bg-white text-gray-600 border border-gray-300'}`}>Compact</button>
-                            <button type="button" onClick={() => setView(true)} className={`rounded px-2 py-0.5 text-[12px] font-bold ${pics ? 'bg-gray-800 text-white' : 'bg-white text-gray-600 border border-gray-300'}`}>Pictures</button>
+                            <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('live-list', { detail: true }))} className="chip-sm rounded border border-gray-300 bg-white px-2 py-0.5 text-[12px] font-bold text-gray-600">☰ List</button>
                           </div>
                         )}
                         {idx === 0 && liveDueCatalogueCount > 0 && (

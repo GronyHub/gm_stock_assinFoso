@@ -18,7 +18,7 @@ type Row = {
   soh: number; acp: number; sp: number; days: number | null; overdue: boolean; due: boolean; loss: number
   netc: number; vcp: number; below: number; lastsold: number | null; avgmo: number
   daysleft: number | null; margin: number | null; flcost: boolean; missing: boolean; review: boolean
-  why?: string; photo: boolean; sold90: number; netq: number; tied: number; lastcnt: string | null; interval: string; grp: string; vcplast: string | null; belowlast: string | null; flagtext: string
+  why?: string; nosp: boolean; nocp: boolean; nogrp: boolean; photo: boolean; sold90: number; netq: number; tied: number; lastcnt: string | null; interval: string; grp: string; vcplast: string | null; belowlast: string | null; flagtext: string
   flags: string[]
 }
 
@@ -48,12 +48,13 @@ const COLS: Record<Exclude<SortKey, 'name'>, { label: string; w: number; tip: st
   vcplast: { label: 'Last jump', w: 66, tip: 'Date of the latest VCP jump' },
   belowlast: { label: 'Last', w: 56, tip: 'Date it last sold at or under cost' },
   flagtext: { label: 'Flags', w: 150, tip: 'What is flagged on this item' },
-  sold90: { label: 'Sold 90d', w: 70, tip: 'Units sold in the last 90 days: the best sellers need a photo first' },
+  sold90: { label: 'Sold 90d', w: 70, tip: 'Units sold through Live in the last 90 days (the old blue badge)' },
   why: { label: 'What is wrong', w: 200, tip: 'The detail of this flag on the item' },
 }
 const STORY: { title: string; keys: Exclude<SortKey, 'name'>[] }[] = [
   { title: 'Sell it', keys: [] },
-  { title: 'Is it moving, and do we have it?', keys: ['soh', 'days', 'lastsold', 'avgmo', 'daysleft'] },
+  { title: 'Is it selling?', keys: ['sold90', 'lastsold', 'avgmo'] },
+  { title: 'Do we have it?', keys: ['soh', 'daysleft', 'days'] },
   { title: 'Are we making money?', keys: ['acp', 'sp', 'margin', 'netc'] },
   { title: "What's wrong?", keys: ['flcost', 'vcp', 'below', 'missing', 'review'] },
 ]
@@ -65,14 +66,15 @@ const PAGE_HELP: { line: string; how: { what: string; text: string }[] }[] = [
     { what: 'Price', text: 'The selling price is filled in. Change it only if the customer really paid a different price.' },
     { what: 'Who?', text: 'The customer, if you know them. Leave it empty otherwise.' },
     { what: '✓', text: 'Records the sale. It turns dark green for a moment so you know it went through. Undo is in the Sales Log.' },
-    { what: 'Hold a row', text: 'Hold an item for half a second to select it, then tap others to add them. A bar appears to sell them together or make a job.' },
-    { what: 'Blue number', text: 'Units sold in the last 90 days, shown on the picture.' } ] },
+    { what: 'Hold a row', text: 'Hold an item for half a second to select it, then tap others to add them. A bar appears to sell them together or make a job.' } ] },
+  { line: 'Tap a column heading to sort: best sellers first, or slowest.', how: [
+    { what: 'Sold 90d', text: 'Units sold through Live in the last 90 days (the number that used to be the blue badge).' },
+    { what: 'Sold', text: 'Days since the last sale. Amber after 60 days: dead stock, tell Joe.' },
+    { what: 'Avg/mo', text: 'Average units sold per month.' } ] },
   { line: 'Tap a red or amber count to count that item now.', how: [
     { what: 'Stk', text: 'Stock the system thinks is on the shelf. Red means it is below zero: count it.' },
-    { what: 'Count', text: 'Days a count is overdue. Tap it, count what is on the shelf, and save.' },
-    { what: 'Last sold', text: 'Days since the last sale. Amber after 60 days: dead stock, tell Joe.' },
-    { what: 'Avg/mo', text: 'Average units sold per month.' },
-    { what: 'Days left', text: 'How long the stock lasts at that rate. Red under 14 days: tell Joe to reorder.' } ] },
+    { what: 'Left', text: 'How long the stock lasts at the average sales rate. Red under 14 days: tell Joe to reorder.' },
+    { what: 'Cnt', text: 'Days a count is overdue. Tap it, count what is on the shelf, and save.' } ] },
   { line: 'Margin under 15% means the price needs a look.', how: [
     { what: 'ACP', text: 'What the item really costs us, with its share of expenses.' },
     { what: 'SP', text: 'The selling price.' },
@@ -88,7 +90,9 @@ const PAGE_HELP: { line: string; how: { what: string; text: string }[] }[] = [
 // Option C: tapping a filter chip adds a "Fix it" page right after Sell it, with only the columns that help fix that flag.
 type FixDef = { title: string; line: string; keys: Exclude<SortKey, 'name'>[]; how: { what: string; text: string }[] }
 const FIX: Record<string, FixDef> = {
-  missing: { title: 'Fill in the blanks', line: 'Tap a row and fill in what shows "none". It drops off the list once it is filled.', keys: ['sp', 'acp', 'grp'], how: [{ what: 'SP, ACP, Group', text: 'Red "none" means that value is missing. Open the item (Details tab) and fill it in.' }] },
+  nosp: { title: 'No selling price', line: 'Tap a row, set the selling price in Details, and it drops off the list.', keys: ['sp'], how: [{ what: 'SP', text: 'A red "none" means there is no selling price. Open the item (Details tab) and set it.' }] },
+  nocp: { title: 'No cost price', line: 'Tap a row, set the cost price in Details (or add the bill), and it drops off the list.', keys: ['acp'], how: [{ what: 'ACP', text: 'A red "none" means there is no cost price. Open the item (Details tab) and set it.' }] },
+  nogrp: { title: 'No group', line: 'Tap a row, pick its group in Details, and it drops off the list.', keys: ['grp'], how: [{ what: 'Group', text: 'A red "none" means the item belongs to no group. Open the item (Details tab) and choose one.' }] },
   due: { title: 'Count these', line: 'Tap the red count, count what is on the shelf, and save.', keys: ['days', 'lastcnt', 'interval'], how: [{ what: 'Cnt', text: 'Days the count is overdue.' }, { what: 'Counted', text: 'The date it was last counted.' }, { what: 'Every', text: 'How often it should be counted.' }] },
   cost: { title: 'Fix the price or the cost', line: 'The cost is at or above the price. Check the latest bill, then correct whichever is wrong.', keys: ['acp', 'sp', 'margin'], how: [{ what: 'Margin', text: 'Zero or negative here is the fault.' }] },
   neg: { title: 'Negative stock: count it', line: 'Count the shelf, find the cause (a missing bill, an unrecorded take) and fix it.', keys: ['soh', 'lastcnt'], how: [{ what: 'Stk', text: 'Below zero: the books say more went out than came in.' }] },
@@ -113,7 +117,7 @@ FIX.pack = WHY('Pack usage over what was given', 'Count the packs to find a shor
 FIX.any = { title: "Everything flagged", line: 'Tap a row to open the item and fix what is listed.', keys: ['flagtext'], how: [{ what: 'Flags', text: 'Everything that is wrong with each item.' }] }
 const WHY_PATTERN: Record<string, string> = { review: 'NEEDS REVIEW', dup: 'DUPLICATE', unlinked: 'UNLINKED', svc: 'SERVICE VIOLATION', empty: 'EMPTY DATA', alias: 'ALIAS NEEDS CHECK', notes: 'LEDGER NOTES', gmcstock: 'GMC STOCK', pack: 'USAGE EXCEEDS PACK' }
 // A flag law's key to the list's filter chip, so a "Today" chip lands on the right rows.
-const FLAG_TO_FILTER: Record<string, string> = { needs_review: 'review', cost_gte_sp: 'cost', neg_soh: 'neg', vcp_jump: 'vcp', no_sp: 'missing', no_cp: 'missing', no_group: 'missing', to_count: 'due', net_loss: 'loss', empty_row: 'empty', net_gain: 'gain', service_violation: 'svc', duplicates: 'dup', unlinked_named: 'unlinked', low_confidence_alias: 'alias', prezoho_notes: 'notes', gmc_overage: 'pack' }
+const FLAG_TO_FILTER: Record<string, string> = { needs_review: 'review', cost_gte_sp: 'cost', neg_soh: 'neg', vcp_jump: 'vcp', no_sp: 'nosp', no_cp: 'nocp', no_group: 'nogrp', to_count: 'due', net_loss: 'loss', empty_row: 'empty', net_gain: 'gain', service_violation: 'svc', duplicates: 'dup', unlinked_named: 'unlinked', low_confidence_alias: 'alias', prezoho_notes: 'notes', gmc_overage: 'pack' }
 
 export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const { liveSortedCatalogueItems, liveCountStatus, liveLossByItemId, liveDuplicateItemIds, liveUnlinkedNamedIds, liveServiceViolationIdSet, liveNetGainByItemId, liveEmptyRowCountByItemId,
@@ -182,6 +186,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
       margin: goods && sp > 0 && acp > 0 ? Math.round(((sp - acp) / sp) * 100) : null,
       flcost: flags.some(f => f.includes('ACP > SP')),
       missing: flags.some(f => f.includes('MISSING')),
+      nosp: flags.some(f => f.includes('MISSING SELLING PRICE')), nocp: flags.some(f => f.includes('MISSING COST PRICE')), nogrp: flags.some(f => f.includes('MISSING GROUP')),
       review: flags.some(f => f.includes('NEEDS REVIEW')),
       photo: !!(item as { image_url?: string | null }).image_url, sold90: liveSalesCounts.get(item.id) ?? 0,
       netq: lg?.lgQty ?? 0, tied: goods ? Math.max(0, soh) * acp : 0, lastcnt: liveLastCountDateByItemId.get(item.id) ?? null,
@@ -200,7 +205,9 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     { key: 'below', kind: 'flag', label: 'Sold below cost', test: r => has(r, 'SOLD BELOW COST') },
     { key: 'vcp', kind: 'flag', label: 'VCP jump', test: r => has(r, 'VCP JUMP') },
     { key: 'review', kind: 'flag', label: 'Needs review', test: r => has(r, 'NEEDS REVIEW') },
-    { key: 'missing', kind: 'flag', label: 'Missing value', test: r => r.missing },
+    { key: 'nosp', kind: 'flag', label: 'No selling price', test: r => r.nosp },
+    { key: 'nocp', kind: 'flag', label: 'No cost price', test: r => r.nocp },
+    { key: 'nogrp', kind: 'flag', label: 'No group', test: r => r.nogrp },
     { key: 'dup', kind: 'flag', label: 'Duplicate item', test: r => has(r, 'DUPLICATE') },
     { key: 'unlinked', kind: 'flag', label: 'Unlinked sale', test: r => has(r, 'UNLINKED') },
     { key: 'svc', kind: 'flag', label: 'Service violation', test: r => has(r, 'SERVICE VIOLATION') },
@@ -337,12 +344,10 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
                       ? <img src={thumbUrlOf((item as { image_url?: string | null }).image_url!)} alt="" loading="lazy" onError={e => { const el = e.currentTarget; if (!el.dataset.fb) { el.dataset.fb = '1'; el.src = (item as { image_url?: string | null }).image_url! } }} className="h-full w-full object-cover" />
                       : <span className="text-[13px] text-gray-400" aria-hidden="true">📷</span>}
                   </button>
-                  {sold > 0 && <span className="pointer-events-none absolute -right-1 -top-1 min-w-[16px] rounded-full bg-blue-600 px-1 text-center text-[10px] font-bold leading-4 text-white" title="Units sold in the last 90 days">{sold > 999 ? '999+' : sold}</span>}
                   </span>
                 )}
                 <span className={`flex min-w-0 items-center ${fill} pl-1.5 pr-1.5 font-semibold ${goods && r.soh === 0 ? 'text-gray-400 line-through' : 'text-blue-700'}`} style={{ width: W_NAME - (picsOn ? 50 : 4) - (selected ? 24 : 0) }}>
                   <span className="min-w-0 truncate">{item.name}</span>
-                  {!picsOn && sold > 0 && <span className="ml-1 shrink-0 rounded-full bg-blue-600 px-1 text-[10px] font-bold leading-4 text-white no-underline" title="Units sold in the last 90 days">{sold > 999 ? '999+' : sold}</span>}
                   {r.flags.length > 0 && <span className="ml-1 shrink-0 text-orange-600 no-underline" title={r.flags.join(', ')}>⚠{r.flags.length > 1 ? r.flags.length : ''}</span>}
                 </span>
               </div>
@@ -439,6 +444,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
       </div>
         <div className="flex items-center justify-between gap-2 bg-slate-800 px-3 py-1 text-white">
           <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-bold">{pageIdx + 1}. {pages[pageIdx]?.title}</span><span className="block truncate text-[11px] text-white/75">{helps[pageIdx]?.line}</span></span>
+          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('live-list', { detail: false }))} aria-label="Switch to tiles" className="chip-sm flex h-6 shrink-0 items-center justify-center rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">⊞ Tiles</button>
           <button type="button" onClick={togglePics} aria-label={picsOn ? 'Hide item pictures' : 'Show item pictures'} aria-pressed={picsOn} className={`chip-sm flex h-6 shrink-0 items-center justify-center rounded-full border px-2 text-[11px] font-bold ${picsOn ? 'border-white bg-white text-slate-800' : 'border-white/60 text-white'}`}>🖼 Pics</button>
           <button type="button" onClick={() => setHelpOpen(true)} aria-label="How this page works" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/60 text-[13px] font-bold">i</button>
           <span className="flex shrink-0 gap-1" aria-hidden="true">{pages.map((_, i) => <span key={i} className={`h-1.5 rounded-full ${i === pageIdx ? 'w-4 bg-white' : 'w-1.5 bg-white/40'}`} />)}</span>

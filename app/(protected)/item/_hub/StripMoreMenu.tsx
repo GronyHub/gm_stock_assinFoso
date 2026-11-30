@@ -30,16 +30,6 @@ export default function StripMoreMenu({ onClose, showView }: { onClose: () => vo
         {ITEMS.filter(([, label]) => present.has(label)).map(([icon, label]) => (
           <button key={label} type="button" className={row} onClick={() => open(label)}><span aria-hidden="true" className="w-5 text-center">{icon}</span>{label}</button>
         ))}
-        {showView && (
-          <div className="border-t border-white/20 px-3 py-2">
-            <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-white/60">View</p>
-            <div className="grid grid-cols-3 gap-1.5">
-              <button type="button" onClick={() => setView(false)} className={`rounded-lg px-2 py-1.5 text-[13px] font-bold ${!pics && !list ? 'bg-white text-[#00072d]' : 'bg-white/10 text-white'}`}>Compact</button>
-              <button type="button" onClick={() => setView(true)} className={`rounded-lg px-2 py-1.5 text-[13px] font-bold ${pics && !list ? 'bg-white text-[#00072d]' : 'bg-white/10 text-white'}`}>Pictures</button>
-              <button type="button" onClick={setListView} className={`rounded-lg px-2 py-1.5 text-[13px] font-bold ${list ? 'bg-white text-[#00072d]' : 'bg-white/10 text-white'}`}>List</button>
-            </div>
-          </div>
-        )}
       </div>
     </div>,
     document.body)
