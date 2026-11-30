@@ -51,11 +51,12 @@ const CHIPS: EngineChip<Row>[] = [
   { key: 'big', kind: 'info', label: 'Big sales', test: r => !r.undone && r.total >= 100, sort: { key: 'total', dir: -1 }, fix: fix('Big sales', 'Sales of ₵100 or more, largest first.', ['total', 'customer', 'day']) },
 ]
 
-export default function HubLogReceiptsList({ h, onOpenDay }: { h: HubCtx; onOpenDay: (date: string) => void }) {
+export default function HubLogReceiptsList({ h, onOpenDay, onlyDay, clearDay }: { h: HubCtx; onOpenDay: (date: string) => void; onlyDay?: string | null; clearDay?: () => void }) {
   const [sel, setSel] = useState<Row | null>(null)
   const rows: Row[] = useMemo(() => {
     const out: Row[] = []
     for (const [date, logDay] of h.logDays) {
+      if (onlyDay && date !== onlyDay) continue
       for (const t of (logDay.taps || []).filter((x): x is Tap => x != null)) {
         const cost = h.liveCostPriceByItemId.get(t.item_id) ?? null, total = Number(t.price) * t.quantity
         const profit = cost != null ? (Number(t.price) - cost) * t.quantity : null
@@ -72,7 +73,7 @@ export default function HubLogReceiptsList({ h, onOpenDay }: { h: HubCtx; onOpen
       }
     }
     return out.sort((a, b) => (a.date === b.date ? (b.ts > a.ts ? 1 : b.ts < a.ts ? -1 : 0) : a.date < b.date ? 1 : -1))
-  }, [h.logDays, h.liveCostPriceByItemId])
+  }, [h.logDays, h.liveCostPriceByItemId, onlyDay])
 
   const itemOf = (r: Row) => (r.itemId != null ? h.liveAllItems.find(i => i.id === r.itemId) : h.liveAllItems.find(i => i.name.toLowerCase() === r.item.toLowerCase())) ?? null
   const leftCell = (r: Row): ReactNode => (
@@ -84,6 +85,12 @@ export default function HubLogReceiptsList({ h, onOpenDay }: { h: HubCtx; onOpen
   const t = sel?.tap ?? null
   return (
     <>
+      {onlyDay && (
+        <div className="flex items-center justify-between gap-2 border-b border-blue-200 bg-blue-50 px-3 py-1.5 text-[12px] text-blue-900">
+          <span className="font-semibold">Showing {dayShort(onlyDay)} only</span>
+          <button type="button" onClick={clearDay} className="chip-sm rounded-full border border-blue-400 bg-white px-2.5 py-0.5 text-[11px] font-bold">All days ✕</button>
+        </div>
+      )}
       <ListEngine<Row> rows={rows} rowKey={r => r.key} leftHeader="Sale" leftWidth={150} leftSort={r => r.item.toLowerCase()}
         leftCell={leftCell} cols={COLS} pages={PAGES} chips={CHIPS} onRowClick={r => setSel(r)}
         edgeClass={r => (r.undone ? 'border-l-red-400' : r.kind === 'tap' && r.profit != null && r.profit <= 0 ? 'border-l-purple-500' : r.kind === 'rec' ? 'border-l-gray-300' : 'border-l-transparent')}
