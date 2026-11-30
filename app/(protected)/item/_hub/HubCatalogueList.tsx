@@ -71,7 +71,7 @@ const PAGE_HELP: { line: string; how: { what: string; text: string }[] }[] = [
     { what: 'Review', text: 'An unidentified old-ledger item. Joe confirms it in the Alias Wide page.' } ] },
 ]
 // A flag law's key to the list's filter chip, so a "Today" chip lands on the right rows.
-const FLAG_TO_FILTER: Record<string, string> = { needs_review: 'review', cost_gte_sp: 'cost', neg_soh: 'neg', vcp_jump: 'vcp', no_sp: 'missing', no_cp: 'missing', no_group: 'missing', to_count: 'due', net_loss: 'loss', empty_row: 'any', net_gain: 'any', service_violation: 'any' }
+const FLAG_TO_FILTER: Record<string, string> = { needs_review: 'review', cost_gte_sp: 'cost', neg_soh: 'neg', vcp_jump: 'vcp', no_sp: 'missing', no_cp: 'missing', no_group: 'missing', to_count: 'due', net_loss: 'loss', empty_row: 'empty', net_gain: 'gain', service_violation: 'svc', duplicates: 'dup', unlinked_named: 'unlinked', low_confidence_alias: 'alias', prezoho_notes: 'notes', gmc_overage: 'pack' }
 
 export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const { liveSortedCatalogueItems, liveCountStatus, liveLossByItemId, liveDuplicateItemIds, liveUnlinkedNamedIds, liveServiceViolationIdSet, liveNetGainByItemId, liveEmptyRowCountByItemId,
@@ -121,6 +121,15 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     { key: 'vcp', kind: 'flag', label: 'VCP jump', test: r => has(r, 'VCP JUMP') },
     { key: 'review', kind: 'flag', label: 'Needs review', test: r => has(r, 'NEEDS REVIEW') },
     { key: 'missing', kind: 'flag', label: 'Missing value', test: r => r.missing },
+    { key: 'dup', kind: 'flag', label: 'Duplicate item', test: r => has(r, 'DUPLICATE') },
+    { key: 'unlinked', kind: 'flag', label: 'Unlinked sale', test: r => has(r, 'UNLINKED') },
+    { key: 'svc', kind: 'flag', label: 'Service violation', test: r => has(r, 'SERVICE VIOLATION') },
+    { key: 'gain', kind: 'flag', label: 'Net gain', test: r => has(r, 'NET GAIN') },
+    { key: 'empty', kind: 'flag', label: 'Empty data', test: r => has(r, 'EMPTY DATA') },
+    { key: 'alias', kind: 'flag', label: 'Alias needs check', test: r => has(r, 'ALIAS NEEDS CHECK') },
+    { key: 'notes', kind: 'flag', label: 'Ledger notes', test: r => has(r, 'LEDGER NOTES') },
+    { key: 'gmcstock', kind: 'flag', label: 'GMC stock low', test: r => has(r, 'GMC STOCK') },
+    { key: 'pack', kind: 'flag', label: 'Pack overage', test: r => has(r, 'USAGE EXCEEDS PACK') },
     { key: 'dead', kind: 'info', label: 'Dead stock', test: r => r.item.product_type !== 'service' && r.soh > 0 && (r.lastsold == null || r.lastsold > 60) },
     { key: 'short', kind: 'info', label: 'Running out', test: r => r.daysleft != null && r.daysleft < 14 },
     { key: 'any', kind: 'flag', label: 'Any flag', test: r => r.flags.length > 0 },
