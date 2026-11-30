@@ -1,12 +1,12 @@
 'use client'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 
 // The shared list engine: one machine that draws any list the same way, so every page behaves alike and a fix is made once.
 //   Rows under fixed column headers (the first column stays put; the rest swipe page by page), a title strip that says what each page is,
 //   flag and information chips with counters, a "Fix it" page per chip (only that flag's columns, worst first), sorting by header,
 //   a how-this-page-works sheet. Each list only supplies a description: its rows, its pages, its chips, and what a tap does.
 export type EngineCol<T> = { label: string; w: number; tip?: string; render: (r: T) => ReactNode; sort?: (r: T) => number | string | null }
-export type EnginePage = { title: string; line: string; keys: string[]; how: { what: string; text: string }[] }
+export type EnginePage = { title: string; line: string; keys: string[]; how: { what: string; text: string }[]; custom?: boolean }   // custom: the list draws this page itself (e.g. Live's sale boxes)
 export type EngineChip<T> = { key: string; label: string; kind: 'flag' | 'info'; test: (r: T) => boolean; fix?: EnginePage; sort?: { key: string; dir: 1 | -1 } }
 export type EngineExtra = { key: string; label: string; n: number; go: () => void }
 
@@ -25,6 +25,13 @@ export type EngineProps<T> = {
   topSlot?: ReactNode                 // e.g. the Today strip
   belowChips?: (activeChip: string) => ReactNode
   emptyText?: string
+  customHeader?: ReactNode                       // header cells of a custom page
+  customCell?: (r: T) => ReactNode               // a row's cells on a custom page
+  rowProps?: (r: T) => Record<string, unknown>   // spread on both halves of a row (e.g. hold-to-select handlers)
+  rowFill?: (r: T, idx: number) => string | undefined   // overrides the alternating fill (e.g. green when selected)
+  titleExtra?: ReactNode                         // extra buttons on the title strip
+  controlRef?: MutableRefObject<((chipKey: string) => void) | null>   // lets the list set the active chip from outside (the Today strip)
+  leftSort?: (r: T) => string | number           // makes the first column's header sort
 }
 
 const CHIP = 'chip-sm shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold'
@@ -57,11 +64,12 @@ export default function ListEngine<T>(p: EngineProps<T>) {
     const sum = pg.keys.reduce((a, k) => a + (p.cols[k]?.w ?? 50), 0) || 1
     return pg.keys.map(k => ({ key: k, col: p.cols[k], w: ((p.cols[k]?.w ?? 50) * pageW) / sum })).filter(x => x.col)
   }), [pages, pageW, p.cols])
+  if (p.controlRef) p.controlRef.current = setFilter
 
   const visible = useMemo(() => {
     let list = active ? p.rows.filter(active.test) : p.rows
     if (sort) {
-      const col = p.cols[sort.key]
+      const col = sort.key === '__left' ? (p.leftSort ? { sort: p.leftSort } : undefined) : p.cols[sort.key]
       if (col?.sort) {
         const f = col.sort
         list = [...list].sort((a, b) => { const x = f(a), y = f(b); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * sort.dir })
@@ -124,16 +132,21 @@ export default function ListEngine<T>(p: EngineProps<T>) {
         </div>
         <div className="flex items-center justify-between gap-2 bg-slate-800 px-3 py-1 text-white">
           <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-bold">{pageIdx + 1}. {help?.title}</span><span className="block truncate text-[11px] text-white/75">{help?.line}</span></span>
+          {p.titleExtra}
           <button type="button" onClick={() => setHelpOpen(true)} aria-label="How this page works" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/60 text-[13px] font-bold">i</button>
           <span className="flex shrink-0 gap-1" aria-hidden="true">{pages.map((_, i) => <span key={i} className={`h-1.5 rounded-full ${i === pageIdx ? 'w-4 bg-white' : 'w-1.5 bg-white/40'}`} />)}</span>
         </div>
         <div className="flex border-b border-gray-200 bg-gray-50">
-          <div className="flex h-8 shrink-0 items-center pl-2 text-[11px] font-bold uppercase text-gray-500" style={{ width: W_LEFT }}>{p.leftHeader}</div>
+          <div className="flex h-8 shrink-0 items-center pl-2 text-[11px] font-bold uppercase text-gray-500" style={{ width: W_LEFT }}>
+            {p.leftSort
+              ? <button type="button" onClick={() => setSort(s => s?.key === '__left' ? (s.dir === 1 ? { key: '__left', dir: -1 } : null) : { key: '__left', dir: 1 })} className={sort?.key === '__left' ? 'text-blue-700' : ''}>{p.leftHeader}{sort?.key === '__left' ? (sort.dir === 1 ? '▲' : '▼') : ''}</button>
+              : p.leftHeader}
+          </div>
           <div className="min-w-0 flex-1 overflow-hidden">
             <div ref={hdrInner} className="flex h-8 items-center will-change-transform" style={{ width: laid.length * pageW }}>
               {laid.map((pg, i) => (
                 <div key={i} className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>
-                  {pg.map(({ key, col, w }) => head(key, col, w))}
+                  {pages[i]?.custom ? p.customHeader : pg.map(({ key, col, w }) => head(key, col, w))}
                 </div>
               ))}
             </div>
@@ -144,7 +157,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
       <div className="flex">
         <div className="shrink-0" style={{ width: W_LEFT }}>
           {visible.slice(0, shown).map((r, i) => (
-            <div key={p.rowKey(r)} onClick={() => p.onRowClick?.(r)} className={`flex h-11 cursor-pointer items-center border-b border-slate-200 border-l-4 text-[12px] active:bg-blue-100 ${p.edgeClass?.(r) ?? 'border-l-transparent'} ${i % 2 === 0 ? 'bg-white' : 'bg-slate-100'}`}>
+            <div key={p.rowKey(r)} onClick={() => p.onRowClick?.(r)} {...(p.rowProps?.(r) ?? {})} className={`flex h-11 cursor-pointer select-none items-center border-b border-slate-200 border-l-4 text-[12px] [-webkit-touch-callout:none] active:bg-blue-100 ${p.edgeClass?.(r) ?? 'border-l-transparent'} ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
               {p.leftCell(r, i)}
             </div>
           ))}
@@ -152,10 +165,10 @@ export default function ListEngine<T>(p: EngineProps<T>) {
         <div ref={wrapEl} onScroll={e => { const sl = e.currentTarget.scrollLeft; if (hdrInner.current) hdrInner.current.style.transform = `translateX(${-sl}px)`; const i = Math.max(0, Math.min(pages.length - 1, Math.round(sl / pageW))); setPageIdx(q => (q === i ? q : i)) }} className="min-w-0 flex-1 snap-x snap-mandatory overflow-x-auto">
           <div style={{ width: laid.length * pageW }}>
             {visible.slice(0, shown).map((r, i) => (
-              <div key={p.rowKey(r)} onClick={() => p.onRowClick?.(r)} className={`flex h-11 cursor-pointer items-center border-b border-slate-200 text-[12px] tabular-nums ${i % 2 === 0 ? 'bg-white' : 'bg-slate-100'}`}>
+              <div key={p.rowKey(r)} onClick={() => p.onRowClick?.(r)} {...(p.rowProps?.(r) ?? {})} className={`flex h-11 cursor-pointer select-none items-center border-b border-slate-200 text-[12px] tabular-nums [-webkit-touch-callout:none] [&_input]:select-text ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
                 {laid.map((pg, pi) => (
                   <div key={pi} className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>
-                    {pg.map(({ key, col, w }) => <span key={key} className="shrink-0 px-0.5 text-right" style={{ width: w }}>{col.render(r)}</span>)}
+                    {pages[pi]?.custom ? p.customCell?.(r) : pg.map(({ key, col, w }) => <span key={key} className="shrink-0 px-0.5 text-right" style={{ width: w }}>{col.render(r)}</span>)}
                   </div>
                 ))}
               </div>
