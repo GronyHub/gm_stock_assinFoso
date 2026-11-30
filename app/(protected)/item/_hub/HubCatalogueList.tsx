@@ -24,10 +24,10 @@ const W_NAME = 148
 const W_TICK = 42
 const COLS: Record<Exclude<SortKey, 'name'>, { label: string; w: number; tip: string }> = {
   soh: { label: 'Stk', w: 46, tip: 'Stock on hand' },
-  days: { label: 'Count', w: 52, tip: 'Count due: days overdue' },
-  lastsold: { label: 'Last sold', w: 60, tip: 'Days since the last sale' },
+  days: { label: 'Cnt', w: 50, tip: 'Count due: days overdue' },
+  lastsold: { label: 'Sold', w: 50, tip: 'Last sold: days since the last sale' },
   avgmo: { label: 'Avg/mo', w: 52, tip: 'Average units sold per month' },
-  daysleft: { label: 'Days left', w: 56, tip: 'How many days the stock will last at the average sales rate' },
+  daysleft: { label: 'Left', w: 52, tip: 'Days left: how long the stock will last at the average sales rate' },
   acp: { label: 'ACP', w: 52, tip: 'Adjusted cost price' },
   sp: { label: 'SP', w: 50, tip: 'Selling price' },
   margin: { label: 'Margin', w: 56, tip: 'Selling price minus cost, as a share of the selling price' },
@@ -212,7 +212,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
             return {
             left: (
               <div key={item.id} onClick={open(item.id, 'overview')} className={`flex h-11 cursor-pointer items-center border-b border-slate-200 border-l-4 text-[12px] active:bg-blue-100 ${edge} ${fill}`}>
-                <span className={`min-w-0 truncate ${fill} pl-1.5 font-semibold ${goods && r.soh === 0 ? 'text-gray-400 line-through' : 'text-blue-700'}`} style={{ width: W_NAME - 4 }}>{item.name}{r.flags.length > 0 && <span className="ml-1 text-orange-600" title={r.flags.join(', ')}>⚠{r.flags.length > 1 ? r.flags.length : ''}</span>}</span>
+                <span className={`min-w-0 truncate ${fill} pl-1.5 pr-1.5 font-semibold ${goods && r.soh === 0 ? 'text-gray-400 line-through' : 'text-blue-700'}`} style={{ width: W_NAME - 4 }}>{item.name}{r.flags.length > 0 && <span className="ml-1 text-orange-600" title={r.flags.join(', ')}>⚠{r.flags.length > 1 ? r.flags.length : ''}</span>}</span>
               </div>
             ),
             right: (
@@ -273,7 +273,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   return (
     <div className="col-span-2 sm:col-span-3 md:col-span-6 bg-white">
       <div className="sticky top-0 z-20 bg-white">
-      {(today.length > 0 || moreInWaiting > 0) && (
+      {today.length > 0 && (
         <div className="flex items-center gap-1.5 overflow-x-auto border-b border-amber-200 bg-amber-50 px-2 py-1" role="group" aria-label="Today's tasks">
           <span className="shrink-0 text-[11px] font-bold uppercase text-amber-800">Today</span>
           {today.map(t => (
