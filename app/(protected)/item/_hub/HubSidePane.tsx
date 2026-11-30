@@ -22,9 +22,7 @@ export default function HubSidePane({ h }: { h: HubCtx }) {
   const { isDesktop, activeStaff, waitingBy, liveTapsStatus, liveTodaySalesTotal } = h
   // Phone top row (stripAll): every Cash page is its own tab in one row that scrolls sideways, none nested inside another (see the .cash-strip rules in globals.css).
   const flat = !isDesktop && !!(h as { stripAll?: boolean }).stripAll
-  const [pics, setPics] = useState(false)
   const [stripMore, setStripMore] = useState(false)
-  useEffect(() => { try { setPics(localStorage.getItem('livePictures') === '1') } catch { /* ignore */ } }, [lossView])
   // In the phone's New sale strip they are always there: the strip is not shown on the Bills pages, so there would be no way to open them.
   const purchasingOpen = !!(h as { stripAll?: boolean }).stripAll || paneActive(modeActive('bills')) || lossView === 'purchaseOrders' || lossView === 'vendors'
   const perms: SidebarPerms = { isOwnerOrJoe, canSeeCash, canSeePL, showFlags, canSeeCH, canSeeCaretake, careLog: perm('care_log'), canOpenSettings, isCaretakerOnly, canSeeUK, canSeeCHTab }

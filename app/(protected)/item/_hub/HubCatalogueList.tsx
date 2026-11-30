@@ -444,7 +444,6 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
       </div>
         <div className="flex items-center justify-between gap-2 bg-slate-800 px-3 py-1 text-white">
           <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-bold">{pageIdx + 1}. {pages[pageIdx]?.title}</span><span className="block truncate text-[11px] text-white/75">{helps[pageIdx]?.line}</span></span>
-          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('live-list', { detail: false }))} aria-label="Switch to tiles" className="chip-sm flex h-6 shrink-0 items-center justify-center rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">⊞ Tiles</button>
           <button type="button" onClick={togglePics} aria-label={picsOn ? 'Hide item pictures' : 'Show item pictures'} aria-pressed={picsOn} className={`chip-sm flex h-6 shrink-0 items-center justify-center rounded-full border px-2 text-[11px] font-bold ${picsOn ? 'border-white bg-white text-slate-800' : 'border-white/60 text-white'}`}>🖼 Pics</button>
           <button type="button" onClick={() => setHelpOpen(true)} aria-label="How this page works" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/60 text-[13px] font-bold">i</button>
           <span className="flex shrink-0 gap-1" aria-hidden="true">{pages.map((_, i) => <span key={i} className={`h-1.5 rounded-full ${i === pageIdx ? 'w-4 bg-white' : 'w-1.5 bg-white/40'}`} />)}</span>

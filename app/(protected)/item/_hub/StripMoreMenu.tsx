@@ -11,17 +11,12 @@ export const MORE_LABELS = ITEMS.map(i => i[1])
 
 export default function StripMoreMenu({ onClose, showView }: { onClose: () => void; showView: boolean }) {
   const [top, setTop] = useState(96)
-  const [pics, setPics] = useState(false)
-  const [list, setList] = useState(false)
   const [present, setPresent] = useState<Set<string>>(new Set())
   useEffect(() => {
     setTop(Math.round(document.querySelector('.cash-strip')?.getBoundingClientRect().bottom ?? 96))
-    try { setPics(localStorage.getItem('livePictures') === '1'); setList(localStorage.getItem('liveList') === '1') } catch { /* ignore */ }
     setPresent(new Set(Array.from(document.querySelectorAll<HTMLButtonElement>('.cash-strip nav button[aria-label]')).map(b => b.getAttribute('aria-label') ?? '')))
   }, [])
   const open = (label: string) => { onClose(); document.querySelector<HTMLButtonElement>(`.cash-strip nav button[aria-label="${label}"]`)?.click() }
-  const setView = (on: boolean) => { setPics(on); setList(false); window.dispatchEvent(new CustomEvent('live-list', { detail: false })); window.dispatchEvent(new CustomEvent('live-pictures', { detail: on })) }
-  const setListView = () => { setList(true); window.dispatchEvent(new CustomEvent('live-list', { detail: true })) }
   const row = 'flex w-full items-center gap-2 px-3 py-2.5 text-left text-[14px] text-white hover:bg-white/10 active:bg-white/20'
   if (typeof document === 'undefined') return null
   return createPortal(
