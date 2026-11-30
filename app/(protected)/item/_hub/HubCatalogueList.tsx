@@ -298,7 +298,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
                   const n = rows.filter(f.test).length, on = filter === f.key
                   const cls = on ? (kind === 'flag' ? 'border-amber-600 bg-amber-600 text-white' : 'border-sky-700 bg-sky-700 text-white')
                     : kind === 'flag' ? 'border-amber-400 bg-amber-50 text-amber-900' : 'border-sky-300 bg-sky-50 text-sky-900'
-                  return <button key={f.key} type="button" onClick={() => setFilter(on ? 'all' : f.key)} className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] font-semibold ${cls}`}>{kind === 'flag' ? '⚠ ' : ''}{f.label} {n}</button>
+                  return <button key={f.key} type="button" onClick={() => setFilter(on ? 'all' : f.key)} className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] font-semibold ${cls}`}>{kind === 'flag' && <span className="mr-0.5 text-[11px]" aria-hidden="true">🚩</span>}{f.label} {n}</button>
                 })}
               </div>
             )
