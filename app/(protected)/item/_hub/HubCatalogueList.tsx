@@ -12,13 +12,13 @@ import type { HubCtx } from './useHubState'
 // Tapping a row opens the item sheet; tapping a flagged cell goes straight to where it is fixed
 // (Count tab for a due count, Ledger tab for losses and cost problems).
 type SortKey = 'name' | 'soh' | 'days' | 'lastsold' | 'avgmo' | 'daysleft' | 'acp' | 'sp' | 'margin' | 'netc' | 'flcost' | 'vcp' | 'below' | 'missing' | 'review'
-  | 'netq' | 'tied' | 'lastcnt' | 'interval' | 'grp' | 'vcplast' | 'belowlast' | 'flagtext' | 'why'
+  | 'netq' | 'tied' | 'lastcnt' | 'interval' | 'grp' | 'vcplast' | 'belowlast' | 'flagtext' | 'why' | 'sold90'
 type Row = {
   item: HubCtx['liveSortedCatalogueItems'][number]
   soh: number; acp: number; sp: number; days: number | null; overdue: boolean; due: boolean; loss: number
   netc: number; vcp: number; below: number; lastsold: number | null; avgmo: number
   daysleft: number | null; margin: number | null; flcost: boolean; missing: boolean; review: boolean
-  why?: string; netq: number; tied: number; lastcnt: string | null; interval: string; grp: string; vcplast: string | null; belowlast: string | null; flagtext: string
+  why?: string; photo: boolean; sold90: number; netq: number; tied: number; lastcnt: string | null; interval: string; grp: string; vcplast: string | null; belowlast: string | null; flagtext: string
   flags: string[]
 }
 
@@ -48,6 +48,7 @@ const COLS: Record<Exclude<SortKey, 'name'>, { label: string; w: number; tip: st
   vcplast: { label: 'Last jump', w: 66, tip: 'Date of the latest VCP jump' },
   belowlast: { label: 'Last', w: 56, tip: 'Date it last sold at or under cost' },
   flagtext: { label: 'Flags', w: 150, tip: 'What is flagged on this item' },
+  sold90: { label: 'Sold 90d', w: 70, tip: 'Units sold in the last 90 days: the best sellers need a photo first' },
   why: { label: 'What is wrong', w: 200, tip: 'The detail of this flag on the item' },
 }
 const STORY: { title: string; keys: Exclude<SortKey, 'name'>[] }[] = [
@@ -96,6 +97,7 @@ const FIX: Record<string, FixDef> = {
   vcp: { title: 'Check the bill behind each jump', line: 'Open the ledger, check the bill, and confirm the jump if it is real.', keys: ['vcp', 'vcplast', 'acp'], how: [{ what: 'Last jump', text: 'The date of the latest 20%+ cost rise.' }] },
   below: { title: 'Sold under cost', line: 'Open the ledger to see which days sold at or under cost.', keys: ['below', 'belowlast', 'acp', 'sp'], how: [{ what: 'Below', text: 'Number of days sold at or under cost.' }] },
   dead: { title: 'Dead stock', line: 'No sale in 60 days. Tell Joe what to do with it.', keys: ['soh', 'lastsold', 'tied'], how: [{ what: 'Tied ₵', text: 'Money sitting on the shelf.' }] },
+  nophoto: { title: 'Add photos', line: 'Tap the 📷 to add a photo. The best sellers are first.', keys: ['sold90', 'soh'], how: [{ what: 'Sold 90d', text: 'Units sold in the last 90 days: photograph the busiest items first.' }] },
   short: { title: 'Running out', line: 'Under 14 days of stock at the average rate. Tell Joe to reorder.', keys: ['soh', 'avgmo', 'daysleft'], how: [{ what: 'Left', text: 'Days the stock will last.' }] },
 }
 const WHY = (title: string, line: string): FixDef => ({ title, line, keys: ['why'], how: [{ what: 'What is wrong', text: 'The detail of this flag on each item. Tap the row to open the item and fix it.' }] })
@@ -181,6 +183,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
       flcost: flags.some(f => f.includes('ACP > SP')),
       missing: flags.some(f => f.includes('MISSING')),
       review: flags.some(f => f.includes('NEEDS REVIEW')),
+      photo: !!(item as { image_url?: string | null }).image_url, sold90: liveSalesCounts.get(item.id) ?? 0,
       netq: lg?.lgQty ?? 0, tied: goods ? Math.max(0, soh) * acp : 0, lastcnt: liveLastCountDateByItemId.get(item.id) ?? null,
       interval: item.count_interval ? shortCountInterval(item.count_interval) : '', grp: String((item as { cf_group?: string | null }).cf_group ?? ''),
       vcplast: (liveVcpJumpDatesByItemId.get(item.id) ?? []).slice(-1)[0] ?? null, belowlast: (liveSoldBelowCostDatesByItemId.get(item.id) ?? []).slice(-1)[0] ?? null,
@@ -208,6 +211,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     { key: 'gmcstock', kind: 'flag', label: 'GMC stock low', test: r => has(r, 'GMC STOCK') },
     { key: 'pack', kind: 'flag', label: 'Pack overage', test: r => has(r, 'USAGE EXCEEDS PACK') },
     { key: 'dead', kind: 'info', label: 'Dead stock', test: r => r.item.product_type !== 'service' && r.soh > 0 && (r.lastsold == null || r.lastsold > 60) },
+    { key: 'nophoto', kind: 'info', label: 'No photo', test: r => !r.photo },
     { key: 'short', kind: 'info', label: 'Running out', test: r => r.daysleft != null && r.daysleft < 14 },
     { key: 'any', kind: 'flag', label: 'Any flag', test: r => r.flags.length > 0 },
   ]
@@ -249,7 +253,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   }), [pages, pageW, fixDef])
   // Tapping a chip jumps to its Fix-it page; clearing it goes back to Sell it.
   // ...and puts the worst first (a header tap still changes the order).
-  const FIX_SORT: Record<string, { key: SortKey; dir: 1 | -1 }> = { due: { key: 'days', dir: -1 }, cost: { key: 'margin', dir: 1 }, neg: { key: 'soh', dir: 1 }, gain: { key: 'netc', dir: 1 }, loss: { key: 'netc', dir: -1 }, vcp: { key: 'vcp', dir: -1 }, below: { key: 'below', dir: -1 }, dead: { key: 'tied', dir: -1 }, short: { key: 'daysleft', dir: 1 } }
+  const FIX_SORT: Record<string, { key: SortKey; dir: 1 | -1 }> = { nophoto: { key: 'sold90', dir: -1 }, due: { key: 'days', dir: -1 }, cost: { key: 'margin', dir: 1 }, neg: { key: 'soh', dir: 1 }, gain: { key: 'netc', dir: 1 }, loss: { key: 'netc', dir: -1 }, vcp: { key: 'vcp', dir: -1 }, below: { key: 'below', dir: -1 }, dead: { key: 'tied', dir: -1 }, short: { key: 'daysleft', dir: 1 } }
   useEffect(() => {
     wrapEl.current?.scrollTo({ left: 0 })
     setSort(FIX_SORT[filter] ?? null)
@@ -317,6 +321,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
               grp: r.grp ? <span className="block truncate text-gray-700">{r.grp}</span> : <button type="button" onClick={open(item.id, 'photo')} className="font-bold text-red-600">none</button>,
               vcplast: r.vcplast ? <span className="text-gray-700">{shortDate(r.vcplast)}</span> : '—',
               belowlast: r.belowlast ? <span className="text-gray-700">{shortDate(r.belowlast)}</span> : '—',
+              sold90: r.sold90 > 0 ? <span className="font-semibold text-blue-700">{r.sold90 > 999 ? '999+' : r.sold90}</span> : <span className="text-gray-300">—</span>,
               why: <span className="line-clamp-2 block text-left text-[11px] leading-tight text-orange-800">{(r.flags.filter(f => f.includes(WHY_PATTERN[filter] ?? '\u0000')).map(f => f.replace(/^[^A-Za-z0-9]+/, '').trim())).join(' · ') || '—'}</span>,
               flagtext: <span className="block truncate text-left text-[11px] text-orange-800" title={r.flagtext}>{r.flagtext || '—'}</span>,
               review: r.review ? <span className="font-bold text-fuchsia-700">⚠</span> : <span className="text-gray-300">—</span>,
