@@ -1,0 +1,70 @@
+'use client'
+import { useEffect, useState, type ReactNode } from 'react'
+
+// Small pieces shared by the lists built on the list engine.
+
+// Fetch a JSON list once, share it for five minutes, and refetch after a save.
+const cache = new Map<string, { at: number; data: unknown }>()
+export function useJson<T>(url: string, fallback: T): { data: T; loading: boolean; reload: () => void } {
+  const [data, setData] = useState<T>(() => { const c = cache.get(url); return c && Date.now() - c.at < 5 * 60 * 1000 ? (c.data as T) : fallback })
+  const [loading, setLoading] = useState(!cache.has(url))
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    let live = true
+    const c = cache.get(url)
+    if (tick === 0 && c && Date.now() - c.at < 5 * 60 * 1000) { setLoading(false); return }
+    setLoading(true)
+    fetch(url, { cache: 'no-store' }).then(r => (r.ok ? r.json() : fallback)).then(d => { cache.set(url, { at: Date.now(), data: d }); if (live) { setData(d as T); setLoading(false) } }).catch(() => { if (live) setLoading(false) })
+    return () => { live = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [url, tick])
+  return { data, loading, reload: () => { cache.delete(url); setTick(t => t + 1) } }
+}
+
+// The list (default) or the classic page it replaced: a small bar to switch, remembered per device. The classic page is where records are created and edited.
+export function ListOrClassic({ id, list, classic }: { id: string; list: (openClassic: (search?: string) => void) => ReactNode; classic: (search: string) => ReactNode }) {
+  const [mode, setMode] = useState<'list' | 'classic'>('list')
+  const [search, setSearch] = useState('')
+  useEffect(() => { try { if (localStorage.getItem('listClassic:' + id) === 'classic') setMode('classic') } catch { /* ignore */ } }, [id])
+  const choose = (m: 'list' | 'classic') => { setMode(m); try { localStorage.setItem('listClassic:' + id, m) } catch { /* ignore */ } }
+  return (
+    <div>
+      <div className="flex items-center justify-end gap-1 border-b border-gray-100 bg-white px-3 py-1">
+        <span className="mr-auto text-[11px] font-semibold text-gray-500">View</span>
+        {([['list', '☰ List'], ['classic', 'Classic (add and edit)']] as const).map(([m, label]) => (
+          <button key={m} type="button" onClick={() => choose(m)} className={`chip-sm rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${mode === m ? 'border-[#14213D] bg-[#14213D] text-white' : 'border-gray-300 bg-white text-gray-600'}`}>{label}</button>
+        ))}
+      </div>
+      {mode === 'list' ? list((s) => { setSearch(s ?? ''); choose('classic') }) : classic(search)}
+    </div>
+  )
+}
+
+// A bottom sheet for one record: a title, facts, optional lines, and buttons.
+export function InfoSheet({ title, subtitle, facts, extra, onClose, actions }: { title: string; subtitle?: string; facts: [string, ReactNode][]; extra?: ReactNode; onClose: () => void; actions?: { label: string; onClick: () => void }[] }) {
+  return (
+    <div className="fixed inset-0 z-[85] flex items-end bg-black/40" onClick={onClose}>
+      <div className="max-h-[85vh] w-full overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}>
+        <div className="mb-2 flex items-start justify-between gap-2">
+          <div className="min-w-0"><p className="truncate text-[16px] font-bold text-gray-900">{title}</p>{subtitle && <p className="text-[13px] text-gray-600">{subtitle}</p>}</div>
+          <button type="button" onClick={onClose} className="shrink-0 rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button>
+        </div>
+        <dl className="mb-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[13px]">
+          {facts.map(([k, v]) => <div key={k} className="flex flex-col"><dt className="text-[11px] text-gray-400">{k}</dt><dd className="min-w-0 break-words text-gray-800">{v}</dd></div>)}
+        </dl>
+        {extra}
+        {actions && actions.length > 0 && (
+          <div className="mt-2 grid grid-cols-1 gap-2">
+            {actions.map(a => <button key={a.label} type="button" onClick={a.onClick} className="rounded-xl bg-gray-100 px-3 py-2.5 text-[14px] font-semibold text-blue-700">{a.label}</button>)}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export const c0 = (v: number) => `₵${Math.round(v).toLocaleString('en-GH')}`
+export const c2 = (v: number) => `₵${v.toLocaleString('en-GH', { maximumFractionDigits: 2 })}`
+export const dash = <span className="text-gray-300">—</span>
+export const dShort = (iso: string | null | undefined) => { if (!iso) return ''; const d = new Date(String(iso).slice(0, 10) + 'T00:00:00Z'); return `${d.getUTCDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]}` }
+export const how = (what: string, text: string) => ({ what, text })

@@ -1,4 +1,7 @@
 'use client'
+import { ListOrClassic } from './HubListKit'
+import HubPOList from './HubPOList'
+import { HubVendorsList, HubCustomersList } from './HubPartiesList'
 import FlagQuotaLine from '../_components/FlagQuotaLine'
 import { MyAssignmentsSummary } from '../_components/MyAssignmentsSummary'
 import PageToolbar from '@/lib/pageToolbar'
@@ -47,13 +50,13 @@ export default function HubContentColumn({ h }: { h: HubCtx }) {
         )}
         {outerTab === 'loss' && lossView === 'vendors' && (
           <TabErrorBoundary>
-            <div className="px-4 pt-2 space-y-2"><VendorsPage openAddSignal={vendorSignal} initialSearch={vendorSearchText} onFlagCountChange={setVendorsFlagsCount} /></div>
+            <div className="px-4 pt-2 space-y-2"><ListOrClassic id="vendors" list={openClassic => <HubVendorsList onClassic={openClassic} />} classic={q => <VendorsPage openAddSignal={vendorSignal} initialSearch={q || vendorSearchText} onFlagCountChange={setVendorsFlagsCount} />} /></div>
           </TabErrorBoundary>
         )}
         {outerTab === 'loss' && lossView === 'customers' && (
           <TabErrorBoundary>
             <div className="px-4 pt-2 space-y-2">
-              <CustomersPage initialSearch={customerSearchText} onFlagCountChange={setCustomersFlagsCount} />
+              <ListOrClassic id="customers" list={openClassic => <HubCustomersList onClassic={openClassic} />} classic={q => <CustomersPage initialSearch={q || customerSearchText} onFlagCountChange={setCustomersFlagsCount} />} />
             </div>
           </TabErrorBoundary>
         )}
@@ -117,7 +120,7 @@ export default function HubContentColumn({ h }: { h: HubCtx }) {
         )}
         {outerTab === 'loss' && lossView === 'purchaseOrders' && (
           <TabErrorBoundary>
-            <div className="px-4 pt-4 space-y-2"><PurchaseOrdersPage /></div>
+            <div className="px-4 pt-4 space-y-2"><ListOrClassic id="po" list={openClassic => <HubPOList onClassic={openClassic} />} classic={() => <PurchaseOrdersPage />} /></div>
           </TabErrorBoundary>
         )}
         {/* Settings' own non-navigation row (see SettingsPane.tsx) -- now a

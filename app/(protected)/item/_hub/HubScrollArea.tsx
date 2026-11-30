@@ -1,4 +1,9 @@
 'use client'
+import { ListOrClassic } from './HubListKit'
+import HubBillsList from './HubBillsList'
+import HubExpensesList from './HubExpensesList'
+import HubPOList from './HubPOList'
+import { HubVendorsList } from './HubPartiesList'
 import { Fragment } from 'react'
 import ClockInGateModal from '../_components/ClockInGateModal'
 import GmcOverageGateModal from '../_components/GmcOverageGateModal'
@@ -586,13 +591,14 @@ export default function HubScrollArea({ h }: { h: HubCtx }) {
               ) : liveBillsShowAnalytics ? (
                 <div className="px-3 pt-3 flex-1 overflow-auto"><BillsAnalyticsSection /></div>
               ) : liveBillsShowPurchaseOrders ? (
-                <div className="flex-1 min-h-0"><POTab search={liveEmbeddedSearch} /></div>
+                <div className="flex-1 min-h-0"><ListOrClassic id="po" list={openClassic => <HubPOList onClassic={openClassic} />} classic={q => <POTab search={q || liveEmbeddedSearch} />} /></div>
               ) : liveBillsShowVendors ? (
                 <div className="px-4 pt-2 flex-1 overflow-auto space-y-2">
-                  <VendorsPage openAddSignal={vendorSignal} initialSearch={liveEmbeddedSearch} onFlagCountChange={setVendorsFlagsCount} />
+                  <ListOrClassic id="vendors" list={openClassic => <HubVendorsList onClassic={openClassic} />} classic={q => <VendorsPage openAddSignal={vendorSignal} initialSearch={q || liveEmbeddedSearch} onFlagCountChange={setVendorsFlagsCount} />} />
                 </div>
               ) : (
                 <div className="flex-1 overflow-auto">
+                  <ListOrClassic id="bills" list={openClassic => <HubBillsList h={h} onClassic={openClassic} />} classic={() => (
                   <BillsTab items={liveSalesBillsItems} groupFilter={liveGroupFilter} search={liveEmbeddedSearch} violation={liveBillsViolationFilter}
                     jumpToBillId={jumpToBillId} onJumpDone={() => setJumpToBillId(null)}
                     showHistory={liveBillsShowHistory} setShowHistory={setLiveBillsShowHistory}
@@ -603,7 +609,7 @@ export default function HubScrollArea({ h }: { h: HubCtx }) {
                     gmcFilter={liveBillsGmcFilter} gmcItemIds={liveGmcItemIds}
                     colPrefs={liveBillsColPrefs}
                     onAvailableVendorsChange={setLiveBillsAvailableVendors}
-                    onAvailableYearsChange={setLiveBillsAvailableYears} />
+                    onAvailableYearsChange={setLiveBillsAvailableYears} />)} />
                 </div>
               )}
             </div>
@@ -698,6 +704,7 @@ export default function HubScrollArea({ h }: { h: HubCtx }) {
                 <div className="px-3 pt-2 flex-1 overflow-auto"><ExpenseOrdersPanel /></div>
               ) : (
                 <div className="flex-1 overflow-auto">
+                  <ListOrClassic id="expenses" list={openClassic => <HubExpensesList onClassic={openClassic} />} classic={() => (
                   <ExpensesTab search={liveEmbeddedSearch} onFlagCountChange={setExpensesFlagsCount}
                     showHistory={liveExpensesShowHistory} setShowHistory={setLiveExpensesShowHistory}
                     activeFlag={liveExpensesActiveFlag} setActiveFlag={setLiveExpensesActiveFlag}
@@ -711,7 +718,7 @@ export default function HubScrollArea({ h }: { h: HubCtx }) {
                     colPrefs={liveExpensesColPrefs}
                     showAccountsManager={liveExpensesShowAccountsManager} setShowAccountsManager={setLiveExpensesShowAccountsManager}
                     accountFilter={liveExpensesAccountFilter} setAccountFilter={setLiveExpensesAccountFilter}
-                    onAccountOptionsChange={setLiveExpensesAccountOptions} />
+                    onAccountOptionsChange={setLiveExpensesAccountOptions} />)} />
                 </div>
               )}
             </div>
