@@ -5,7 +5,7 @@ import type { HubCtx } from './useHubState'
 // Phone only (hidden from 640px wide): five places used most, along the bottom where a thumb reaches them.
 // More opens the full grouped menu (Work, Records, Money, Reports, Admin) as an overlay (see HubMainRow).
 export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: { h: HubCtx; moreOpen: boolean; onToggleMore: () => void; onNavigate: () => void }) {
-  const { lossView, pickLossView, pickSaleFilter, openShop, shop, goItemsMode, jumpToCustomersTab, modeActive, paneActive, lastSaleUndo, setLastSaleUndo, undoTap, isOwnerOrJoe, canSeeManage, canSeeTeam, canSeeCash } = h
+  const { myDayBadge, myDayUrgent, lossView, pickLossView, pickSaleFilter, openShop, shop, goItemsMode, jumpToCustomersTab, modeActive, paneActive, lastSaleUndo, setLastSaleUndo, undoTap, isOwnerOrJoe, canSeeManage, canSeeTeam, canSeeCash } = h
   // The hub is never shown inside the hub (a "Back to app" link in a page that was opened in a frame loads it there, with a second set of tabs): it asks the outer one to close the frame.
   const [framed, setFramed] = useState(false)
   useEffect(() => { if (window.parent !== window) { setFramed(true); window.parent.postMessage({ type: 'close-embed' }, window.location.origin) } }, [])
@@ -15,7 +15,7 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
   // Five places: Home (the day at a glance), Waiting, the central + (a new sale on Live), Sales Log, More. The + is the most common action, so it is raised.
   // Customers is under More > Records.
   const tabs = [
-    { key: 'waiting', icon: '⏳', label: 'Waiting', active: !moreOpen && !!shop && shop.tab === 'todo', go: () => openShop('todo') },
+    { key: 'waiting', badge: myDayUrgent > 0 ? myDayUrgent : myDayBadge, urgent: myDayUrgent > 0, icon: '⏳', label: 'Waiting', active: !moreOpen && !!shop && shop.tab === 'todo', go: () => openShop('todo') },
     { key: 'done', icon: '✔', label: 'Done', active: !moreOpen && !!shop && shop.tab === 'home', go: () => openShop('home') },
     { key: 'sale', icon: '+', label: 'Cash', active: liveActive, go: goLive },
     ...(manage ? [{ key: 'manage', icon: '🛠', label: 'Manage', active: !moreOpen && !!shop && !['dashboard', 'todo', 'home', 'analytics', 'record'].includes(shop.tab), go: () => openShop('manage') }] : []),
@@ -44,7 +44,7 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
           onClick={() => { t.go(); if (t.key !== 'more') onNavigate() }}
           className={`relative flex min-h-[52px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${t.active ? 'bg-blue-50 text-blue-700' : 'text-gray-600'}`}>
           {t.active && <span className="absolute inset-x-3 top-0 h-[3px] rounded-b bg-blue-600" aria-hidden="true" />}
-          <span className="text-lg leading-none" aria-hidden="true">{t.icon}</span>
+          <span className="relative text-lg leading-none" aria-hidden="true">{t.icon}{'badge' in t && (t.badge as number) > 0 && <span className={`absolute -right-3 -top-2 min-w-[16px] rounded-full px-1 text-center text-[10px] font-bold leading-4 text-white ${'urgent' in t && t.urgent ? 'bg-red-600' : 'bg-amber-500'}`}>{(t.badge as number) > 99 ? '99+' : t.badge as number}</span>}</span>
           <span>{t.label}</span>
         </button>
       ))}

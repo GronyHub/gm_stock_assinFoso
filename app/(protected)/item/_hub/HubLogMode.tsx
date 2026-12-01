@@ -32,26 +32,21 @@ export default function HubLogMode({ h }: { h: HubCtx }) {
               <PageToolbar inline={liveExpanded} grow={false} inlineClassName="flex items-center justify-end px-1.5 py-1 border-b border-gray-100 gap-2">
                 {/* Phone: period, what to show, and two menus. Everything else the row used to carry is in the menus. */}
                 <div className="flex w-full flex-col gap-2 sm:max-w-md sm:ml-auto">
-                  <div className="flex gap-2">
+                  <div className="flex items-center gap-2">
                     <select value={logPeriod.y ?? ''} onChange={e => setLogPeriod({ y: e.target.value ? Number(e.target.value) : null, m: null })} aria-label="Period"
                       className="min-w-0 flex-1 rounded-lg border border-gray-300 bg-white p-2 text-[14px] font-medium text-gray-800">
                       <option value="">Last 90 days</option>
                       {logYears.map(y => <option key={y} value={y}>{y}</option>)}
                     </select>
-                    {logPeriod.y && (
-                      <select value={logPeriod.m ?? ''} onChange={e => setLogPeriod(p => ({ ...p, m: e.target.value ? Number(e.target.value) : null }))} aria-label="Month"
-                        className="min-w-0 flex-1 rounded-lg border border-gray-300 bg-white p-2 text-[14px] font-medium text-gray-800">
-                        <option value="">Whole year</option>
-                        {['January','February','March','April','May','June','July','August','September','October','November','December'].map((mn, i) => <option key={mn} value={i + 1}>{mn}</option>)}
-                      </select>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div role="group" aria-label="Show" className="flex flex-1 overflow-hidden rounded-lg border border-gray-300 text-[13px] font-semibold">
-                      <button type="button" aria-pressed={logShowW} onClick={() => setLogShowW(v => !v)} className={`flex-1 py-2 ${logShowW ? 'bg-blue-600 text-white' : 'bg-white text-gray-400 line-through'}`}>WIC</button>
-                      <button type="button" aria-pressed={logShowG} onClick={() => setLogShowG(v => !v)} className={`flex-1 border-x border-gray-300 py-2 ${logShowG ? 'bg-purple-600 text-white' : 'bg-white text-gray-400 line-through'}`}>GMC</button>
-                      <button type="button" aria-pressed={logBarsOnly} onClick={() => setLogBarsOnly(v => !v)} className={`flex-1 py-2 ${logBarsOnly ? 'bg-green-600 text-white' : 'bg-white text-gray-700'}`}>Totals</button>
-                    </div>
+                    {/* What kind of sales: customers' (WIC), internal use (GMC) or both. One choice instead of two switches. */}
+                    <select value={logShowW && logShowG ? 'all' : logShowG ? 'gmc' : 'wic'} onChange={e => { const v = e.target.value; setLogShowW(v !== 'gmc'); setLogShowG(v !== 'wic') }} aria-label="Sales to show"
+                      className="w-[86px] shrink-0 rounded-lg border border-gray-300 bg-white p-2 text-[14px] font-semibold text-gray-800">
+                      <option value="all">All</option>
+                      <option value="wic">WIC</option>
+                      <option value="gmc">GMC</option>
+                    </select>
+                    {/* Totals (day bars only) is for the wide table; the phone list already shows each day as a total and has Expand / Collapse. */}
+                    <button type="button" aria-pressed={logBarsOnly} onClick={() => setLogBarsOnly(v => !v)} className={`hidden shrink-0 rounded-lg border border-gray-300 px-3 py-2 text-[13px] font-semibold sm:block ${logBarsOnly ? 'bg-green-600 text-white' : 'bg-white text-gray-700'}`}>Totals</button>
                     <details className="relative">
                       <summary className="flex min-h-[40px] cursor-pointer list-none items-center rounded-lg bg-green-100 px-3 text-[13px] font-semibold text-green-800 [&::-webkit-details-marker]:hidden">＋ Add</summary>
                       <div className="absolute right-0 z-30 mt-1 w-56 overflow-hidden rounded-xl border border-gray-200 bg-white text-[14px] shadow-xl">
@@ -70,6 +65,13 @@ export default function HubLogMode({ h }: { h: HubCtx }) {
                       </div>
                     </details>
                   </div>
+                  {logPeriod.y && (
+                    <select value={logPeriod.m ?? ''} onChange={e => setLogPeriod(p => ({ ...p, m: e.target.value ? Number(e.target.value) : null }))} aria-label="Month"
+                      className="min-w-0 rounded-lg border border-gray-300 bg-white p-2 text-[14px] font-medium text-gray-800">
+                      <option value="">Whole year</option>
+                      {['January','February','March','April','May','June','July','August','September','October','November','December'].map((mn, i) => <option key={mn} value={i + 1}>{mn}</option>)}
+                    </select>
+                  )}
                   {logFlag && logFlag !== 'history' && <button type="button" onClick={() => setLogFlag('')} className="self-start rounded-lg bg-red-600 px-3 py-1.5 text-[13px] font-bold text-white">Flag filter on ✕</button>}
                 </div>
               </PageToolbar>

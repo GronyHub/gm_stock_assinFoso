@@ -848,6 +848,7 @@ export function useHubState() {
   // sidebar and the top staff bar never leave the screen. (See components/FrameFlag.tsx for the page side.)
   const [voiceSaleSignal, setVoiceSaleSignal] = useState(0)
   const [myDayBadge, setMyDayBadge] = useState(0)
+  const [myDayUrgent, setMyDayUrgent] = useState(0)
   const [pendingJobsBadge, setPendingJobsBadge] = useState(0)
   useEffect(() => {
     let live = true
@@ -864,7 +865,7 @@ export function useHubState() {
   }, [])
   useEffect(() => {
     let live = true
-    const load = () => fetch('/api/my-day?count=1', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => { if (live && d) setMyDayBadge(Number(d.total ?? 0)) }).catch(() => {})
+    const load = () => fetch('/api/my-day?count=1', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => { if (live && d) { setMyDayBadge(Number(d.total ?? 0)); setMyDayUrgent(Number(d.now ?? 0)) } }).catch(() => {})
     void load(); const t = setInterval(load, 5 * 60 * 1000)
     return () => { live = false; clearInterval(t) }
   }, [])
@@ -6404,6 +6405,7 @@ async function recordCountFromModal(lossExtra?: LossExtra, gainExtra?: GainExtra
     voiceSaleSignal,
     setVoiceSaleSignal,
     myDayBadge,
+    myDayUrgent,
     setMyDayBadge,
     pendingJobsBadge,
     setPendingJobsBadge,

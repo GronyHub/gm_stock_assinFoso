@@ -16,6 +16,7 @@ type Row = {
   // sale
   rec?: boolean; ts?: string; item?: string; itemId?: number | null; qty?: number | null; price?: number | null; total?: number; cost?: number | null; profit?: number | null
   customer?: string | null; staff?: string; stock?: number | null; undone?: boolean; gmc?: boolean; tap?: Tap | null
+  okIds?: number[]
   kids?: Row[]
 }
 const c0 = (v: number) => `₵${Math.round(v).toLocaleString('en-GH')}`
@@ -112,6 +113,7 @@ export default function HubLogList({ h, onOpenDay }: { h: HubCtx; onOpenDay: (da
         bills: pl ? pl.bills : null, exp: pl ? pl.expenses : null, loss: pl ? pl.loss : null, net: pl ? pl.profit : null,
         bankConfirmed: !!bank && bank.total != null, bankPending: !!bank && bank.total == null, bankEst: bank?.running ?? null,
         noCash: noCash.has(date), wnw: wnw.has(date), dup: dup.has(date), kids,
+        okIds: dateTaps.filter(t => !t.undone && !t.invoice_id).map(t => t.id),
       }
     })
   }, [h.logDays, h.liveCostPriceByItemId, h.jobMoneyOn, money, flags])
@@ -123,11 +125,21 @@ export default function HubLogList({ h, onOpenDay }: { h: HubCtx; onOpenDay: (da
         {ctx.hasChildren
           ? <button type="button" onClick={e => { e.stopPropagation(); ctx.toggle() }} aria-label={ctx.expanded ? 'Hide sales' : 'Show sales'} aria-expanded={ctx.expanded} className="chip-sm ml-0.5 flex h-8 w-6 shrink-0 items-center justify-center text-[13px] font-bold text-gray-500">{ctx.expanded ? '▾' : '▸'}</button>
           : <span className="w-6 shrink-0" />}
+        {h.rcptSelect && (r.okIds?.length ?? 0) > 0 && (
+          <input type="checkbox" className="mr-1 h-4 w-4 shrink-0 accent-orange-500" aria-label="Select this day's sales without a receipt" onClick={e => e.stopPropagation()}
+            checked={(r.okIds ?? []).every(id => h.rcptSel.has(id))}
+            onChange={e => h.setRcptSel(prev => { const n = new Set(prev); (r.okIds ?? []).forEach(id => (e.target.checked ? n.add(id) : n.delete(id))); return n })} />
+        )}
         <span className="min-w-0 truncate pr-1 font-semibold text-blue-700">{dayLabel(r.date)}</span>
       </>
     )
     return (
       <span className="flex min-w-0 items-center gap-1 pl-5 pr-1">
+        {h.rcptSelect && r.tap && !r.undone && !r.tap.invoice_id && (
+          <input type="checkbox" className="h-4 w-4 shrink-0 accent-orange-500" aria-label="Add to receipt" onClick={e => e.stopPropagation()}
+            checked={h.rcptSel.has(r.tap.id)}
+            onChange={e => h.setRcptSel(prev => { const n = new Set(prev); if (e.target.checked) n.add(r.tap!.id); else n.delete(r.tap!.id); return n })} />
+        )}
         <span className={`shrink-0 rounded px-1 text-[10px] font-bold ${r.gmc ? 'bg-purple-100 text-purple-700' : r.rec ? 'bg-gray-200 text-gray-600' : 'bg-blue-100 text-blue-700'}`}>{r.gmc ? 'GMC' : r.rec ? 'REC' : 'WIC'}</span>
         <span className={`min-w-0 truncate text-[12px] ${r.undone ? 'text-red-600 line-through' : 'text-gray-800'}`}>{r.item}</span>
       </span>
