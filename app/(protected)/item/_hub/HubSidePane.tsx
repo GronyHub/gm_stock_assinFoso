@@ -123,10 +123,8 @@ export default function HubSidePane({ h }: { h: HubCtx }) {
               {show('bills') && (<>
               <SidePaneButton icon="📥" label="Bills" mode={cashDisplayMode} divider
                 active={paneActive(modeActive('bills'))} badge={fl(billsFlagsCount)} onClick={() => goItemsMode('bills')} />
-              {/* Purchase Orders and Vendors belong to buying, so they open under Bills (only while Bills or one of them is showing) instead of taking two rows of their own. */}
+              {/* Orders are inside the Bills list now (the blue rows at the top); Vendors opens under Bills (only while Bills or Vendors is showing). */}
               {purchasingOpen && (<>
-                <SidePaneButton icon="📑" label="Purchase Orders" mode={cashDisplayMode} divider className="w-full pl-4"
-                  active={paneActive(lossView === 'purchaseOrders')} onClick={() => pickLossView('purchaseOrders')} />
                 <SidePaneButton icon="🏭" label="Vendors" mode={cashDisplayMode} divider className="w-full pl-4"
                   active={paneActive(lossView === 'vendors')} badge={fl(vendorsFlagsCount)} onClick={() => pickLossView('vendors')} />
               </>)}
