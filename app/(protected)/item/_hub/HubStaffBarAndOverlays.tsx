@@ -147,9 +147,15 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
                 <div className="min-h-0 flex-1 overflow-y-auto">
                   <StaffMemberPersonalTab key={personal.name + personal.tab} onClose={() => setPersonal(null)} staffName={personal.name} initialTab={personal.tab as never} username={username} role={role} canManage={canManage} staffRoster={STAFF_ROSTER} routablePages={routablePages} categoryIds={fixedCategoryIds} />
                 </div>
-              </>) : (
+              </>) : (<>
+                {!isDesktop && (
+                  <div className="flex shrink-0 items-center gap-2 border-b border-gray-200 bg-white px-2 py-1.5">
+                    <button type="button" onClick={() => window.postMessage({ type: 'close-embed' }, window.location.origin)} className="shrink-0 rounded-lg bg-gray-100 px-3 py-1.5 text-[13px] font-semibold text-gray-700">‹ Back</button>
+                    <p className="min-w-0 flex-1 truncate text-[13px] font-semibold text-gray-700">{embedUrl?.startsWith('/pending-jobs') ? 'Pending jobs' : ''}</p>
+                  </div>
+                )}
                 <iframe ref={embedRef} key={embedUrl} src={embedUrl ?? ''} title="Page" className="min-h-0 w-full flex-1 border-0" />
-              )}
+              </>)}
             </div>
           )}
 

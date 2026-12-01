@@ -6011,7 +6011,7 @@ async function recordCountFromModal(lossExtra?: LossExtra, gainExtra?: GainExtra
           title="Pending job: a customer leaves a job (a deposit, or nothing paid yet)"
           className={`font-bold transition shrink-0 bg-amber-100 text-amber-900 hover:bg-amber-200 ${compact ? 'px-2 py-1 text-[12px] rounded-md' : 'px-3 py-1.5 text-sm rounded'}`}
         >
-          🧾 Job
+          🧾 Job{pendingJobsBadge > 0 && <span className="ml-1 rounded-full bg-red-600 px-1.5 text-[11px] font-bold leading-4 text-white" aria-label={`${pendingJobsBadge} pending jobs`}>{pendingJobsBadge}</span>}
         </button>
         <button
           type="button"
