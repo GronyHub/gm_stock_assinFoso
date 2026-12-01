@@ -151,6 +151,15 @@ const inp = 'w-full rounded-lg border border-gray-300 bg-white p-2 text-[16px] t
 function ConfirmForm({ date, bank, onDone }: { date: string; bank: Bank; onDone: () => void }) {
   const [b, setB] = useState(bank.parts ? String(bank.parts.bank) : ''), [m, setM] = useState(bank.parts ? String(bank.parts.momo) : ''), [p, setP] = useState(bank.parts ? String(bank.parts.physical) : '')
   const [busy, setBusy] = useState(false), [err, setErr] = useState('')
+  // On a phone the keyboard covers the bottom of a sheet that is fixed to the bottom of the screen, so the boxes looked dead. Leave room for the keyboard and scroll the box into view.
+  const [kb, setKb] = useState(0)
+  useEffect(() => {
+    const v = window.visualViewport
+    if (!v) return
+    const f = () => setKb(Math.max(0, Math.round(window.innerHeight - v.height - v.offsetTop)))
+    f(); v.addEventListener('resize', f); v.addEventListener('scroll', f)
+    return () => { v.removeEventListener('resize', f); v.removeEventListener('scroll', f) }
+  }, [])
   const total = (Number(b) || 0) + (Number(m) || 0) + (Number(p) || 0), filled = b !== '' && m !== '' && p !== ''
   const expected = bank.verify?.expected ?? (bank.total == null ? bank.running : null)
   const diff = expected != null ? total - expected : null
@@ -167,7 +176,7 @@ function ConfirmForm({ date, bank, onDone }: { date: string; bank: Bank; onDone:
       <p className="text-[13px] font-bold text-gray-900">Confirm the bank for {shortDate(date)}{expected != null ? <span className="font-semibold text-gray-500"> · expected {c(expected)} (last confirmation plus the movement since)</span> : null}</p>
       <div className="grid grid-cols-3 gap-2">
         {([['Bank', b, setB], ['MoMo', m, setM], ['Physical', p, setP]] as const).map(([label, v, set]) => (
-          <label key={label} className="text-[11px] font-bold uppercase text-gray-500">{label}<input type="number" inputMode="decimal" value={v} onChange={e => set(e.target.value)} className={inp} placeholder="0" /></label>
+          <label key={label} className="text-[11px] font-bold uppercase text-gray-500">{label}<input type="number" inputMode="decimal" value={v} onChange={e => set(e.target.value)} onFocus={e => { const el = e.target; setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300) }} className={inp} placeholder="0" /></label>
         ))}
       </div>
       <p className="text-[13px] font-semibold text-gray-800">Total {c2(total)}{filled && diff != null ? <span className={Math.abs(diff) < 1 ? 'ml-2 text-green-700' : 'ml-2 text-red-600'}>{Math.abs(diff) < 1 ? '✓ matches' : `${diff > 0 ? '+' : '-'}${c2(Math.abs(diff))} from expected`}</span> : null}</p>
@@ -176,6 +185,7 @@ function ConfirmForm({ date, bank, onDone }: { date: string; bank: Bank; onDone:
         <button type="button" disabled={busy} onClick={() => void save()} className="min-h-[44px] flex-1 rounded-xl bg-green-600 text-[15px] font-bold text-white disabled:opacity-40">{busy ? 'Saving…' : 'Save confirmation'}</button>
         <button type="button" onClick={onDone} className="min-h-[44px] flex-1 rounded-xl bg-gray-100 text-[15px] font-bold text-gray-700">Cancel</button>
       </div>
+      {kb > 0 && <div style={{ height: kb }} aria-hidden="true" />}
     </div>
   )
 }
