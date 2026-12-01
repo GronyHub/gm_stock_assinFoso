@@ -31,6 +31,7 @@ const isDay = (r: Row) => r.kind === 'day'
 const belowCost = (r: Row) => r.kind === 'sale' && !r.rec && !r.undone && r.profit != null && r.profit <= 0
 
 const COLS: Record<string, EngineCol<Row>> = {
+  type: { label: 'Type', w: 50, tip: 'WIC: sold to a customer. GMC: taken for use in the shop. REC: a line from the day receipt.', render: r => (r.kind !== 'sale' ? null : <span className={`rounded px-1 text-[10px] font-bold ${r.gmc ? 'bg-purple-100 text-purple-700' : r.rec ? 'bg-gray-200 text-gray-600' : 'bg-blue-100 text-blue-700'}`}>{r.gmc ? 'GMC' : r.rec ? 'REC' : 'WIC'}</span>), sort: r => (r.kind === 'sale' ? (r.gmc ? 'GMC' : r.rec ? 'REC' : 'WIC') : null) },
   total: { label: 'Total', w: 70, tip: 'A day: everything sold. A sale: price times quantity.', render: r => (isDay(r) ? <span className="font-semibold text-blue-700">{c0(r.sales ?? 0)}</span> : <span className={`${r.undone ? 'text-red-600 line-through' : 'text-blue-700'}`}>{c2(r.total ?? 0)}</span>), sort: r => (isDay(r) ? r.sales ?? 0 : r.total ?? 0) },
   cash: { label: 'Cash', w: 62, tip: 'A day: the cash counted on the walk-in receipt', render: r => (!isDay(r) ? null : r.cash != null ? <span className="text-gray-800">{c0(r.cash)}</span> : r.noCash ? <span className="font-bold text-red-600">none</span> : dash), sort: r => (isDay(r) ? r.cash ?? null : null) },
   gap: { label: 'Gap', w: 58, tip: 'A day: cash counted minus the walk-in receipt (negative: cash is short)', render: r => (!isDay(r) ? null : r.gap == null ? dash : <span className={r.gap < -0.5 ? 'font-bold text-red-600' : r.gap > 0.5 ? 'text-green-600' : 'text-gray-500'}>{sgn(r.gap)}</span>), sort: r => (isDay(r) ? r.gap ?? null : null) },
@@ -55,7 +56,7 @@ const COLS: Record<string, EngineCol<Row>> = {
 }
 const how = (a: string, b: string) => ({ what: a, text: b })
 const PAGES: EnginePage[] = [
-  { title: 'What came in?', line: 'Tap a day to open it, or ▸ to see its sales.', keys: ['total', 'cash', 'gap', 'count'], how: [how('Total', 'A day: everything sold. A sale: price times quantity.'), how('Cash', 'The cash counted for the day. Red "none" means nobody entered it: tap the day.'), how('Gap', 'Cash counted minus the walk-in receipt. Red means cash is short.'), how('Qty', 'A day: how many sale lines. A sale: the quantity.')] },
+  { title: 'What came in?', line: 'Tap a day to open it, or ▸ to see its sales.', keys: ['type', 'total', 'cash', 'gap', 'count'], how: [how('Type', 'On a sale: WIC (sold to a customer), GMC (taken for use in the shop) or REC (a line from the day receipt).'), how('Total', 'A day: everything sold. A sale: price times quantity.'), how('Cash', 'The cash counted for the day. Red "none" means nobody entered it: tap the day.'), how('Gap', 'Cash counted minus the walk-in receipt. Red means cash is short.'), how('Qty', 'A day: how many sale lines. A sale: the quantity.')] },
   { title: 'Who and when?', line: 'Sales only. Tap a sale to name the customer or change the time.', keys: ['time', 'customer', 'staff', 'stock'], how: [how('Time', 'When it was tapped.'), how('Customer', '"＋ walk-in" means nobody is named: tap the sale and add them.'), how('Staff', 'Who tapped it.'), how('Stock', 'What was left after the sale.')] },
   { title: 'What went out?', line: 'Days only: bills, expenses and stock lost.', keys: ['bills', 'exp', 'loss'], how: [how('Bills', 'Goods paid for that day.'), how('Expenses', 'Expenses paid that day.'), how('Loss', 'Stock lost, found at counts.')] },
   { title: 'Did it make money?', line: 'Profit is sales minus cost. Net is what is left after bills, expenses and loss.', keys: ['price', 'cost', 'profit', 'margin', 'net'], how: [how('Price, Cost', 'On a sale: what it sold for and what it cost.'), how('Profit', 'Sales minus the cost of what was sold.'), how('Margin', 'Profit as a share of the total. Amber under 20%.'), how('Net', 'A day: cash counted minus bills, expenses and loss. Red means the day lost money.')] },
@@ -74,6 +75,7 @@ const CHIPS: EngineChip<Row>[] = [
   { key: 'confirmed', kind: 'info', label: 'Bank confirmed', test: r => isDay(r) && !!r.bankConfirmed, fix: fix('Bank confirmed days', 'Days whose bank was confirmed.', ['bank', 'cash']) },
   { key: 'undone', kind: 'info', label: 'Undone', test: r => r.kind === 'sale' && !!r.undone, fix: fix('Cancelled sales', 'Sales that were undone, under their day.', ['count', 'total', 'staff']) },
   { key: 'nocust', kind: 'info', label: 'No customer', test: r => r.kind === 'sale' && !r.rec && !r.undone && !r.customer, fix: fix('Sales with no customer', 'Tap a sale and name who bought.', ['customer', 'total', 'staff']) },
+  { key: 'gmc', kind: 'info', label: 'GMC (shop use)', test: r => r.kind === 'sale' && !!r.gmc, fix: fix('Taken for use in the shop', 'GMC sales, under their day.', ['type', 'count', 'total']) },
   { key: 'big', kind: 'info', label: 'Big sales', test: r => r.kind === 'sale' && !r.undone && (r.total ?? 0) >= 100, sort: { key: 'total', dir: -1 }, fix: fix('Big sales', 'Sales of ₵100 or more, under their day.', ['total', 'customer', 'count']) },
 ]
 
@@ -135,13 +137,12 @@ export default function HubLogList({ h, onOpenDay }: { h: HubCtx; onOpenDay: (da
       </>
     )
     return (
-      <span className="flex min-w-0 items-center gap-1 pl-5 pr-1">
+      <span className="flex min-w-0 items-center gap-1 pl-2 pr-1">
         {h.rcptSelect && r.tap && !r.undone && !r.tap.invoice_id && (
           <input type="checkbox" className="h-4 w-4 shrink-0 accent-orange-500" aria-label="Add to receipt" onClick={e => e.stopPropagation()}
             checked={h.rcptSel.has(r.tap.id)}
             onChange={e => h.setRcptSel(prev => { const n = new Set(prev); if (e.target.checked) n.add(r.tap!.id); else n.delete(r.tap!.id); return n })} />
         )}
-        <span className={`shrink-0 rounded px-1 text-[10px] font-bold ${r.gmc ? 'bg-purple-100 text-purple-700' : r.rec ? 'bg-gray-200 text-gray-600' : 'bg-blue-100 text-blue-700'}`}>{r.gmc ? 'GMC' : r.rec ? 'REC' : 'WIC'}</span>
         <span className={`min-w-0 truncate text-[12px] ${r.undone ? 'text-red-600 line-through' : 'text-gray-800'}`}>{r.item}</span>
       </span>
     )
