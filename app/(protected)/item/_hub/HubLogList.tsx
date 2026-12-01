@@ -23,8 +23,9 @@ const c0 = (v: number) => `₵${Math.round(v).toLocaleString('en-GH')}`
 const c2 = (v: number) => `₵${v.toLocaleString('en-GH', { maximumFractionDigits: 2 })}`
 const sgn = (v: number) => (v > 0 ? `+${c0(v)}` : v < 0 ? `-${c0(Math.abs(v))}` : '₵0')
 const dash = <span className="text-gray-300">—</span>
-const dayLabel = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
-const dayShort = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+const yy = (d: string) => `'${d.slice(2, 4)}`   // the year as two digits: '23
+const dayLabel = (d: string) => `${new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })} ${yy(d)}`
+const dayShort = (d: string) => `${new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })} ${yy(d)}`
 const nm = (n: string | null | undefined) => (n ? n.charAt(0).toUpperCase() + n.slice(1) : '')
 const isDay = (r: Row) => r.kind === 'day'
 const belowCost = (r: Row) => r.kind === 'sale' && !r.rec && !r.undone && r.profit != null && r.profit <= 0
