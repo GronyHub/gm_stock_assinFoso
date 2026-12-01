@@ -1,6 +1,7 @@
 'use client'
 import { useMemo, useState, type ReactNode } from 'react'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
+import AccountsManager from '../_components/AccountsManager'
 import { InfoSheet, c0, c2, dShort, dash, how, useJson } from './HubListKit'
 
 // Expenses on the shared list engine: a row per expense account that expands to its expenses.
@@ -43,8 +44,8 @@ const CHIPS: EngineChip<Row>[] = [
   { key: 'prop', level: 'exp', kind: 'info', label: 'Property', test: r => !isAcct(r) && !!r.property, fix: fix('Properties bought', 'Expenses that bought a property.', ['amount', 'date', 'where']) },
 ]
 
-export default function HubExpensesList({ onClassic, search = '' }: { onClassic: (search?: string) => void; search?: string }) {
-  const { data, loading } = useJson<Exp[]>('/api/expenses', [])
+export default function HubExpensesList({ onClassic, search = '', accountsOpen = false, onAccountsOpen, onAccountsClose }: { onClassic: (search?: string) => void; search?: string; accountsOpen?: boolean; onAccountsOpen?: () => void; onAccountsClose?: () => void }) {
+  const { data, loading, reload } = useJson<Exp[]>('/api/expenses', [])
   const [sel, setSel] = useState<Row | null>(null)
   const rows: Row[] = useMemo(() => {
     const list = (Array.isArray(data) ? data : []).slice().sort((x, y) => String(y.expense_date).localeCompare(String(x.expense_date)))   // newest first inside each account
@@ -81,13 +82,14 @@ export default function HubExpensesList({ onClassic, search = '' }: { onClassic:
         onRowClick={r => setSel(r)} rowFill={r => (r.kind === 'exp' ? 'bg-sky-50' : undefined)}
         edgeClass={r => (isAcct(r) ? (r.similar ? 'border-l-orange-400' : 'border-l-transparent') : r.noVendor ? 'border-l-red-400' : r.bundled || r.noLoc || r.delivery ? 'border-l-orange-400' : 'border-l-sky-200')}
         emptyText={loading ? 'Loading…' : 'No expenses match.'} />
+      {accountsOpen && <AccountsManager onClose={() => { onAccountsClose?.(); reload() }} onAccountCreated={reload} />}
       {sel && (
         <InfoSheet title={isAcct(sel) ? sel.account : sel.desc || sel.account} subtitle={isAcct(sel) ? `${sel.count} expenses` : `${sel.account} · ${dShort(sel.date)}`} onClose={() => setSel(null)}
           facts={isAcct(sel)
             ? [['Total', sel.amount != null ? c2(sel.amount) : 'hidden'], ['Expenses', String(sel.count)], ['Latest', dShort(sel.date)], ['Similar name', sel.similar ? 'yes: merge it' : 'no']]
             : [['Amount', sel.amount != null ? c2(sel.amount) : 'hidden'], ['Vendor', sel.vendor || 'none'], ['Entered by', sel.by || '—'], ['Location', sel.location || '—'],
               ['Missing', [sel.noVendor && 'vendor', sel.bundled && 'bundled (split it)', sel.noLoc && 'location', sel.delivery && 'delivery to resolve'].filter(Boolean).join(', ') || 'nothing']]}
-          actions={[{ label: 'Open in the classic Expenses page (edit)', onClick: () => { setSel(null); onClassic(isAcct(sel) ? sel.account : sel.desc || '') } }]} />
+          actions={[...(isAcct(sel) && onAccountsOpen ? [{ label: 'Accounts: merge or rename', onClick: () => { setSel(null); onAccountsOpen() } }] : []), { label: 'Open in the classic Expenses page (edit)', onClick: () => { setSel(null); onClassic(isAcct(sel) ? sel.account : sel.desc || '') } }]} />
       )}
     </>
   )
