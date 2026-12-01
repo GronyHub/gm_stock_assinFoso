@@ -72,7 +72,7 @@ const COLS_ALL: Record<string, EngineCol<Row>> = {
   expcost: dual('Expenses / Cost', 72, 'A day: expenses paid. A sale: what the item costs us.', 'exp', 'cost'),
 }
 const PAGES: EnginePage[] = [
-  { title: 'What was sold?', line: 'Tap a day to open it, ▸ for sales.', keys: ['type', 'total', 'count'], how: [how('Tap', 'A day: opens it (cash, bank, photos). On a sale: the name opens the item and the rest of the row opens the sale.'), how('Type', 'On a sale: WIC (sold to a customer), GMC (taken for use in the shop) or REC (a line from the day receipt).'), how('Total', 'A day: everything sold. A sale: price times quantity.'), how('Qty', 'A day: how many sale lines. A sale: the quantity.')] },
+  { title: 'What was sold?', line: 'Tap a day to open it, ▸ for sales.', keys: ['total', 'count'], how: [how('(W) (G)', 'After a sale\'s name: W is sold to a customer, G is taken for use in the shop (GMC). Lines from the day receipt show neither.'), how('Tap', 'A day: opens it (cash, bank, photos). On a sale: the name opens the item and the rest of the row opens the sale.'), how('Total', 'A day: everything sold. A sale: price times quantity.'), how('Qty', 'A day: how many sale lines. A sale: the quantity.')] },
   { title: 'Cash, bank, who?', line: 'Day: the money. Sale: who and when.', keys: ['cashwho', 'gapstaff', 'banktime', 'lossstock'], how: [how('Cash / Who', 'Day: the cash counted (red "none": tap the day). Sale: the customer ("＋ walk-in": tap and name them).'), how('Gap / Staff', 'Day: cash counted minus the walk-in receipt, red when short. Sale: who tapped it.'), how('Bank / Time', 'Day: a tick when the bank is confirmed, an amber estimate while it is still to confirm. Sale: the time it was tapped.'), how('Loss / Stock', 'Day: stock lost, found at counts. Sale: stock left after the sale.')] },
   { title: 'Did it make money?', line: 'Day: out and left. Sale: its profit.', keys: ['billsprice', 'expcost', 'profit', 'margin', 'net'], how: [how('Bills / Price', 'Day: goods bills paid. Sale: what it sold for.'), how('Exp / Cost', 'Day: expenses paid. Sale: what the item costs us.'), how('Profit', 'Sales minus the cost of what was sold.'), how('Margin', 'Profit as a share of the total. Amber under 20%.'), how('Net', 'Day only: cash counted minus bills, expenses and loss. Red means the day lost money.')] },
   { title: "What's wrong?", line: 'Tap a ⚠ to open it and fix it.', keys: ['nocash', 'wnw', 'dup', 'sale'], how: [how('Cash', 'No cash was counted for that day.'), how('Walk-in', 'Too many sales went to the walk-in customer, not a named one.'), how('Dupes', 'A receipt was recorded twice.'), how('Sale', 'A sale at or under cost, for nothing, or cancelled.')] },
@@ -91,7 +91,7 @@ const CHIPS: EngineChip<Row>[] = [
   { key: 'undone', level: 'sale', kind: 'info', label: 'Undone', test: r => r.kind === 'sale' && !!r.undone, fix: fix('Cancelled sales', 'Sales that were undone, under their day.', ['count', 'total', 'staff']) },
   { key: 'nocust', level: 'sale', kind: 'info', label: 'No cust.', test: r => r.kind === 'sale' && !r.rec && !r.undone && !r.customer, fix: fix('Sales with no customer', 'Tap a sale and name who bought.', ['customer', 'total', 'staff']) },
   { key: 'cust', level: 'sale', kind: 'info', label: 'Customer', test: r => r.kind === 'sale' && !r.rec && !r.undone && !!r.customer, sort: { key: 'total', dir: -1 }, fix: fix('Sales to named customers', 'Who bought, and how much, under their day. Biggest first.', ['customer', 'total', 'count']) },
-  { key: 'gmc', level: 'sale', kind: 'info', label: 'GMC', test: r => r.kind === 'sale' && !!r.gmc, fix: fix('Taken for use in the shop', 'GMC sales, under their day.', ['type', 'count', 'total']) },
+  { key: 'gmc', level: 'sale', kind: 'info', label: 'GMC', test: r => r.kind === 'sale' && !!r.gmc, fix: fix('Taken for use in the shop', 'GMC sales, under their day.', ['count', 'total', 'customer']) },
   { key: 'big', level: 'sale', kind: 'info', label: 'Big', test: r => r.kind === 'sale' && !r.undone && (r.total ?? 0) >= 100, sort: { key: 'total', dir: -1 }, fix: fix('Big sales', 'Sales of ₵100 or more, under their day.', ['total', 'customer', 'count']) },
 ]
 
@@ -161,6 +161,7 @@ export default function HubLogList({ h, onOpenDay }: { h: HubCtx; onOpenDay: (da
             onChange={e => h.setRcptSel(prev => { const n = new Set(prev); if (e.target.checked) n.add(r.tap!.id); else n.delete(r.tap!.id); return n })} />
         )}
         <ItemLink h={h} name={r.item ?? ''} id={r.itemId} className={`text-[12px] ${r.undone ? 'text-red-600 line-through' : 'text-gray-800'}`} />
+        {!r.rec && <span className={`shrink-0 text-[10px] font-bold ${r.gmc ? 'text-purple-700' : 'text-blue-700'}`} title={r.gmc ? 'GMC: taken for use in the shop' : 'WIC: sold to a customer'}>({r.gmc ? 'G' : 'W'})</span>}
       </span>
     )
   }
