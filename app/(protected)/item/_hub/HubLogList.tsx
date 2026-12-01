@@ -36,7 +36,7 @@ const COLS: Record<string, EngineCol<Row>> = {
   total: { label: 'Total WIC', w: 84, tip: 'A day: what was sold to customers (WIC), not counting GMC use in the shop. A sale: price times quantity.', render: r => (isDay(r) ? <span className="font-semibold text-blue-700">{c0(r.wic ?? 0)}</span> : r.gmc ? dash : <span className={`${r.undone ? 'text-red-600 line-through' : 'text-blue-700'}`}>{c2(r.total ?? 0)}</span>), sort: r => (isDay(r) ? r.wic ?? 0 : r.gmc ? null : r.total ?? 0) },
   gmctotal: { label: 'Total GMC', w: 84, tip: 'A day: what was taken for use in the shop (GMC). A sale: the amount, when it is a GMC sale.', render: r => (isDay(r) ? (r.gmcAmt ? <span className="font-semibold text-purple-700">{c0(r.gmcAmt)}</span> : dash) : r.gmc ? <span className={`${r.undone ? 'text-red-600 line-through' : 'text-purple-700'}`}>{c2(r.total ?? 0)}</span> : dash), sort: r => (isDay(r) ? r.gmcAmt ?? 0 : r.gmc ? r.total ?? 0 : null) },
   cash: { label: 'CC', w: 62, tip: 'A day: the cash counted on the walk-in receipt', render: r => (!isDay(r) ? null : r.cash != null ? <span className="text-gray-800">{c0(r.cash)}</span> : r.noCash ? <span className="font-bold text-red-600">none</span> : dash), sort: r => (isDay(r) ? r.cash ?? null : null) },
-  gap: { label: 'WNW', w: 58, tip: 'A day: cash counted minus the walk-in receipt (negative: cash is short)', render: r => (!isDay(r) ? null : r.gap == null ? dash : <span className={r.gap < -0.5 ? 'font-bold text-red-600' : r.gap > 0.5 ? 'text-green-600' : 'text-gray-500'}>{sgn(r.gap)}</span>), sort: r => (isDay(r) ? r.gap ?? null : null) },
+  gap: { label: 'WNW', w: 58, tip: 'A day: cash counted minus Total WIC (negative: cash is short)', render: r => (!isDay(r) ? null : r.gap == null ? dash : <span className={r.gap < -0.5 ? 'font-bold text-red-600' : r.gap > 0.5 ? 'text-green-600' : 'text-gray-500'}>{sgn(r.gap)}</span>), sort: r => (isDay(r) ? r.gap ?? null : null) },
   count: { label: 'Qty', w: 48, tip: 'A sale: the quantity.', render: r => (isDay(r) ? null : r.qty != null ? <span className="text-gray-800">{r.qty}</span> : dash), sort: r => (isDay(r) ? r.rcpt ?? 0 : r.qty ?? null) },
   time: { label: 'Time', w: 60, tip: 'When the sale was tapped', render: r => (r.kind === 'sale' && !r.rec && r.ts ? <span className="text-gray-700">{fmtTime(r.ts)}</span> : null) },
   customer: { label: 'Customer', w: 92, tip: 'Who bought', render: r => (r.kind !== 'sale' ? null : r.customer ? <span className="block truncate text-green-800">{r.customer}</span> : !r.rec && !r.undone ? <span className="text-gray-400">＋ walk-in</span> : dash) },
@@ -66,7 +66,7 @@ const dual = (label: string, w: number, tip: string, dayKey: string, saleKey: st
 const COLS_ALL: Record<string, EngineCol<Row>> = {
   ...COLS,
   cashwho: dual('CC / Who', 70, 'A day: the cash counted. A sale: who bought ("＋ walk-in" means nobody is named: tap the sale).', 'cash', 'customer'),
-  gapstaff: dual('WNW / Staff', 70, 'A day: cash counted minus the walk-in receipt (red: cash is short). A sale: who tapped it.', 'gap', 'staff'),
+  gapstaff: dual('WNW / Staff', 70, 'A day: cash counted minus Total WIC (red: cash is short). A sale: who tapped it.', 'gap', 'staff'),
   banktime: dual('CAB / Time', 72, 'A day: the bank (a tick when confirmed, an amber estimate while it is still to confirm). A sale: when it was tapped.', 'bank', 'time'),
   lossstock: dual('GDS LOSS / Stock', 78, 'A day: stock lost, found at counts. A sale: the stock left after the sale.', 'loss', 'stock'),
   billsprice: dual('Bills / Price', 70, 'A day: goods bills paid. A sale: what it sold for.', 'bills', 'price'),
@@ -74,7 +74,7 @@ const COLS_ALL: Record<string, EngineCol<Row>> = {
 }
 const PAGES: EnginePage[] = [
   { title: 'What was sold?', line: 'Tap a day to open it, ▸ for sales.', keys: ['total', 'gmctotal', 'count'], how: [how('Total GMC', 'A day: what was taken for use in the shop (GMC). A GMC sale shows its amount here instead of under Total WIC.'), how('(W) (G)', 'After a sale\'s name: W is sold to a customer, G is taken for use in the shop (GMC). Lines from the day receipt show neither.'), how('Tap', 'A day: opens it (cash, bank, photos). On a sale: the name opens the item and the rest of the row opens the sale.'), how('Total WIC', 'A day: what was sold to customers (WIC), not counting what was taken for use in the shop (GMC). A sale: price times quantity.'), how('Qty', 'A day: how many sale lines. A sale: the quantity.')] },
-  { title: 'CC, CAB, who?', line: 'Day: the money. Sale: who and when.', keys: ['cashwho', 'gapstaff', 'banktime', 'lossstock'], how: [how('CC / Who', 'Day: the cash counted (CC) (red "none": tap the day). Sale: the customer ("＋ walk-in": tap and name them).'), how('WNW / Staff', 'Day: cash counted minus the walk-in receipt (WNW), red when short. Sale: who tapped it.'), how('CAB / Time', 'Day: a tick when the bank is confirmed, an amber estimate while it is still to confirm. Sale: the time it was tapped.'), how('GDS LOSS / Stock', 'Day: goods (stock) lost, found at counts. Sale: stock left after the sale.')] },
+  { title: 'CC, CAB, who?', line: 'Day: the money. Sale: who and when.', keys: ['cashwho', 'gapstaff', 'banktime', 'lossstock'], how: [how('CC / Who', 'Day: the cash counted (CC) (red "none": tap the day). Sale: the customer ("＋ walk-in": tap and name them).'), how('WNW / Staff', 'Day: cash counted minus Total WIC (WNW), red when short. Sale: who tapped it.'), how('CAB / Time', 'Day: a tick when the bank is confirmed, an amber estimate while it is still to confirm. Sale: the time it was tapped.'), how('GDS LOSS / Stock', 'Day: goods (stock) lost, found at counts. Sale: stock left after the sale.')] },
   { title: 'Did it make money?', line: 'Day: out and left. Sale: its profit.', keys: ['billsprice', 'expcost', 'profit', 'margin', 'net'], how: [how('Bills / Price', 'Day: goods bills paid. Sale: what it sold for.'), how('Exp / Cost', 'Day: expenses paid. Sale: what the item costs us.'), how('Profit', 'Sales minus the cost of what was sold.'), how('Margin', 'Profit as a share of the total. Amber under 20%.'), how('Net', 'Day only: cash counted minus bills, expenses and loss. Red means the day lost money.')] },
   { title: "What's wrong?", line: 'Tap a ⚠ to open it and fix it.', keys: ['nocash', 'wnw', 'dup', 'sale'], how: [how('CC', 'No cash was counted for that day.'), how('Walk-in', 'Too many sales went to the walk-in customer, not a named one.'), how('Dupes', 'A receipt was recorded twice.'), how('Sale', 'A sale at or under cost, for nothing, or cancelled.')] },
 ]
@@ -119,8 +119,6 @@ export default function HubLogList({ h, onOpenDay }: { h: HubCtx; onOpenDay: (da
       const rid = wicRec?.id ?? wic.find(t => t.receipt_id)?.receipt_id ?? null
       const ccRaw = wicRec ? wicRec.cash_counted : wic.find(t => t.receipt_id === rid)?.receipt_cash_counted
       const cash = ccRaw === null || ccRaw === undefined || ccRaw === '' ? null : Number(ccRaw)
-      const rtRaw = wicRec ? wicRec.total : wic.find(t => t.receipt_id === rid)?.receipt_total
-      const wicTotal = rtRaw !== null && rtRaw !== undefined && rtRaw !== '' ? Number(rtRaw) : wic.filter(t => !t.undone).reduce((s, t) => s + Number(t.price) * t.quantity, 0)
       const m = money.get(date), pl = m?.pl ?? null, bank = m?.bank ?? null
       const kids: Row[] = []
       for (const t of dateTaps) {
@@ -133,7 +131,7 @@ export default function HubLogList({ h, onOpenDay }: { h: HubCtx; onOpenDay: (da
         kids.push({ kind: 'sale', key: `${date}:r${l.id}`, date, rec: true, item: l.item_name, itemId: l.item_id, qty: q, price: l.item_price != null ? Number(l.item_price) : null, total: amt, cost: cp, profit: q !== null && cp !== null ? amt - cp * q : null, gmc: !!l.is_gmc })
       }
       return {
-        kind: 'day' as const, key: date, date, sales, wic: wicSales, gmcAmt, gprofit, margin: sales > 0 ? Math.round((gprofit / sales) * 100) : null, cash, gap: cash != null ? cash - wicTotal : null, rcpt: live.length + logDay.lines.length,
+        kind: 'day' as const, key: date, date, sales, wic: wicSales, gmcAmt, gprofit, margin: sales > 0 ? Math.round((gprofit / sales) * 100) : null, cash, gap: cash != null ? cash - wicSales : null, rcpt: live.length + logDay.lines.length,
         bills: pl ? pl.bills : null, exp: pl ? pl.expenses : null, loss: pl ? pl.loss : null, net: pl ? pl.profit : null,
         bankConfirmed: !!bank && bank.total != null, bankPending: !!bank && bank.total == null, bankEst: bank?.running ?? null,
         noCash: noCash.has(date), wnw: wnw.has(date), dup: dup.has(date), kids,
