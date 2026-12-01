@@ -75,6 +75,7 @@ const CHIPS: EngineChip<Row>[] = [
   { key: 'confirmed', kind: 'info', label: 'Bank confirmed', test: r => isDay(r) && !!r.bankConfirmed, fix: fix('Bank confirmed days', 'Days whose bank was confirmed.', ['bank', 'cash']) },
   { key: 'undone', kind: 'info', label: 'Undone', test: r => r.kind === 'sale' && !!r.undone, fix: fix('Cancelled sales', 'Sales that were undone, under their day.', ['count', 'total', 'staff']) },
   { key: 'nocust', kind: 'info', label: 'No customer', test: r => r.kind === 'sale' && !r.rec && !r.undone && !r.customer, fix: fix('Sales with no customer', 'Tap a sale and name who bought.', ['customer', 'total', 'staff']) },
+  { key: 'cust', kind: 'info', label: 'With customer', test: r => r.kind === 'sale' && !r.rec && !r.undone && !!r.customer, sort: { key: 'total', dir: -1 }, fix: fix('Sales to named customers', 'Who bought, and how much, under their day. Biggest first.', ['customer', 'total', 'count']) },
   { key: 'gmc', kind: 'info', label: 'GMC (shop use)', test: r => r.kind === 'sale' && !!r.gmc, fix: fix('Taken for use in the shop', 'GMC sales, under their day.', ['type', 'count', 'total']) },
   { key: 'big', kind: 'info', label: 'Big sales', test: r => r.kind === 'sale' && !r.undone && (r.total ?? 0) >= 100, sort: { key: 'total', dir: -1 }, fix: fix('Big sales', 'Sales of ₵100 or more, under their day.', ['total', 'customer', 'count']) },
 ]
