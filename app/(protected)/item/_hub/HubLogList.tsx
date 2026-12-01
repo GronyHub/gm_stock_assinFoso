@@ -56,7 +56,7 @@ const COLS: Record<string, EngineCol<Row>> = {
 }
 const how = (a: string, b: string) => ({ what: a, text: b })
 const PAGES: EnginePage[] = [
-  { title: 'What came in?', line: 'Tap a day to open it, or ▸ to see its sales.', keys: ['type', 'total', 'cash', 'gap', 'count'], how: [how('Type', 'On a sale: WIC (sold to a customer), GMC (taken for use in the shop) or REC (a line from the day receipt).'), how('Total', 'A day: everything sold. A sale: price times quantity.'), how('Cash', 'The cash counted for the day. Red "none" means nobody entered it: tap the day.'), how('Gap', 'Cash counted minus the walk-in receipt. Red means cash is short.'), how('Qty', 'A day: how many sale lines. A sale: the quantity.')] },
+  { title: 'What came in?', line: 'Tap a day to open it, ▸ for its sales. On a sale: the name opens the item, the rest of the row opens the sale.', keys: ['type', 'total', 'cash', 'gap', 'count'], how: [how('Type', 'On a sale: WIC (sold to a customer), GMC (taken for use in the shop) or REC (a line from the day receipt).'), how('Total', 'A day: everything sold. A sale: price times quantity.'), how('Cash', 'The cash counted for the day. Red "none" means nobody entered it: tap the day.'), how('Gap', 'Cash counted minus the walk-in receipt. Red means cash is short.'), how('Qty', 'A day: how many sale lines. A sale: the quantity.')] },
   { title: 'Who and when?', line: 'Sales only. Tap a sale to name the customer or change the time.', keys: ['time', 'customer', 'staff', 'stock'], how: [how('Time', 'When it was tapped.'), how('Customer', '"＋ walk-in" means nobody is named: tap the sale and add them.'), how('Staff', 'Who tapped it.'), how('Stock', 'What was left after the sale.')] },
   { title: 'What went out?', line: 'Days only: bills, expenses and stock lost.', keys: ['bills', 'exp', 'loss'], how: [how('Bills', 'Goods paid for that day.'), how('Expenses', 'Expenses paid that day.'), how('Loss', 'Stock lost, found at counts.')] },
   { title: 'Did it make money?', line: 'Profit is sales minus cost. Net is what is left after bills, expenses and loss.', keys: ['price', 'cost', 'profit', 'margin', 'net'], how: [how('Price, Cost', 'On a sale: what it sold for and what it cost.'), how('Profit', 'Sales minus the cost of what was sold.'), how('Margin', 'Profit as a share of the total. Amber under 20%.'), how('Net', 'A day: cash counted minus bills, expenses and loss. Red means the day lost money.')] },
@@ -144,7 +144,9 @@ export default function HubLogList({ h, onOpenDay }: { h: HubCtx; onOpenDay: (da
             checked={h.rcptSel.has(r.tap.id)}
             onChange={e => h.setRcptSel(prev => { const n = new Set(prev); if (e.target.checked) n.add(r.tap!.id); else n.delete(r.tap!.id); return n })} />
         )}
-        <span className={`min-w-0 truncate text-[12px] ${r.undone ? 'text-red-600 line-through' : 'text-gray-800'}`}>{r.item}</span>
+        {itemOf(r)
+          ? <button type="button" onClick={e => { e.stopPropagation(); h.setLiveGridEditStartTab('overview'); h.openEditGridItem(itemOf(r)!.id) }} className={`chip-sm min-w-0 truncate text-left text-[12px] ${r.undone ? 'text-red-600 line-through' : 'text-gray-800'}`}>{r.item}</button>
+          : <span className={`min-w-0 truncate text-[12px] ${r.undone ? 'text-red-600 line-through' : 'text-gray-800'}`}>{r.item}</span>}
       </span>
     )
   }
