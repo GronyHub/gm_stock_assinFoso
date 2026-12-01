@@ -5,7 +5,8 @@ import { useEffect, useMemo, useRef, useState, type MutableRefObject, type React
 //   Rows under fixed column headers (the first column stays put; the rest swipe page by page), a title strip that says what each page is,
 //   flag and information chips with counters, a "Fix it" page per chip (only that flag's columns, worst first), sorting by header,
 //   a how-this-page-works sheet. Each list only supplies a description: its rows, its pages, its chips, and what a tap does.
-export type EngineCol<T> = { label: string; w: number; tip?: string; render: (r: T) => ReactNode; sort?: (r: T) => number | string | null }
+export type EngineCol<T> = { label: string; w: number; tip?: string; names?: [string, string];   // names: a column with two meanings: the day name on a white band, the sale name on a pale blue band
+  render: (r: T) => ReactNode; sort?: (r: T) => number | string | null }
 export type EnginePage = { title: string; line: string; keys: string[]; how: { what: string; text: string }[]; custom?: boolean }   // custom: the list draws this page itself (e.g. Live's sale boxes)
 export type EngineChip<T> = { key: string; label: string; level?: string; kind: 'flag' | 'info'; test: (r: T) => boolean; fix?: EnginePage; sort?: { key: string; dir: 1 | -1 } }
 export type EngineExtra = { key: string; label: string; n: number; go: () => void }
@@ -23,6 +24,7 @@ export type EngineProps<T> = {
   onRowClick?: (r: T) => void
   edgeClass?: (r: T) => string        // a Tailwind border-l colour for the row's left edge
   totalOf?: (rows: T[]) => T | null   // a pinned summary row at the top, built from the rows that are showing (after the chip and any sort)
+  leftNames?: [string, string]        // with two-name columns: the two names for the first column's header (for example Day, Sale)
   topSlot?: ReactNode                 // e.g. the Today strip
   belowChips?: (activeChip: string) => ReactNode
   emptyText?: string
@@ -109,12 +111,20 @@ export default function ListEngine<T>(p: EngineProps<T>) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filter])
 
+  const dualHdr = Object.values(p.cols).some(c => c.names)
+  const hh = dualHdr ? 'h-10' : 'h-8'
+  const ind = (key: string) => (sort?.key === key ? (sort.dir === -1 ? '▼' : '▲') : '')
   const head = (key: string, col: EngineCol<T>, w: number) => (
     <button key={key} type="button" title={col.tip} disabled={!col.sort}
       onClick={() => setSort(s => s?.key === key ? (s.dir === -1 ? { key, dir: 1 } : null) : { key, dir: -1 })}
       style={{ width: w }}
-      className={`shrink-0 whitespace-nowrap px-0.5 text-right text-[11px] font-bold uppercase tracking-tight ${sort?.key === key ? 'text-blue-700' : 'text-gray-500'}`}>
-      {col.label}{sort?.key === key ? (sort.dir === -1 ? '▼' : '▲') : ''}
+      className={`flex shrink-0 flex-col whitespace-nowrap text-right font-bold uppercase tracking-tight ${dualHdr ? 'h-10' : 'h-8'} ${sort?.key === key ? 'text-blue-700' : 'text-gray-500'}`}>
+      {col.names
+        ? <>
+            <span className={`flex h-5 items-center justify-end border-b border-white px-0.5 text-[9px] leading-none ${sort?.key === key ? 'bg-white' : 'bg-white text-slate-700'}`}>{col.names[0]}{ind(key)}</span>
+            <span className="flex h-5 items-center justify-end bg-sky-100 px-0.5 text-[9px] leading-none text-sky-800">{col.names[1]}</span>
+          </>
+        : <span className={`flex flex-1 items-center justify-end px-0.5 text-[11px] ${dualHdr ? 'bg-gray-100' : ''}`}>{col.label}{ind(key)}</span>}
     </button>
   )
   const chipsOf = (kind: 'flag' | 'info') => p.chips.filter(c => c.kind === kind && (filter === c.key || everyRow.some(c.test)))
@@ -168,13 +178,13 @@ export default function ListEngine<T>(p: EngineProps<T>) {
           <span className="flex shrink-0 gap-1" aria-hidden="true">{pages.map((_, i) => <span key={i} className={`h-1.5 rounded-full ${i === pageIdx ? 'w-4 bg-white' : 'w-1.5 bg-white/40'}`} />)}</span>
         </div>
         <div className="flex border-b border-gray-200 bg-gray-50">
-          <div className="flex h-8 shrink-0 items-center pl-2 text-[11px] font-bold uppercase text-gray-500" style={{ width: W_LEFT }}>
-            {p.leftSort
+          <div className={`flex shrink-0 text-[11px] font-bold uppercase text-gray-500 ${p.leftNames ? 'flex-col' : `${hh} items-center pl-2`}`} style={{ width: W_LEFT }}>
+            {p.leftNames ? <><span className="flex h-5 items-center bg-white pl-2 text-[9px] leading-none text-slate-700">{p.leftNames[0]}</span><span className="flex h-5 items-center bg-sky-100 pl-2 text-[9px] leading-none text-sky-800">{p.leftNames[1]}</span></> : p.leftSort
               ? <button type="button" onClick={() => setSort(s => s?.key === '__left' ? (s.dir === 1 ? { key: '__left', dir: -1 } : null) : { key: '__left', dir: 1 })} className={sort?.key === '__left' ? 'text-blue-700' : ''}>{p.leftHeader}{sort?.key === '__left' ? (sort.dir === 1 ? '▲' : '▼') : ''}</button>
               : p.leftHeader}
           </div>
           <div className="min-w-0 flex-1 overflow-hidden">
-            <div ref={hdrInner} className="flex h-8 items-center will-change-transform" style={{ width: laid.length * pageW }}>
+            <div ref={hdrInner} className={`flex ${hh} items-stretch will-change-transform`} style={{ width: laid.length * pageW }}>
               {laid.map((pg, i) => (
                 <div key={i} className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>
                   {pages[i]?.custom ? p.customHeader : pg.map(({ key, col, w }) => head(key, col, w))}

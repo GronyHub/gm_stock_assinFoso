@@ -58,18 +58,18 @@ const COLS: Record<string, EngineCol<Row>> = {
 const how = (a: string, b: string) => ({ what: a, text: b })
 // One list, one set of columns: a column that means one thing on a day row and another on a sale row.
 const dual = (label: string, w: number, tip: string, dayKey: string, saleKey: string): EngineCol<Row> => ({
-  label, w, tip,
+  label, w, tip, names: label.split(' / ') as [string, string],
   render: r => (isDay(r) ? COLS[dayKey].render(r) : COLS[saleKey].render(r)),
   sort: r => (isDay(r) ? COLS[dayKey].sort?.(r) ?? null : COLS[saleKey].sort?.(r) ?? null),
 })
 const COLS_ALL: Record<string, EngineCol<Row>> = {
   ...COLS,
-  cashwho: dual('Cash / Who', 96, 'A day: the cash counted. A sale: who bought ("＋ walk-in" means nobody is named: tap the sale).', 'cash', 'customer'),
-  gapstaff: dual('Gap / Staff', 100, 'A day: cash counted minus the walk-in receipt (red: cash is short). A sale: who tapped it.', 'gap', 'staff'),
-  banktime: dual('Bank / Time', 100, 'A day: the bank (a tick when confirmed, an amber estimate while it is still to confirm). A sale: when it was tapped.', 'bank', 'time'),
-  lossstock: dual('Loss / Stock', 104, 'A day: stock lost, found at counts. A sale: the stock left after the sale.', 'loss', 'stock'),
-  billsprice: dual('Bills / Price', 108, 'A day: goods bills paid. A sale: what it sold for.', 'bills', 'price'),
-  expcost: dual('Exp / Cost', 96, 'A day: expenses paid. A sale: what the item costs us.', 'exp', 'cost'),
+  cashwho: dual('Cash / Who', 70, 'A day: the cash counted. A sale: who bought ("＋ walk-in" means nobody is named: tap the sale).', 'cash', 'customer'),
+  gapstaff: dual('Gap / Staff', 70, 'A day: cash counted minus the walk-in receipt (red: cash is short). A sale: who tapped it.', 'gap', 'staff'),
+  banktime: dual('Bank / Time', 72, 'A day: the bank (a tick when confirmed, an amber estimate while it is still to confirm). A sale: when it was tapped.', 'bank', 'time'),
+  lossstock: dual('Loss / Stock', 70, 'A day: stock lost, found at counts. A sale: the stock left after the sale.', 'loss', 'stock'),
+  billsprice: dual('Bills / Price', 70, 'A day: goods bills paid. A sale: what it sold for.', 'bills', 'price'),
+  expcost: dual('Expenses / Cost', 72, 'A day: expenses paid. A sale: what the item costs us.', 'exp', 'cost'),
 }
 const PAGES: EnginePage[] = [
   { title: 'What was sold?', line: 'Tap a day to open it, ▸ for sales.', keys: ['type', 'total', 'count'], how: [how('Tap', 'A day: opens it (cash, bank, photos). On a sale: the name opens the item and the rest of the row opens the sale.'), how('Type', 'On a sale: WIC (sold to a customer), GMC (taken for use in the shop) or REC (a line from the day receipt).'), how('Total', 'A day: everything sold. A sale: price times quantity.'), how('Qty', 'A day: how many sale lines. A sale: the quantity.')] },
@@ -179,7 +179,7 @@ export default function HubLogList({ h, onOpenDay }: { h: HubCtx; onOpenDay: (da
   }
   return (
     <>
-      <ListEngine<Row> rows={rows} rowKey={r => r.key} leftHeader="Day / sale" leftWidth={150}
+      <ListEngine<Row> rows={rows} rowKey={r => r.key} leftHeader="Day / sale" leftNames={['Day', 'Sale']} leftWidth={150}
         leftCell={leftCell} cols={COLS_ALL} pages={PAGES} chips={CHIPS} levelLabels={{ day: 'DAYS', sale: 'SALES' }} childrenOf={r => r.kids ?? []}
         onRowClick={r => (r.isTotal ? undefined : r.kind === 'day' ? onOpenDay(r.date) : setSel(r))} totalOf={totalOf}
         rowFill={r => (r.isTotal ? 'bg-amber-50 font-bold' : r.kind === 'sale' ? 'bg-sky-50' : undefined)}
