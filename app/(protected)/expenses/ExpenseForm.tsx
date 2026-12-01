@@ -13,8 +13,9 @@ const NEW = '__new__'
 const box = 'w-full rounded-xl border border-gray-300 bg-white px-3 py-3 text-base text-gray-900 placeholder-gray-400 outline-none focus:ring-2 focus:ring-blue-400'
 const lab = 'mb-1 block text-sm font-semibold text-gray-700'
 
-export default function ExpenseForm({ expense, onSaved, onCancel }: { expense?: ExpenseRow; onSaved: () => void; onCancel?: () => void }) {
+export default function ExpenseForm({ expense, template, onSaved, onCancel, onRepeat }: { expense?: ExpenseRow; template?: Partial<ExpenseRow> & { expense_account: string }; onSaved: () => void; onCancel?: () => void; onRepeat?: () => void }) {
   const editing = !!expense
+  const base = expense ?? template   // a new expense can start from an earlier one (same account, description, paid to and amount); the date is today
   const { data: past } = useJson<ExpenseRow[]>('/api/expenses', [])
   // The accounts already in use (most used first) and the vendors already paid, so nothing has to be typed twice.
   const { accounts, vendors } = useMemo(() => {
@@ -26,11 +27,11 @@ export default function ExpenseForm({ expense, onSaved, onCancel }: { expense?: 
     const top = (m: Map<string, number>) => Array.from(m.entries()).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])).map(([k]) => k)
     return { accounts: top(a), vendors: top(v) }
   }, [past])
-  const [amount, setAmount] = useState(expense?.amount != null ? String(Number(expense.amount)) : '')
-  const [pick, setPick] = useState(expense?.expense_account ?? '')
+  const [amount, setAmount] = useState(base?.amount != null && base.amount !== '' ? String(Number(base.amount)) : '')
+  const [pick, setPick] = useState(base?.expense_account ?? '')
   const [newAccount, setNewAccount] = useState('')
-  const [description, setDescription] = useState(expense?.description ?? '')
-  const [vendor, setVendor] = useState(expense?.vendor_name ?? '')
+  const [description, setDescription] = useState(base?.description ?? '')
+  const [vendor, setVendor] = useState(base?.vendor_name ?? '')
   const [date, setDate] = useState(expense ? String(expense.expense_date).slice(0, 10) : new Date().toISOString().slice(0, 10))
   const [isProp, setIsProp] = useState(!!expense?.is_property)
   const [propType, setPropType] = useState(expense?.property_type ?? '')
@@ -86,9 +87,11 @@ export default function ExpenseForm({ expense, onSaved, onCancel }: { expense?: 
   return (
     <form onSubmit={save} className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-xl font-bold">{editing ? 'Expense' : 'New expense'}</h2>
+        <h2 className="text-xl font-bold">{editing ? 'Expense' : template ? `New ${template.expense_account}` : 'New expense'}</h2>
         {onCancel && <button type="button" onClick={onCancel} className="rounded-lg bg-gray-100 px-3 py-1.5 text-sm font-semibold text-gray-700">{editing ? 'Close' : 'Cancel'}</button>}
       </div>
+      {template && !editing && <p className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900">Started from the latest {template.expense_account} expense{template.expense_date ? ` (${String(template.expense_date).slice(0, 10)})` : ''}. Change the amount or anything else, then save.</p>}
+      {editing && onRepeat && <button type="button" onClick={onRepeat} className="w-full rounded-xl bg-sky-100 py-3 text-base font-semibold text-sky-900">＋ Repeat this as a new expense (today)</button>}
       <div>
         <label className={lab} htmlFor="ef-amount">Amount (₵)</label>
         <input id="ef-amount" type="number" min="0" step="0.01" inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0.00" className={`${box} text-xl font-bold`} />

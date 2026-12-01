@@ -62,6 +62,7 @@ export default function HubExpensesList({ search = '', accountsOpen = false, onA
   const [mode, setMode] = usePersisted<'days' | 'accounts'>('expMode', 'days')
   const [sel, setSel] = useState<Row | null>(null)
   const [editing, setEditing] = useState<Exp | null>(null)
+  const [creating, setCreating] = useState<{ expense_account: string; description?: string | null; vendor_name?: string | null; amount?: string | number | null; expense_date?: string } | null>(null)   // a new expense, started from an earlier one
   const rows: Row[] = useMemo(() => {
     const list = (Array.isArray(data) ? data : []).slice().sort((x, y) => String(y.expense_date).localeCompare(String(x.expense_date)) || y.id - x.id)   // newest first
     const accts = Array.from(new Set(list.map(e => e.expense_account).filter(Boolean)))
@@ -118,7 +119,15 @@ export default function HubExpensesList({ search = '', accountsOpen = false, onA
       {editing && (
         <div className="fixed inset-0 z-[85] flex items-end bg-black/40" onClick={() => setEditing(null)}>
           <div className="max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}>
-            <ExpenseForm expense={editing} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); reload() }} />
+            <ExpenseForm expense={editing} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); reload() }}
+              onRepeat={() => { setCreating({ expense_account: editing.expense_account, description: editing.description, vendor_name: editing.vendor_name, amount: editing.amount, expense_date: String(editing.expense_date).slice(0, 10) }); setEditing(null) }} />
+          </div>
+        </div>
+      )}
+      {creating && (
+        <div className="fixed inset-0 z-[85] flex items-end bg-black/40" onClick={() => setCreating(null)}>
+          <div className="max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}>
+            <ExpenseForm template={creating} onCancel={() => setCreating(null)} onSaved={() => { setCreating(null); reload() }} />
           </div>
         </div>
       )}
@@ -128,7 +137,10 @@ export default function HubExpensesList({ search = '', accountsOpen = false, onA
             ? [['Spent', sel.amount != null ? c2(sel.amount) : 'hidden'], ['Expenses', String(sel.count)]]
             : [['Total', sel.amount != null ? c2(sel.amount) : 'hidden'], ['Expenses', String(sel.count)], ['Latest', dy(sel.date)], ['Similar name', sel.similar ? 'yes: merge it' : 'no']]}
           extra={sel.kind === 'day' && sel.kids?.length ? <ul className="max-h-48 overflow-y-auto rounded-lg bg-gray-50 p-2 text-[12px]">{sel.kids.map(k => <li key={k.key} className="flex justify-between gap-2 border-b border-gray-100 py-0.5"><span className="min-w-0 truncate">{k.desc || k.account}</span><span className="shrink-0 tabular-nums">{k.amount != null ? c2(k.amount) : 'hidden'}</span></li>)}</ul> : undefined}
-          actions={sel.kind === 'acct' && onAccountsOpen ? [{ label: 'Accounts: merge or rename', onClick: () => { setSel(null); onAccountsOpen() } }] : undefined} />
+          actions={sel.kind === 'acct' ? [
+            { label: `＋ New ${sel.account} expense`, onClick: () => { const last = sel.kids?.[0]; setCreating({ expense_account: sel.account, description: last?.desc ?? '', vendor_name: last?.vendor ?? '', amount: last?.amount ?? null, expense_date: last?.date }); setSel(null) } },
+            ...(onAccountsOpen ? [{ label: 'Accounts: merge or rename', onClick: () => { setSel(null); onAccountsOpen() } }] : []),
+          ] : undefined} />
       )}
     </>
   )
