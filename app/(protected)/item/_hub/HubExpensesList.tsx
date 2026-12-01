@@ -28,7 +28,7 @@ const COLS: Record<string, EngineCol<Row>> = {
   similar: { label: 'Similar', w: 56, tip: 'Flag: an account name almost the same as another', render: r => (isAcct(r) ? flagCell(r.similar, 'text-orange-600') : null) },
 }
 const PAGES: EnginePage[] = [
-  { title: 'What was spent?', line: 'Tap an account for its total, or ▸ to see its expenses.', keys: ['amount', 'count', 'date'], how: [how('Amount', 'An account: everything spent on it. An expense: its amount.'), how('Count', 'How many expenses the account has.'), how('Date', 'When it was spent; for an account, the latest.')] },
+  { title: 'What was spent?', line: 'Tap an account for its total, or ▸ to see its expenses.', keys: ['date', 'amount', 'count'], how: [how('Date', 'When it was spent; for an account, the latest.'), how('Amount', 'An account: everything spent on it. An expense: its amount.'), how('Count', 'How many expenses the account has.')] },
   { title: 'To whom, and where?', line: 'Expand an account to see these for each expense.', keys: ['vendor', 'by', 'where'], how: [how('Vendor', 'Who was paid. Red "none" means none was recorded.'), how('Entered by', 'Who entered it.'), how('Location', 'Where a property bought with it is kept.')] },
   { title: "What's wrong?", line: 'Tap an expense with a ⚠ to fix it.', keys: ['novendor', 'bundled', 'noloc', 'delivery', 'similar'], how: [how('Vendor', 'No vendor recorded.'), how('Bundled', 'Several purchases in one line.'), how('Location', 'A property with no location.'), how('Delivery', 'A delivery not moved onto its bill or property.'), how('Similar', 'Two account names almost the same: merge them.')] },
 ]
