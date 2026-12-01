@@ -188,7 +188,6 @@ export function useHubState() {
   const rawLiveMode = searchParams.get('mode')
   // 'sales' was Sales Rec / Summary, now retired: old links open the Sales Log instead.
   const initialLiveMode = ((rawLiveMode === 'sales' ? 'log' : rawLiveMode) as 'sale' | 'sales' | 'bills' | 'log' | 'expenses' | 'manage' | 'advert' | 'gronyChecks' | null) ?? 'sale'
-  const [logLens, setLogLens] = useState<'sales' | 'money'>('sales')   // the Sales Log phone list shows either the sales or the day's money (cash, bank, profit and loss)
   const [liveMode, setLiveMode] = useState<'sale' | 'sales' | 'bills' | 'log' | 'expenses' | 'manage' | 'advert' | 'gronyChecks'>(initialLiveMode)
   const [itemsPageMode, setItemsPageMode] = useState<'sale' | 'sales' | 'bills' | 'log' | 'expenses' | 'manage' | 'advert' | 'gronyChecks'>(initialLiveMode)
   // Manage tab -- folds the old "Manage"/"Team" left-pane sections into one
@@ -6343,7 +6342,6 @@ async function recordCountFromModal(lossExtra?: LossExtra, gainExtra?: GainExtra
     itemsFlagsCount,
     billsFlagsCount,
     cabFlagsCount,
-    logLens, setLogLens,
     staffTimesFlagsCount,
     dressFlagsCount,
     countsFlagsCount,

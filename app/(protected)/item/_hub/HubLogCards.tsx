@@ -11,7 +11,7 @@ export default function HubLogCards({ h }: { h: HubCtx }) {
   const [sheetDate, setSheetDate] = useState<string | null>(null)
   return (
     <div className="sm:hidden">
-      <HubLogList h={h} onOpenDay={setSheetDate} lens={h.logLens} />
+      <HubLogList h={h} onOpenDay={setSheetDate} />
       {sheetDate && <HubLogDaySheet h={h} date={sheetDate} onClose={() => setSheetDate(null)} />}
     </div>
   )
