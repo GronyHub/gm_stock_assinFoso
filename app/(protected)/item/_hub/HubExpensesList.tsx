@@ -43,26 +43,31 @@ const CHIPS: EngineChip<Row>[] = [
   { key: 'prop', level: 'exp', kind: 'info', label: 'Property', test: r => !isAcct(r) && !!r.property, fix: fix('Properties bought', 'Expenses that bought a property.', ['amount', 'date', 'where']) },
 ]
 
-export default function HubExpensesList({ onClassic }: { onClassic: (search?: string) => void }) {
+export default function HubExpensesList({ onClassic, search = '' }: { onClassic: (search?: string) => void; search?: string }) {
   const { data, loading } = useJson<Exp[]>('/api/expenses', [])
   const [sel, setSel] = useState<Row | null>(null)
   const rows: Row[] = useMemo(() => {
-    const list = Array.isArray(data) ? data : []
+    const list = (Array.isArray(data) ? data : []).slice().sort((x, y) => String(y.expense_date).localeCompare(String(x.expense_date)))   // newest first inside each account
     const accts = Array.from(new Set(list.map(e => e.expense_account).filter(Boolean)))
     const similar = new Set<string>()
     for (let i = 0; i < accts.length; i++) for (let j = i + 1; j < accts.length; j++) { const a = accts[i].toLowerCase(), b = accts[j].toLowerCase(); if (a !== b && lev(a, b) <= 2) { similar.add(accts[i]); similar.add(accts[j]) } }
     const by = new Map<string, Exp[]>()
     for (const e of list) { const k = e.expense_account || '(no account)'; const a = by.get(k) ?? []; a.push(e); by.set(k, a) }
-    return Array.from(by.entries()).map(([account, es]) => {
+    const needle = search.trim().toLowerCase()
+    return Array.from(by.entries()).map(([account, es]): Row | null => {
       const kids: Row[] = es.map(e => ({
         kind: 'exp' as const, key: 'e' + e.id, account, date: String(e.expense_date).slice(0, 10), amount: e.amount == null ? null : Number(e.amount), desc: e.description ?? '', vendor: e.vendor_name ?? '', by: e.entered_by ?? '', location: e.location ?? '',
         noVendor: !e.vendor_name, bundled: !!e.description && /[,&]|\band\b|\betc\b/i.test(e.description), noLoc: !!e.is_property && e.availability === 'available' && !e.location,
         delivery: (/delivery/i.test(account) || /delivery/i.test(e.description ?? '')) && !e.is_related_expense, property: !!e.is_property,
       }))
-      const total = kids.every(k => k.amount == null) ? null : kids.reduce((s, k) => s + (k.amount ?? 0), 0)
-      return { kind: 'acct' as const, key: 'a:' + account, account, date: kids.map(k => k.date).sort().slice(-1)[0] ?? '', amount: total, count: kids.length, similar: similar.has(account), kids }
-    }).sort((a, b) => (b.amount ?? 0) - (a.amount ?? 0))
-  }, [data])
+      // Search: an account that matches shows all its expenses; otherwise only the expenses that match, and the account's figures cover just those.
+      const acctHit = !needle || account.toLowerCase().includes(needle)
+      const shownKids = acctHit ? kids : kids.filter(k => `${k.desc} ${k.vendor} ${k.location}`.toLowerCase().includes(needle))
+      if (shownKids.length === 0) return null
+      const total = shownKids.every(k => k.amount == null) ? null : shownKids.reduce((s, k) => s + (k.amount ?? 0), 0)
+      return { kind: 'acct' as const, key: 'a:' + account, account, date: shownKids.map(k => k.date).sort().slice(-1)[0] ?? '', amount: total, count: shownKids.length, similar: similar.has(account), kids: shownKids }
+    }).filter((x): x is Row => x !== null).sort((a, b) => (b.amount ?? 0) - (a.amount ?? 0))
+  }, [data, search])
   const leftCell = (r: Row, _i: number, ctx: { hasChildren: boolean; expanded: boolean; toggle: () => void }): ReactNode => isAcct(r) ? (
     <>
       {ctx.hasChildren ? <button type="button" onClick={e => { e.stopPropagation(); ctx.toggle() }} aria-expanded={ctx.expanded} aria-label={ctx.expanded ? 'Hide expenses' : 'Show expenses'} className="chip-sm ml-0.5 flex h-8 w-6 shrink-0 items-center justify-center text-[13px] font-bold text-gray-500">{ctx.expanded ? '▾' : '▸'}</button> : <span className="w-6 shrink-0" />}

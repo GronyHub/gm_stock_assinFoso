@@ -660,15 +660,11 @@ export default function HubScrollArea({ h }: { h: HubCtx }) {
                   ))}
                 </div>
               ) : (
-                // Phone: the nine views are one dropdown, not a wall of radio buttons.
-                <div className="border-b border-gray-200 bg-white px-2 py-1.5">
-                  <select aria-label="View" value={h.liveExpensesRadioValue} onChange={e => selectLiveExpensesRadio(e.target.value)}
-                    className="w-full rounded-lg border border-gray-300 bg-white px-2 py-2 text-[14px] font-semibold text-gray-800">
-                    {liveExpensesMainRadios.map(v => <option key={v.key} value={v.key}>{v.label}{v.count !== null ? ` (${v.count})` : ''}</option>)}
-                  </select>
-                </div>
+                // Phone: no view dropdown. The list is already grouped by account, and its chips are the flags.
+                null
               )}
-              <PageToolbar inline={liveExpanded} grow={false} inlineClassName={isDesktop ? 'px-1.5 py-0.5 bg-white border-b border-gray-200 flex items-center justify-end gap-1.5 flex-wrap' : 'flex flex-wrap items-center gap-2 border-b border-gray-200 bg-white px-2 py-1.5'}>
+              <PageToolbar inline={liveExpanded} grow={false} inlineClassName={isDesktop ? 'px-1.5 py-0.5 bg-white border-b border-gray-200 flex items-center justify-end gap-1.5 flex-wrap' : 'flex items-center gap-2 border-b border-gray-200 bg-white px-2 py-1.5'}>
+                {isDesktop ? (<>
                 <PageGuide page="expenses" />
                 <select value={liveExpensesAccountFilter ?? ''} onChange={e => setLiveExpensesAccountFilter(e.target.value || null)}
                   className={isDesktop ? 'text-[12px] text-gray-700 bg-white border border-gray-200 rounded px-1 py-0.5 outline-none max-w-[80px] shrink-0' : 'min-w-[7rem] flex-1 rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-[13px] text-gray-800'}>
@@ -693,6 +689,19 @@ export default function HubScrollArea({ h }: { h: HubCtx }) {
                 </button>
                 {renderExpensesFiltersBar()}
                 <ColumnsPickerButton prefs={liveExpensesColPrefs} hideTrigger open={liveExpensesColumnsOpen} onOpenChange={setLiveExpensesColumnsOpen} />
+                </>) : (<>
+                {/* Phone: just Search, + New and a small menu. The account and type filters, the View list and the Filter list did nothing to the new list (it is grouped by account, and the chips are the flags). */}
+                <input type="text" value={liveEmbeddedSearch} onChange={e => setLiveEmbeddedSearch(e.target.value)} placeholder="Search accounts, expenses, vendors…" aria-label="Search expenses"
+                  className="min-w-0 flex-1 rounded-lg border border-gray-300 px-2.5 py-1.5 text-[14px] focus:outline-none focus:ring-1 focus:ring-blue-400" />
+                <button type="button" onClick={() => selectLiveExpensesRadio('new_expense')} className="shrink-0 rounded-lg bg-blue-600 px-3 py-1.5 text-[14px] font-bold text-white">+ New</button>
+                <select aria-label="More" value="" onChange={e => { const v = e.target.value; if (v === 'analytics') h.setLiveExpensesShowAnalytics(a => !a); else if (v === 'orders') selectLiveExpensesRadio('expense_orders'); else if (v === 'help') h.openEmbed('/how-to') }}
+                  className="w-10 shrink-0 rounded-lg border border-gray-300 bg-white px-1 py-1.5 text-center text-[14px] text-gray-800">
+                  <option value="">⋯</option>
+                  <option value="analytics">Analytics</option>
+                  <option value="orders">Expense orders</option>
+                  <option value="help">Help</option>
+                </select>
+                </>)}
               </PageToolbar>
               {liveExpensesAddingNew ? (
                 <div className="px-4 flex-1 overflow-auto">
@@ -704,7 +713,7 @@ export default function HubScrollArea({ h }: { h: HubCtx }) {
                 <div className="px-3 pt-2 flex-1 overflow-auto"><ExpenseOrdersPanel /></div>
               ) : (
                 <div className="flex-1 overflow-auto">
-                  <ListOrClassic id="expenses" list={openClassic => <HubExpensesList onClassic={openClassic} />} classic={() => (
+                  <ListOrClassic id="expenses" list={openClassic => <HubExpensesList onClassic={openClassic} search={liveEmbeddedSearch} />} classic={() => (
                   <ExpensesTab search={liveEmbeddedSearch} onFlagCountChange={setExpensesFlagsCount}
                     showHistory={liveExpensesShowHistory} setShowHistory={setLiveExpensesShowHistory}
                     activeFlag={liveExpensesActiveFlag} setActiveFlag={setLiveExpensesActiveFlag}

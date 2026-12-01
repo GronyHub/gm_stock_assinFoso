@@ -6,6 +6,7 @@ import type { HubCtx } from './useHubState'
 
 // Fetch a JSON list once, share it for five minutes, and refetch after a save.
 const cache = new Map<string, { at: number; data: unknown }>()
+export const dropJson = (url: string) => { cache.delete(url) }   // forget a cached list, so the next open refetches it (after a save somewhere else)
 export function useJson<T>(url: string, fallback: T): { data: T; loading: boolean; reload: () => void } {
   const [data, setData] = useState<T>(() => { const c = cache.get(url); return c && Date.now() - c.at < 5 * 60 * 1000 ? (c.data as T) : fallback })
   const [loading, setLoading] = useState(!cache.has(url))
