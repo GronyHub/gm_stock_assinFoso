@@ -120,7 +120,7 @@ export default function HubContentColumn({ h }: { h: HubCtx }) {
         )}
         {outerTab === 'loss' && lossView === 'purchaseOrders' && (
           <TabErrorBoundary>
-            <div className="px-4 pt-4 space-y-2"><ListOrClassic id="po" list={openClassic => <HubPOList onClassic={openClassic} />} classic={() => <PurchaseOrdersPage />} /></div>
+            <div className="px-4 pt-4 space-y-2"><ListOrClassic id="po" list={openClassic => <HubPOList h={h} onClassic={openClassic} />} classic={() => <PurchaseOrdersPage />} /></div>
           </TabErrorBoundary>
         )}
         {/* Settings' own non-navigation row (see SettingsPane.tsx) -- now a

@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useState, type ReactNode } from 'react'
+import type { HubCtx } from './useHubState'
 
 // Small pieces shared by the lists built on the list engine.
 
@@ -68,3 +69,11 @@ export const c2 = (v: number) => `₵${v.toLocaleString('en-GH', { maximumFracti
 export const dash = <span className="text-gray-300">—</span>
 export const dShort = (iso: string | null | undefined) => { if (!iso) return ''; const d = new Date(String(iso).slice(0, 10) + 'T00:00:00Z'); return `${d.getUTCDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]}` }
 export const how = (what: string, text: string) => ({ what, text })
+
+// An item name anywhere in a list: tapping it opens that item's ledger (by id when known, else by exact name).
+// If the name matches no item it stays plain text. Stops the tap so the row's own action does not also fire.
+export function ItemLink({ h, name, id, className }: { h: HubCtx; name: string; id?: number | null; className?: string }) {
+  const it = id != null ? h.liveAllItems.find(i => i.id === id) : h.liveAllItems.find(i => i.name.toLowerCase() === name.toLowerCase())
+  if (!it) return <span className={className}>{name}</span>
+  return <button type="button" onClick={e => { e.stopPropagation(); h.setLiveGridEditStartTab('overview'); h.openEditGridItem(it.id) }} className={`chip-sm min-w-0 truncate text-left ${className ?? ''}`}>{name}</button>
+}

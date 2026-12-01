@@ -1,7 +1,7 @@
 'use client'
 import { useMemo, useState, type ReactNode } from 'react'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
-import { InfoSheet, c0, c2, dShort, dash, how, useJson } from './HubListKit'
+import { InfoSheet, ItemLink, c0, c2, dShort, dash, how, useJson } from './HubListKit'
 import type { HubCtx } from './useHubState'
 
 // Bills on the shared list engine: a row per bill that expands to its lines.
@@ -70,7 +70,7 @@ export default function HubBillsList({ h, onClassic }: { h: HubCtx; onClassic: (
       {ctx.hasChildren ? <button type="button" onClick={e => { e.stopPropagation(); ctx.toggle() }} aria-expanded={ctx.expanded} aria-label={ctx.expanded ? 'Hide lines' : 'Show lines'} className="chip-sm ml-0.5 flex h-8 w-6 shrink-0 items-center justify-center text-[13px] font-bold text-gray-500">{ctx.expanded ? '▾' : '▸'}</button> : <span className="w-6 shrink-0" />}
       <span className="min-w-0 truncate pr-1 font-semibold text-blue-700">{r.vendor || 'No vendor'}<span className="ml-1 font-normal text-gray-400">{r.number ? `#${r.number}` : ''}</span></span>
     </>
-  ) : <span className="min-w-0 truncate pl-5 pr-1 text-[12px] text-gray-800">{r.name || 'Item'}</span>
+  ) : <span className="flex min-w-0 pl-5 pr-1"><ItemLink h={h} name={r.name || 'Item'} className="text-[12px] text-gray-800" /></span>
   return (
     <>
       <ListEngine<Row> rows={rows} rowKey={r => r.key} leftHeader="Bill / line" leftWidth={150} leftSort={r => (isBill(r) ? r.vendor ?? '' : '').toLowerCase()}
@@ -82,7 +82,7 @@ export default function HubBillsList({ h, onClassic }: { h: HubCtx; onClassic: (
         <InfoSheet title={sel.vendor || 'No vendor'} subtitle={`Bill ${sel.number || sel.id} · ${dShort(sel.date)}`} onClose={() => setSel(null)}
           facts={[['Total', c2(sel.total)], ['Status', sel.status || '—'], ['Entered by', sel.by || '—'], ['Lines', String(sel.lineCount ?? 0)],
             ['Missing', [sel.noVendor && 'vendor', sel.noItems && 'items', sel.mismatch && 'total mismatch', sel.noReceipt && 'receipt', sel.noExpense && 'expense'].filter(Boolean).join(', ') || 'nothing']]}
-          extra={sel.kids && sel.kids.length > 0 ? <ul className="max-h-48 overflow-y-auto rounded-lg bg-gray-50 p-2 text-[12px]">{sel.kids.map(k => <li key={k.key} className="flex justify-between gap-2 border-b border-gray-100 py-0.5"><span className="min-w-0 truncate">{k.name}</span><span className="shrink-0 tabular-nums">{k.qty ?? '–'} × {k.price != null ? c2(k.price) : '–'} = {c2(k.total)}</span></li>)}</ul> : undefined}
+          extra={sel.kids && sel.kids.length > 0 ? <ul className="max-h-48 overflow-y-auto rounded-lg bg-gray-50 p-2 text-[12px]">{sel.kids.map(k => <li key={k.key} className="flex justify-between gap-2 border-b border-gray-100 py-0.5"><ItemLink h={h} name={k.name ?? ""} className="text-[12px]" /><span className="shrink-0 tabular-nums">{k.qty ?? '–'} × {k.price != null ? c2(k.price) : '–'} = {c2(k.total)}</span></li>)}</ul> : undefined}
           actions={[{ label: 'Open in the classic Bills page (edit)', onClick: () => { setSel(null); onClassic(sel.vendor) } }]} />
       )}
       {sel && !isBill(sel) && (

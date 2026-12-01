@@ -591,7 +591,7 @@ export default function HubScrollArea({ h }: { h: HubCtx }) {
               ) : liveBillsShowAnalytics ? (
                 <div className="px-3 pt-3 flex-1 overflow-auto"><BillsAnalyticsSection /></div>
               ) : liveBillsShowPurchaseOrders ? (
-                <div className="flex-1 min-h-0"><ListOrClassic id="po" list={openClassic => <HubPOList onClassic={openClassic} />} classic={q => <POTab search={q || liveEmbeddedSearch} />} /></div>
+                <div className="flex-1 min-h-0"><ListOrClassic id="po" list={openClassic => <HubPOList h={h} onClassic={openClassic} />} classic={q => <POTab search={q || liveEmbeddedSearch} />} /></div>
               ) : liveBillsShowVendors ? (
                 <div className="px-4 pt-2 flex-1 overflow-auto space-y-2">
                   <ListOrClassic id="vendors" list={openClassic => <HubVendorsList onClassic={openClassic} />} classic={q => <VendorsPage openAddSignal={vendorSignal} initialSearch={q || liveEmbeddedSearch} onFlagCountChange={setVendorsFlagsCount} />} />

@@ -1863,7 +1863,7 @@ export function useHubState() {
     if (!item) return <span className={className}>{itemName}</span>
     return (
       <span
-        onClick={() => openEditGridItem(item.id)}
+        onClick={e => { e.stopPropagation(); setLiveGridEditStartTab('overview'); openEditGridItem(item.id) }}
         className={`cursor-pointer text-blue-600 hover:text-blue-800 hover:underline transition ${className || ''}`}
       >
         {itemName}

@@ -3,6 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { fmtTime } from '@/lib/fmtDate'
 import { useDayMoney } from '../_components/DayMoney'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
+import { ItemLink } from './HubListKit'
 import type { Tap } from './hubShared'
 import type { HubCtx } from './useHubState'
 
@@ -144,9 +145,7 @@ export default function HubLogList({ h, onOpenDay }: { h: HubCtx; onOpenDay: (da
             checked={h.rcptSel.has(r.tap.id)}
             onChange={e => h.setRcptSel(prev => { const n = new Set(prev); if (e.target.checked) n.add(r.tap!.id); else n.delete(r.tap!.id); return n })} />
         )}
-        {itemOf(r)
-          ? <button type="button" onClick={e => { e.stopPropagation(); h.setLiveGridEditStartTab('overview'); h.openEditGridItem(itemOf(r)!.id) }} className={`chip-sm min-w-0 truncate text-left text-[12px] ${r.undone ? 'text-red-600 line-through' : 'text-gray-800'}`}>{r.item}</button>
-          : <span className={`min-w-0 truncate text-[12px] ${r.undone ? 'text-red-600 line-through' : 'text-gray-800'}`}>{r.item}</span>}
+        <ItemLink h={h} name={r.item ?? ''} id={r.itemId} className={`text-[12px] ${r.undone ? 'text-red-600 line-through' : 'text-gray-800'}`} />
       </span>
     )
   }

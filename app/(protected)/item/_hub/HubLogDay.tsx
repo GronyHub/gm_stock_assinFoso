@@ -261,7 +261,7 @@ export default function HubLogDay({ h }: { h: HubCtx }) {
                               <tr key={`rec-${l.id}`} title="Recorded on the day receipt (not tapped). Read-only.">
                                 <td className={`sticky left-0 z-[1] leading-tight px-0.5 py-0.5 ${isDesktop ? 'whitespace-nowrap' : 'max-w-[118px] min-w-[96px]'} align-top bg-gray-50`}>
                                   <span className={`inline-block rounded px-0.5 mr-0.5 text-[12px] font-bold leading-tight align-middle ${l.is_gmc ? 'bg-purple-100 text-purple-700' : 'bg-gray-200 text-gray-600'}`}>{l.is_gmc ? 'GMC' : 'REC'}</span>
-                                  <span className={`text-[12px] leading-tight font-semibold text-gray-700 ${isDesktop ? '' : 'break-words'}`}>{l.item_name}</span>
+                                  {renderClickableItemName(l.item_name, `text-[12px] leading-tight font-semibold ${isDesktop ? '' : 'break-words'}`)}
                                 </td>
                                 <td className="bg-gray-50" />
                                 <td className="bg-gray-50" />

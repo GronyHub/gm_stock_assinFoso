@@ -1,7 +1,8 @@
 'use client'
 import { useMemo, useState, type ReactNode } from 'react'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
-import { InfoSheet, c0, c2, dShort, dash, how, useJson } from './HubListKit'
+import type { HubCtx } from './useHubState'
+import { InfoSheet, ItemLink, c0, c2, dShort, dash, how, useJson } from './HubListKit'
 
 // Purchase orders on the shared list engine: a row per order that expands to its lines.
 type PL = { item_name: string | null; qty_ordered: string | number | null; qty_received: string | number | null; unit_price: string | number | null }
@@ -40,7 +41,7 @@ const CHIPS: EngineChip<Row>[] = [
   { key: 'done', kind: 'info', label: 'Done', test: r => isPo(r) && !!r.complete, fix: fix('Received orders', 'Complete orders.', ['value', 'ordered', 'qr']) },
 ]
 
-export default function HubPOList({ onClassic }: { onClassic: (search?: string) => void }) {
+export default function HubPOList({ h, onClassic }: { h: HubCtx; onClassic: (search?: string) => void }) {
   const { data, loading } = useJson<PO[]>('/api/purchase-orders', [])
   const [sel, setSel] = useState<Row | null>(null)
   const rows: Row[] = useMemo(() => (Array.isArray(data) ? data : []).map(p => {
@@ -58,7 +59,7 @@ export default function HubPOList({ onClassic }: { onClassic: (search?: string) 
       {ctx.hasChildren ? <button type="button" onClick={e => { e.stopPropagation(); ctx.toggle() }} aria-expanded={ctx.expanded} aria-label={ctx.expanded ? 'Hide lines' : 'Show lines'} className="chip-sm ml-0.5 flex h-8 w-6 shrink-0 items-center justify-center text-[13px] font-bold text-gray-500">{ctx.expanded ? '▾' : '▸'}</button> : <span className="w-6 shrink-0" />}
       <span className="min-w-0 truncate pr-1 font-semibold text-blue-700">{r.name}<span className="ml-1 font-normal text-gray-400">{r.number ? `#${r.number}` : ''}</span></span>
     </>
-  ) : <span className="min-w-0 truncate pl-5 pr-1 text-[12px] text-gray-800">{r.name}</span>
+  ) : <span className="flex min-w-0 pl-5 pr-1"><ItemLink h={h} name={r.name} className="text-[12px] text-gray-800" /></span>
   return (
     <>
       <ListEngine<Row> rows={rows} rowKey={r => r.key} leftHeader="Order / line" leftWidth={150} leftSort={r => r.name.toLowerCase()}
