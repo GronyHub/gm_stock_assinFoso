@@ -10,7 +10,7 @@ import type { HubCtx } from './useHubState'
 // The Sales Log as one list on the shared engine: a row per day, and each day expands in place to show its sales.
 // A day row shows the day's money; a sale row shows the sale. Both read down the same five pages.
 type Row = {
-  kind: 'day' | 'sale'; key: string; date: string
+  kind: 'day' | 'sale'; key: string; date: string; isTotal?: boolean; nDays?: number
   // day
   sales?: number; gprofit?: number; margin?: number | null; cash?: number | null; gap?: number | null; rcpt?: number; bills?: number | null; exp?: number | null; loss?: number | null; net?: number | null
   bankConfirmed?: boolean; bankPending?: boolean; bankEst?: number | null; noCash?: boolean; wnw?: boolean; dup?: boolean
@@ -139,6 +139,7 @@ export default function HubLogList({ h, onOpenDay }: { h: HubCtx; onOpenDay: (da
 
   const itemOf = (r: Row) => (r.itemId != null ? h.liveAllItems.find(i => i.id === r.itemId) : h.liveAllItems.find(i => i.name.toLowerCase() === (r.item ?? '').toLowerCase())) ?? null
   const leftCell = (r: Row, _i: number, ctx: { depth: number; hasChildren: boolean; expanded: boolean; toggle: () => void }): ReactNode => {
+    if (r.isTotal) return <span className="min-w-0 truncate pl-2 pr-1 text-[12px] font-bold text-gray-900">Total · {r.nDays} day{r.nDays === 1 ? '' : 's'}</span>
     if (r.kind === 'day') return (
       <>
         {ctx.hasChildren
@@ -164,12 +165,24 @@ export default function HubLogList({ h, onOpenDay }: { h: HubCtx; onOpenDay: (da
     )
   }
   const t = sel?.tap ?? null
+  // The pinned total: the same figures as the days showing, added up (so a chip or the Period select changes it). Cash and Gap add up only the days that have cash entered.
+  const totalOf = (days: Row[]): Row => {
+    const sum = (f: (r: Row) => number | null | undefined) => days.reduce((s, r) => s + (f(r) ?? 0), 0)
+    const any = (f: (r: Row) => number | null | undefined) => days.some(r => f(r) != null)
+    const sales = sum(r => r.sales), gp = sum(r => r.gprofit)
+    return {
+      kind: 'day', key: '__total', date: '', isTotal: true, nDays: days.length, sales, gprofit: gp, margin: sales > 0 ? Math.round((gp / sales) * 100) : null, rcpt: sum(r => r.rcpt),
+      cash: any(r => r.cash) ? sum(r => r.cash) : null, gap: any(r => r.gap) ? sum(r => r.gap) : null,
+      bills: any(r => r.bills) ? sum(r => r.bills) : null, exp: any(r => r.exp) ? sum(r => r.exp) : null, loss: any(r => r.loss) ? sum(r => r.loss) : null, net: any(r => r.net) ? sum(r => r.net) : null,
+      kids: [], okIds: [],
+    }
+  }
   return (
     <>
       <ListEngine<Row> rows={rows} rowKey={r => r.key} leftHeader="Day / sale" leftWidth={150}
         leftCell={leftCell} cols={COLS_ALL} pages={PAGES} chips={CHIPS} levelLabels={{ day: 'DAYS', sale: 'SALES' }} childrenOf={r => r.kids ?? []}
-        onRowClick={r => (r.kind === 'day' ? onOpenDay(r.date) : setSel(r))}
-        rowFill={r => (r.kind === 'sale' ? 'bg-sky-50' : undefined)}
+        onRowClick={r => (r.isTotal ? undefined : r.kind === 'day' ? onOpenDay(r.date) : setSel(r))} totalOf={totalOf}
+        rowFill={r => (r.isTotal ? 'bg-amber-50 font-bold' : r.kind === 'sale' ? 'bg-sky-50' : undefined)}
         edgeClass={r => (r.kind === 'sale' ? (r.undone ? 'border-l-red-400' : belowCost(r) ? 'border-l-purple-500' : 'border-l-sky-200') : r.noCash ? 'border-l-red-500' : r.dup || r.wnw ? 'border-l-orange-400' : r.bankPending ? 'border-l-amber-400' : 'border-l-transparent')}
         emptyText="No days match." />
       {sel && (

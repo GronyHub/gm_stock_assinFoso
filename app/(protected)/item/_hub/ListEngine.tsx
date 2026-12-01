@@ -22,6 +22,7 @@ export type EngineProps<T> = {
   extras?: EngineExtra[]
   onRowClick?: (r: T) => void
   edgeClass?: (r: T) => string        // a Tailwind border-l colour for the row's left edge
+  totalOf?: (rows: T[]) => T | null   // a pinned summary row at the top, built from the rows that are showing (after the chip and any sort)
   topSlot?: ReactNode                 // e.g. the Today strip
   belowChips?: (activeChip: string) => ReactNode
   emptyText?: string
@@ -87,6 +88,8 @@ export default function ListEngine<T>(p: EngineProps<T>) {
       }
     }
     const out: { row: T; depth: number }[] = []
+    const tot = p.totalOf && tops.length > 0 ? p.totalOf(tops) : null
+    if (tot) out.push({ row: tot, depth: 0 })
     for (const r of tops) {
       out.push({ row: r, depth: 0 })
       const ks = kids(r)
