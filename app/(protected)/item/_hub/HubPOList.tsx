@@ -62,7 +62,7 @@ export default function HubPOList({ h, onClassic }: { h: HubCtx; onClassic: (sea
   ) : <span className="flex min-w-0 pl-5 pr-1"><ItemLink h={h} name={r.name} className="text-[12px] text-gray-800" /></span>
   return (
     <>
-      <ListEngine<Row> rows={rows} rowKey={r => r.key} leftHeader="Order / line" leftWidth={150} leftSort={r => r.name.toLowerCase()}
+      <ListEngine<Row> rows={rows} persistKey="po" rowKey={r => r.key} leftHeader="Order / line" leftWidth={150} leftSort={r => r.name.toLowerCase()}
         leftCell={leftCell} cols={COLS} pages={PAGES} chips={CHIPS} childrenOf={r => r.kids ?? []}
         onRowClick={r => setSel(r)} rowFill={r => (r.kind === 'line' ? 'bg-sky-50' : undefined)}
         edgeClass={r => (isPo(r) ? (r.overdue || r.noVendor ? 'border-l-red-500' : r.short ? 'border-l-orange-400' : 'border-l-transparent') : 'border-l-sky-200')}

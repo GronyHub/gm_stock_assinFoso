@@ -183,7 +183,7 @@ export default function HubLogList({ h, onOpenDay }: { h: HubCtx; onOpenDay: (da
   }
   return (
     <>
-      <ListEngine<Row> rows={rows} rowKey={r => r.key} leftHeader="Day / sale" leftNames={['Day', 'Sale']} expandLabels={['Sales', 'Days']} leftWidth={150}
+      <ListEngine<Row> rows={rows} persistKey="log" rowKey={r => r.key} leftHeader="Day / sale" leftNames={['Day', 'Sale']} expandLabels={['Sales', 'Days']} leftWidth={150}
         leftCell={leftCell} cols={COLS_ALL} pages={PAGES} chips={CHIPS} levelLabels={{ day: 'DAYS', sale: 'SALES' }} childrenOf={r => r.kids ?? []}
         onRowClick={r => (r.isTotal ? undefined : r.kind === 'day' ? onOpenDay(r.date) : setSel(r))} totalOf={totalOf}
         rowFill={r => (r.isTotal ? 'bg-amber-50 font-bold' : r.kind === 'sale' ? 'bg-sky-50' : undefined)}

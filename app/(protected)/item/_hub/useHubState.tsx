@@ -1,5 +1,6 @@
 'use client'
 import { openBankConfirm } from '../_components/DayMoney'
+import { usePersisted } from '@/lib/usePersisted'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import CountWeek from '@/components/CountWeek'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -2011,14 +2012,14 @@ export function useHubState() {
   const [liveBillsShowVendors, setLiveBillsShowVendors] = useState(false)
   // Expenses has no internal "add new" of its own either -- same pattern as
   // Bills, reusing the standalone /expenses/new form as a sibling.
-  const [liveExpensesAddingNew, setLiveExpensesAddingNew] = useState(false)
+  const [liveExpensesAddingNew, setLiveExpensesAddingNew] = usePersisted('expAddingNew', false)
   // Expense Orders radio -- swaps Expenses' own content area for the same
   // <ExpenseOrdersPanel> the sidebar's menu item opens full-screen, but
   // rendered inline here instead of navigating away.
-  const [liveExpensesShowOrders, setLiveExpensesShowOrders] = useState(false)
+  const [liveExpensesShowOrders, setLiveExpensesShowOrders] = usePersisted('expOrders', false)
   const [liveSalesShowAnalytics, setLiveSalesShowAnalytics] = useState(false)
   const [liveBillsShowAnalytics, setLiveBillsShowAnalytics] = useState(false)
-  const [liveExpensesShowAnalytics, setLiveExpensesShowAnalytics] = useState(false)
+  const [liveExpensesShowAnalytics, setLiveExpensesShowAnalytics] = usePersisted('expAnalytics', false)
   // Sales tab's own History/Bars Only/W/G controls -- owned here (not inside
   // SalesTab) so they can render alongside the violation-filter radios in
   // this component's own header row instead of a second row of their own.
@@ -2794,12 +2795,12 @@ export function useHubState() {
   // The Log loads the last 90 days; "Show older sales" loads every sale ever tapped (Sales Log records start
   // 9 Aug 2026; anything older is in the analytics' Days & months).
   const [liveTapsAll, setLiveTapsAll] = useState<'no' | 'loading' | 'yes'>('no')
-  const [logPeriod, setLogPeriod] = useState<{ y: number | null; m: number | null }>({ y: null, m: null })
+  const [logPeriod, setLogPeriod] = usePersisted<{ y: number | null; m: number | null }>('logPeriod', { y: null, m: null })
   const [logRecs, setLogRecs] = useState<{ receipts: LogRec[]; lines: LogRecLine[] } | null>(null)
   const [logRecsStatus, setLogRecsStatus] = useState<'loading' | 'ok' | 'error'>('loading')
   const [logPeriodTaps, setLogPeriodTaps] = useState<Tap[] | null>(null)
-  const [logShowW, setLogShowW] = useState(true)
-  const [logShowG, setLogShowG] = useState(true)
+  const [logShowW, setLogShowW] = usePersisted('logShowW', true)
+  const [logShowG, setLogShowG] = usePersisted('logShowG', true)
   const [logBarsOnly, setLogBarsOnly] = useState(false)
   const [logFlag, setLogFlag] = useState('')
   const [logFlagsData, setLogFlagsData] = useState<Record<string, unknown> | null>(null)

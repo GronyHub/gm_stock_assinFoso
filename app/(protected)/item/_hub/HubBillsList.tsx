@@ -106,7 +106,7 @@ export default function HubBillsList({ h, onClassic }: { h: HubCtx; onClassic: (
   ) : <span className="flex min-w-0 pl-5 pr-1"><ItemLink h={h} name={r.name || 'Item'} className="text-[12px] text-gray-800" />{r.kind === 'oline' && <span className="ml-1 shrink-0 text-[10px] text-gray-500">{r.qr}/{r.qo}</span>}</span>
   return (
     <>
-      <ListEngine<Row> rows={rows} rowKey={r => r.key} leftHeader="Bill / order" leftNames={['Bill', 'Order']} leftWidth={150} leftSort={r => (isTop(r) ? r.vendor ?? '' : '').toLowerCase()}
+      <ListEngine<Row> rows={rows} persistKey="bills" rowKey={r => r.key} leftHeader="Bill / order" leftNames={['Bill', 'Order']} leftWidth={150} leftSort={r => (isTop(r) ? r.vendor ?? '' : '').toLowerCase()}
         leftCell={leftCell} cols={COLS} pages={PAGES} chips={CHIPS} levelLabels={{ bill: 'BILLS', order: 'ORDERS' }} childrenOf={r => r.kids ?? []}
         onRowClick={r => setSel(r)} rowFill={r => (isOrder(r) || r.kind === 'oline' ? 'bg-sky-50' : r.kind === 'line' ? 'bg-slate-50' : undefined)}
         edgeClass={r => (isOrder(r) ? (r.overdue || r.noVendor ? 'border-l-red-500' : r.short ? 'border-l-orange-400' : 'border-l-sky-400') : isBill(r) ? (r.noVendor || r.noItems ? 'border-l-red-500' : r.mismatch || r.noReceipt || r.noExpense ? 'border-l-orange-400' : 'border-l-transparent') : 'border-l-sky-200')}

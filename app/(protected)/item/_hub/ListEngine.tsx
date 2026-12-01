@@ -38,6 +38,7 @@ export type EngineProps<T> = {
   leftSort?: (r: T) => string | number           // makes the first column's header sort
   levelLabels?: Record<string, string>           // names for the chip levels (for example day / sale): shown once per group, in small capitals
   extrasLabel?: string                           // the label before the "elsewhere" chips
+  persistKey?: string                            // keeps the chip, the sort, the swipe page and Days/Sales across a refresh of the page (this tab only)
   childrenOf?: (r: T) => T[]                     // parent and child rows: a row can expand to show its children (a day and its sales)
 }
 
@@ -104,13 +105,42 @@ export default function ListEngine<T>(p: EngineProps<T>) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.rows, active, sort, p.cols, openKeys, allOpen, p.childrenOf])
 
+  // Refresh: put the list back as it was (see persistKey).
+  const skipReset = useRef(false)
+  const pendingPage = useRef<number | null>(null)
+  const saveReady = useRef(false)
   useEffect(() => {
+    if (skipReset.current) { skipReset.current = false; return }
     wrapEl.current?.scrollTo({ left: 0 })
     setSort(active?.sort ?? null)
     setShown(80)
     setPageIdx(0)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filter])
+  useEffect(() => {
+    if (!p.persistKey) return
+    try {
+      const raw = sessionStorage.getItem('gm:list:' + p.persistKey)
+      if (raw) {
+        const s = JSON.parse(raw) as { f?: string; s?: { key: string; dir: 1 | -1 } | null; o?: boolean; p?: number }
+        if (s.f && s.f !== 'all') { skipReset.current = true; setFilter(s.f) }
+        if (s.s !== undefined) setSort(s.s)
+        if (s.o) setAllOpen(true)
+        if (s.p) { pendingPage.current = s.p; setPageIdx(s.p) }
+      }
+    } catch { /* private window */ }
+    saveReady.current = true
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  useEffect(() => {
+    if (pendingPage.current == null || !wrapW || laid.length === 0) return
+    wrapEl.current?.scrollTo({ left: pageW * pendingPage.current })
+    pendingPage.current = null
+  }, [wrapW, laid.length, pageW])
+  useEffect(() => {
+    if (!p.persistKey || !saveReady.current) return
+    try { sessionStorage.setItem('gm:list:' + p.persistKey, JSON.stringify({ f: filter, s: sort, o: allOpen, p: pageIdx })) } catch { /* private window */ }
+  }, [p.persistKey, filter, sort, allOpen, pageIdx])
 
   const dualHdr = Object.values(p.cols).some(c => c.names)
   const hh = dualHdr ? 'h-10' : 'h-8'

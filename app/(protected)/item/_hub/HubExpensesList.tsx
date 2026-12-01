@@ -77,7 +77,7 @@ export default function HubExpensesList({ onClassic, search = '', accountsOpen =
   ) : <span className="min-w-0 truncate pl-5 pr-1 text-[12px] text-gray-800">{r.desc || r.account}</span>
   return (
     <>
-      <ListEngine<Row> rows={rows} rowKey={r => r.key} leftHeader="Account / expense" leftWidth={160} leftSort={r => r.account.toLowerCase()}
+      <ListEngine<Row> rows={rows} persistKey="expenses" rowKey={r => r.key} leftHeader="Account / expense" leftWidth={160} leftSort={r => r.account.toLowerCase()}
         leftCell={leftCell} cols={COLS} pages={PAGES} chips={CHIPS} levelLabels={{ acct: 'ACCOUNTS', exp: 'EXPENSES' }} childrenOf={r => r.kids ?? []}
         onRowClick={r => setSel(r)} rowFill={r => (r.kind === 'exp' ? 'bg-sky-50' : undefined)}
         edgeClass={r => (isAcct(r) ? (r.similar ? 'border-l-orange-400' : 'border-l-transparent') : r.noVendor ? 'border-l-red-400' : r.bundled || r.noLoc || r.delivery ? 'border-l-orange-400' : 'border-l-sky-200')}
