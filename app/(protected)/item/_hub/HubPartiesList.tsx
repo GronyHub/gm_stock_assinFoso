@@ -37,10 +37,10 @@ const CCHIPS: EngineChip<CRow>[] = [
   { key: 'nophone', kind: 'flag', label: 'No phone', test: r => r.noPhone, sort: { key: 'spent', dir: -1 }, fix: fix('Customers with no phone', 'Biggest first. Tap one and add the phone number.', ['spent', 'visits', 'phone']) },
   { key: 'noloc', kind: 'flag', label: 'No location', test: r => r.noLoc, sort: { key: 'spent', dir: -1 }, fix: fix('Customers with no location', 'Tap one and add where they are.', ['spent', 'visits', 'location']) },
   { key: 'noemail', kind: 'flag', label: 'No email', test: r => r.noEmail, sort: { key: 'spent', dir: -1 }, fix: fix('Customers with no email', 'Tap one and add their email.', ['spent', 'visits', 'email']) },
-  { key: 'nowa', kind: 'flag', label: 'Not in WhatsApp group', test: r => r.noWa, sort: { key: 'spent', dir: -1 }, fix: fix('Not in the WhatsApp group', 'Add them to the group, then tick it.', ['spent', 'phone', 'wa']) },
-  { key: 'owes', kind: 'info', label: 'Owes money', test: r => r.owes > 0.5, sort: { key: 'owes', dir: -1 }, fix: fix('Customers who owe', 'Largest balance first.', ['owes', 'spent', 'last']) },
+  { key: 'nowa', kind: 'flag', label: 'No WhatsApp', test: r => r.noWa, sort: { key: 'spent', dir: -1 }, fix: fix('Not in the WhatsApp group', 'Add them to the group, then tick it.', ['spent', 'phone', 'wa']) },
+  { key: 'owes', kind: 'info', label: 'Owes', test: r => r.owes > 0.5, sort: { key: 'owes', dir: -1 }, fix: fix('Customers who owe', 'Largest balance first.', ['owes', 'spent', 'last']) },
   { key: 'top', kind: 'info', label: 'Top 20', test: r => r.spent >= TOP20, sort: { key: 'spent', dir: -1 }, fix: fix('Top customers', 'Your 20 biggest customers.', ['spent', 'visits', 'last']) },
-  { key: 'quiet', kind: 'info', label: 'Not seen in 90 days', test: r => r.spent > 0 && (daysSince(r.last) ?? 9999) > 90, sort: { key: 'spent', dir: -1 }, fix: fix('Customers who went quiet', 'Bought before, not seen for 90 days. Biggest first.', ['spent', 'last', 'phone']) },
+  { key: 'quiet', kind: 'info', label: 'Quiet 90d', test: r => r.spent > 0 && (daysSince(r.last) ?? 9999) > 90, sort: { key: 'spent', dir: -1 }, fix: fix('Customers who went quiet', 'Bought before, not seen for 90 days. Biggest first.', ['spent', 'last', 'phone']) },
 ]
 let TOP20 = 0
 
@@ -90,8 +90,8 @@ const VPAGES: EnginePage[] = [
 const VCHIPS: EngineChip<VRow>[] = [
   { key: 'nophone', kind: 'flag', label: 'No phone', test: r => r.noPhone, sort: { key: 'bought', dir: -1 }, fix: fix('Vendors with no phone', 'Biggest first. Tap one and add the phone.', ['bought', 'bills', 'phone']) },
   { key: 'noloc', kind: 'flag', label: 'No location', test: r => r.noLoc, sort: { key: 'bought', dir: -1 }, fix: fix('Vendors with no location', 'Tap one and add where they are.', ['bought', 'bills', 'location']) },
-  { key: 'owed', kind: 'info', label: 'We owe them', test: r => r.owed > 0.5, sort: { key: 'owed', dir: -1 }, fix: fix('Vendors we owe', 'Largest balance first.', ['owed', 'bought', 'paid']) },
-  { key: 'big', kind: 'info', label: 'Big suppliers', test: r => r.bought >= 5000, sort: { key: 'bought', dir: -1 }, fix: fix('Big suppliers', 'Vendors we bought ₵5,000 or more from.', ['bought', 'bills', 'paid']) },
+  { key: 'owed', kind: 'info', label: 'We owe', test: r => r.owed > 0.5, sort: { key: 'owed', dir: -1 }, fix: fix('Vendors we owe', 'Largest balance first.', ['owed', 'bought', 'paid']) },
+  { key: 'big', kind: 'info', label: 'Big', test: r => r.bought >= 5000, sort: { key: 'bought', dir: -1 }, fix: fix('Big suppliers', 'Vendors we bought ₵5,000 or more from.', ['bought', 'bills', 'paid']) },
 ]
 export function HubVendorsList({ onClassic }: { onClassic: (search?: string) => void }) {
   const { data, loading } = useJson<Vend[]>('/api/vendors', [])

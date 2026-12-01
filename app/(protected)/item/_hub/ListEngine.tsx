@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState, type MutableRefObject, type React
 //   a how-this-page-works sheet. Each list only supplies a description: its rows, its pages, its chips, and what a tap does.
 export type EngineCol<T> = { label: string; w: number; tip?: string; render: (r: T) => ReactNode; sort?: (r: T) => number | string | null }
 export type EnginePage = { title: string; line: string; keys: string[]; how: { what: string; text: string }[]; custom?: boolean }   // custom: the list draws this page itself (e.g. Live's sale boxes)
-export type EngineChip<T> = { key: string; label: string; kind: 'flag' | 'info'; test: (r: T) => boolean; fix?: EnginePage; sort?: { key: string; dir: 1 | -1 } }
+export type EngineChip<T> = { key: string; label: string; level?: string; kind: 'flag' | 'info'; test: (r: T) => boolean; fix?: EnginePage; sort?: { key: string; dir: 1 | -1 } }
 export type EngineExtra = { key: string; label: string; n: number; go: () => void }
 
 export type EngineProps<T> = {
@@ -32,10 +32,12 @@ export type EngineProps<T> = {
   titleExtra?: ReactNode                         // extra buttons on the title strip
   controlRef?: MutableRefObject<((chipKey: string) => void) | null>   // lets the list set the active chip from outside (the Today strip)
   leftSort?: (r: T) => string | number           // makes the first column's header sort
+  levelLabels?: Record<string, string>           // names for the chip levels (for example day / sale): shown once per group, in small capitals
+  extrasLabel?: string                           // the label before the "elsewhere" chips
   childrenOf?: (r: T) => T[]                     // parent and child rows: a row can expand to show its children (a day and its sales)
 }
 
-const CHIP = 'chip-sm shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold'
+const CHIP = 'chip-xs shrink-0 whitespace-nowrap rounded-full border px-1.5 text-[10px] font-semibold leading-[18px]'
 
 export default function ListEngine<T>(p: EngineProps<T>) {
   const W_LEFT = p.leftWidth ?? 150
@@ -119,29 +121,36 @@ export default function ListEngine<T>(p: EngineProps<T>) {
     <div className="bg-white">
       <div className="sticky top-0 z-20 bg-white">
         {p.topSlot}
-        <div className="border-b border-gray-200 px-2 py-1.5">
-          <div className="flex gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label="Filter rows">
+        <div className="border-b border-gray-200 px-2 py-1">
+          <div className="flex items-center gap-1 overflow-x-auto" role="group" aria-label="Filter rows">
             <button type="button" onClick={() => setFilter('all')} className={`${CHIP} ${filter === 'all' ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>All {p.rows.length}</button>
-            {(['flag', 'info'] as const).map(kind => {
-              const cs = chipsOf(kind)
-              if (cs.length === 0) return null
-              return (
-                <div key={kind} className="flex shrink-0 items-center gap-1.5">
-                  {kind === 'info' && <span className="mx-0.5 h-6 w-px shrink-0 bg-gray-300" aria-hidden="true" />}
-                  {cs.map(c => {
-                    const n = everyRow.filter(c.test).length, on = filter === c.key
-                    const cls = on ? (kind === 'flag' ? 'border-amber-600 bg-amber-600 text-white' : 'border-sky-700 bg-sky-700 text-white') : kind === 'flag' ? 'border-amber-400 bg-amber-50 text-amber-900' : 'border-sky-300 bg-sky-50 text-sky-900'
-                    return <button key={c.key} type="button" onClick={() => setFilter(on ? 'all' : c.key)} className={`${CHIP} ${cls}`}>{kind === 'flag' && <span className="mr-0.5 text-[11px]" aria-hidden="true">🚩</span>}{c.label} {n}</button>
-                  })}
+            {(() => {
+              const levels = Array.from(new Set(p.chips.map(c => c.level ?? '_')))
+              const shownExtras = (p.extras ?? []).some(x => x.n > 0)
+              const groups = levels.map(lv => ({ lv, flag: chipsOf('flag').filter(c => (c.level ?? '_') === lv), info: chipsOf('info').filter(c => (c.level ?? '_') === lv) })).filter(g => g.flag.length + g.info.length > 0)
+              const labelled = groups.length + (shownExtras ? 1 : 0) > 1
+              const chipBtn = (c: EngineChip<T>) => {
+                const n = everyRow.filter(c.test).length, on = filter === c.key
+                const cls = on ? (c.kind === 'flag' ? 'border-amber-600 bg-amber-600 text-white' : 'border-sky-700 bg-sky-700 text-white') : c.kind === 'flag' ? 'border-amber-400 bg-amber-50 text-amber-900' : 'border-sky-300 bg-sky-50 text-sky-900'
+                return <button key={c.key} type="button" onClick={() => setFilter(on ? 'all' : c.key)} className={`${CHIP} ${cls}`}>{c.kind === 'flag' && <span className="mr-px text-[9px]" aria-hidden="true">🚩</span>}{c.label} {n}</button>
+              }
+              return groups.map((g, gi) => (
+                <div key={g.lv} className="flex shrink-0 items-center gap-1">
+                  {gi > 0 && <span className="mx-0.5 h-4 w-px shrink-0 bg-gray-300" aria-hidden="true" />}
+                  {labelled && <span className="shrink-0 text-[9px] font-bold uppercase tracking-wide text-gray-400">{p.levelLabels?.[g.lv] ?? ''}</span>}
+                  {g.flag.map(chipBtn)}
+                  {g.flag.length > 0 && g.info.length > 0 && <span className="mx-px h-3 w-px shrink-0 bg-gray-200" aria-hidden="true" />}
+                  {g.info.map(chipBtn)}
                 </div>
-              )
-            })}
+              ))
+            })()}
             {(p.extras ?? []).some(x => x.n > 0) && (
-              <div className="flex shrink-0 items-center gap-1.5">
-                <span className="mx-0.5 h-6 w-px shrink-0 bg-gray-300" aria-hidden="true" />
+              <div className="flex shrink-0 items-center gap-1">
+                <span className="mx-0.5 h-4 w-px shrink-0 bg-gray-300" aria-hidden="true" />
+                {p.extrasLabel && <span className="shrink-0 text-[9px] font-bold uppercase tracking-wide text-gray-400">{p.extrasLabel}</span>}
                 {(p.extras ?? []).filter(x => x.n > 0).map(x => (
                   <button key={x.key} type="button" onClick={x.go} title="Opens the page where this is fixed" className={`${CHIP} border-red-300 bg-red-50 text-red-900`}>
-                    <span className="mr-0.5 text-[11px]" aria-hidden="true">🚩</span>{x.label} {x.n > 999 ? '999+' : x.n}
+                    <span className="mr-px text-[9px]" aria-hidden="true">🚩</span>{x.label} {x.n > 999 ? '999+' : x.n}
                   </button>
                 ))}
               </div>

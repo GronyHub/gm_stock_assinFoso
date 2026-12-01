@@ -64,20 +64,20 @@ const PAGES: EnginePage[] = [
 ]
 const fix = (title: string, line: string, keys: string[]): EnginePage => ({ title, line, keys, how: [] })
 const CHIPS: EngineChip<Row>[] = [
-  { key: 'nocash', kind: 'flag', label: 'No cash recorded', test: r => isDay(r) && !!r.noCash, sort: { key: 'total', dir: -1 }, fix: fix('Days with no cash counted', 'Tap a day and enter the cash counted. The biggest days first.', ['total', 'cash', 'count']) },
-  { key: 'bank', kind: 'flag', label: 'Bank to confirm', test: r => isDay(r) && !!r.bankPending, fix: fix('Bank to confirm', 'Tap a day and confirm the bank for it.', ['total', 'cash', 'bank']) },
-  { key: 'wnw', kind: 'flag', label: 'High walk-in share', test: r => isDay(r) && !!r.wnw, sort: { key: 'total', dir: -1 }, fix: fix('Too many walk-in sales', 'Tap the day and name the customers who bought.', ['total', 'cash', 'gap']) },
-  { key: 'dup', kind: 'flag', label: 'Duplicate receipts', test: r => isDay(r) && !!r.dup, fix: fix('Duplicate receipts', 'Tap the day and remove the receipt that was recorded twice.', ['total', 'count']) },
-  { key: 'below', kind: 'flag', label: 'Sold below cost', test: r => belowCost(r), sort: { key: 'profit', dir: 1 }, fix: fix('Sold at or under cost', 'Each day with such a sale, and the sale. Tap one to correct the price.', ['price', 'cost', 'profit']) },
-  { key: 'zero', kind: 'flag', label: 'Zero price', test: r => r.kind === 'sale' && !r.undone && r.total === 0, fix: fix('Sold for nothing', 'Tap a sale and set the price.', ['count', 'total', 'sale']) },
-  { key: 'loss', kind: 'info', label: 'With loss', test: r => isDay(r) && (r.loss ?? 0) > 0, sort: { key: 'loss', dir: -1 }, fix: fix('Days with stock loss', 'Biggest losses first. Tap a day to see where it came from.', ['loss', 'total', 'net']) },
-  { key: 'losing', kind: 'info', label: 'Losing days', test: r => isDay(r) && (r.net ?? 0) < 0, sort: { key: 'net', dir: 1 }, fix: fix('Days that lost money', 'Net below zero, worst first.', ['net', 'total', 'bills', 'exp']) },
-  { key: 'confirmed', kind: 'info', label: 'Bank confirmed', test: r => isDay(r) && !!r.bankConfirmed, fix: fix('Bank confirmed days', 'Days whose bank was confirmed.', ['bank', 'cash']) },
-  { key: 'undone', kind: 'info', label: 'Undone', test: r => r.kind === 'sale' && !!r.undone, fix: fix('Cancelled sales', 'Sales that were undone, under their day.', ['count', 'total', 'staff']) },
-  { key: 'nocust', kind: 'info', label: 'No customer', test: r => r.kind === 'sale' && !r.rec && !r.undone && !r.customer, fix: fix('Sales with no customer', 'Tap a sale and name who bought.', ['customer', 'total', 'staff']) },
-  { key: 'cust', kind: 'info', label: 'With customer', test: r => r.kind === 'sale' && !r.rec && !r.undone && !!r.customer, sort: { key: 'total', dir: -1 }, fix: fix('Sales to named customers', 'Who bought, and how much, under their day. Biggest first.', ['customer', 'total', 'count']) },
-  { key: 'gmc', kind: 'info', label: 'GMC (shop use)', test: r => r.kind === 'sale' && !!r.gmc, fix: fix('Taken for use in the shop', 'GMC sales, under their day.', ['type', 'count', 'total']) },
-  { key: 'big', kind: 'info', label: 'Big sales', test: r => r.kind === 'sale' && !r.undone && (r.total ?? 0) >= 100, sort: { key: 'total', dir: -1 }, fix: fix('Big sales', 'Sales of ₵100 or more, under their day.', ['total', 'customer', 'count']) },
+  { key: 'nocash', level: 'day', kind: 'flag', label: 'No cash', test: r => isDay(r) && !!r.noCash, sort: { key: 'total', dir: -1 }, fix: fix('Days with no cash counted', 'Tap a day and enter the cash counted. The biggest days first.', ['total', 'cash', 'count']) },
+  { key: 'bank', level: 'day', kind: 'flag', label: 'To confirm', test: r => isDay(r) && !!r.bankPending, fix: fix('Bank to confirm', 'Tap a day and confirm the bank for it.', ['total', 'cash', 'bank']) },
+  { key: 'wnw', level: 'day', kind: 'flag', label: 'Walk-in', test: r => isDay(r) && !!r.wnw, sort: { key: 'total', dir: -1 }, fix: fix('Too many walk-in sales', 'Tap the day and name the customers who bought.', ['total', 'cash', 'gap']) },
+  { key: 'dup', level: 'day', kind: 'flag', label: 'Dupes', test: r => isDay(r) && !!r.dup, fix: fix('Duplicate receipts', 'Tap the day and remove the receipt that was recorded twice.', ['total', 'count']) },
+  { key: 'below', level: 'sale', kind: 'flag', label: 'Below cost', test: r => belowCost(r), sort: { key: 'profit', dir: 1 }, fix: fix('Sold at or under cost', 'Each day with such a sale, and the sale. Tap one to correct the price.', ['price', 'cost', 'profit']) },
+  { key: 'zero', level: 'sale', kind: 'flag', label: 'Zero', test: r => r.kind === 'sale' && !r.undone && r.total === 0, fix: fix('Sold for nothing', 'Tap a sale and set the price.', ['count', 'total', 'sale']) },
+  { key: 'loss', level: 'day', kind: 'info', label: 'Loss', test: r => isDay(r) && (r.loss ?? 0) > 0, sort: { key: 'loss', dir: -1 }, fix: fix('Days with stock loss', 'Biggest losses first. Tap a day to see where it came from.', ['loss', 'total', 'net']) },
+  { key: 'losing', level: 'day', kind: 'info', label: 'Losing', test: r => isDay(r) && (r.net ?? 0) < 0, sort: { key: 'net', dir: 1 }, fix: fix('Days that lost money', 'Net below zero, worst first.', ['net', 'total', 'bills', 'exp']) },
+  { key: 'confirmed', level: 'day', kind: 'info', label: 'Confirmed', test: r => isDay(r) && !!r.bankConfirmed, fix: fix('Bank confirmed days', 'Days whose bank was confirmed.', ['bank', 'cash']) },
+  { key: 'undone', level: 'sale', kind: 'info', label: 'Undone', test: r => r.kind === 'sale' && !!r.undone, fix: fix('Cancelled sales', 'Sales that were undone, under their day.', ['count', 'total', 'staff']) },
+  { key: 'nocust', level: 'sale', kind: 'info', label: 'No cust.', test: r => r.kind === 'sale' && !r.rec && !r.undone && !r.customer, fix: fix('Sales with no customer', 'Tap a sale and name who bought.', ['customer', 'total', 'staff']) },
+  { key: 'cust', level: 'sale', kind: 'info', label: 'Customer', test: r => r.kind === 'sale' && !r.rec && !r.undone && !!r.customer, sort: { key: 'total', dir: -1 }, fix: fix('Sales to named customers', 'Who bought, and how much, under their day. Biggest first.', ['customer', 'total', 'count']) },
+  { key: 'gmc', level: 'sale', kind: 'info', label: 'GMC', test: r => r.kind === 'sale' && !!r.gmc, fix: fix('Taken for use in the shop', 'GMC sales, under their day.', ['type', 'count', 'total']) },
+  { key: 'big', level: 'sale', kind: 'info', label: 'Big', test: r => r.kind === 'sale' && !r.undone && (r.total ?? 0) >= 100, sort: { key: 'total', dir: -1 }, fix: fix('Big sales', 'Sales of ₵100 or more, under their day.', ['total', 'customer', 'count']) },
 ]
 
 export default function HubLogList({ h, onOpenDay }: { h: HubCtx; onOpenDay: (date: string) => void }) {
@@ -152,7 +152,7 @@ export default function HubLogList({ h, onOpenDay }: { h: HubCtx; onOpenDay: (da
   return (
     <>
       <ListEngine<Row> rows={rows} rowKey={r => r.key} leftHeader="Day / sale" leftWidth={150}
-        leftCell={leftCell} cols={COLS} pages={PAGES} chips={CHIPS} childrenOf={r => r.kids ?? []}
+        leftCell={leftCell} cols={COLS} pages={PAGES} chips={CHIPS} levelLabels={{ day: 'DAYS', sale: 'SALES' }} childrenOf={r => r.kids ?? []}
         onRowClick={r => (r.kind === 'day' ? onOpenDay(r.date) : setSel(r))}
         rowFill={r => (r.kind === 'sale' ? 'bg-sky-50' : undefined)}
         edgeClass={r => (r.kind === 'sale' ? (r.undone ? 'border-l-red-400' : belowCost(r) ? 'border-l-purple-500' : 'border-l-sky-200') : r.noCash ? 'border-l-red-500' : r.dup || r.wnw ? 'border-l-orange-400' : r.bankPending ? 'border-l-amber-400' : 'border-l-transparent')}

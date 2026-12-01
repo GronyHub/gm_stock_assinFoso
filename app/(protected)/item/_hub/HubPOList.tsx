@@ -34,10 +34,10 @@ const PAGES: EnginePage[] = [
 const fix = (title: string, line: string, keys: string[]): EnginePage => ({ title, line, keys, how: [] })
 const CHIPS: EngineChip<Row>[] = [
   { key: 'overdue', kind: 'flag', label: 'Late', test: r => isPo(r) && !!r.overdue, sort: { key: 'expected', dir: 1 }, fix: fix('Late orders', 'Past their expected date. Oldest first: call the vendor.', ['value', 'expected', 'left']) },
-  { key: 'short', kind: 'flag', label: 'Not fully received', test: r => isPo(r) && !!r.short, fix: fix('Not fully received', 'Something is still to arrive.', ['value', 'qo', 'qr', 'left']) },
+  { key: 'short', kind: 'flag', label: 'Short', test: r => isPo(r) && !!r.short, fix: fix('Not fully received', 'Something is still to arrive.', ['value', 'qo', 'qr', 'left']) },
   { key: 'novendor', kind: 'flag', label: 'No vendor', test: r => isPo(r) && !!r.noVendor, fix: fix('Orders with no vendor', 'Tap and record who the order is with.', ['value', 'ordered']) },
   { key: 'open', kind: 'info', label: 'Open', test: r => isPo(r) && !r.complete && !r.cancelled, sort: { key: 'value', dir: -1 }, fix: fix('Open orders', 'Not complete yet, largest first.', ['value', 'expected', 'left']) },
-  { key: 'done', kind: 'info', label: 'Received', test: r => isPo(r) && !!r.complete, fix: fix('Received orders', 'Complete orders.', ['value', 'ordered', 'qr']) },
+  { key: 'done', kind: 'info', label: 'Done', test: r => isPo(r) && !!r.complete, fix: fix('Received orders', 'Complete orders.', ['value', 'ordered', 'qr']) },
 ]
 
 export default function HubPOList({ onClassic }: { onClassic: (search?: string) => void }) {

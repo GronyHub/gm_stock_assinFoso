@@ -198,49 +198,49 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
 
   const has = (r: Row, s: string) => r.flags.some(f => f.includes(s))
   const FILTERS: { key: string; label: string; kind: 'flag' | 'info'; test: (r: Row) => boolean }[] = [
-    { key: 'due', kind: 'flag', label: 'Count due', test: r => r.due || has(r, 'NEGATIVE STOCK') },   // to count: due or overdue, plus anything below zero
-    { key: 'loss', kind: 'info', label: 'Net loss', test: r => r.loss > 0 },
-    { key: 'cost', kind: 'flag', label: 'Cost ≥ price', test: r => has(r, 'ACP > SP') },
-    { key: 'below', kind: 'flag', label: 'Sold below cost', test: r => has(r, 'SOLD BELOW COST') },
-    { key: 'vcp', kind: 'flag', label: 'VCP jump', test: r => has(r, 'VCP JUMP') },
-    { key: 'review', kind: 'flag', label: 'Needs review', test: r => has(r, 'NEEDS REVIEW') },
-    { key: 'nosp', kind: 'flag', label: 'No selling price', test: r => r.nosp },
-    { key: 'nocp', kind: 'flag', label: 'No cost price', test: r => r.nocp },
+    { key: 'due', kind: 'flag', label: 'Count', test: r => r.due || has(r, 'NEGATIVE STOCK') },   // to count: due or overdue, plus anything below zero
+    { key: 'loss', kind: 'info', label: 'Loss', test: r => r.loss > 0 },
+    { key: 'cost', kind: 'flag', label: 'Cost≥SP', test: r => has(r, 'ACP > SP') },
+    { key: 'below', kind: 'flag', label: 'Below cost', test: r => has(r, 'SOLD BELOW COST') },
+    { key: 'vcp', kind: 'flag', label: 'VCP ↑', test: r => has(r, 'VCP JUMP') },
+    { key: 'review', kind: 'flag', label: 'Review', test: r => has(r, 'NEEDS REVIEW') },
+    { key: 'nosp', kind: 'flag', label: 'No SP', test: r => r.nosp },
+    { key: 'nocp', kind: 'flag', label: 'No CP', test: r => r.nocp },
     { key: 'nogrp', kind: 'flag', label: 'No group', test: r => r.nogrp },
-    { key: 'dup', kind: 'flag', label: 'Duplicate item', test: r => has(r, 'DUPLICATE') },
-    { key: 'unlinked', kind: 'flag', label: 'Unlinked sale', test: r => has(r, 'UNLINKED') },
-    { key: 'svc', kind: 'flag', label: 'Service violation', test: r => has(r, 'SERVICE VIOLATION') },
-    { key: 'gain', kind: 'flag', label: 'Net gain', test: r => has(r, 'NET GAIN') },
-    { key: 'empty', kind: 'flag', label: 'Empty data', test: r => has(r, 'EMPTY DATA') },
-    { key: 'alias', kind: 'flag', label: 'Alias needs check', test: r => has(r, 'ALIAS NEEDS CHECK') },
-    { key: 'notes', kind: 'flag', label: 'Ledger notes', test: r => has(r, 'LEDGER NOTES') },
-    { key: 'gmcstock', kind: 'flag', label: 'GMC stock low', test: r => has(r, 'GMC STOCK') },
-    { key: 'pack', kind: 'flag', label: 'Pack overage', test: r => has(r, 'USAGE EXCEEDS PACK') },
-    { key: 'dead', kind: 'info', label: 'Dead stock', test: r => r.item.product_type !== 'service' && r.soh > 0 && (r.lastsold == null || r.lastsold > 60) },
+    { key: 'dup', kind: 'flag', label: 'Dupes', test: r => has(r, 'DUPLICATE') },
+    { key: 'unlinked', kind: 'flag', label: 'Unlinked', test: r => has(r, 'UNLINKED') },
+    { key: 'svc', kind: 'flag', label: 'Service', test: r => has(r, 'SERVICE VIOLATION') },
+    { key: 'gain', kind: 'flag', label: 'Gain', test: r => has(r, 'NET GAIN') },
+    { key: 'empty', kind: 'flag', label: 'Empty', test: r => has(r, 'EMPTY DATA') },
+    { key: 'alias', kind: 'flag', label: 'Alias', test: r => has(r, 'ALIAS NEEDS CHECK') },
+    { key: 'notes', kind: 'flag', label: 'Notes', test: r => has(r, 'LEDGER NOTES') },
+    { key: 'gmcstock', kind: 'flag', label: 'GMC low', test: r => has(r, 'GMC STOCK') },
+    { key: 'pack', kind: 'flag', label: 'Pack', test: r => has(r, 'USAGE EXCEEDS PACK') },
+    { key: 'dead', kind: 'info', label: 'Dead', test: r => r.item.product_type !== 'service' && r.soh > 0 && (r.lastsold == null || r.lastsold > 60) },
     { key: 'nophoto', kind: 'info', label: 'No photo', test: r => !r.photo },
-    { key: 'short', kind: 'info', label: 'Running out', test: r => r.daysleft != null && r.daysleft < 14 },
-    { key: 'any', kind: 'flag', label: 'Any flag', test: r => r.flags.length > 0 },
+    { key: 'short', kind: 'info', label: 'Low stock', test: r => r.daysleft != null && r.daysleft < 14 },
+    { key: 'any', kind: 'flag', label: 'Any', test: r => r.flags.length > 0 },
   ]
   // The flags that are not about one item on this list (the old Flags page rows): tapping one opens the page where it is fixed, with the same count the Flags page showed.
   const vc = h.violationCounts as Record<string, number>
   const EXTRAS: { key: string; label: string; n: number; go: () => void }[] = [
     ...h.liveSaleFlagList.filter(f => f.key === 'unknownQty' || f.key.startsWith('alias_')).map(f => ({ key: 'x:' + f.key, label: f.label, n: f.n, go: () => { h.pickLossView('items'); h.pickLiveFlag(f.value) } })),
-    { key: 'x:no_cash', label: 'Log: No cash recorded', n: vc['no_cash'] ?? 0, go: () => h.goItemsMode('log') },
+    { key: 'x:no_cash', label: 'Log: No cash', n: vc['no_cash'] ?? 0, go: () => h.goItemsMode('log') },
     { key: 'x:missing_days', label: 'Log: Missing days', n: vc['missing_days'] ?? 0, go: () => h.goItemsMode('log') },
-    { key: 'x:dup_receipts', label: 'Log: Duplicate receipts', n: vc['dup_receipts'] ?? 0, go: () => h.goItemsMode('log') },
-    { key: 'x:high_wnw', label: 'Log: High walk-in share', n: vc['high_wnw'] ?? 0, go: () => h.goItemsMode('log') },
+    { key: 'x:dup_receipts', label: 'Log: Dupes', n: vc['dup_receipts'] ?? 0, go: () => h.goItemsMode('log') },
+    { key: 'x:high_wnw', label: 'Log: Walk-in', n: vc['high_wnw'] ?? 0, go: () => h.goItemsMode('log') },
     { key: 'x:no_vendor', label: 'Bills: No vendor', n: vc['no_vendor'] ?? 0, go: () => h.goItemsMode('bills') },
     { key: 'x:no_items_bills', label: 'Bills: No items', n: vc['no_items_bills'] ?? 0, go: () => h.goItemsMode('bills') },
-    { key: 'x:bill_total_mismatch', label: 'Bills: Total mismatch', n: vc['bill_total_mismatch'] ?? 0, go: () => h.goItemsMode('bills') },
-    { key: 'x:bill_no_attachment', label: 'Bills: No attachment', n: vc['bill_no_attachment'] ?? 0, go: () => h.goItemsMode('bills') },
+    { key: 'x:bill_total_mismatch', label: 'Bills: Mismatch', n: vc['bill_total_mismatch'] ?? 0, go: () => h.goItemsMode('bills') },
+    { key: 'x:bill_no_attachment', label: 'Bills: No file', n: vc['bill_no_attachment'] ?? 0, go: () => h.goItemsMode('bills') },
     { key: 'x:bill_no_expense', label: 'Bills: No expense', n: vc['bill_no_expense'] ?? 0, go: () => h.goItemsMode('bills') },
-    { key: 'x:cab', label: 'Bank: Not checked', n: h.cabFlagsCount, go: () => h.pickLossView('cab') },
-    { key: 'x:losses', label: 'Losses: Gains / cost above price', n: h.lossByDateFlagsCount, go: () => h.goLossSubView('loss_by_date') },
-    { key: 'x:staff_times', label: 'Team: Missing staff times', n: h.staffTimesFlagsCount, go: () => h.pickLossView('teamTimes') },
-    { key: 'x:dress', label: 'Team: Dress code', n: h.dressFlagsCount, go: () => h.pickLossView('staff_dress' as never) },
+    { key: 'x:cab', label: 'Bank: Unchecked', n: h.cabFlagsCount, go: () => h.pickLossView('cab') },
+    { key: 'x:losses', label: 'Losses', n: h.lossByDateFlagsCount, go: () => h.goLossSubView('loss_by_date') },
+    { key: 'x:staff_times', label: 'Team: Times', n: h.staffTimesFlagsCount, go: () => h.pickLossView('teamTimes') },
+    { key: 'x:dress', label: 'Team: Dress', n: h.dressFlagsCount, go: () => h.pickLossView('staff_dress' as never) },
     { key: 'x:expenses', label: 'Expenses', n: h.expensesFlagsCount, go: () => h.goItemsMode('expenses') },
-    { key: 'x:customers', label: 'Customers: Missing details', n: h.customersFlagsCount, go: () => h.jumpToCustomersTab() },
-    { key: 'x:vendors', label: 'Vendors: Missing details', n: h.vendorsFlagsCount, go: () => h.pickLossView('vendors') },
+    { key: 'x:customers', label: 'Customers', n: h.customersFlagsCount, go: () => h.jumpToCustomersTab() },
+    { key: 'x:vendors', label: 'Vendors', n: h.vendorsFlagsCount, go: () => h.pickLossView('vendors') },
   ]
   const ctl = useRef<((k: string) => void) | null>(null)   // lets the Today strip set the active chip
   const whoOn = !miOn && !!features.live_who
@@ -322,7 +322,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   ], [])
   const chips: EngineChip<Row>[] = FILTERS.map(f => {
     const fx = FIX[f.key]
-    return { key: f.key, label: f.label, kind: f.kind, test: f.test, sort: FIX_SORT[f.key],
+    return { key: f.key, label: f.label, level: 'items', kind: f.kind, test: f.test, sort: FIX_SORT[f.key],
       fix: fx ? { title: fx.title, line: fx.line, keys: fx.keys.map(k => (k === 'why' ? 'why_' + f.key : k)) as string[], how: fx.how } : undefined }
   })
 
@@ -432,7 +432,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   return (
     <div className="col-span-2 sm:col-span-3 md:col-span-6">
       <ListEngine<Row> rows={rows} rowKey={r => String(r.item.id)} leftHeader="Item" leftWidth={W_NAME} leftSort={r => r.item.name.toLowerCase()}
-        leftCell={leftCell} cols={cols} pages={pages} chips={chips} extras={EXTRAS}
+        leftCell={leftCell} cols={cols} pages={pages} chips={chips} levelLabels={{ items: 'ITEMS' }} extrasLabel="ELSEWHERE" extras={EXTRAS}
         customHeader={customHeader} customCell={customCell}
         rowProps={r => pressProps(r.item.id)} rowFill={r => (liveSelectedIds.includes(r.item.id) ? 'bg-green-100' : undefined)}
         onRowClick={r => { setLiveGridEditStartTab('overview'); openEditGridItem(r.item.id) }}

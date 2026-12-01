@@ -101,6 +101,7 @@ html.framed .no-frame { display: none !important; }
   }
   /* Filter chips opt out of the 36px minimum: a compact pill, still easy to tap with its padding. */
   button.chip-sm { min-height: 28px; min-width: 0; }
+  button.chip-xs { min-height: 20px; min-width: 0; }
 }
 
 /* Menu page: shared (yellow) rows read as normal white; team badges get room so they are not clipped */

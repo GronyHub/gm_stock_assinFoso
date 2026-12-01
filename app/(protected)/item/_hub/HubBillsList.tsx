@@ -39,11 +39,11 @@ const monthKey = () => new Date().toISOString().slice(0, 7)
 const CHIPS: EngineChip<Row>[] = [
   { key: 'novendor', kind: 'flag', label: 'No vendor', test: r => isBill(r) && !!r.noVendor, sort: { key: 'total', dir: -1 }, fix: fix('Bills with no vendor', 'Tap a bill and record who it came from. The biggest first.', ['total', 'date', 'vendor']) },
   { key: 'noitems', kind: 'flag', label: 'No items', test: r => isBill(r) && !!r.noItems, sort: { key: 'total', dir: -1 }, fix: fix('Bills with no item list', 'Tap a bill and add its items.', ['total', 'date', 'lines']) },
-  { key: 'mismatch', kind: 'flag', label: 'Total mismatch', test: r => isBill(r) && !!r.mismatch, fix: fix('Items do not add up', 'Tap a bill and check its lines against its total.', ['total', 'lines', 'date']) },
+  { key: 'mismatch', kind: 'flag', label: 'Mismatch', test: r => isBill(r) && !!r.mismatch, fix: fix('Items do not add up', 'Tap a bill and check its lines against its total.', ['total', 'lines', 'date']) },
   { key: 'noreceipt', kind: 'flag', label: 'No receipt', test: r => isBill(r) && !!r.noReceipt, sort: { key: 'total', dir: -1 }, fix: fix('Bills with no receipt', 'Attach the receipt or scan. The biggest first.', ['total', 'date', 'vendor']) },
   { key: 'noexpense', kind: 'flag', label: 'No expense', test: r => isBill(r) && !!r.noExpense, fix: fix('Bills with no expense', 'Record the expense for the bill.', ['total', 'date', 'vendor']) },
   { key: 'month', kind: 'info', label: 'This month', test: r => isBill(r) && r.date.slice(0, 7) === monthKey(), fix: fix('Bills this month', 'Everything bought this month.', ['total', 'date', 'vendor']) },
-  { key: 'big', kind: 'info', label: 'Big bills', test: r => isBill(r) && r.total >= 1000, sort: { key: 'total', dir: -1 }, fix: fix('Big bills', 'Bills of ₵1,000 or more, largest first.', ['total', 'vendor', 'date']) },
+  { key: 'big', kind: 'info', label: 'Big', test: r => isBill(r) && r.total >= 1000, sort: { key: 'total', dir: -1 }, fix: fix('Big bills', 'Bills of ₵1,000 or more, largest first.', ['total', 'vendor', 'date']) },
 ]
 
 export default function HubBillsList({ h, onClassic }: { h: HubCtx; onClassic: (search?: string) => void }) {

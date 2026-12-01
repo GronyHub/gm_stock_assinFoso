@@ -33,14 +33,14 @@ const PAGES: EnginePage[] = [
 ]
 const fix = (title: string, line: string, keys: string[]): EnginePage => ({ title, line, keys, how: [] })
 const CHIPS: EngineChip<Row>[] = [
-  { key: 'novendor', kind: 'flag', label: 'No vendor', test: r => !isAcct(r) && !!r.noVendor, sort: { key: 'amount', dir: -1 }, fix: fix('Expenses with no vendor', 'Tap an expense and record who was paid.', ['amount', 'date', 'vendor']) },
-  { key: 'bundled', kind: 'flag', label: 'Bundled purchases', test: r => !isAcct(r) && !!r.bundled, fix: fix('Bundled purchases', 'Split each into its own expense line.', ['amount', 'date', 'by']) },
-  { key: 'noloc', kind: 'flag', label: 'Property, no location', test: r => !isAcct(r) && !!r.noLoc, fix: fix('Properties with no location', 'Tap and record where it is kept.', ['amount', 'date', 'where']) },
-  { key: 'delivery', kind: 'flag', label: 'Delivery unresolved', test: r => !isAcct(r) && !!r.delivery, fix: fix('Deliveries to resolve', 'Move each onto its bill or mark it related to its property.', ['amount', 'date', 'vendor']) },
-  { key: 'similar', kind: 'flag', label: 'Similar accounts', test: r => isAcct(r) && !!r.similar, fix: fix('Similar account names', 'Merge accounts whose names are almost the same.', ['amount', 'count', 'similar']) },
-  { key: 'month', kind: 'info', label: 'This month', test: r => !isAcct(r) && r.date.slice(0, 7) === new Date().toISOString().slice(0, 7), fix: fix('Spent this month', 'Everything spent this month.', ['amount', 'date', 'vendor']) },
-  { key: 'big', kind: 'info', label: 'Big expenses', test: r => !isAcct(r) && (r.amount ?? 0) >= 500, sort: { key: 'amount', dir: -1 }, fix: fix('Big expenses', 'Expenses of ₵500 or more, largest first.', ['amount', 'date', 'vendor']) },
-  { key: 'prop', kind: 'info', label: 'Properties', test: r => !isAcct(r) && !!r.property, fix: fix('Properties bought', 'Expenses that bought a property.', ['amount', 'date', 'where']) },
+  { key: 'novendor', level: 'exp', kind: 'flag', label: 'No vendor', test: r => !isAcct(r) && !!r.noVendor, sort: { key: 'amount', dir: -1 }, fix: fix('Expenses with no vendor', 'Tap an expense and record who was paid.', ['amount', 'date', 'vendor']) },
+  { key: 'bundled', level: 'exp', kind: 'flag', label: 'Bundled', test: r => !isAcct(r) && !!r.bundled, fix: fix('Bundled purchases', 'Split each into its own expense line.', ['amount', 'date', 'by']) },
+  { key: 'noloc', level: 'exp', kind: 'flag', label: 'No location', test: r => !isAcct(r) && !!r.noLoc, fix: fix('Properties with no location', 'Tap and record where it is kept.', ['amount', 'date', 'where']) },
+  { key: 'delivery', level: 'exp', kind: 'flag', label: 'Delivery', test: r => !isAcct(r) && !!r.delivery, fix: fix('Deliveries to resolve', 'Move each onto its bill or mark it related to its property.', ['amount', 'date', 'vendor']) },
+  { key: 'similar', level: 'acct', kind: 'flag', label: 'Similar', test: r => isAcct(r) && !!r.similar, fix: fix('Similar account names', 'Merge accounts whose names are almost the same.', ['amount', 'count', 'similar']) },
+  { key: 'month', level: 'exp', kind: 'info', label: 'This month', test: r => !isAcct(r) && r.date.slice(0, 7) === new Date().toISOString().slice(0, 7), fix: fix('Spent this month', 'Everything spent this month.', ['amount', 'date', 'vendor']) },
+  { key: 'big', level: 'exp', kind: 'info', label: 'Big', test: r => !isAcct(r) && (r.amount ?? 0) >= 500, sort: { key: 'amount', dir: -1 }, fix: fix('Big expenses', 'Expenses of ₵500 or more, largest first.', ['amount', 'date', 'vendor']) },
+  { key: 'prop', level: 'exp', kind: 'info', label: 'Property', test: r => !isAcct(r) && !!r.property, fix: fix('Properties bought', 'Expenses that bought a property.', ['amount', 'date', 'where']) },
 ]
 
 export default function HubExpensesList({ onClassic }: { onClassic: (search?: string) => void }) {
@@ -72,7 +72,7 @@ export default function HubExpensesList({ onClassic }: { onClassic: (search?: st
   return (
     <>
       <ListEngine<Row> rows={rows} rowKey={r => r.key} leftHeader="Account / expense" leftWidth={160} leftSort={r => r.account.toLowerCase()}
-        leftCell={leftCell} cols={COLS} pages={PAGES} chips={CHIPS} childrenOf={r => r.kids ?? []}
+        leftCell={leftCell} cols={COLS} pages={PAGES} chips={CHIPS} levelLabels={{ acct: 'ACCOUNTS', exp: 'EXPENSES' }} childrenOf={r => r.kids ?? []}
         onRowClick={r => setSel(r)} rowFill={r => (r.kind === 'exp' ? 'bg-sky-50' : undefined)}
         edgeClass={r => (isAcct(r) ? (r.similar ? 'border-l-orange-400' : 'border-l-transparent') : r.noVendor ? 'border-l-red-400' : r.bundled || r.noLoc || r.delivery ? 'border-l-orange-400' : 'border-l-sky-200')}
         emptyText={loading ? 'Loading…' : 'No expenses match.'} />
