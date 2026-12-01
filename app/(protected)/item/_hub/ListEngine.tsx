@@ -135,40 +135,47 @@ export default function ListEngine<T>(p: EngineProps<T>) {
       <div className="sticky top-0 z-20 bg-white">
         {p.topSlot}
         <div className="border-b border-gray-200 px-2 py-1">
-          <div className="flex items-center gap-1 overflow-x-auto" role="group" aria-label="Filter rows">
-            <button type="button" onClick={() => setFilter('all')} className={`${CHIP} ${filter === 'all' ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>All {p.rows.length}</button>
-            {(() => {
-              const levels = Array.from(new Set(p.chips.map(c => c.level ?? '_')))
-              const shownExtras = (p.extras ?? []).some(x => x.n > 0)
-              const groups = levels.map(lv => ({ lv, flag: chipsOf('flag').filter(c => (c.level ?? '_') === lv), info: chipsOf('info').filter(c => (c.level ?? '_') === lv) })).filter(g => g.flag.length + g.info.length > 0)
-              const labelled = groups.length + (shownExtras ? 1 : 0) > 1
-              const chipBtn = (c: EngineChip<T>) => {
-                const n = everyRow.filter(c.test).length, on = filter === c.key
-                const cls = on ? (c.kind === 'flag' ? 'border-amber-600 bg-amber-600 text-white' : 'border-sky-700 bg-sky-700 text-white') : c.kind === 'flag' ? 'border-amber-400 bg-amber-50 text-amber-900' : 'border-sky-300 bg-sky-50 text-sky-900'
-                return <button key={c.key} type="button" onClick={() => setFilter(on ? 'all' : c.key)} className={`${CHIP} ${cls}`}>{c.kind === 'flag' && <span className="mr-px text-[9px]" aria-hidden="true">🚩</span>}{c.label} {n}</button>
-              }
-              return groups.map((g, gi) => (
-                <div key={g.lv} className="flex shrink-0 items-center gap-1">
-                  {gi > 0 && <span className="mx-0.5 h-4 w-px shrink-0 bg-gray-300" aria-hidden="true" />}
-                  {labelled && <span className="shrink-0 text-[9px] font-bold uppercase tracking-wide text-gray-400">{p.levelLabels?.[g.lv] ?? ''}</span>}
-                  {g.flag.map(chipBtn)}
-                  {g.flag.length > 0 && g.info.length > 0 && <span className="mx-px h-3 w-px shrink-0 bg-gray-200" aria-hidden="true" />}
-                  {g.info.map(chipBtn)}
-                </div>
-              ))
-            })()}
-            {(p.extras ?? []).some(x => x.n > 0) && (
-              <div className="flex shrink-0 items-center gap-1">
-                <span className="mx-0.5 h-4 w-px shrink-0 bg-gray-300" aria-hidden="true" />
-                {p.extrasLabel && <span className="shrink-0 text-[9px] font-bold uppercase tracking-wide text-gray-400">{p.extrasLabel}</span>}
-                {(p.extras ?? []).filter(x => x.n > 0).map(x => (
-                  <button key={x.key} type="button" onClick={x.go} title="Opens the page where this is fixed" className={`${CHIP} border-red-300 bg-red-50 text-red-900`}>
-                    <span className="mr-px text-[9px]" aria-hidden="true">🚩</span>{x.label} {x.n > 999 ? '999+' : x.n}
-                  </button>
-                ))}
+          {(() => {
+            const levels = Array.from(new Set(p.chips.map(c => c.level ?? '_')))
+            const shownExtras = (p.extras ?? []).filter(x => x.n > 0)
+            const groups = levels.map(lv => ({ lv, flag: chipsOf('flag').filter(c => (c.level ?? '_') === lv), info: chipsOf('info').filter(c => (c.level ?? '_') === lv) })).filter(g => g.flag.length + g.info.length > 0)
+            const stacked = groups.length + (shownExtras.length > 0 ? 1 : 0) > 1
+            const chipBtn = (c: EngineChip<T>) => {
+              const n = everyRow.filter(c.test).length, on = filter === c.key
+              const cls = on ? (c.kind === 'flag' ? 'border-amber-600 bg-amber-600 text-white' : 'border-sky-700 bg-sky-700 text-white') : c.kind === 'flag' ? 'border-amber-400 bg-amber-50 text-amber-900' : 'border-sky-300 bg-sky-50 text-sky-900'
+              return <button key={c.key} type="button" onClick={() => setFilter(on ? 'all' : c.key)} className={`${CHIP} ${cls}`}>{c.kind === 'flag' && <span className="mr-px text-[9px]" aria-hidden="true">🚩</span>}{c.label} {n}</button>
+            }
+            const allBtn = <button type="button" onClick={() => setFilter('all')} className={`${CHIP} ${filter === 'all' ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>All {p.rows.length}</button>
+            const extraBtns = shownExtras.map(x => (
+              <button key={x.key} type="button" onClick={x.go} title="Opens the page where this is fixed" className={`${CHIP} border-red-300 bg-red-50 text-red-900`}>
+                <span className="mr-px text-[9px]" aria-hidden="true">🚩</span>{x.label} {x.n > 999 ? '999+' : x.n}
+              </button>
+            ))
+            const lab = (t: string) => <span className="w-14 shrink-0 text-[9px] font-bold uppercase leading-none tracking-wide text-slate-500">{t}</span>
+            const groupChips = (g: { flag: EngineChip<T>[]; info: EngineChip<T>[] }) => (<>{g.flag.map(chipBtn)}{g.flag.length > 0 && g.info.length > 0 && <span className="mx-px h-3 w-px shrink-0 bg-gray-300" aria-hidden="true" />}{g.info.map(chipBtn)}</>)
+            if (!stacked) return (
+              <div className="flex items-center gap-1 overflow-x-auto" role="group" aria-label="Filter rows">
+                {allBtn}
+                {groups.map(g => <div key={g.lv} className="flex shrink-0 items-center gap-1">{groupChips(g)}</div>)}
+                {extraBtns}
               </div>
-            )}
-          </div>
+            )
+            // Two or more levels (for example days and sales): each level is its own band, stacked, scrolling together. The same white / pale blue bands as the column headers.
+            const BANDS = ['bg-white', 'bg-sky-100', 'bg-gray-100']
+            return (
+              <div className="flex items-stretch gap-1" role="group" aria-label="Filter rows">
+                <div className="flex shrink-0 items-center">{allBtn}</div>
+                <div className="min-w-0 flex-1 overflow-x-auto">
+                  <div className="w-max min-w-full">
+                    {groups.map((g, gi) => (
+                      <div key={g.lv} className={`flex items-center gap-1 px-1 py-0.5 ${BANDS[Math.min(gi, 2)]}`}>{lab(p.levelLabels?.[g.lv] ?? '')}{groupChips(g)}</div>
+                    ))}
+                    {shownExtras.length > 0 && <div className={`flex items-center gap-1 px-1 py-0.5 ${BANDS[Math.min(groups.length, 2)]}`}>{lab(p.extrasLabel ?? '')}{extraBtns}</div>}
+                  </div>
+                </div>
+              </div>
+            )
+          })()}
         </div>
         <div className="flex items-center justify-between gap-2 bg-slate-800 px-3 py-1 text-white">
           <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-bold">{pageIdx + 1}. {help?.title}</span><span className="block truncate text-[11px] text-white/75">{help?.line}</span></span>
