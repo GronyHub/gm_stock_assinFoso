@@ -23,6 +23,7 @@ const COLS: Record<string, EngineCol<Row>> = {
   amount: { label: 'Amount', w: 72, tip: 'What was spent', render: r => (r.amount == null ? <span className="text-gray-300">hidden</span> : <span className={r.isTotal ? 'font-semibold text-blue-700' : 'text-gray-800'}>{r.isTotal ? c0(r.amount) : c2(r.amount)}</span>), sort: r => r.amount },
   vendor: { label: 'Vendor', w: 110, tip: 'Who was paid', render: r => (r.isTotal ? null : r.vendor ? <span className="block truncate text-gray-800">{r.vendor}</span> : <span className="font-bold text-red-600">none</span>), sort: r => (r.isTotal ? null : r.vendor.toLowerCase()) },
   by: { label: 'Entered by', w: 70, tip: 'Who entered it', render: r => (r.isTotal ? null : <span className="text-gray-600">{r.by || '—'}</span>) },
+  type: { label: 'Type', w: 80, tip: 'The kind of equipment, when the expense bought one (a printer, a computer…)', render: r => (r.isTotal ? null : r.raw?.property_type ? <span className="block truncate text-gray-700">{r.raw.property_type}</span> : dash), sort: r => (r.isTotal ? null : (r.raw?.property_type ?? '').toLowerCase()) },
   where: { label: 'Location', w: 80, tip: 'Where a property is kept', render: r => (r.isTotal ? null : r.location ? <span className="block truncate text-gray-700">{r.location}</span> : dash) },
   novendor: { label: 'Vendor', w: 52, tip: 'Flag: no vendor', render: r => (r.isTotal ? null : flagCell(r.noVendor)) },
   bundled: { label: 'Bundled', w: 56, tip: 'Flag: several purchases lumped into one line', render: r => (r.isTotal ? null : flagCell(r.bundled, 'text-orange-600')) },
@@ -31,7 +32,7 @@ const COLS: Record<string, EngineCol<Row>> = {
 }
 const PAGES: EnginePage[] = [
   { title: 'What was spent?', line: 'Newest first. Tap an expense to change it.', keys: ['expense', 'account', 'amount'], how: [how('Date', 'The first column: when it was spent.'), how('Expense', 'What it was for.'), how('Account', 'The account it was charged to. Tap an account chip above to see only that account.'), how('Amount', 'What was spent.')] },
-  { title: 'To whom, and where?', line: 'Who was paid, who entered it, where it is kept.', keys: ['vendor', 'by', 'where'], how: [how('Vendor', 'Who was paid. Red "none" means none was recorded.'), how('Entered by', 'Who entered it.'), how('Location', 'Where a property bought with it is kept.')] },
+  { title: 'To whom, and where?', line: 'Who was paid, who entered it, where it is kept.', keys: ['vendor', 'by', 'type', 'where'], how: [how('Vendor', 'Who was paid. Red "none" means none was recorded.'), how('Entered by', 'Who entered it.'), how('Type', 'The kind of equipment, when the expense bought one.'), how('Location', 'Where a property bought with it is kept.')] },
   { title: "What's wrong?", line: 'Tap an expense with a ⚠ to fix it.', keys: ['novendor', 'bundled', 'noloc', 'delivery'], how: [how('Vendor', 'No vendor recorded.'), how('Bundled', 'Several purchases in one line.'), how('Location', 'A property with no location.'), how('Delivery', 'A delivery not marked as related to its bill or property.')] },
 ]
 const fix = (title: string, line: string, keys: string[]): EnginePage => ({ title, line, keys, how: [] })
@@ -74,7 +75,11 @@ export default function HubExpensesList({ search = '', accountsOpen = false, onA
       key: 'acct:' + a, level: 'acct', kind: similar.has(a) ? 'flag' as const : 'info' as const, label: a.length > 18 ? a.slice(0, 17) + '…' : a, test: (r: Row) => !r.isTotal && r.account === a,
       sort: { key: '__left', dir: -1 as const },
     }))
-    return [...BASE_CHIPS, ...acct]
+    // One chip per kind of equipment bought (Printer, Computer…), from the expenses that are properties.
+    const kinds = new Map<string, number>()
+    for (const e of list) if (e.property_type) kinds.set(e.property_type, (kinds.get(e.property_type) ?? 0) + 1)
+    const types: EngineChip<Row>[] = Array.from(kinds.keys()).sort().map(t => ({ key: 'type:' + t, level: 'type', kind: 'info' as const, label: t, test: (r: Row) => !r.isTotal && r.raw?.property_type === t, fix: fix(`${t}s bought`, `Expenses that bought a ${t.toLowerCase()}.`, ['expense', 'amount', 'type', 'where']) }))
+    return [...BASE_CHIPS, ...types, ...acct]
   }, [list])
   const totalOf = (shown: Row[]): Row => {
     const known = shown.filter(t => t.amount != null)
@@ -100,7 +105,7 @@ export default function HubExpensesList({ search = '', accountsOpen = false, onA
   return (
     <>
       <ListEngine<Row> persistKey="expenses" rows={rows} rowKey={r => r.key} leftHeader="Date" leftWidth={104} leftSort={r => (r.isTotal ? '' : r.date)}
-        leftCell={leftCell} cols={COLS} pages={PAGES} chips={chips} levelLabels={{ exp: 'EXPENSES', acct: 'ACCOUNTS' }} totalOf={totalOf} belowChips={accountBar}
+        leftCell={leftCell} cols={COLS} pages={PAGES} chips={chips} levelLabels={{ exp: 'EXPENSES', type: 'TYPES', acct: 'ACCOUNTS' }} totalOf={totalOf} belowChips={accountBar}
         onRowClick={r => { if (!r.isTotal && r.raw) setEditing(r.raw) }}
         rowFill={r => (r.isTotal ? 'bg-amber-50 font-bold' : undefined)}
         edgeClass={r => (r.isTotal ? 'border-l-transparent' : r.noVendor ? 'border-l-red-400' : r.bundled || r.noLoc || r.delivery ? 'border-l-orange-400' : 'border-l-transparent')}
