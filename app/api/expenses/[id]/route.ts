@@ -59,16 +59,16 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
         expense_account = COALESCE(${expense_account ?? null}, expense_account),
         description     = CASE WHEN ${description !== undefined} THEN ${description ?? null} ELSE description END,
         cf_justify      = CASE WHEN ${cf_justify !== undefined} THEN ${cf_justify ?? null} ELSE cf_justify END,
-        vendor_name     = ${vendor_name ?? null},
+        vendor_name     = CASE WHEN ${vendor_name !== undefined} THEN ${vendor_name ?? null} ELSE vendor_name END,
         amount          = COALESCE(${amount ?? null}, amount),
         total           = COALESCE(${amount ?? null}, total),
-        cf_expense_type = ${cf_expense_type ?? null},
+        cf_expense_type = CASE WHEN ${cf_expense_type !== undefined} THEN ${cf_expense_type ?? null} ELSE cf_expense_type END,
         is_property     = COALESCE(${is_property ?? null}, is_property),
-        related_item_id = ${relatedItemId ?? null},
-        expense_group   = ${expense_group ?? null},
-        is_related_expense = ${is_related_expense ?? null},
-        related_to_property_id = ${related_to_property_id ?? null},
-        related_expense_reasons = ${related_expense_reasons ?? null}
+        related_item_id = CASE WHEN ${relatedItemId !== undefined} THEN ${relatedItemId ?? null} ELSE related_item_id END,
+        expense_group   = CASE WHEN ${expense_group !== undefined} THEN ${expense_group ?? null} ELSE expense_group END,
+        is_related_expense = CASE WHEN ${is_related_expense !== undefined} THEN ${is_related_expense ?? null} ELSE is_related_expense END,
+        related_to_property_id = CASE WHEN ${related_to_property_id !== undefined} THEN ${related_to_property_id ?? null} ELSE related_to_property_id END,
+        related_expense_reasons = CASE WHEN ${related_expense_reasons !== undefined} THEN ${related_expense_reasons ?? null} ELSE related_expense_reasons END
       WHERE id = ${Number(id)}
       RETURNING id, expense_date::date AS expense_date, expense_account, description, cf_justify,
                 vendor_name, amount, cf_expense_type, is_property, related_item_id, expense_group,

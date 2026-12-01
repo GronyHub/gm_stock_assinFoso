@@ -650,46 +650,7 @@ export default function HubScrollArea({ h }: { h: HubCtx }) {
                   splits/Analytics/Accounts/Laws & Tasks/Help -- still lives
                   in that same Filter dropdown. No Bars Only here -- Expenses
                   has no day-bar/item-line grouping like Sales/Bills. */}
-              {isDesktop ? (
-                <div className="px-1.5 py-0.5 bg-white flex items-center flex-wrap gap-x-1.5 gap-y-0.5 border-b border-gray-200">
-                  {liveExpensesMainRadios.map((v, i) => (
-                    <Fragment key={v.key}>
-                      {i > 0 && <span className="text-gray-300 text-[12px]">·</span>}
-                      {renderLiveExpensesRadio(v)}
-                    </Fragment>
-                  ))}
-                </div>
-              ) : (
-                // Phone: no view dropdown. The list is already grouped by account, and its chips are the flags.
-                null
-              )}
               <PageToolbar inline={liveExpanded} grow={false} inlineClassName={isDesktop ? 'px-1.5 py-0.5 bg-white border-b border-gray-200 flex items-center justify-end gap-1.5 flex-wrap' : 'flex items-center gap-2 border-b border-gray-200 bg-white px-2 py-1.5'}>
-                {isDesktop ? (<>
-                <PageGuide page="expenses" />
-                <select value={liveExpensesAccountFilter ?? ''} onChange={e => setLiveExpensesAccountFilter(e.target.value || null)}
-                  className={isDesktop ? 'text-[12px] text-gray-700 bg-white border border-gray-200 rounded px-1 py-0.5 outline-none max-w-[80px] shrink-0' : 'min-w-[7rem] flex-1 rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-[13px] text-gray-800'}>
-                  <option value="">All Accounts</option>
-                  {liveExpensesAccountOptions.map(a => <option key={a} value={a}>{a}</option>)}
-                </select>
-                <select value={liveExpensesPropertyTypeFilter ?? ''} onChange={e => setLiveExpensesPropertyTypeFilter(e.target.value || null)}
-                  className={isDesktop ? 'text-[12px] text-gray-700 bg-white border border-gray-200 rounded px-1 py-0.5 outline-none max-w-[80px] shrink-0' : 'min-w-[7rem] flex-1 rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-[13px] text-gray-800'}>
-                  <option value="">All Types</option>
-                  {EXPENSES_PROPERTY_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
-                </select>
-                <input
-                  type="text"
-                  value={liveEmbeddedSearch}
-                  onChange={e => setLiveEmbeddedSearch(e.target.value)}
-                  placeholder="Search…"
-                  className={isDesktop ? 'text-xs px-1.5 py-1 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-400 w-20 shrink-0' : 'min-w-[9rem] flex-1 rounded-lg border border-gray-300 px-2.5 py-1.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-blue-400'}
-                />
-                <button onClick={() => selectLiveExpensesRadio('new_expense')}
-                  className={isDesktop ? 'text-xs font-semibold bg-blue-600 text-white px-2 py-1 rounded hover:bg-blue-700 shrink-0' : 'shrink-0 rounded-lg bg-blue-600 px-3 py-1.5 text-[13px] font-bold text-white'}>
-                  + New
-                </button>
-                {renderExpensesFiltersBar()}
-                <ColumnsPickerButton prefs={liveExpensesColPrefs} hideTrigger open={liveExpensesColumnsOpen} onOpenChange={setLiveExpensesColumnsOpen} />
-                </>) : (<>
                 {/* Phone: just Search, + New and a small menu. The account and type filters, the View list and the Filter list did nothing to the new list (it is grouped by account, and the chips are the flags). */}
                 <input type="text" value={liveEmbeddedSearch} onChange={e => setLiveEmbeddedSearch(e.target.value)} placeholder="Search accounts, expenses, vendors…" aria-label="Search expenses"
                   className="min-w-0 flex-1 rounded-lg border border-gray-300 px-2.5 py-1.5 text-[14px] focus:outline-none focus:ring-1 focus:ring-blue-400" />
@@ -702,7 +663,6 @@ export default function HubScrollArea({ h }: { h: HubCtx }) {
                   <option value="orders">Expense orders</option>
                   <option value="help">Help</option>
                 </select>
-                </>)}
               </PageToolbar>
               {liveExpensesAddingNew ? (
                 <div className="px-4 flex-1 overflow-auto">
@@ -714,21 +674,7 @@ export default function HubScrollArea({ h }: { h: HubCtx }) {
                 <div className="px-3 pt-2 flex-1 overflow-auto"><ExpenseOrdersPanel /></div>
               ) : (
                 <div className="flex-1 overflow-auto">
-                  <ListOrClassic id="expenses" list={openClassic => <HubExpensesList onClassic={openClassic} search={liveEmbeddedSearch} accountsOpen={liveExpensesShowAccountsManager} onAccountsOpen={() => setLiveExpensesShowAccountsManager(true)} onAccountsClose={() => setLiveExpensesShowAccountsManager(false)} />} classic={() => (
-                  <ExpensesTab search={liveEmbeddedSearch} onFlagCountChange={setExpensesFlagsCount}
-                    showHistory={liveExpensesShowHistory} setShowHistory={setLiveExpensesShowHistory}
-                    activeFlag={liveExpensesActiveFlag} setActiveFlag={setLiveExpensesActiveFlag}
-                    onFlagCountsChange={setLiveExpensesFlagCounts}
-                    groupBy={liveExpensesGroupBy} setGroupBy={setLiveExpensesGroupBy}
-                    showProperties={liveExpensesShowProperties} setShowProperties={setLiveExpensesShowProperties}
-                    showNonProperties={liveExpensesShowNonProperties} setShowNonProperties={setLiveExpensesShowNonProperties}
-                    propertyAvailabilityFilter={liveExpensesPropertyAvailabilityFilter} setPropertyAvailabilityFilter={setLiveExpensesPropertyAvailabilityFilter}
-                    propertyTypeFilter={liveExpensesPropertyTypeFilter} setPropertyTypeFilter={setLiveExpensesPropertyTypeFilter}
-                    onViewCountsChange={setLiveExpensesViewCounts}
-                    colPrefs={liveExpensesColPrefs}
-                    showAccountsManager={liveExpensesShowAccountsManager} setShowAccountsManager={setLiveExpensesShowAccountsManager}
-                    accountFilter={liveExpensesAccountFilter} setAccountFilter={setLiveExpensesAccountFilter}
-                    onAccountOptionsChange={setLiveExpensesAccountOptions} />)} />
+                  <HubExpensesList search={liveEmbeddedSearch} accountsOpen={liveExpensesShowAccountsManager} onAccountsOpen={() => setLiveExpensesShowAccountsManager(true)} onAccountsClose={() => setLiveExpensesShowAccountsManager(false)} />
                 </div>
               )}
             </div>
