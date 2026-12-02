@@ -71,6 +71,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
   const [pageIdx, setPageIdx] = useState(0)
   const [openKeys, setOpenKeys] = useState<Set<string>>(new Set())
   const [allOpen, setAllOpen] = useState(!!p.startOpen)
+  const [pinned, setPinned] = useState<Set<string>>(new Set()) // with a chip on, only the days the user taps open show their full sales
   const [view, setView] = useState<string | null>(null)
   const baseRows = useMemo(() => (view ? p.views?.find(v => v.key === view)?.rows ?? p.rows : p.rows), [view, p.views, p.rows])
   const wrapEl = useRef<HTMLDivElement | null>(null)
@@ -89,6 +90,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
 
   const active = p.chips.find(c => c.key === filter) ?? null
   const fixPage = active?.fix ?? null
+  useEffect(() => { setPinned(new Set()) }, [filter])
   const pages = useMemo(() => (fixPage ? [fixPage] : p.pages), [fixPage, p.pages])
   const laid = useMemo(() => pages.map(pg => {
     const keys = pg.keys.filter(k => !(p.frozen ?? []).includes(k))
@@ -100,9 +102,9 @@ export default function ListEngine<T>(p: EngineProps<T>) {
 
   const kids = (r: T): T[] => p.childrenOf?.(r) ?? []
   // Open = the master setting, flipped for the parents that were tapped on their own.
-  const isOpen = (r: T) => !!p.alwaysOpen || (allOpen ? !openKeys.has(p.rowKey(r)) : openKeys.has(p.rowKey(r)))
+  const isOpen = (r: T) => !!p.alwaysOpen || (active ? pinned.has(p.rowKey(r)) : (allOpen ? !openKeys.has(p.rowKey(r)) : openKeys.has(p.rowKey(r))))
   const rowTap = (r: T) => { if (p.toggleOnRowClick && kids(r).length > 0) toggleKey(p.rowKey(r)); else p.onRowClick?.(r) }
-  const toggleKey = (k: string) => setOpenKeys(prev => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n })
+  const toggleKey = (k: string) => active ? setPinned(prev => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n }) : setOpenKeys(prev => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n })
   // Every row the chips can count: the parents and their children.
   const everyRow = useMemo(() => baseRows.flatMap(r => [r, ...kids(r)]), [baseRows, p.childrenOf]) // eslint-disable-line react-hooks/exhaustive-deps
   const visible = useMemo(() => {
@@ -123,12 +125,12 @@ export default function ListEngine<T>(p: EngineProps<T>) {
       const ks = kids(r)
       if (ks.length === 0) continue
       // Always open: every sale shows, unless a chip is on: a chip that matches the day keeps all its sales, a chip about sales keeps only the matching ones.
-      const shownKids = p.alwaysOpen && p.hideChildren ? (active ? ks.filter(active.test) : []) : p.alwaysOpen ? (!active || active.test(r) ? ks : ks.filter(active.test)) : active && !active.test(r) ? ks.filter(active.test) : isOpen(r) ? ks : []
+      const shownKids = p.alwaysOpen && p.hideChildren ? (active ? ks.filter(active.test) : []) : p.alwaysOpen ? (!active || active.test(r) ? ks : ks.filter(active.test)) : isOpen(r) ? ks : active && !active.test(r) ? ks.filter(active.test) : []
       for (const k of shownKids) out.push({ row: k, depth: 1 })
     }
     return out
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [baseRows, active, sort, p.cols, openKeys, allOpen, p.childrenOf, p.hideChildren])
+  }, [baseRows, active, sort, p.cols, openKeys, pinned, allOpen, p.childrenOf, p.hideChildren])
 
   // Refresh: put the list back as it was (see persistKey).
   const skipReset = useRef(false)
