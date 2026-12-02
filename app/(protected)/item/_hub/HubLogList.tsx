@@ -1,6 +1,7 @@
 'use client'
 import { useMemo, useState, type ReactNode } from 'react'
 import { fmtTime } from '@/lib/fmtDate'
+import { usePersisted } from '@/lib/usePersisted'
 import { useDayMoney } from '../_components/DayMoney'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
 import { ItemLink } from './HubListKit'
@@ -191,6 +192,7 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
     },
   }), [h]) // eslint-disable-line react-hooks/exhaustive-deps
   const money_ = lens === 'money'
+  const [daysOnly, setDaysOnly] = usePersisted('logDaysOnly', false)   // days only, or days with their sales
   const CHIPS = useMemo(() => ALL_CHIPS.filter(c => MONEY_CHIPS.has(c.key) === money_), [money_])
   const shownRows = useMemo(() => (money_ ? rows.map(r => ({ ...r, kids: [] })) : rows), [rows, money_])
   // The pinned total: the same figures as the days showing, added up (so a chip or the Period select changes it). Cash and Gap add up only the days that have cash entered.
@@ -207,7 +209,8 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
   }
   return (
     <>
-      <ListEngine<Row> key={lens} rows={shownRows} persistKey={`log-${lens}`} rowKey={r => r.key} leftHeader={money_ ? 'Day' : 'Day / time'} leftNames={money_ ? undefined : ['Day', 'Time']} alwaysOpen={!money_} leftWidth={money_ ? 120 : 108}
+      <ListEngine<Row> key={lens} rows={shownRows} persistKey={`log-${lens}`} rowKey={r => r.key} leftHeader={money_ ? 'Day' : 'Day / time'} leftNames={money_ ? undefined : ['Day', 'Time']} alwaysOpen={!money_} hideChildren={!money_ && daysOnly} titleExtra={money_ ? undefined : (
+          <button type="button" onClick={() => setDaysOnly(v => !v)} aria-pressed={daysOnly} className={`chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold ${daysOnly ? 'bg-white text-slate-800' : 'text-white'}`}>{daysOnly ? 'Days only' : 'With sales'}</button>)} leftWidth={money_ ? 120 : 108}
         leftCell={leftCell} cols={cols} pages={money_ ? PAGES_MONEY : PAGES_SALES} chips={CHIPS} levelLabels={money_ ? undefined : { day: 'DAYS', sale: 'SALES' }} childrenOf={money_ ? undefined : r => r.kids ?? []}
         onRowClick={r => (r.isTotal ? undefined : r.kind === 'day' ? onOpenDay(r.date) : setSel(r))} totalOf={totalOf}
         rowFill={r => (r.isTotal ? 'bg-amber-50 font-bold' : r.kind === 'sale' ? 'bg-sky-50' : undefined)}

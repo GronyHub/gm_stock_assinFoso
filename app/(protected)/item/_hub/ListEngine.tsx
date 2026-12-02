@@ -26,6 +26,7 @@ export type EngineProps<T> = {
   edgeClass?: (r: T) => string        // a Tailwind border-l colour for the row's left edge
   totalOf?: (rows: T[]) => T | null   // a pinned summary row at the top, built from the rows that are showing (after the chip and any sort)
   leftNames?: [string, string]        // with two-name columns: the two names for the first column's header (for example Day, Sale)
+  hideChildren?: boolean              // with alwaysOpen: show only the parent rows (for example, days without their sales); a chip about the children still shows the matching ones
   alwaysOpen?: boolean                // parent rows are always open (a day heading with its sales under it): no expand or collapse
   expandLabels?: [string, string]     // names for the expand / collapse button, for example ['Sales', 'Days']
   topSlot?: ReactNode                 // e.g. the Today strip
@@ -101,12 +102,12 @@ export default function ListEngine<T>(p: EngineProps<T>) {
       const ks = kids(r)
       if (ks.length === 0) continue
       // Always open: every sale shows, unless a chip is on: a chip that matches the day keeps all its sales, a chip about sales keeps only the matching ones.
-      const shownKids = p.alwaysOpen ? (!active || active.test(r) ? ks : ks.filter(active.test)) : isOpen(r) ? ks : active ? ks.filter(active.test) : []
+      const shownKids = p.alwaysOpen && p.hideChildren ? (active ? ks.filter(active.test) : []) : p.alwaysOpen ? (!active || active.test(r) ? ks : ks.filter(active.test)) : isOpen(r) ? ks : active ? ks.filter(active.test) : []
       for (const k of shownKids) out.push({ row: k, depth: 1 })
     }
     return out
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.rows, active, sort, p.cols, openKeys, allOpen, p.childrenOf])
+  }, [p.rows, active, sort, p.cols, openKeys, allOpen, p.childrenOf, p.hideChildren])
 
   // Refresh: put the list back as it was (see persistKey).
   const skipReset = useRef(false)
