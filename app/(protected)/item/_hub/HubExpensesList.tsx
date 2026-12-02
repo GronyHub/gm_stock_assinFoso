@@ -115,7 +115,7 @@ export default function HubExpensesList({ search = '', accountsOpen = false, onA
   }
   return (
     <>
-      <ListEngine<Row> persistKey="expenses" rows={rows} rowKey={r => r.key} leftHeader="Date" leftWidth={104} leftSort={r => (r.isTotal ? '' : r.date)}
+      <ListEngine<Row> slots persistKey="expenses" rows={rows} rowKey={r => r.key} leftHeader="Date" leftWidth={104} leftSort={r => (r.isTotal ? '' : r.date)}
         leftCell={leftCell} cols={COLS} pages={PAGES} chips={chips} levelLabels={{ exp: 'EXPENSES', prop: 'PROPERTY', rel: 'RELATED', acct: 'ACCOUNTS' }} totalOf={totalOf} belowChips={accountBar}
         onRowClick={r => { if (!r.isTotal && r.raw) setEditing(r.raw) }}
         rowFill={r => (r.isTotal ? 'bg-amber-50 font-bold' : undefined)}

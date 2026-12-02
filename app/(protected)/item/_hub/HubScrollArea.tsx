@@ -4,7 +4,9 @@ import HubBillsList from './HubBillsList'
 import HubExpensesList from './HubExpensesList'
 import HubPOList from './HubPOList'
 import { HubVendorsList } from './HubPartiesList'
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useSlotEl } from '@/lib/engineSlots'
 import ClockInGateModal from '../_components/ClockInGateModal'
 import GmcOverageGateModal from '../_components/GmcOverageGateModal'
 import type { Attachment } from '../_components/attachmentsShared'
@@ -23,6 +25,8 @@ import HubLogMode from './HubLogMode'
 import HubLiveDebug from './HubLiveDebug'
 
 export default function HubScrollArea({ h }: { h: HubCtx }) {
+  const titleSlot = useSlotEl('title')
+  const [phoneSearch, setPhoneSearch] = useState(false)
   const { openShop, outerTab, group, lossView, search, violation, staffTimeSignal, vendorSignal, propertiesInitialTab, jumpToBillId, setJumpToBillId, liveSaleMounted, liveExpanded, setLiveExpanded, liveGroupFilter, liveItemSortOrder, liveSortOrderModalOpen, setLiveSortOrderModalOpen, liveMode, liveManageSection, setLiveManageSection, liveBillsViolationFilter, setLiveSaleView, liveEmbeddedSearch, setLiveEmbeddedSearch, setLiveSaleViolationFilter, sidePaneHidden, fixedCategoryIds, items, globalFlags, openerViolations, assignments, deadlines, assignedBy, assignedOn, vSettings, setExpensesFlagsCount, setVendorsFlagsCount, clockGateOpen, negPrompt, setNegPrompt, gmcOverageGate, gmcPropertyPrompt, setGmcPropertyPrompt, gmcPropertySaving, setGmcPropertySaving, voiceSaleSignal, setVoiceSaleSignal, voiceSaleText, setVoiceSaleText, scanItem, setScanItem, scanSignal, setScanSignal, embedRef, embedUrl, personal, pickLossView, voiceDests, goToViolation, isDesktop, role, username, canManage, canSeeCash, canSeeManage, canSeeTeam, canSeeUsers, myStaffName, viewingName, routablePages, liveTaps, setLiveTaps, liveSaleType, liveEditingTapId, setLiveEditingTapId, liveEditingTapTime, setLiveEditingTapTime, liveEditingTapSaving, liveEditingCountTime, setLiveEditingCountTime, liveEditingFullTapId, setLiveEditingFullTapId, liveEditingCurrentDate, setLiveEditingCurrentDate, liveEditingFullTapForm, setLiveEditingFullTapForm, liveEditingFullTapSaving, liveEditingCountTimeSaving, liveNewEntryOpen, setLiveNewEntryOpen, liveNewEntryForm, setLiveNewEntryForm, liveNewEntrySaving, setLiveNewEntrySaving, liveEditingAddingNewInModal, setLiveEditingAddingNewInModal, liveNewEntryItemSearch, setLiveNewEntryItemSearch, showToast, liveRootClassName, liveEditingCountId, setLiveEditingCountId, liveBillsAddingNew, setLiveBillsAddingNew, liveBillsShowPurchaseOrders, liveBillsShowVendors, liveExpensesAddingNew, setLiveExpensesAddingNew, liveExpensesShowOrders, liveBillsShowAnalytics, setLiveBillsShowAnalytics, liveExpensesShowAnalytics, liveBillsShowHistory, setLiveBillsShowHistory, liveBillsBarsOnly, setLiveBillsBarsOnly, liveBillsVendorFilter, setLiveBillsVendorFilter, liveBillsMonthFilter, setLiveBillsMonthFilter, liveBillsYearFilter, setLiveBillsYearFilter, liveBillsGmcFilter, liveBillsAvailableVendors, setLiveBillsAvailableVendors, liveBillsAvailableYears, setLiveBillsAvailableYears, liveBillsColPrefs, liveExpensesShowHistory, setLiveExpensesShowHistory, liveExpensesActiveFlag, setLiveExpensesActiveFlag, setLiveExpensesFlagCounts, liveExpensesGroupBy, setLiveExpensesGroupBy, liveExpensesShowProperties, setLiveExpensesShowProperties, liveExpensesShowNonProperties, setLiveExpensesShowNonProperties, liveExpensesPropertyAvailabilityFilter, setLiveExpensesPropertyAvailabilityFilter, liveExpensesPropertyTypeFilter, setLiveExpensesPropertyTypeFilter, setLiveExpensesViewCounts, liveExpensesAccountFilter, setLiveExpensesAccountFilter, liveExpensesAccountOptions, setLiveExpensesAccountOptions, liveExpensesShowAccountsManager, setLiveExpensesShowAccountsManager, liveExpensesColumnsOpen, setLiveExpensesColumnsOpen, liveSalesBillsItems, liveBillsRadioValue, selectLiveBillsRadio, selectLiveExpensesRadio, liveExpensesColPrefs, liveExpensesMainRadios, renderLiveExpensesRadio, liveCountIntervalFlags, liveGmcItemIds, moveItemSortKey, liveCatalogueItems, resolveClockGate, resolveOverageGate, saveEditingTapTime, saveEditingFullTap, createNewLogEntry, saveEditingCountTime, goCountMode, renderModeToggleRow, renderExpensesFiltersBar } = h
   // On a phone the camera and mic sit in the toolbar (HubPhoneTools) while Live or Sales Log shows, so the floating copies step aside.
   const inlineTools = !isDesktop && outerTab === 'loss' && (liveMode === 'sale' || liveMode === 'log') && (lossView === 'sales' || lossView === 'items')
@@ -650,6 +654,23 @@ export default function HubScrollArea({ h }: { h: HubCtx }) {
                   splits/Analytics/Accounts/Laws & Tasks/Help -- still lives
                   in that same Filter dropdown. No Bars Only here -- Expenses
                   has no day-bar/item-line grouping like Sales/Bills. */}
+              {titleSlot && !isDesktop ? (<>
+                {createPortal(<>
+                  <button type="button" aria-label="Search" onClick={() => setPhoneSearch(v => !v)} className="shrink-0 rounded border border-gray-500 px-1.5 py-0.5 text-[12px] text-white">🔍</button>
+                  <button type="button" onClick={() => selectLiveExpensesRadio('new_expense')} className="shrink-0 rounded bg-blue-600 px-1.5 py-0.5 text-[12px] font-bold text-white">＋ New</button>
+                <select aria-label="More" value="" onChange={e => { const v = e.target.value; if (v === 'analytics') h.setLiveExpensesShowAnalytics(a => !a); else if (v === 'accounts') setLiveExpensesShowAccountsManager(true); else if (v === 'orders') selectLiveExpensesRadio('expense_orders'); else if (v === 'help') h.openEmbed('/how-to') }}
+                  className="w-7 shrink-0 rounded border border-gray-500 bg-[#14213D] px-0 py-0.5 text-center text-[12px] text-white">
+                  <option value="">⋯</option>
+                  <option value="analytics">Analytics</option>
+                  <option value="accounts">Accounts (merge)</option>
+                  <option value="orders">Expense orders</option>
+                  <option value="help">Help</option>
+                </select>
+                </>, titleSlot)}
+                {phoneSearch && <div className="border-b border-gray-200 bg-white px-2 py-1">{/* search */}
+                  <input type="text" autoFocus value={liveEmbeddedSearch} onChange={e => setLiveEmbeddedSearch(e.target.value)} placeholder="Search accounts, expenses, vendors…" aria-label="Search expenses"
+                    className="w-full rounded-lg border border-gray-300 px-2.5 py-1.5 text-[14px] focus:outline-none focus:ring-1 focus:ring-blue-400" /></div>}
+              </>) : (
               <PageToolbar inline={liveExpanded} grow={false} inlineClassName={isDesktop ? 'px-1.5 py-0.5 bg-white border-b border-gray-200 flex items-center justify-end gap-1.5 flex-wrap' : 'flex items-center gap-2 border-b border-gray-200 bg-white px-2 py-1.5'}>
                 {/* Phone: just Search, + New and a small menu. The account and type filters, the View list and the Filter list did nothing to the new list (it is grouped by account, and the chips are the flags). */}
                 <input type="text" value={liveEmbeddedSearch} onChange={e => setLiveEmbeddedSearch(e.target.value)} placeholder="Search accounts, expenses, vendors…" aria-label="Search expenses"
@@ -664,6 +685,7 @@ export default function HubScrollArea({ h }: { h: HubCtx }) {
                   <option value="help">Help</option>
                 </select>
               </PageToolbar>
+              )}
               {liveExpensesAddingNew ? (
                 <div className="px-4 flex-1 overflow-auto">
                   <NewExpenseForm onSuccess={() => setLiveExpensesAddingNew(false)} />

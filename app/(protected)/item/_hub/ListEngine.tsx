@@ -1,5 +1,6 @@
 'use client'
-import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
+import { setSlotEl } from '@/lib/engineSlots'
 
 // The shared list engine: one machine that draws any list the same way, so every page behaves alike and a fix is made once.
 //   Rows under fixed column headers (the first column stays put; the rest swipe page by page), a title strip that says what each page is,
@@ -26,6 +27,7 @@ export type EngineProps<T> = {
   edgeClass?: (r: T) => string        // a Tailwind border-l colour for the row's left edge
   totalOf?: (rows: T[]) => T | null   // a pinned summary row at the top, built from the rows that are showing (after the chip and any sort)
   leftNames?: [string, string]        // with two-name columns: the two names for the first column's header (for example Day, Sale)
+  slots?: boolean                     // leave a place at the front of the chip line ('lead') and at the right of the title strip ('title') for the page's own controls (see lib/engineSlots)
   chipsOneLine?: boolean              // all chips on one scrolling line, each level after a divider and its small label (instead of stacked bands)
   frozen?: string[]                   // columns kept in view beside the first column on every page (for example the item)
   tight?: boolean                     // natural column widths, packed to the left, so more columns show at once (columns only shrink when a page is too wide)
@@ -56,6 +58,9 @@ const CHIP = 'chip-xs shrink-0 whitespace-nowrap rounded-full border px-1.5 text
 
 export default function ListEngine<T>(p: EngineProps<T>) {
   const W_LEFT = p.leftWidth ?? 150
+  const phone = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches   // the slots are for the phone; a wide screen keeps its own toolbar
+  const leadRef = useCallback((el: HTMLDivElement | null) => setSlotEl('lead', el && phone() ? el : null), [])
+  const titleRef = useCallback((el: HTMLDivElement | null) => setSlotEl('title', el && phone() ? el : null), [])
   const frozenCols = (p.frozen ?? []).map(k => ({ key: k, col: p.cols[k] })).filter(x => x.col)
   const FW = frozenCols.reduce((s, x) => s + x.col.w, 0)
   const W_ALL = W_LEFT + FW
@@ -210,6 +215,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
             const groupChips = (g: { flag: EngineChip<T>[]; info: EngineChip<T>[] }) => (<>{g.flag.map(chipBtn)}{g.flag.length > 0 && g.info.length > 0 && <span className="mx-px h-3 w-px shrink-0 bg-gray-300" aria-hidden="true" />}{g.info.map(chipBtn)}</>)
             if (!stacked) return (
               <div className="flex items-center gap-1 overflow-x-auto" role="group" aria-label="Filter rows">
+                {p.slots && <div ref={leadRef} className="flex shrink-0 items-center gap-1" />}
                 {allBtn}
                 {groups.map(g => <div key={g.lv} className="flex shrink-0 items-center gap-1">{p.chipsOneLine && sep}{p.chipsOneLine && p.levelLabels?.[g.lv] && tiny(p.levelLabels[g.lv])}{groupChips(g)}</div>)}
                 {viewBtns.length > 0 && <div className="flex shrink-0 items-center gap-1">{sep}{p.viewsLabel && tiny(p.viewsLabel)}{viewBtns}</div>}
@@ -235,6 +241,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
         </div>
         <div className="flex items-center justify-between gap-2 bg-slate-800 px-3 py-1 text-white">
           <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-bold">{pageIdx + 1}. {help?.title}</span><span className="block truncate text-[11px] text-white/75">{help?.line}</span></span>
+          {p.slots && <div ref={titleRef} className="flex shrink-0 items-center gap-1" />}
           {p.titleExtra}
           {p.childrenOf && !p.alwaysOpen && <button type="button" onClick={() => { setAllOpen(o => !o); setOpenKeys(new Set()) }} aria-pressed={allOpen} className="chip-sm flex h-6 shrink-0 items-center justify-center rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">{allOpen ? `▾ ${p.expandLabels?.[1] ?? 'Collapse'}` : `▸ ${p.expandLabels?.[0] ?? 'Expand'}`}</button>}
           <button type="button" onClick={() => setHelpOpen(true)} aria-label="How this page works" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/60 text-[13px] font-bold">i</button>
