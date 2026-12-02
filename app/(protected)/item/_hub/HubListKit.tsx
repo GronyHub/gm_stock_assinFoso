@@ -24,19 +24,21 @@ export function useJson<T>(url: string, fallback: T): { data: T; loading: boolea
 }
 
 // The list (default) or the classic page it replaced: a small bar to switch, remembered per device. The classic page is where records are created and edited.
-export function ListOrClassic({ id, list, classic }: { id: string; list: (openClassic: (search?: string) => void) => ReactNode; classic: (search: string) => ReactNode }) {
+export function ListOrClassic({ id, list, classic, bar = true }: { bar?: boolean; id: string; list: (openClassic: (search?: string) => void) => ReactNode; classic: (search: string) => ReactNode }) {
   const [mode, setMode] = useState<'list' | 'classic'>('list')
   const [search, setSearch] = useState('')
   useEffect(() => { try { if (localStorage.getItem('listClassic:' + id) === 'classic') setMode('classic') } catch { /* ignore */ } }, [id])
   const choose = (m: 'list' | 'classic') => { setMode(m); try { localStorage.setItem('listClassic:' + id, m) } catch { /* ignore */ } }
+  // A page that hides this bar (a phone) can still switch it with window.dispatchEvent(new CustomEvent('list-classic', { detail: { id, mode } })).
+  useEffect(() => { const f = (e: Event) => { const d = (e as CustomEvent).detail; if (d?.id === id) choose(d.mode === 'classic' ? 'classic' : 'list') }; window.addEventListener('list-classic', f); return () => window.removeEventListener('list-classic', f) }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div>
-      <div className="flex items-center justify-end gap-1 border-b border-gray-100 bg-white px-3 py-1">
+      {bar && <div className="flex items-center justify-end gap-1 border-b border-gray-100 bg-white px-3 py-1">
         <span className="mr-auto text-[11px] font-semibold text-gray-500">View</span>
         {([['list', '☰ List'], ['classic', 'Classic (add and edit)']] as const).map(([m, label]) => (
           <button key={m} type="button" onClick={() => choose(m)} className={`chip-sm rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${mode === m ? 'border-[#14213D] bg-[#14213D] text-white' : 'border-gray-300 bg-white text-gray-600'}`}>{label}</button>
         ))}
-      </div>
+      </div>}
       {mode === 'list' ? list((s) => { setSearch(s ?? ''); choose('classic') }) : classic(search)}
     </div>
   )

@@ -242,7 +242,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
           })()}
         </div>
         <div className="flex items-center justify-between gap-2 bg-slate-800 px-3 py-1 text-white">
-          <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-bold">{pageIdx + 1}. {help?.title}</span><span className="block truncate text-[11px] text-white/75">{help?.line}</span></span>
+          <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-bold">{pageIdx + 1}. {help?.title}</span><span className="hidden truncate text-[11px] text-white/75 sm:block">{help?.line}</span></span>
           {p.slots && <div ref={titleRef} className="flex shrink-0 items-center gap-1" />}
           {p.titleExtra}
           {p.childrenOf && !p.alwaysOpen && <button type="button" onClick={() => { setAllOpen(o => !o); setOpenKeys(new Set()) }} aria-pressed={allOpen} className="chip-sm flex h-6 shrink-0 items-center justify-center rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">{allOpen ? `▾ ${p.expandLabels?.[1] ?? 'Collapse'}` : `▸ ${p.expandLabels?.[0] ?? 'Expand'}`}</button>}

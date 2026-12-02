@@ -27,6 +27,8 @@ import HubLiveDebug from './HubLiveDebug'
 export default function HubScrollArea({ h }: { h: HubCtx }) {
   const titleSlot = useSlotEl('title')
   const [phoneSearch, setPhoneSearch] = useState(false)
+  const [billsFilterOpen, setBillsFilterOpen] = useState(false)
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
   const { openShop, outerTab, group, lossView, search, violation, staffTimeSignal, vendorSignal, propertiesInitialTab, jumpToBillId, setJumpToBillId, liveSaleMounted, liveExpanded, setLiveExpanded, liveGroupFilter, liveItemSortOrder, liveSortOrderModalOpen, setLiveSortOrderModalOpen, liveMode, liveManageSection, setLiveManageSection, liveBillsViolationFilter, setLiveSaleView, liveEmbeddedSearch, setLiveEmbeddedSearch, setLiveSaleViolationFilter, sidePaneHidden, fixedCategoryIds, items, globalFlags, openerViolations, assignments, deadlines, assignedBy, assignedOn, vSettings, setExpensesFlagsCount, setVendorsFlagsCount, clockGateOpen, negPrompt, setNegPrompt, gmcOverageGate, gmcPropertyPrompt, setGmcPropertyPrompt, gmcPropertySaving, setGmcPropertySaving, voiceSaleSignal, setVoiceSaleSignal, voiceSaleText, setVoiceSaleText, scanItem, setScanItem, scanSignal, setScanSignal, embedRef, embedUrl, personal, pickLossView, voiceDests, goToViolation, isDesktop, role, username, canManage, canSeeCash, canSeeManage, canSeeTeam, canSeeUsers, myStaffName, viewingName, routablePages, liveTaps, setLiveTaps, liveSaleType, liveEditingTapId, setLiveEditingTapId, liveEditingTapTime, setLiveEditingTapTime, liveEditingTapSaving, liveEditingCountTime, setLiveEditingCountTime, liveEditingFullTapId, setLiveEditingFullTapId, liveEditingCurrentDate, setLiveEditingCurrentDate, liveEditingFullTapForm, setLiveEditingFullTapForm, liveEditingFullTapSaving, liveEditingCountTimeSaving, liveNewEntryOpen, setLiveNewEntryOpen, liveNewEntryForm, setLiveNewEntryForm, liveNewEntrySaving, setLiveNewEntrySaving, liveEditingAddingNewInModal, setLiveEditingAddingNewInModal, liveNewEntryItemSearch, setLiveNewEntryItemSearch, showToast, liveRootClassName, liveEditingCountId, setLiveEditingCountId, liveBillsAddingNew, setLiveBillsAddingNew, liveBillsShowPurchaseOrders, liveBillsShowVendors, liveExpensesAddingNew, setLiveExpensesAddingNew, liveExpensesShowOrders, liveBillsShowAnalytics, setLiveBillsShowAnalytics, liveExpensesShowAnalytics, liveBillsShowHistory, setLiveBillsShowHistory, liveBillsBarsOnly, setLiveBillsBarsOnly, liveBillsVendorFilter, setLiveBillsVendorFilter, liveBillsMonthFilter, setLiveBillsMonthFilter, liveBillsYearFilter, setLiveBillsYearFilter, liveBillsGmcFilter, liveBillsAvailableVendors, setLiveBillsAvailableVendors, liveBillsAvailableYears, setLiveBillsAvailableYears, liveBillsColPrefs, liveExpensesShowHistory, setLiveExpensesShowHistory, liveExpensesActiveFlag, setLiveExpensesActiveFlag, setLiveExpensesFlagCounts, liveExpensesGroupBy, setLiveExpensesGroupBy, liveExpensesShowProperties, setLiveExpensesShowProperties, liveExpensesShowNonProperties, setLiveExpensesShowNonProperties, liveExpensesPropertyAvailabilityFilter, setLiveExpensesPropertyAvailabilityFilter, liveExpensesPropertyTypeFilter, setLiveExpensesPropertyTypeFilter, setLiveExpensesViewCounts, liveExpensesAccountFilter, setLiveExpensesAccountFilter, liveExpensesAccountOptions, setLiveExpensesAccountOptions, liveExpensesShowAccountsManager, setLiveExpensesShowAccountsManager, liveExpensesColumnsOpen, setLiveExpensesColumnsOpen, liveSalesBillsItems, liveBillsRadioValue, selectLiveBillsRadio, selectLiveExpensesRadio, liveExpensesColPrefs, liveExpensesMainRadios, renderLiveExpensesRadio, liveCountIntervalFlags, liveGmcItemIds, moveItemSortKey, liveCatalogueItems, resolveClockGate, resolveOverageGate, saveEditingTapTime, saveEditingFullTap, createNewLogEntry, saveEditingCountTime, goCountMode, renderModeToggleRow, renderExpensesFiltersBar } = h
   // On a phone the camera and mic sit in the toolbar (HubPhoneTools) while Live or Sales Log shows, so the floating copies step aside.
   const inlineTools = !isDesktop && outerTab === 'loss' && (liveMode === 'sale' || liveMode === 'log') && (lossView === 'sales' || lossView === 'items')
@@ -544,43 +546,38 @@ export default function HubScrollArea({ h }: { h: HubCtx }) {
               </div>
               </>) : (
               <>
-                <PageToolbar inline={liveExpanded} grow={false} inlineClassName="flex flex-wrap items-center gap-2 border-b border-gray-200 bg-white px-2 py-1.5">
-                  <PageGuide page="bills" />
-                  <select value={liveBillsVendorFilter ?? ''} onChange={e => setLiveBillsVendorFilter(e.target.value || null)}
-                    className="min-w-[7rem] flex-1 rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-[13px] text-gray-800">
-                    <option value="">All Vendors</option>
-                    {liveBillsAvailableVendors.map(v => <option key={v} value={v}>{v}</option>)}
-                  </select>
-                  <select value={liveBillsMonthFilter ?? ''} onChange={e => setLiveBillsMonthFilter(e.target.value ? Number(e.target.value) : null)}
-                    className="min-w-[6rem] flex-1 rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-[13px] text-gray-800">
-                    <option value="">All Months</option>
-                    {['January','February','March','April','May','June','July','August','September','October','November','December'].map((m, i) => (
-                      <option key={m} value={i + 1}>{m}</option>
-                    ))}
-                  </select>
-                  <select value={liveBillsYearFilter ?? ''} onChange={e => setLiveBillsYearFilter(e.target.value ? Number(e.target.value) : null)}
-                    className="min-w-[5rem] flex-1 rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-[13px] text-gray-800">
-                    <option value="">All Years</option>
-                    {liveBillsAvailableYears.map(y => <option key={y} value={y}>{y}</option>)}
-                  </select>
-                  {(liveBillsVendorFilter !== null || liveBillsMonthFilter !== null || liveBillsYearFilter !== null) && (
-                    <button onClick={() => { setLiveBillsVendorFilter(null); setLiveBillsMonthFilter(null); setLiveBillsYearFilter(null) }}
-                      className="shrink-0 text-[13px] font-semibold text-blue-600">Clear</button>
-                  )}
-                  <input type="text" value={liveEmbeddedSearch} onChange={e => setLiveEmbeddedSearch(e.target.value)} placeholder="Search…"
-                    className="min-w-[8rem] flex-1 rounded-lg border border-gray-300 px-2.5 py-1.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-blue-400" />
-                  <button type="button" onClick={() => selectLiveBillsRadio('new_bill')}
-                    className="shrink-0 rounded-lg bg-blue-600 px-3 py-1.5 text-[13px] font-bold text-white">+ New Bill</button>
-                  <button type="button" onClick={() => setLiveBillsShowAnalytics(a => !a)} aria-pressed={liveBillsShowAnalytics}
-                    className={`shrink-0 rounded-lg px-3 py-1.5 text-[13px] font-bold ${liveBillsShowAnalytics ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>Analytics</button>
-                </PageToolbar>
-                <div className="border-b border-gray-200 bg-white px-2 py-1.5">
-                  <select aria-label="View" value={liveBillsRadioValue === 'new_bill' ? 'all' : liveBillsRadioValue} onChange={e => selectLiveBillsRadio(e.target.value)}
-                    className="w-full rounded-lg border border-gray-300 bg-white px-2 py-2 text-[14px] font-semibold text-gray-800">
+                <div className="relative flex items-center gap-1 border-b border-gray-200 bg-white px-1.5 py-1">
+                  <input type="text" value={liveEmbeddedSearch} onChange={e => setLiveEmbeddedSearch(e.target.value)} placeholder="Search…" aria-label="Search bills"
+                    className="min-w-0 flex-1 rounded-md border border-gray-300 px-2 py-1 text-[12px] focus:outline-none focus:ring-1 focus:ring-blue-400" />
+                  {(() => { const on = liveBillsVendorFilter !== null || liveBillsMonthFilter !== null || liveBillsYearFilter !== null; return (
+                    <button type="button" onClick={() => setBillsFilterOpen(v => !v)} className={`relative shrink-0 rounded-md border px-2 py-1 text-[12px] font-semibold ${on ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-gray-300 bg-white text-gray-800'}`}>Filter ▾{on && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-red-500" />}</button>
+                  ) })()}
+                  <button type="button" onClick={() => selectLiveBillsRadio('new_bill')} className="shrink-0 rounded-md bg-blue-600 px-2 py-1 text-[12px] font-bold text-white">＋ Bill</button>
+                  <select aria-label="More" value="" onChange={e => { const v = e.target.value; if (v === 'analytics') setLiveBillsShowAnalytics(a => !a); else if (v === 'help') h.openEmbed('/how-to'); else if (v === 'classic' || v === 'list') window.dispatchEvent(new CustomEvent('list-classic', { detail: { id: 'bills', mode: v } })); else selectLiveBillsRadio(v); e.target.value = '' }}
+                    className="w-7 shrink-0 rounded-md border border-gray-300 bg-gray-100 px-0 py-1 text-center text-[13px] text-gray-800">
+                    <option value="">⋯</option>
                     <option value="all">All bills</option>
-                    <option value="bars_only">Bars only (hide the item lines)</option>
+                    <option value="bars_only">Bars only</option>
                     <option value="history">History</option>
+                    <option value="analytics">Analytics</option>
+                    <option value="classic">Classic (add and edit)</option>
+                    <option value="list">Back to the list</option>
+                    <option value="help">Help</option>
                   </select>
+                  {billsFilterOpen && (
+                    <div className="fixed inset-0 z-[70]" onClick={() => setBillsFilterOpen(false)}>
+                      <div className="absolute inset-x-2 top-[3.2rem] max-h-[70vh] overflow-y-auto rounded-xl border border-gray-300 bg-white p-2 shadow-xl" onClick={e => e.stopPropagation()}>
+                        {(liveBillsVendorFilter !== null || liveBillsMonthFilter !== null || liveBillsYearFilter !== null) && <button type="button" onClick={() => { setLiveBillsVendorFilter(null); setLiveBillsMonthFilter(null); setLiveBillsYearFilter(null); setBillsFilterOpen(false) }} className="mb-1 w-full rounded-md bg-red-50 px-2 py-1 text-[13px] font-semibold text-red-700">Clear all filters</button>}
+                        <div className="px-1 pb-0.5 text-[11px] font-bold uppercase tracking-wide text-gray-500">Year</div>
+                        <div className="flex flex-wrap gap-1">{liveBillsAvailableYears.map(y => <button key={y} type="button" onClick={() => { setLiveBillsYearFilter(liveBillsYearFilter === y ? null : y); setBillsFilterOpen(false) }} className={`rounded-md border px-2 py-1 text-[13px] ${liveBillsYearFilter === y ? 'border-blue-600 bg-blue-600 font-bold text-white' : 'border-gray-300 bg-white text-gray-800'}`}>{y}</button>)}</div>
+                        <div className="px-1 pb-0.5 pt-2 text-[11px] font-bold uppercase tracking-wide text-gray-500">Month</div>
+                        <div className="flex flex-wrap gap-1">{MONTHS.map((m, i) => <button key={m} type="button" onClick={() => { setLiveBillsMonthFilter(liveBillsMonthFilter === i + 1 ? null : i + 1); setBillsFilterOpen(false) }} className={`rounded-md border px-2 py-1 text-[13px] ${liveBillsMonthFilter === i + 1 ? 'border-blue-600 bg-blue-600 font-bold text-white' : 'border-gray-300 bg-white text-gray-800'}`}>{m}</button>)}</div>
+                        <div className="px-1 pb-0.5 pt-2 text-[11px] font-bold uppercase tracking-wide text-gray-500">Vendor</div>
+                        <div className="flex flex-wrap gap-1">{liveBillsAvailableVendors.map(v => <button key={v} type="button" onClick={() => { setLiveBillsVendorFilter(liveBillsVendorFilter === v ? null : v); setBillsFilterOpen(false) }} className={`rounded-md border px-2 py-1 text-[13px] ${liveBillsVendorFilter === v ? 'border-blue-600 bg-blue-600 font-bold text-white' : 'border-gray-300 bg-white text-gray-800'}`}>{v}</button>)}</div>
+                        <div className="mt-2 flex justify-end"><PageGuide page="bills" /></div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </>
               )}
@@ -602,7 +599,7 @@ export default function HubScrollArea({ h }: { h: HubCtx }) {
                 </div>
               ) : (
                 <div className="flex-1 overflow-auto">
-                  <ListOrClassic id="bills" list={openClassic => <HubBillsList h={h} onClassic={openClassic} />} classic={() => (
+                  <ListOrClassic id="bills" bar={isDesktop} list={openClassic => <HubBillsList h={h} onClassic={openClassic} />} classic={() => (
                   <BillsTab items={liveSalesBillsItems} groupFilter={liveGroupFilter} search={liveEmbeddedSearch} violation={liveBillsViolationFilter}
                     jumpToBillId={jumpToBillId} onJumpDone={() => setJumpToBillId(null)}
                     showHistory={liveBillsShowHistory} setShowHistory={setLiveBillsShowHistory}
