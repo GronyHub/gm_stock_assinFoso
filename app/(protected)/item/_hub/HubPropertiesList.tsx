@@ -25,11 +25,11 @@ const COLS: Record<string, EngineCol<Row>> = {
   name: { label: 'Property', w: 130, tip: 'What it is', render: r => (r.isTotal ? null : <span className="block truncate text-gray-900">{r.name}</span>), sort: r => (r.isTotal ? null : r.name.toLowerCase()) },
   type: { label: 'Type', w: 80, tip: 'The kind of equipment', render: r => (r.isTotal ? null : r.type ? <span className="block truncate text-gray-700">{r.type}</span> : <span className="font-bold text-red-600">none</span>), sort: r => (r.isTotal ? null : r.type.toLowerCase()) },
   cost: { label: 'Cost', w: 70, tip: 'What it cost', render: r => (r.cost == null ? dash : <span className={r.isTotal ? 'font-semibold text-blue-700' : 'text-gray-800'}>{r.isTotal ? c0(r.cost) : c2(r.cost)}</span>), sort: r => r.cost },
-  status: { label: 'Status', w: 78, tip: 'At the shop, not at the shop, or spoilt', render: r => (r.isTotal ? null : <span className={r.status === 'at_shop' ? 'text-gray-700' : 'font-semibold text-red-600'}>{STATUS[r.status] ?? r.status}</span>), sort: r => (r.isTotal ? null : r.status) },
-  avail: { label: 'Available', w: 72, tip: 'Whether it is available', render: r => (r.isTotal ? null : r.avail ? (r.avail === 'available' ? <span className="font-semibold text-emerald-700">Yes</span> : <span className="font-semibold text-red-600">Away</span>) : dash), sort: r => (r.isTotal ? null : r.avail) },
-  working: { label: 'Working', w: 66, tip: 'Whether it works', render: r => (r.isTotal ? null : r.working ? (r.working === 'working' ? <span className="font-semibold text-emerald-700">Yes</span> : <span className="font-semibold text-red-600">No</span>) : dash), sort: r => (r.isTotal ? null : r.working) },
-  location: { label: 'Location', w: 86, tip: 'Where it is kept', render: r => (r.isTotal ? null : r.location ? <span className="block truncate text-gray-700">{r.location}</span> : dash), sort: r => (r.isTotal ? null : r.location.toLowerCase()) },
-  reason: { label: 'Reason', w: 120, tip: 'Why it is away or not working', render: r => (r.isTotal ? null : r.reason ? <span className="block truncate text-gray-700">{r.reason}</span> : dash) },
+  status: { label: 'Status', w: 74, tip: 'At the shop, not at the shop, or spoilt', render: r => (r.isTotal ? null : <span className={r.status === 'at_shop' ? 'text-gray-700' : 'font-semibold text-red-600'}>{STATUS[r.status] ?? r.status}</span>), sort: r => (r.isTotal ? null : r.status) },
+  avail: { label: 'Avail.', w: 56, tip: 'Whether it is available', render: r => (r.isTotal ? null : r.avail ? (r.avail === 'available' ? <span className="font-semibold text-emerald-700">Yes</span> : <span className="font-semibold text-red-600">Away</span>) : dash), sort: r => (r.isTotal ? null : r.avail) },
+  working: { label: 'Works', w: 54, tip: 'Whether it works', render: r => (r.isTotal ? null : r.working ? (r.working === 'working' ? <span className="font-semibold text-emerald-700">Yes</span> : <span className="font-semibold text-red-600">No</span>) : dash), sort: r => (r.isTotal ? null : r.working) },
+  location: { label: 'Location', w: 84, tip: 'Where it is kept', render: r => (r.isTotal ? null : r.location ? <span className="block truncate text-gray-700">{r.location}</span> : dash), sort: r => (r.isTotal ? null : r.location.toLowerCase()) },
+  reason: { label: 'Reason', w: 96, tip: 'Why it is away or not working', render: r => (r.isTotal ? null : r.reason ? <span className="block truncate text-gray-700">{r.reason}</span> : dash) },
   origin: { label: 'Origin', w: 90, tip: 'Bought with an expense, or taken from GMC stock', render: r => (r.isTotal ? null : r.via === 'gmc_stock' ? <span className="text-purple-700">GMC stock</span> : <span className="text-gray-700">Bought</span>), sort: r => (r.isTotal ? null : r.via) },
   owned: { label: 'Owned', w: 60, tip: 'How long we have had it', render: r => (r.isTotal ? null : <span className="text-gray-600">{owned(r.date)}</span>), sort: r => (r.isTotal ? null : r.date) },
   availchk: { label: 'Avail. confirmed', w: 92, tip: 'When someone last confirmed it is available (every Thursday)', render: r => (r.isTotal ? null : chkLabel(r.availChk, r.availDue)), sort: r => (r.isTotal ? null : r.availChk) },
@@ -76,7 +76,7 @@ export default function HubPropertiesList() {
   const all = useMemo(() => (Array.isArray(data) ? data : []), [data])
   const stockCount = all.filter(p => p.stock_use).length
   const rows: Row[] = useMemo(() => all.filter(p => showStock || !p.stock_use).map((p): Row => ({
-    key: 'p' + p.id, date: p.acquired_date ? String(p.acquired_date).slice(0, 10) : '', name: p.name, type: p.property_type ?? '', cost: p.amount == null ? null : Number(p.amount), via: p.acquired_via,
+    key: 'p' + p.id, date: p.acquired_date ? String(p.acquired_date).slice(0, 10) : '', name: p.expense_description?.trim() || p.name, type: p.property_type ?? '', cost: p.amount == null ? null : Number(p.amount), via: p.acquired_via,
     status: p.property_status ?? 'at_shop', avail: p.availability ?? '', working: p.working ?? '', location: p.location ?? '', reason: p.not_working_reason ?? p.not_available_reason ?? '', stockUse: !!p.stock_use, raw: p,
     availChk: p.avail_checked_at ? String(p.avail_checked_at) : '', workChk: p.working_checked_at ? String(p.working_checked_at) : '',
     availDue: isDue(p.avail_checked_at, p.acquired_date), workDue: isDue(p.working_checked_at, p.acquired_date),
@@ -92,7 +92,7 @@ export default function HubPropertiesList() {
     return { key: '__total', date: '', name: '', type: '', status: '', avail: '', working: '', location: '', reason: '', via: 'external_expense', stockUse: false, availDue: false, workDue: false, availChk: '', workChk: '', isTotal: true, n: shown.length, cost: known.length ? known.reduce((s, r) => s + (r.cost ?? 0), 0) : null }
   }
   const leftCell = (r: Row): ReactNode => r.isTotal
-    ? <span className="min-w-0 truncate pl-2 pr-1 text-[12px] font-bold text-gray-900">Total · {r.n} propert{r.n === 1 ? 'y' : 'ies'}</span>
+    ? <span className="min-w-0 truncate pl-2 pr-1 text-[12px] font-bold text-gray-900">Total · {r.n}</span>
     : <span className={`min-w-0 truncate pl-2 pr-1 text-[12px] font-semibold ${r.stockUse ? 'text-gray-400' : 'text-blue-700'}`}>{dayLabel(r.date)}</span>
   const pill = (
     <button type="button" onClick={() => setShowStock(v => !v)} aria-pressed={showStock} className={`chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold ${showStock ? 'bg-white text-slate-800' : 'text-white'}`}>Stock use {stockCount}</button>
@@ -172,9 +172,9 @@ function PropertySheet({ p, onClose, onSaved }: { p: Prop; onClose: () => void; 
       <div className="max-h-[92vh] w-full space-y-4 overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="truncate text-[17px] font-bold text-gray-900">{p.name}</p>
+            <p className="truncate text-[17px] font-bold text-gray-900">{p.expense_description?.trim() || p.name}</p>
             <p className="text-[13px] text-gray-600">{p.acquired_via === 'gmc_stock' ? 'Taken from GMC stock' : 'Bought'}{p.acquired_date ? ` on ${dayLabel(String(p.acquired_date))}` : ''}{p.amount != null ? ` · ${c2(Number(p.amount))}` : ''}</p>
-            {p.expense_id != null && <p className="text-[12px] text-gray-500">Paid by an expense{p.expense_account ? ` (${p.expense_account}${p.expense_description ? `: ${p.expense_description}` : ''})` : ''}. Change the money side in Expenses.</p>}
+            {p.expense_id != null && <p className="text-[12px] text-gray-500">Paid by an expense in the {p.expense_account || p.name} account. Change the money side in Expenses.</p>}
           </div>
           <button type="button" onClick={onClose} className="shrink-0 rounded-lg bg-gray-100 px-3 py-1.5 text-sm font-semibold text-gray-700">Close</button>
         </div>
