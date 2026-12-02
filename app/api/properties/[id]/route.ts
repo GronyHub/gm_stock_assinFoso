@@ -30,6 +30,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     notWorkingReason?: string | null
     notAvailableReason?: string | null
     stock_use?: boolean
+    confirm?: 'availability' | 'working' | 'both'   // the Thursday check: stamps when someone confirmed it
   }
 
   if (body.property_status !== undefined && !['at_shop', 'not_at_shop', 'spoilt'].includes(body.property_status)) {
@@ -43,6 +44,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   }
 
   try {
+    const [before] = await sql`SELECT property_status, property_type, availability, working, location, not_working_reason, not_available_reason FROM properties WHERE id = ${Number(id)}`
     const [row] = await sql`
       UPDATE properties SET
         property_status = COALESCE(${body.property_status ?? null}, property_status),
@@ -53,6 +55,8 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
         not_working_reason = CASE WHEN ${body.notWorkingReason !== undefined} THEN ${body.notWorkingReason ?? null} ELSE not_working_reason END,
         not_available_reason = CASE WHEN ${body.notAvailableReason !== undefined} THEN ${body.notAvailableReason ?? null} ELSE not_available_reason END,
         stock_use = CASE WHEN ${body.stock_use !== undefined} THEN ${body.stock_use ?? false} ELSE stock_use END,
+        avail_checked_at = CASE WHEN ${body.confirm === 'availability' || body.confirm === 'both'} THEN NOW() ELSE avail_checked_at END,
+        working_checked_at = CASE WHEN ${body.confirm === 'working' || body.confirm === 'both'} THEN NOW() ELSE working_checked_at END,
         updated_at = NOW()
       WHERE id = ${Number(id)}
       RETURNING id, name, acquired_date, property_status, property_type, availability, working, location, not_working_reason, not_available_reason
@@ -66,6 +70,17 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     if (body.location) parts.push(body.location)
     await logActivity(getActorName(session), 'edited property', `${describeProperty(row.name, row.acquired_date)}${parts.length ? ' — ' + parts.join(', ') : ''}`, 600)
 
+    // The lifecycle record: every change to the property's state, and every Thursday confirmation, is written to its history.
+    try {
+      const who = getActorName(session)
+      const lab: Record<string, string> = { property_status: 'Status', property_type: 'Type', availability: 'Available', working: 'Working', location: 'Location', not_working_reason: 'Why not working', not_available_reason: 'Why not available' }
+      const nice = (k: string, v: unknown) => (v == null || v === '' ? 'none' : k === 'property_status' ? ({ at_shop: 'at the shop', not_at_shop: 'not at the shop', spoilt: 'spoilt' } as Record<string, string>)[String(v)] ?? String(v) : k === 'availability' ? (v === 'available' ? 'available' : 'not available') : k === 'working' ? (v === 'working' ? 'working' : 'needs repair') : String(v))
+      if (before) for (const k of Object.keys(lab)) {
+        const a = (before as Record<string, unknown>)[k] ?? null, b = (row as Record<string, unknown>)[k] ?? null
+        if (a !== b) await sql`INSERT INTO property_events (property_id, kind, note, by) VALUES (${Number(id)}, 'change', ${`${lab[k]}: ${nice(k, a)} → ${nice(k, b)}`}, ${who})`
+      }
+      if (body.confirm) await sql`INSERT INTO property_events (property_id, kind, note, by) VALUES (${Number(id)}, 'check', ${body.confirm === 'availability' ? 'Confirmed: ' + nice('availability', row.availability) : body.confirm === 'working' ? 'Confirmed: ' + nice('working', row.working) : 'Confirmed availability and working'}, ${who})`
+    } catch (e) { console.error('property history write failed', e) }
     return success(row)
   } catch (e) {
     return handleError('PATCH /api/properties/[id]', e)

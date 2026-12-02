@@ -28,12 +28,12 @@ export async function GET(req: Request) {
 
   try {
     // stock_use: a property row that is really stock used up in the shop (envelopes, staple pins...). The Properties list hides these unless asked.
-    if (!stockUseReady) { await sql`ALTER TABLE properties ADD COLUMN IF NOT EXISTS stock_use boolean NOT NULL DEFAULT false`; stockUseReady = true }
+    if (!stockUseReady) { await sql`ALTER TABLE properties ADD COLUMN IF NOT EXISTS stock_use boolean NOT NULL DEFAULT false`; await sql`ALTER TABLE properties ADD COLUMN IF NOT EXISTS avail_checked_at timestamptz`; await sql`ALTER TABLE properties ADD COLUMN IF NOT EXISTS working_checked_at timestamptz`; await sql`CREATE TABLE IF NOT EXISTS property_events (id serial PRIMARY KEY, property_id integer NOT NULL REFERENCES properties(id) ON DELETE CASCADE, at timestamptz NOT NULL DEFAULT now(), kind text NOT NULL, note text, by text)`; stockUseReady = true }
     const rows = await sql`
       SELECT p.id, p.item_id, p.name, p.acquired_date, p.acquired_via, p.expense_id, p.amount,
              COALESCE(p.vendor_name, e.vendor_name) AS vendor_name,
              p.property_status, p.property_type, p.availability, p.working, p.location,
-             p.not_working_reason, p.not_available_reason, p.source, p.entered_by, p.stock_use,
+             p.not_working_reason, p.not_available_reason, p.source, p.entered_by, p.stock_use, p.avail_checked_at, p.working_checked_at,
              e.expense_account, e.description AS expense_description
       FROM properties p
       LEFT JOIN expenses e ON e.id = p.expense_id
