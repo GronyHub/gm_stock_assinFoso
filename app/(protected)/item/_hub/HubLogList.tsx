@@ -11,7 +11,7 @@ import type { HubCtx } from './useHubState'
 // The Sales Log as one list on the shared engine: a row per day, and each day expands in place to show its sales.
 // A day row shows the day's money; a sale row shows the sale. Both read down the same five pages.
 type Row = {
-  kind: 'day' | 'sale'; key: string; date: string; isTotal?: boolean; nDays?: number
+  kind: 'day' | 'sale'; key: string; date: string; isTotal?: boolean; nDays?: number; isPeriod?: boolean; label?: string; sub?: string
   // day
   wic?: number; gmcAmt?: number; sales?: number; gprofit?: number; margin?: number | null; cash?: number | null; gap?: number | null; rcpt?: number; bills?: number | null; exp?: number | null; loss?: number | null; net?: number | null
   bankConfirmed?: boolean; bankPending?: boolean; bankEst?: number | null; noCash?: boolean; wnw?: boolean; dup?: boolean
@@ -27,6 +27,7 @@ const sgn = (v: number) => (v > 0 ? `+${c0(v)}` : v < 0 ? `-${c0(Math.abs(v))}` 
 const dash = <span className="text-gray-300">—</span>
 const yy = (d: string) => `'${d.slice(2, 4)}`   // the year as two digits: '23
 const dayLabel = (d: string) => `${new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })} ${yy(d)}`
+const MON_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const dayShort = (d: string) => `${new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })} ${yy(d)}`
 const nm = (n: string | null | undefined) => (n ? n.charAt(0).toUpperCase() + n.slice(1) : '')
 const isDay = (r: Row) => r.kind === 'day'
@@ -34,28 +35,28 @@ const belowCost = (r: Row) => r.kind === 'sale' && !r.rec && !r.undone && r.prof
 
 const COLS: Record<string, EngineCol<Row>> = {
   type: { label: 'Type', w: 50, tip: 'WIC: sold to a customer. GMC: taken for use in the shop. REC: a line from the day receipt.', render: r => (r.kind !== 'sale' ? null : <span className={`rounded px-1 text-[10px] font-bold ${r.gmc ? 'bg-purple-100 text-purple-700' : r.rec ? 'bg-gray-200 text-gray-600' : 'bg-blue-100 text-blue-700'}`}>{r.gmc ? 'GMC' : r.rec ? 'REC' : 'WIC'}</span>), sort: r => (r.kind === 'sale' ? (r.gmc ? 'GMC' : r.rec ? 'REC' : 'WIC') : null) },
-  total: { label: 'Total WIC', w: 84, tip: 'A day: what was sold to customers (WIC), not counting GMC use in the shop. A sale: price times quantity.', render: r => (isDay(r) ? <span className="font-semibold text-blue-700">{c0(r.wic ?? 0)}</span> : r.gmc ? dash : <span className={`${r.undone ? 'text-red-600 line-through' : 'text-blue-700'}`}>{c2(r.total ?? 0)}</span>), sort: r => (isDay(r) ? r.wic ?? 0 : r.gmc ? null : r.total ?? 0) },
-  gmctotal: { label: 'Total GMC', w: 84, tip: 'A day: what was taken for use in the shop (GMC). A sale: the amount, when it is a GMC sale.', render: r => (isDay(r) ? (r.gmcAmt ? <span className="font-semibold text-purple-700">{c0(r.gmcAmt)}</span> : dash) : r.gmc ? <span className={`${r.undone ? 'text-red-600 line-through' : 'text-purple-700'}`}>{c2(r.total ?? 0)}</span> : dash), sort: r => (isDay(r) ? r.gmcAmt ?? 0 : r.gmc ? r.total ?? 0 : null) },
+  total: { label: 'Total WIC', w: 58, tip: 'A day: what was sold to customers (WIC), not counting GMC use in the shop. A sale: price times quantity.', render: r => (isDay(r) ? <span className="font-semibold text-blue-700">{c0(r.wic ?? 0)}</span> : r.gmc ? dash : <span className={`${r.undone ? 'text-red-600 line-through' : 'text-blue-700'}`}>{c2(r.total ?? 0)}</span>), sort: r => (isDay(r) ? r.wic ?? 0 : r.gmc ? null : r.total ?? 0) },
+  gmctotal: { label: 'Total GMC', w: 58, tip: 'A day: what was taken for use in the shop (GMC). A sale: the amount, when it is a GMC sale.', render: r => (isDay(r) ? (r.gmcAmt ? <span className="font-semibold text-purple-700">{c0(r.gmcAmt)}</span> : dash) : r.gmc ? <span className={`${r.undone ? 'text-red-600 line-through' : 'text-purple-700'}`}>{c2(r.total ?? 0)}</span> : dash), sort: r => (isDay(r) ? r.gmcAmt ?? 0 : r.gmc ? r.total ?? 0 : null) },
   cash: { label: 'CC', w: 62, tip: 'A day: the cash counted on the walk-in receipt', render: r => (!isDay(r) ? null : r.cash != null ? <span className="text-gray-800">{c0(r.cash)}</span> : r.noCash ? <span className="font-bold text-red-600">none</span> : dash), sort: r => (isDay(r) ? r.cash ?? null : null) },
   gap: { label: 'WNW', w: 58, tip: 'A day: cash counted minus Total WIC (negative: cash is short)', render: r => (!isDay(r) ? null : r.gap == null ? dash : <span className={r.gap < -0.5 ? 'font-bold text-red-600' : r.gap > 0.5 ? 'text-green-600' : 'text-gray-500'}>{sgn(r.gap)}</span>), sort: r => (isDay(r) ? r.gap ?? null : null) },
-  count: { label: 'Qty', w: 48, tip: 'A sale: the quantity.', render: r => (isDay(r) ? null : r.qty != null ? <span className="text-gray-800">{r.qty}</span> : dash), sort: r => (isDay(r) ? r.rcpt ?? 0 : r.qty ?? null) },
+  count: { label: 'Qty', w: 32, tip: 'A sale: the quantity.', render: r => (isDay(r) ? null : r.qty != null ? <span className="text-gray-800">{r.qty}</span> : dash), sort: r => (isDay(r) ? r.rcpt ?? 0 : r.qty ?? null) },
   time: { label: 'Time', w: 60, tip: 'When the sale was tapped', render: r => (r.kind === 'sale' && !r.rec && r.ts ? <span className="text-gray-700">{fmtTime(r.ts)}</span> : null) },
-  customer: { align: 'left', label: 'Customer', w: 92, tip: 'Who bought', render: r => (r.kind !== 'sale' ? null : r.customer ? <span className="block truncate text-green-800">{r.customer}</span> : !r.rec && !r.undone ? <span className="text-gray-400">＋ walk-in</span> : dash) },
+  customer: { align: 'left', label: 'Customer', w: 76, tip: 'Who bought', render: r => (r.kind !== 'sale' ? null : r.customer ? <span className="block truncate text-green-800">{r.customer}</span> : !r.rec && !r.undone ? <span className="text-gray-400">＋ walk-in</span> : dash) },
   staff: { label: 'Staff', w: 54, tip: 'Who tapped the sale', render: r => (r.kind === 'sale' ? <span className="text-gray-700">{r.staff || '—'}</span> : null) },
-  stock: { label: 'Stock', w: 48, tip: 'Stock left after the sale', render: r => (r.kind === 'sale' ? (r.stock != null ? <span className="text-gray-700">{Math.ceil(r.stock)}</span> : dash) : null) },
+  stock: { label: 'Stock', w: 36, tip: 'Stock left after the sale', render: r => (r.kind === 'sale' ? (r.stock != null ? <span className="text-gray-700">{Math.ceil(r.stock)}</span> : dash) : null) },
   bills: { label: 'Bills', w: 60, tip: 'A day: goods bills paid', render: r => (isDay(r) ? (r.bills ? <span className="text-gray-800">{c0(r.bills)}</span> : dash) : null), sort: r => (isDay(r) ? r.bills ?? null : null) },
   exp: { label: 'Expenses', w: 66, tip: 'A day: expenses paid', render: r => (isDay(r) ? (r.exp ? <span className="text-gray-800">{c0(r.exp)}</span> : dash) : null), sort: r => (isDay(r) ? r.exp ?? null : null) },
   loss: { label: 'GDS LOSS', w: 72, tip: 'A day: goods (stock) lost, found at counts', render: r => (isDay(r) ? (r.loss ? <span className="font-bold text-red-600">{c0(r.loss)}</span> : dash) : null), sort: r => (isDay(r) ? r.loss ?? null : null) },
-  price: { label: 'Price', w: 54, tip: 'A sale: the selling price', render: r => (r.kind === 'sale' ? (r.price != null ? <span className="text-blue-700">{c2(r.price)}</span> : dash) : null) },
-  cost: { label: 'Cost', w: 54, tip: 'A sale: what the item costs us', render: r => (r.kind === 'sale' ? (r.cost != null ? <span className="text-gray-700">{c2(r.cost)}</span> : dash) : null) },
-  profit: { label: 'Profit', w: 64, tip: 'Profit on customer sales (WIC): sales minus the cost of what was sold. GMC use in the shop is not counted', render: r => { const v = isDay(r) ? r.gprofit : r.profit; return v == null ? dash : <span className={v < 0 ? 'font-bold text-red-600' : 'text-emerald-700'}>{isDay(r) ? c0(v) : c2(v)}</span> }, sort: r => (isDay(r) ? r.gprofit ?? null : r.profit ?? null) },
-  margin: { label: 'Margin', w: 54, tip: 'Profit as a share of the total. Amber under 20%.', render: r => { const v = isDay(r) ? r.margin : (r.profit != null && (r.total ?? 0) > 0 ? Math.round((r.profit / (r.total ?? 1)) * 100) : null); return v == null ? dash : <span className={v <= 0 ? 'font-bold text-red-600' : v < 20 ? 'text-amber-600' : 'text-gray-700'}>{v}%</span> } },
+  price: { label: 'Price', w: 46, tip: 'A sale: the selling price', render: r => (r.kind === 'sale' ? (r.price != null ? <span className="text-blue-700">{c2(r.price)}</span> : dash) : null) },
+  cost: { label: 'Cost', w: 46, tip: 'A sale: what the item costs us', render: r => (r.kind === 'sale' ? (r.cost != null ? <span className="text-gray-700">{c2(r.cost)}</span> : dash) : null) },
+  profit: { label: 'Profit', w: 50, tip: 'Profit on customer sales (WIC): sales minus the cost of what was sold. GMC use in the shop is not counted', render: r => { const v = isDay(r) ? r.gprofit : r.profit; return v == null ? dash : <span className={v < 0 ? 'font-bold text-red-600' : 'text-emerald-700'}>{isDay(r) ? c0(v) : c2(v)}</span> }, sort: r => (isDay(r) ? r.gprofit ?? null : r.profit ?? null) },
+  margin: { label: 'Margin', w: 44, tip: 'Profit as a share of the total. Amber under 20%.', render: r => { const v = isDay(r) ? r.margin : (r.profit != null && (r.total ?? 0) > 0 ? Math.round((r.profit / (r.total ?? 1)) * 100) : null); return v == null ? dash : <span className={v <= 0 ? 'font-bold text-red-600' : v < 20 ? 'text-amber-600' : 'text-gray-700'}>{v}%</span> } },
   net: { label: 'Net', w: 62, tip: 'A day: cash counted, minus bills and expenses, minus the loss', render: r => (isDay(r) ? (r.net == null ? dash : <span className={r.net < 0 ? 'font-bold text-red-600' : 'text-green-700'}>{sgn(r.net)}</span>) : null), sort: r => (isDay(r) ? r.net ?? null : null) },
   nocash: { label: 'CC', w: 46, tip: 'Flag: no cash counted that day', render: r => (isDay(r) ? (r.noCash ? <span className="font-bold text-red-600">⚠</span> : dash) : null) },
-  wnw: { label: 'Walk-in', w: 54, tip: 'Flag: too many sales to the walk-in customer', render: r => (isDay(r) ? (r.wnw ? <span className="font-bold text-orange-600">⚠</span> : dash) : null) },
-  dup: { label: 'Dupes', w: 48, tip: 'Flag: a receipt recorded twice', render: r => (isDay(r) ? (r.dup ? <span className="font-bold text-orange-600">⚠</span> : dash) : null) },
+  wnw: { label: 'Walk-in', w: 46, tip: 'Flag: too many sales to the walk-in customer', render: r => (isDay(r) ? (r.wnw ? <span className="font-bold text-orange-600">⚠</span> : dash) : null) },
+  dup: { label: 'Dupes', w: 40, tip: 'Flag: a receipt recorded twice', render: r => (isDay(r) ? (r.dup ? <span className="font-bold text-orange-600">⚠</span> : dash) : null) },
   bank: { label: 'CAB', w: 72, tip: 'Bank: ✓ confirmed, an amber estimate while it is still to confirm', render: r => (isDay(r) ? (r.bankConfirmed ? <span className="font-bold text-green-700">✓</span> : r.bankPending ? <span className="font-semibold text-amber-600">{r.bankEst != null ? c0(r.bankEst) : 'confirm'}</span> : dash) : null) },
-  sale: { label: 'Sale', w: 66, tip: 'Flag on a sale: sold at or under cost, for nothing, or cancelled', render: r => (r.kind !== 'sale' ? null : r.undone ? <span className="font-bold text-red-600">cancelled</span> : r.total === 0 ? <span className="font-bold text-red-600">⚠ zero</span> : belowCost(r) ? <span className="font-bold text-purple-700">⚠ cost</span> : null) },
+  sale: { label: 'Sale', w: 60, tip: 'Flag on a sale: sold at or under cost, for nothing, or cancelled', render: r => (r.kind !== 'sale' ? null : r.undone ? <span className="font-bold text-red-600">cancelled</span> : r.total === 0 ? <span className="font-bold text-red-600">⚠ zero</span> : belowCost(r) ? <span className="font-bold text-purple-700">⚠ cost</span> : null) },
 }
 const how = (a: string, b: string) => ({ what: a, text: b })
 // One list, one set of columns: a column that means one thing on a day row and another on a sale row.
@@ -66,18 +67,17 @@ const dual = (label: string, w: number, tip: string, dayKey: string, saleKey: st
 })
 const COLS_ALL: Record<string, EngineCol<Row>> = {
   ...COLS,
-  cashwho: dual('CC / Customer', 76, 'A day: the cash counted. A sale: who bought ("＋ walk-in" means nobody is named: tap the sale).', 'cash', 'customer'),
-  gapstaff: dual('WNW / Staff', 70, 'A day: cash counted minus Total WIC (red: cash is short). A sale: who tapped it.', 'gap', 'staff'),
+  cashwho: dual('CC / Customer', 70, 'A day: the cash counted. A sale: who bought ("＋ walk-in" means nobody is named: tap the sale).', 'cash', 'customer'),
+  gapstaff: dual('WNW / Staff', 52, 'A day: cash counted minus Total WIC (red: cash is short). A sale: who tapped it.', 'gap', 'staff'),
   banktime: dual('CAB / Time', 72, 'A day: the bank (a tick when confirmed, an amber estimate while it is still to confirm). A sale: when it was tapped.', 'bank', 'time'),
   lossstock: dual('GDS LOSS / Stock', 78, 'A day: stock lost, found at counts. A sale: the stock left after the sale.', 'loss', 'stock'),
   billsprice: dual('Bills / Price', 70, 'A day: goods bills paid. A sale: what it sold for.', 'bills', 'price'),
   expcost: dual('Expenses / Cost', 72, 'A day: expenses paid. A sale: what the item costs us.', 'exp', 'cost'),
 }
 const PAGES_SALES: EnginePage[] = [
-  { title: 'What was sold?', line: 'Tap a day to open it. Sales are listed under each day.', keys: ['item', 'total', 'gmctotal'], how: [how('Item', 'What was sold, under its day. The first column shows the time. The name opens the item; the rest of the row opens the sale.'), how('Total WIC', 'A day: what was sold to customers (WIC), not counting GMC use in the shop. A sale: price times quantity.'), how('Total GMC', 'A day: what was taken for use in the shop (GMC). A GMC sale shows its amount here instead of under Total WIC.'), how('(W) (G)', 'After a sale\'s name: W is sold to a customer, G is taken for use in the shop (GMC). Lines from the day receipt show neither.'), how('Tap', 'A day: opens it (cash, bank, photos). On a sale: the name opens the item and the rest of the row opens the sale.')] },
-  { title: 'Cash and who bought?', line: 'Day: cash counted and WNW. Sale: who bought.', keys: ['count', 'cashwho', 'gapstaff', 'stock'], how: [how('Qty', 'A sale: the quantity.'), how('CC / Customer', 'Day: the cash counted (CC), red "none" when nobody entered it. Sale: the customer ("＋ walk-in" means nobody is named: tap the sale and add them).'), how('WNW / Staff', 'Day: cash counted (CC) minus Total WIC (WNW), red when short. Sale: who tapped it.'), how('Stock', 'What was left after the sale.')] },
-  { title: 'At what price?', line: 'Sales only: what it sold for and cost.', keys: ['price', 'cost', 'profit', 'margin'], how: [how('Price, Cost', 'What it sold for and what it cost.'), how('Profit', 'Customer sales (WIC) minus the cost of what was sold. GMC use in the shop is not counted.'), how('Margin', 'Profit as a share of Total WIC. Amber under 20%.')] },
-  { title: "What's wrong?", line: 'Tap a ⚠ to open it and fix it.', keys: ['wnw', 'dup', 'sale'], how: [how('Walk-in', 'Too many sales went to the walk-in customer, not a named one.'), how('Dupes', 'A receipt was recorded twice.'), how('Sale', 'A sale at or under cost, for nothing, or cancelled.')] },
+  { title: 'What was sold?', line: 'Time and item stay in view. Swipe for more.', keys: ['total', 'gmctotal', 'count', 'cashwho'], how: [how('Time, Item', 'Always in view. A day shows its date and how many sales it has. A sale shows its time and the item: the name opens the item, the rest of the row opens the sale. (W) is sold to a customer, (G) is taken for use in the shop.'), how('Total WIC', 'A day: what was sold to customers (WIC), not counting GMC use in the shop. A sale: price times quantity.'), how('Total GMC', 'A day: what was taken for use in the shop (GMC). A GMC sale shows its amount here instead of under Total WIC.'), how('Qty', 'A sale: the quantity.'), how('CC / Customer', 'Day: the cash counted (CC), red "none" when nobody entered it. Sale: the customer ("＋ walk-in" means nobody is named: tap the sale and add them).')] },
+  { title: 'WNW and prices', line: 'Day: WNW. Sale: staff, stock, price, cost, profit.', keys: ['gapstaff', 'stock', 'price', 'cost', 'profit'], how: [how('WNW / Staff', 'Day: cash counted (CC) minus Total WIC (WNW), red when short. Sale: who tapped it.'), how('Stock', 'What was left after the sale.'), how('Price, Cost', 'What it sold for and what it cost.'), how('Profit', 'Customer sales (WIC) minus the cost of what was sold. GMC use in the shop is not counted.')] },
+  { title: "Margin and what's wrong?", line: 'Tap a ⚠ to open it and fix it.', keys: ['margin', 'wnw', 'dup', 'sale'], how: [how('Margin', 'Profit as a share of Total WIC. Amber under 20%.'), how('Walk-in', 'Too many sales went to the walk-in customer, not a named one.'), how('Dupes', 'A receipt was recorded twice.'), how('Sale', 'A sale at or under cost, for nothing, or cancelled.')] },
 ]
 // Money: one row per day, no sales under it. Cash and bank, then what went out, then what was left.
 const PAGES_MONEY: EnginePage[] = [
@@ -162,7 +162,7 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
             checked={(r.okIds ?? []).every(id => h.rcptSel.has(id))}
             onChange={e => h.setRcptSel(prev => { const n = new Set(prev); (r.okIds ?? []).forEach(id => (e.target.checked ? n.add(id) : n.delete(id))); return n })} />
         )}
-        <span className="min-w-0 truncate pr-1 font-semibold text-blue-700">{dayLabel(r.date)}</span>
+        <span className="min-w-0 truncate pr-1 font-semibold text-blue-700">{r.isPeriod ? r.label : lens === 'money' ? dayLabel(r.date) : dayShort(r.date)}</span>
       </>
     )
     return (
@@ -181,9 +181,9 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
   const cols = useMemo<Record<string, EngineCol<Row>>>(() => ({
     ...COLS_ALL,
     item: {
-      align: 'left', label: 'Item', w: 150, tip: 'What was sold. W: sold to a customer. G: taken for use in the shop. The name opens the item.',
-      render: r => (r.isTotal ? null : r.kind === 'day'
-        ? <span className="text-[11px] text-gray-400">{r.kids?.length ?? 0} sale{(r.kids?.length ?? 0) === 1 ? '' : 's'}</span>
+      align: 'left', label: 'Item', w: 112, tip: 'What was sold. W: sold to a customer. G: taken for use in the shop. The name opens the item.',
+      render: r => (r.isTotal ? null : r.isPeriod ? <span className="block truncate text-[11px] font-semibold text-gray-600">{r.sub}</span> : r.kind === 'day'
+        ? <span className="block truncate text-[11px] text-gray-500">{new Date(`${r.date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })} · {r.kids?.length ?? 0} sale{(r.kids?.length ?? 0) === 1 ? '' : 's'}</span>
         : <span className="flex min-w-0 items-center gap-1">
             <ItemLink h={h} name={r.item ?? ''} id={r.itemId} className={`text-[12px] ${r.undone ? 'text-red-600 line-through' : 'text-gray-800'}`} />
             {!r.rec && <span className={`shrink-0 text-[10px] font-bold ${r.gmc ? 'text-purple-700' : 'text-blue-700'}`} title={r.gmc ? 'GMC: taken for use in the shop' : 'WIC: sold to a customer'}>({r.gmc ? 'G' : 'W'})</span>}
@@ -208,13 +208,27 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
       kids: [], okIds: [],
     }
   }
+  // Periodic summaries (Weeks, Months, Total): the days showing, added up. Reached by their own chips; they replace the pinned total bar.
+  const views = useMemo(() => {
+    if (money_ || rows.length === 0) return []
+    const mondayOf = (iso: string) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10) }
+    const group = (keyOf: (d: Row) => string) => { const m = new Map<string, Row[]>(); for (const d of rows) { const k = keyOf(d); const a = m.get(k) ?? []; a.push(d); m.set(k, a) } return Array.from(m.entries()).sort((a, b) => b[0].localeCompare(a[0])) }
+    const mk = (days: Row[], key: string, label: string, kind: string): Row => ({ ...totalOf(days), key, isTotal: false, isPeriod: true, label, sub: `${kind} · ${days.length} day${days.length === 1 ? '' : 's'}` })
+    const weeks = group(d => mondayOf(d.date)).map(([k, days]) => mk(days, 'w:' + k, dayShort(k), 'Week'))
+    const months = group(d => d.date.slice(0, 7)).map(([k, days]) => mk(days, 'm:' + k, `${MON_SHORT[Number(k.slice(5)) - 1]} '${k.slice(2, 4)}`, 'Month'))
+    return [
+      { key: 'weeks', label: 'Weeks', rows: weeks },
+      { key: 'months', label: 'Months', rows: months },
+      { key: 'total', label: 'Total', rows: [{ ...mk(rows, 'all', 'Total', 'All'), isTotal: false }] },
+    ]
+  }, [rows, money_]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
-      <ListEngine<Row> key={lens} rows={shownRows} persistKey={`log-${lens}`} rowKey={r => r.key} leftHeader={money_ ? 'Day' : 'Day / time'} leftNames={money_ ? undefined : ['Day', 'Time']} alwaysOpen={!money_} hideChildren={!money_ && daysOnly} titleExtra={money_ ? undefined : (
-          <button type="button" onClick={() => setDaysOnly(v => !v)} aria-pressed={daysOnly} className={`chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold ${daysOnly ? 'bg-white text-slate-800' : 'text-white'}`}>{daysOnly ? 'Days only' : 'With sales'}</button>)} leftWidth={money_ ? 120 : 108}
+      <ListEngine<Row> key={lens} rows={shownRows} persistKey={`log-${lens}`} rowKey={r => r.key} leftHeader={money_ ? 'Day' : 'Day / time'} leftNames={money_ ? undefined : ['Day', 'Time']} alwaysOpen={!money_} hideChildren={!money_ && daysOnly} chipsOneLine={!money_} frozen={money_ ? undefined : ['item']} tight={!money_} views={views} viewsLabel="SUMMARY" titleExtra={money_ ? undefined : (
+          <button type="button" onClick={() => setDaysOnly(v => !v)} aria-pressed={daysOnly} className={`chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold ${daysOnly ? 'bg-white text-slate-800' : 'text-white'}`}>{daysOnly ? 'Days only' : 'With sales'}</button>)} leftWidth={money_ ? 120 : 72}
         leftCell={leftCell} cols={cols} pages={money_ ? PAGES_MONEY : PAGES_SALES} chips={CHIPS} levelLabels={money_ ? undefined : { day: 'DAYS', sale: 'SALES' }} childrenOf={money_ ? undefined : r => r.kids ?? []}
-        onRowClick={r => (r.isTotal ? undefined : r.kind === 'day' ? onOpenDay(r.date) : setSel(r))} totalOf={totalOf}
-        rowFill={r => (r.isTotal ? 'bg-amber-50 font-bold' : r.kind === 'sale' ? 'bg-sky-50' : undefined)}
+        onRowClick={r => (r.isTotal || r.isPeriod ? undefined : r.kind === 'day' ? onOpenDay(r.date) : setSel(r))} totalOf={money_ ? totalOf : undefined}
+        rowFill={r => (r.isTotal || (r.isPeriod && r.key === 'all') ? 'bg-amber-50 font-bold' : r.kind === 'sale' ? 'bg-sky-50' : undefined)}
         edgeClass={r => (r.kind === 'sale' ? (r.undone ? 'border-l-red-400' : belowCost(r) ? 'border-l-purple-500' : 'border-l-sky-200') : r.noCash ? 'border-l-red-500' : r.dup || r.wnw ? 'border-l-orange-400' : r.bankPending ? 'border-l-amber-400' : 'border-l-transparent')}
         emptyText="No days match." />
       {sel && (

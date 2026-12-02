@@ -26,6 +26,11 @@ export type EngineProps<T> = {
   edgeClass?: (r: T) => string        // a Tailwind border-l colour for the row's left edge
   totalOf?: (rows: T[]) => T | null   // a pinned summary row at the top, built from the rows that are showing (after the chip and any sort)
   leftNames?: [string, string]        // with two-name columns: the two names for the first column's header (for example Day, Sale)
+  chipsOneLine?: boolean              // all chips on one scrolling line, each level after a divider and its small label (instead of stacked bands)
+  frozen?: string[]                   // columns kept in view beside the first column on every page (for example the item)
+  tight?: boolean                     // natural column widths, packed to the left, so more columns show at once (columns only shrink when a page is too wide)
+  views?: { key: string; label: string; rows: T[] }[]   // other row sets reached by their own chips (for example weekly and monthly summaries); one at a time
+  viewsLabel?: string
   hideChildren?: boolean              // with alwaysOpen: show only the parent rows (for example, days without their sales); a chip about the children still shows the matching ones
   alwaysOpen?: boolean                // parent rows are always open (a day heading with its sales under it): no expand or collapse
   expandLabels?: [string, string]     // names for the expand / collapse button, for example ['Sales', 'Days']
@@ -49,6 +54,9 @@ const CHIP = 'chip-xs shrink-0 whitespace-nowrap rounded-full border px-1.5 text
 
 export default function ListEngine<T>(p: EngineProps<T>) {
   const W_LEFT = p.leftWidth ?? 150
+  const frozenCols = (p.frozen ?? []).map(k => ({ key: k, col: p.cols[k] })).filter(x => x.col)
+  const FW = frozenCols.reduce((s, x) => s + x.col.w, 0)
+  const W_ALL = W_LEFT + FW
   const [filter, setFilter] = useState('all')
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null)
   const [shown, setShown] = useState(80)
@@ -56,6 +64,8 @@ export default function ListEngine<T>(p: EngineProps<T>) {
   const [pageIdx, setPageIdx] = useState(0)
   const [openKeys, setOpenKeys] = useState<Set<string>>(new Set())
   const [allOpen, setAllOpen] = useState(false)
+  const [view, setView] = useState<string | null>(null)
+  const baseRows = useMemo(() => (view ? p.views?.find(v => v.key === view)?.rows ?? p.rows : p.rows), [view, p.views, p.rows])
   const wrapEl = useRef<HTMLDivElement | null>(null)
   const hdrInner = useRef<HTMLDivElement | null>(null)
   const [wrapW, setWrapW] = useState(0)
@@ -68,24 +78,26 @@ export default function ListEngine<T>(p: EngineProps<T>) {
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
-  const pageW = Math.max(200, wrapW || 360 - W_LEFT)
+  const pageW = Math.max(150, wrapW || 360 - W_ALL)
 
   const active = p.chips.find(c => c.key === filter) ?? null
   const fixPage = active?.fix ?? null
   const pages = useMemo(() => (fixPage ? [fixPage] : p.pages), [fixPage, p.pages])
   const laid = useMemo(() => pages.map(pg => {
-    const sum = pg.keys.reduce((a, k) => a + (p.cols[k]?.w ?? 50), 0) || 1
-    return pg.keys.map(k => ({ key: k, col: p.cols[k], w: ((p.cols[k]?.w ?? 50) * pageW) / sum })).filter(x => x.col)
-  }), [pages, pageW, p.cols])
+    const keys = pg.keys.filter(k => !(p.frozen ?? []).includes(k))
+    const sum = keys.reduce((a, k) => a + (p.cols[k]?.w ?? 50), 0) || 1
+    const sc = p.tight ? Math.min(1, pageW / sum) : pageW / sum
+    return keys.map(k => ({ key: k, col: p.cols[k], w: (p.cols[k]?.w ?? 50) * sc })).filter(x => x.col)
+  }), [pages, pageW, p.cols, p.frozen, p.tight])
   if (p.controlRef) p.controlRef.current = setFilter
 
   const kids = (r: T): T[] => p.childrenOf?.(r) ?? []
   const isOpen = (r: T) => !!p.alwaysOpen || allOpen || openKeys.has(p.rowKey(r))
   const toggleKey = (k: string) => setOpenKeys(prev => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n })
   // Every row the chips can count: the parents and their children.
-  const everyRow = useMemo(() => p.rows.flatMap(r => [r, ...kids(r)]), [p.rows, p.childrenOf]) // eslint-disable-line react-hooks/exhaustive-deps
+  const everyRow = useMemo(() => baseRows.flatMap(r => [r, ...kids(r)]), [baseRows, p.childrenOf]) // eslint-disable-line react-hooks/exhaustive-deps
   const visible = useMemo(() => {
-    let tops = p.rows
+    let tops = baseRows
     if (active) tops = tops.filter(r => active.test(r) || kids(r).some(active.test))
     if (sort) {
       const col = sort.key === '__left' ? (p.leftSort ? { sort: p.leftSort } : undefined) : p.cols[sort.key]
@@ -107,7 +119,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
     }
     return out
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.rows, active, sort, p.cols, openKeys, allOpen, p.childrenOf, p.hideChildren])
+  }, [baseRows, active, sort, p.cols, openKeys, allOpen, p.childrenOf, p.hideChildren])
 
   // Refresh: put the list back as it was (see persistKey).
   const skipReset = useRef(false)
@@ -126,10 +138,11 @@ export default function ListEngine<T>(p: EngineProps<T>) {
     try {
       const raw = sessionStorage.getItem('gm:list:' + p.persistKey)
       if (raw) {
-        const s = JSON.parse(raw) as { f?: string; s?: { key: string; dir: 1 | -1 } | null; o?: boolean; p?: number }
+        const s = JSON.parse(raw) as { f?: string; s?: { key: string; dir: 1 | -1 } | null; o?: boolean; p?: number; v?: string | null }
         if (s.f && s.f !== 'all') { skipReset.current = true; setFilter(s.f) }
         if (s.s !== undefined) setSort(s.s)
         if (s.o) setAllOpen(true)
+        if (s.v) setView(s.v)
         if (s.p) { pendingPage.current = s.p; setPageIdx(s.p) }
       }
     } catch { /* private window */ }
@@ -143,8 +156,8 @@ export default function ListEngine<T>(p: EngineProps<T>) {
   }, [wrapW, laid.length, pageW])
   useEffect(() => {
     if (!p.persistKey || !saveReady.current) return
-    try { sessionStorage.setItem('gm:list:' + p.persistKey, JSON.stringify({ f: filter, s: sort, o: allOpen, p: pageIdx })) } catch { /* private window */ }
-  }, [p.persistKey, filter, sort, allOpen, pageIdx])
+    try { sessionStorage.setItem('gm:list:' + p.persistKey, JSON.stringify({ f: filter, s: sort, o: allOpen, p: pageIdx, v: view })) } catch { /* private window */ }
+  }, [p.persistKey, filter, sort, allOpen, pageIdx, view])
 
   const dualHdr = Object.values(p.cols).some(c => c.names)
   const hh = dualHdr ? 'h-10' : 'h-8'
@@ -159,10 +172,10 @@ export default function ListEngine<T>(p: EngineProps<T>) {
             <span className={`flex h-5 items-center ${col.align === 'left' ? 'justify-start' : 'justify-end'} border-b border-white px-0.5 text-[9px] leading-none ${sort?.key === key ? 'bg-white' : 'bg-white text-slate-700'}`}>{col.names[0]}{ind(key)}</span>
             <span className={`flex h-5 items-center ${col.align === 'left' ? 'justify-start' : 'justify-end'} bg-sky-100 px-0.5 text-[9px] leading-none text-sky-800`}>{col.names[1]}</span>
           </>
-        : <span className={`flex flex-1 items-center ${col.align === 'left' ? 'justify-start' : 'justify-end'} px-0.5 text-[11px] ${dualHdr ? 'bg-gray-100' : ''}`}>{col.label}{ind(key)}</span>}
+        : <span className={`flex flex-1 items-center ${col.align === 'left' ? 'justify-start' : 'justify-end'} px-0.5 ${p.tight ? 'text-[10px]' : 'text-[11px]'} ${dualHdr ? 'bg-gray-100' : ''}`}>{col.label}{ind(key)}</span>}
     </button>
   )
-  const chipsOf = (kind: 'flag' | 'info') => p.chips.filter(c => c.kind === kind && (filter === c.key || everyRow.some(c.test)))
+  const chipsOf = (kind: 'flag' | 'info') => (view ? [] : p.chips.filter(c => c.kind === kind && (filter === c.key || everyRow.some(c.test))))
   const help = pages[pageIdx]
 
   return (
@@ -174,13 +187,16 @@ export default function ListEngine<T>(p: EngineProps<T>) {
             const levels = Array.from(new Set(p.chips.map(c => c.level ?? '_')))
             const shownExtras = (p.extras ?? []).filter(x => x.n > 0)
             const groups = levels.map(lv => ({ lv, flag: chipsOf('flag').filter(c => (c.level ?? '_') === lv), info: chipsOf('info').filter(c => (c.level ?? '_') === lv) })).filter(g => g.flag.length + g.info.length > 0)
-            const stacked = groups.length + (shownExtras.length > 0 ? 1 : 0) > 1
+            const stacked = !p.chipsOneLine && groups.length + (shownExtras.length > 0 ? 1 : 0) > 1
             const chipBtn = (c: EngineChip<T>) => {
               const n = everyRow.filter(c.test).length, on = filter === c.key
               const cls = on ? (c.kind === 'flag' ? 'border-amber-600 bg-amber-600 text-white' : 'border-sky-700 bg-sky-700 text-white') : c.kind === 'flag' ? 'border-amber-400 bg-amber-50 text-amber-900' : 'border-sky-300 bg-sky-50 text-sky-900'
               return <button key={c.key} type="button" onClick={() => setFilter(on ? 'all' : c.key)} className={`${CHIP} ${cls}`}>{c.kind === 'flag' && <span className="mr-px text-[9px]" aria-hidden="true">🚩</span>}{c.label} {n}</button>
             }
-            const allBtn = <button type="button" onClick={() => setFilter('all')} className={`${CHIP} ${filter === 'all' ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>All {p.rows.length}</button>
+            const allBtn = <button type="button" onClick={() => { setView(null); setFilter('all') }} className={`${CHIP} ${filter === 'all' && !view ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>All {p.rows.length}</button>
+            const viewBtns = (p.views ?? []).map(v => <button key={v.key} type="button" onClick={() => { setFilter('all'); setView(view === v.key ? null : v.key) }} aria-pressed={view === v.key} className={`${CHIP} ${view === v.key ? 'border-slate-700 bg-slate-700 text-white' : 'border-slate-300 bg-white text-slate-700'}`}>{v.label}</button>)
+            const sep = <span className="mx-0.5 h-4 w-px shrink-0 bg-gray-300" aria-hidden="true" />
+            const tiny = (txt: string) => <span className="shrink-0 text-[9px] font-bold uppercase leading-none tracking-wide text-slate-500">{txt}</span>
             const extraBtns = shownExtras.map(x => (
               <button key={x.key} type="button" onClick={x.go} title="Opens the page where this is fixed" className={`${CHIP} border-red-300 bg-red-50 text-red-900`}>
                 <span className="mr-px text-[9px]" aria-hidden="true">🚩</span>{x.label} {x.n > 999 ? '999+' : x.n}
@@ -191,7 +207,8 @@ export default function ListEngine<T>(p: EngineProps<T>) {
             if (!stacked) return (
               <div className="flex items-center gap-1 overflow-x-auto" role="group" aria-label="Filter rows">
                 {allBtn}
-                {groups.map(g => <div key={g.lv} className="flex shrink-0 items-center gap-1">{groupChips(g)}</div>)}
+                {groups.map(g => <div key={g.lv} className="flex shrink-0 items-center gap-1">{p.chipsOneLine && sep}{p.chipsOneLine && p.levelLabels?.[g.lv] && tiny(p.levelLabels[g.lv])}{groupChips(g)}</div>)}
+                {viewBtns.length > 0 && <div className="flex shrink-0 items-center gap-1">{sep}{p.viewsLabel && tiny(p.viewsLabel)}{viewBtns}</div>}
                 {extraBtns}
               </div>
             )
@@ -220,10 +237,13 @@ export default function ListEngine<T>(p: EngineProps<T>) {
           <span className="flex shrink-0 gap-1" aria-hidden="true">{pages.map((_, i) => <span key={i} className={`h-1.5 rounded-full ${i === pageIdx ? 'w-4 bg-white' : 'w-1.5 bg-white/40'}`} />)}</span>
         </div>
         <div className="flex border-b border-gray-200 bg-gray-50">
+          <div className="flex shrink-0" style={{ width: W_ALL }}>
           <div className={`flex shrink-0 text-[11px] font-bold uppercase text-gray-500 ${p.leftNames ? 'flex-col' : `${hh} items-center pl-2`}`} style={{ width: W_LEFT }}>
             {p.leftNames ? <><span className="flex h-5 items-center bg-white pl-2 text-[9px] leading-none text-slate-700">{p.leftNames[0]}</span><span className="flex h-5 items-center bg-sky-100 pl-2 text-[9px] leading-none text-sky-800">{p.leftNames[1]}</span></> : p.leftSort
               ? <button type="button" onClick={() => setSort(s => s?.key === '__left' ? (s.dir === 1 ? { key: '__left', dir: -1 } : null) : { key: '__left', dir: 1 })} className={sort?.key === '__left' ? 'text-blue-700' : ''}>{p.leftHeader}{sort?.key === '__left' ? (sort.dir === 1 ? '▲' : '▼') : ''}</button>
               : p.leftHeader}
+          </div>
+          {frozenCols.map(({ key, col }) => head(key, col, col.w))}
           </div>
           <div className="min-w-0 flex-1 overflow-hidden">
             <div ref={hdrInner} className={`flex ${hh} items-stretch will-change-transform`} style={{ width: laid.length * pageW }}>
@@ -238,10 +258,15 @@ export default function ListEngine<T>(p: EngineProps<T>) {
       </div>
       {p.belowChips?.(filter)}
       <div className="flex">
-        <div className="shrink-0" style={{ width: W_LEFT }}>
+        <div className="shrink-0" style={{ width: W_ALL }}>
           {visible.slice(0, shown).map(({ row: r, depth }, i) => (
             <div key={p.rowKey(r)} onClick={() => p.onRowClick?.(r)} {...(p.rowProps?.(r) ?? {})} className={`flex h-11 cursor-pointer select-none items-center border-b border-slate-200 border-l-4 text-[12px] [-webkit-touch-callout:none] active:bg-blue-100 ${p.edgeClass?.(r) ?? 'border-l-transparent'} ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
-              {p.leftCell(r, i, { depth, hasChildren: kids(r).length > 0, expanded: isOpen(r), toggle: () => toggleKey(p.rowKey(r)) })}
+              {frozenCols.length === 0
+                ? p.leftCell(r, i, { depth, hasChildren: kids(r).length > 0, expanded: isOpen(r), toggle: () => toggleKey(p.rowKey(r)) })
+                : <>
+                    <div className="flex min-w-0 shrink-0 items-center" style={{ width: W_LEFT - 4 }}>{p.leftCell(r, i, { depth, hasChildren: kids(r).length > 0, expanded: isOpen(r), toggle: () => toggleKey(p.rowKey(r)) })}</div>
+                    {frozenCols.map(({ key, col }) => <span key={key} className={`shrink-0 px-0.5 ${col.align === 'left' ? 'text-left' : 'text-right'}`} style={{ width: col.w }}>{col.render(r)}</span>)}
+                  </>}
             </div>
           ))}
         </div>
