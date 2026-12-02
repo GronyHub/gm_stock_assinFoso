@@ -421,7 +421,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   return (
     <div className="col-span-2 sm:col-span-3 md:col-span-6">
       <ListEngine<Row> rows={rows} persistKey="live" rowKey={r => String(r.item.id)} leftHeader="Item" leftWidth={W_NAME} leftSort={r => r.item.name.toLowerCase()}
-        leftCell={leftCell} cols={cols} pages={pages} chips={chips} levelLabels={{ items: 'ITEMS' }} extrasLabel="ELSEWHERE" extras={EXTRAS}
+        leftCell={leftCell} cols={cols} pages={pages} chips={chips} levelLabels={{ items: 'ITEMS' }} extrasLabel="ELSEWHERE" extras={EXTRAS} chipsOneLine
         customHeader={customHeader} customCell={customCell}
         rowProps={r => pressProps(r.item.id)} rowFill={r => (liveSelectedIds.includes(r.item.id) ? 'bg-green-100' : undefined)}
         onRowClick={r => { setLiveGridEditStartTab('overview'); openEditGridItem(r.item.id) }}

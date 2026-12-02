@@ -213,7 +213,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
                 {allBtn}
                 {groups.map(g => <div key={g.lv} className="flex shrink-0 items-center gap-1">{p.chipsOneLine && sep}{p.chipsOneLine && p.levelLabels?.[g.lv] && tiny(p.levelLabels[g.lv])}{groupChips(g)}</div>)}
                 {viewBtns.length > 0 && <div className="flex shrink-0 items-center gap-1">{sep}{p.viewsLabel && tiny(p.viewsLabel)}{viewBtns}</div>}
-                {extraBtns}
+                {extraBtns.length > 0 && (p.chipsOneLine ? <div className="flex shrink-0 items-center gap-1">{sep}{p.extrasLabel && tiny(p.extrasLabel)}{extraBtns}</div> : extraBtns)}
               </div>
             )
             // Two or more levels (for example days and sales): each level is its own band, stacked, scrolling together. The same white / pale blue bands as the column headers.
