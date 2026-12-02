@@ -39,23 +39,16 @@ export default function ExpenseForm({ expense, template, onSaved, onCancel, onRe
   const [vendor, setVendor] = useState(base?.vendor_name ?? '')
   const [date, setDate] = useState(expense ? String(expense.expense_date).slice(0, 10) : new Date().toISOString().slice(0, 10))
   const [isProp, setIsProp] = useState(!!expense?.is_property)
-  const [propType, setPropType] = useState(expense?.property_type ?? '')
-  const [avail, setAvail] = useState(expense?.availability ?? '')
-  const [loc, setLoc] = useState(expense?.location ?? '')
   const [related, setRelated] = useState(!!expense?.is_related_expense)
   const [relProp, setRelProp] = useState(expense?.related_to_property_id != null ? String(expense.related_to_property_id) : '')
   const [relWhy, setRelWhy] = useState(expense?.related_expense_reasons ?? '')
   const [group, setGroup] = useState(expense?.expense_group ?? '')
   const [newGroup, setNewGroup] = useState('')
   const [expType, setExpType] = useState(expense?.cf_expense_type ?? '')
-  const [pStatus, setPStatus] = useState(expense?.property_status ?? 'at_shop')
-  const [working, setWorking] = useState(expense?.working ?? '')
-  const [whyNotWorking, setWhyNotWorking] = useState(expense?.not_working_reason ?? '')
-  const [whyAway, setWhyAway] = useState(expense?.not_available_reason ?? '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const account = (pick === NEW ? newAccount : pick).trim()
-  const ready = !!amount && Number(amount) > 0 && !!account && !!description.trim() && (!isProp || !!propType)
+  const ready = !!amount && Number(amount) > 0 && !!account && !!description.trim()
   // An account that exists on this expense but not in the list yet (the list is still loading) must still be selectable.
   const accountOptions = accounts.includes(pick) || !pick || pick === NEW ? accounts : [pick, ...accounts]
 
@@ -70,18 +63,8 @@ export default function ExpenseForm({ expense, template, onSaved, onCancel, onRe
         expense_group: groupName || null, cf_expense_type: expType.trim() || null,
         is_related_expense: related, related_to_property_id: related && relProp ? Number(relProp) : null, related_expense_reasons: related ? relWhy.trim() || null : null,
       }
-      const propFields = isProp ? { is_property: true, propertyType: propType } : { is_property: false }
-      // The property's own state (available, working, where, why) and status are saved with their own calls, which can also clear a value.
-      const saveProperty = async (expenseId: number) => {
-        if (!isProp) return true
-        const a = await fetch(`/api/expenses/${expenseId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ property_status: pStatus || 'at_shop' }) })
-        if (!avail) return a.ok
-        const b = await fetch(`/api/expenses/${expenseId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-          availability: avail, working: avail === 'available' ? working || null : null, location: avail === 'available' ? loc.trim() || null : null,
-          notWorkingReason: avail === 'available' && working === 'not_working' ? whyNotWorking.trim() || null : null, notAvailableReason: avail === 'not_available' ? whyAway.trim() || null : null,
-        }) })
-        return a.ok && b.ok
-      }
+      // Only whether it is a property. Its kind, status, availability and place are kept on the Properties page.
+      const propFields = { is_property: isProp }
       let id = expense?.id
       if (!editing) {
         const res = await fetch('/api/expenses', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(fields) })
@@ -91,13 +74,12 @@ export default function ExpenseForm({ expense, template, onSaved, onCancel, onRe
         // Equipment is recorded with a second step (the same one an edit uses).
         if (isProp && id) {
           const r2 = await fetch(`/api/expenses/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...fields, ...propFields }) })
-          if (!r2.ok || !(await saveProperty(id))) { setSaving(false); setError('The expense was saved, but the equipment details could not be saved. Open it and set them.'); dropJson('/api/expenses'); return }
+          if (!r2.ok) { setSaving(false); setError('The expense was saved, but it could not be marked as a property. Open it and tick Property again.'); dropJson('/api/expenses'); return }
         }
       } else {
         const res = await fetch(`/api/expenses/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...fields, ...propFields }) })
         const d = await res.json().catch(() => ({}))
         if (!res.ok) { setSaving(false); setError(d.error || 'Could not save the changes. Please try again.'); return }
-        if (id && !(await saveProperty(id))) { setSaving(false); setError('The expense was saved, but the equipment details could not be saved. Please try again.'); return }
       }
       dropJson('/api/expenses')
       setSaving(false); onSaved()
@@ -165,38 +147,10 @@ export default function ExpenseForm({ expense, template, onSaved, onCancel, onRe
           <datalist id="ef-types">{types.slice(0, 40).map(t => <option key={t} value={t} />)}</datalist>
         </div>
       </div>
-      <div className="space-y-2 rounded-xl bg-gray-50 p-3">
-        <label className="flex items-center gap-3 text-base font-semibold text-gray-800">
-          <input type="checkbox" checked={isProp} onChange={e => { setIsProp(e.target.checked); if (!e.target.checked) { setPropType(''); setAvail(''); setLoc(''); setWorking('') } }} className="h-5 w-5" />
-          Property: this bought equipment (a printer, a computer…)
-        </label>
-        {isProp && (<>
-          <select value={propType} onChange={e => setPropType(e.target.value)} aria-label="Type of equipment" className={box}>
-            <option value="">What kind?</option>
-            {(propType && !PROPERTY_TYPES.includes(propType) ? [propType, ...PROPERTY_TYPES] : PROPERTY_TYPES).map(t => <option key={t} value={t}>{t}</option>)}
-          </select>
-          <select value={pStatus} onChange={e => setPStatus(e.target.value)} aria-label="Status" className={box}>
-            <option value="at_shop">At the shop</option>
-            <option value="not_at_shop">Not at the shop</option>
-            <option value="spoilt">Spoilt</option>
-          </select>
-          <select value={avail} onChange={e => setAvail(e.target.value)} aria-label="Is it available" className={box}>
-            <option value="">Available?</option>
-            <option value="available">Available</option>
-            <option value="not_available">Not available</option>
-          </select>
-          {avail === 'available' && (<>
-            <select value={working} onChange={e => setWorking(e.target.value)} aria-label="Is it working" className={box}>
-              <option value="">Working?</option>
-              <option value="working">Working</option>
-              <option value="not_working">Not working</option>
-            </select>
-            {working === 'not_working' && <input value={whyNotWorking} onChange={e => setWhyNotWorking(e.target.value)} placeholder="Why is it not working?" className={box} />}
-            <input value={loc} onChange={e => setLoc(e.target.value)} placeholder="Where is it kept?" className={box} />
-          </>)}
-          {avail === 'not_available' && <input value={whyAway} onChange={e => setWhyAway(e.target.value)} placeholder="Why is it not available?" className={box} />}
-        </>)}
-      </div>
+      <label className="flex items-center gap-3 rounded-xl bg-gray-50 p-3 text-base font-semibold text-gray-800">
+        <input type="checkbox" checked={isProp} onChange={e => setIsProp(e.target.checked)} className="h-5 w-5" />
+        <span>Property: this bought equipment the shop keeps<span className="block text-[12px] font-normal text-gray-500">Its kind, state and place are set on the Properties page.</span></span>
+      </label>
       <div className="space-y-2 rounded-xl bg-gray-50 p-3">
         <label className="flex items-center gap-3 text-base font-semibold text-gray-800">
           <input type="checkbox" checked={related} onChange={e => setRelated(e.target.checked)} className="h-5 w-5" />
