@@ -32,8 +32,8 @@ const COLS: Record<string, EngineCol<Row>> = {
   qo: { label: 'Ordered', w: 58, tip: 'Quantity ordered', render: r => (isOrder(r) || r.kind === 'oline' ? <span className="text-gray-800">{r.qo}</span> : null), sort: r => (isOrder(r) || r.kind === 'oline' ? r.qo ?? 0 : null) },
   qr: { label: 'Got', w: 48, tip: 'Quantity received', render: r => (isOrder(r) || r.kind === 'oline' ? <span className={(r.qr ?? 0) >= (r.qo ?? 0) ? 'text-green-700' : 'text-gray-800'}>{r.qr}</span> : null), sort: r => (isOrder(r) || r.kind === 'oline' ? r.qr ?? 0 : null) },
   left: { label: 'Short', w: 52, tip: 'Still to arrive', render: r => (isOrder(r) || r.kind === 'oline' ? ((r.qo ?? 0) - (r.qr ?? 0) > 0 ? <span className="font-bold text-orange-600">{(r.qo ?? 0) - (r.qr ?? 0)}</span> : dash) : null), sort: r => (isOrder(r) || r.kind === 'oline' ? (r.qo ?? 0) - (r.qr ?? 0) : null) },
-  qty: { label: 'Qty', w: 48, tip: 'A bill line: quantity bought', render: r => (r.kind === 'line' ? (r.qty != null ? <span className="text-gray-800">{r.qty}</span> : dash) : null) },
-  price: { label: 'Unit price', w: 62, tip: 'A bill line: price per unit', render: r => (r.kind === 'line' ? (r.price != null ? <span className="text-blue-700">{c2(r.price)}</span> : dash) : null) },
+  qty: { label: 'Qty', w: 48, tip: 'Quantity bought (or ordered)', render: r => (r.kind === 'line' || r.kind === 'oline' ? (r.qty != null ? <span className="text-gray-800">{r.qty}</span> : dash) : null) },
+  price: { label: 'Unit price', w: 62, tip: 'Price per unit', render: r => (r.kind === 'line' || r.kind === 'oline' ? (r.price != null ? <span className="text-blue-700">{c2(r.price)}</span> : dash) : null) },
   novendor: { label: 'Vendor', w: 52, tip: 'Flag: no vendor recorded', render: r => (isTop(r) ? (r.noVendor ? <span className="font-bold text-red-600">⚠</span> : dash) : null) },
   noitems: { label: 'Items', w: 48, tip: 'Flag: no item list', render: r => (isBill(r) ? (r.noItems ? <span className="font-bold text-red-600">⚠</span> : dash) : null) },
   mismatch: { label: 'Total', w: 48, tip: 'Flag: the items do not add up to the total', render: r => (isBill(r) ? (r.mismatch ? <span className="font-bold text-orange-600">⚠</span> : dash) : null) },
@@ -45,9 +45,9 @@ const COLS: Record<string, EngineCol<Row>> = {
 const PAGES: EnginePage[] = [
   { title: 'What was bought?', line: 'Tap a row for details, ▸ for its lines.', keys: ['date', 'total', 'lines', 'status'], how: [how('Date / Ordered', 'A bill: the bill date. An order (the blue rows at the top): the date it was ordered.'), how('Total', 'A bill: its total. An order: its value. A line: quantity times price.'), how('Lines', 'How many items. Red 0 means no item list.'), how('Status', 'Whether it is open or paid.')] },
   { title: 'Who from?', line: 'Red "none" means no vendor was recorded.', keys: ['vendor', 'by'], how: [how('Vendor', 'Who we bought from, or ordered from.'), how('By', 'Who entered the bill, or created the order.')] },
-  { title: 'Did the order arrive?', line: 'Orders only: ordered, received, still to come.', keys: ['expected', 'qo', 'qr', 'left'], how: [how('Expected', 'When the order should arrive. Red means it is late.'), how('Ordered, Got', 'Quantity ordered and received.'), how('Short', 'Still to arrive. Orange means something is missing.')] },
+  { title: 'Did the order arrive?', line: 'Orders only: ordered, received, still to come.', keys: ['expected', 'qo', 'qr', 'left', 'overdue'], how: [how('Expected', 'When the order should arrive. Red means it is late.'), how('Ordered, Got', 'Quantity ordered and received.'), how('Short', 'Still to arrive. Orange means something is missing.')] },
   { title: 'What is in it?', line: 'Expand a bill to see these for each line.', keys: ['qty', 'price'], how: [how('Qty', 'Quantity bought.'), how('Unit price', 'What each one cost.')] },
-  { title: "What's wrong?", line: 'Tap a row with a ⚠ and fix it.', keys: ['novendor', 'noitems', 'mismatch', 'noreceipt', 'noexpense', 'overdue', 'short'], how: [how('Vendor', 'No vendor was recorded.'), how('Items', 'No item list.'), how('Total', 'The items do not add up to the bill total.'), how('Receipt', 'No receipt or scan attached.'), how('Expense', 'No expense recorded for it.'), how('Late', 'An order past its expected date.'), how('Short', 'An order not fully received.')] },
+  { title: "What's wrong?", line: 'Bills only. Tap a row with a ⚠ and fix it.', keys: ['novendor', 'noitems', 'mismatch', 'noreceipt', 'noexpense'], how: [how('Vendor', 'No vendor was recorded.'), how('Items', 'No item list.'), how('Total', 'The items do not add up to the bill total.'), how('Receipt', 'No receipt or scan attached.'), how('Expense', 'No expense recorded for it.'), how('Late', 'An order past its expected date.'), how('Short', 'An order not fully received.')] },
 ]
 const fix = (title: string, line: string, keys: string[]): EnginePage => ({ title, line, keys, how: [] })
 const monthKey = () => new Date().toISOString().slice(0, 7)
@@ -65,7 +65,7 @@ const CHIPS: EngineChip<Row>[] = [
   { key: 'oopen', level: 'order', kind: 'info', label: 'Waiting', test: r => isOrder(r), sort: { key: 'total', dir: -1 }, fix: fix('Orders still waiting', 'Not fully received yet, largest first.', ['total', 'expected', 'left']) },
 ]
 
-export default function HubBillsList({ h, onClassic }: { h: HubCtx; onClassic: (search?: string) => void }) {
+export default function HubBillsList({ h, onClassic, search = '' }: { h: HubCtx; onClassic: (search?: string) => void; search?: string }) {
   const { data: bills, loading } = useJson<Bill[]>('/api/bills', [])
   const { data: lines } = useJson<Line[]>('/api/bills/all-lines', [])
   const { data: pos } = useJson<PO[]>('/api/purchase-orders', [])
@@ -88,7 +88,7 @@ export default function HubBillsList({ h, onClassic }: { h: HubCtx; onClassic: (
     const orderRows: Row[] = []
     for (const o of Array.isArray(pos) ? pos : []) {
       const ols = o.lines ?? []
-      const kids: Row[] = ols.map((l, i) => { const qo = Number(l.qty_ordered ?? 0), qr = Number(l.qty_received ?? 0), pr = Number(l.unit_price ?? 0); return { kind: 'oline' as const, key: `ol${o.id}-${i}`, id: o.id, date: '', total: qo * pr, qo, qr, name: l.item_name ?? 'Item' } })
+      const kids: Row[] = ols.map((l, i) => { const qo = Number(l.qty_ordered ?? 0), qr = Number(l.qty_received ?? 0), pr = Number(l.unit_price ?? 0); return { kind: 'oline' as const, key: `ol${o.id}-${i}`, id: o.id, date: '', total: qo * pr, qo, qr, qty: qo, price: pr, name: l.item_name ?? 'Item' } })
       const qo = kids.reduce((x, k) => x + (k.qo ?? 0), 0), qr = kids.reduce((x, k) => x + (k.qr ?? 0), 0)
       const cancelled = /cancel/i.test(o.status ?? ''), complete = (kids.length > 0 && kids.every(k => (k.qr ?? 0) >= (k.qo ?? 0))) || /receiv|complete|closed/i.test(o.status ?? '')
       if (cancelled || complete) continue
@@ -96,8 +96,11 @@ export default function HubBillsList({ h, onClassic }: { h: HubCtx; onClassic: (
       orderRows.push({ kind: 'order', key: 'o' + o.id, id: o.id, date: o.order_date ? String(o.order_date).slice(0, 10) : '', vendor: o.vendor_name ?? '', number: o.po_number ?? '', total: kids.reduce((x, k) => x + k.total, 0), status: o.status ?? '', by: o.created_by ?? '', lineCount: kids.length,
         expected, qo, qr, overdue: !!expected && expected < today(), short: qo - qr > 0, noVendor: !o.vendor_name, notes: o.notes ?? '', kids })
     }
-    return [...orderRows, ...billRows]
-  }, [bills, lines, pos, f])
+    const all = [...orderRows, ...billRows]
+    const q = search.trim().toLowerCase()
+    if (!q) return all
+    return all.filter(r => [r.vendor, r.number, r.status, r.by, r.date, r.notes].some(x => (x ?? '').toLowerCase().includes(q)) || (r.kids ?? []).some(k => (k.name ?? '').toLowerCase().includes(q)))
+  }, [bills, lines, pos, f, search])
   const leftCell = (r: Row, _i: number, ctx: { hasChildren: boolean; expanded: boolean; toggle: () => void }): ReactNode => isTop(r) ? (
     <>
       {ctx.hasChildren ? <button type="button" onClick={e => { e.stopPropagation(); ctx.toggle() }} aria-expanded={ctx.expanded} aria-label={ctx.expanded ? 'Hide lines' : 'Show lines'} className="chip-sm ml-0.5 flex h-8 w-6 shrink-0 items-center justify-center text-[13px] font-bold text-gray-500">{ctx.expanded ? '▾' : '▸'}</button> : <span className="w-6 shrink-0" />}
@@ -106,7 +109,7 @@ export default function HubBillsList({ h, onClassic }: { h: HubCtx; onClassic: (
   ) : <span className="flex min-w-0 pl-5 pr-1"><ItemLink h={h} name={r.name || 'Item'} className="text-[12px] text-gray-800" />{r.kind === 'oline' && <span className="ml-1 shrink-0 text-[10px] text-gray-500">{r.qr}/{r.qo}</span>}</span>
   return (
     <>
-      <ListEngine<Row> chipsOneLine rows={rows} persistKey="bills" rowKey={r => r.key} leftHeader="Bill / order" leftNames={['Bill', 'Order']} leftWidth={150} leftSort={r => (isTop(r) ? r.vendor ?? '' : '').toLowerCase()}
+      <ListEngine<Row> chipsOneLine pageFilter={(r, i) => (i === 2 ? isOrder(r) : i === 4 ? isBill(r) : true)} rows={rows} persistKey="bills" rowKey={r => r.key} leftHeader="Bill / order" leftNames={['Bill', 'Order']} leftWidth={150} leftSort={r => (isTop(r) ? r.vendor ?? '' : '').toLowerCase()}
         leftCell={leftCell} cols={COLS} pages={PAGES} chips={CHIPS} levelLabels={{ bill: 'BILLS', order: 'ORDERS' }} childrenOf={r => r.kids ?? []}
         onRowClick={r => setSel(r)} rowFill={r => (isOrder(r) || r.kind === 'oline' ? 'bg-sky-50' : r.kind === 'line' ? 'bg-slate-50' : undefined)}
         edgeClass={r => (isOrder(r) ? (r.overdue || r.noVendor ? 'border-l-red-500' : r.short ? 'border-l-orange-400' : 'border-l-sky-400') : isBill(r) ? (r.noVendor || r.noItems ? 'border-l-red-500' : r.mismatch || r.noReceipt || r.noExpense ? 'border-l-orange-400' : 'border-l-transparent') : 'border-l-sky-200')}

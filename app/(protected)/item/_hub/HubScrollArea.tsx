@@ -601,7 +601,7 @@ export default function HubScrollArea({ h }: { h: HubCtx }) {
                 </div>
               ) : (
                 <div className="flex-1 overflow-auto">
-                  <ListOrClassic id="bills" bar={isDesktop} list={openClassic => <HubBillsList h={h} onClassic={openClassic} />} classic={() => (
+                  <ListOrClassic id="bills" bar={isDesktop} list={openClassic => <HubBillsList h={h} onClassic={openClassic} search={liveEmbeddedSearch} />} classic={() => (
                   <BillsTab items={liveSalesBillsItems} groupFilter={liveGroupFilter} search={liveEmbeddedSearch} violation={liveBillsViolationFilter}
                     jumpToBillId={jumpToBillId} onJumpDone={() => setJumpToBillId(null)}
                     showHistory={liveBillsShowHistory} setShowHistory={setLiveBillsShowHistory}

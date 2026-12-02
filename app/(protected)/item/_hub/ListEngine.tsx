@@ -47,6 +47,7 @@ export type EngineProps<T> = {
   rowFill?: (r: T, idx: number) => string | undefined   // overrides the alternating fill (e.g. green when selected)
   titleExtra?: ReactNode                         // extra buttons on the title strip
   controlRef?: MutableRefObject<((chipKey: string) => void) | null>   // lets the list set the active chip from outside (the Today strip)
+  pageFilter?: (r: T, pageIdx: number) => boolean   // a page that only makes sense for some rows (e.g. orders) shows only those rows
   leftSort?: (r: T) => string | number           // makes the first column's header sort
   levelLabels?: Record<string, string>           // names for the chip levels (for example day / sale): shown once per group, in small capitals
   extrasLabel?: string                           // the label before the "elsewhere" chips
@@ -109,6 +110,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
   const everyRow = useMemo(() => baseRows.flatMap(r => [r, ...kids(r)]), [baseRows, p.childrenOf]) // eslint-disable-line react-hooks/exhaustive-deps
   const visible = useMemo(() => {
     let tops = baseRows
+    if (p.pageFilter && !fixPage) tops = tops.filter(r => p.pageFilter!(r, pageIdx))
     if (active) tops = tops.filter(r => active.test(r) || kids(r).some(active.test))
     if (sort) {
       const col = sort.key === '__left' ? (p.leftSort ? { sort: p.leftSort } : undefined) : p.cols[sort.key]
@@ -130,7 +132,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
     }
     return out
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [baseRows, active, sort, p.cols, openKeys, pinned, allOpen, p.childrenOf, p.hideChildren])
+  }, [baseRows, active, pageIdx, fixPage, sort, p.cols, openKeys, pinned, allOpen, p.childrenOf, p.hideChildren])
 
   // Refresh: put the list back as it was (see persistKey).
   const skipReset = useRef(false)
