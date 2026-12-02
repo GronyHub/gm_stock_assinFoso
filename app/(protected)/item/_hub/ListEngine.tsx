@@ -5,7 +5,8 @@ import { useEffect, useMemo, useRef, useState, type MutableRefObject, type React
 //   Rows under fixed column headers (the first column stays put; the rest swipe page by page), a title strip that says what each page is,
 //   flag and information chips with counters, a "Fix it" page per chip (only that flag's columns, worst first), sorting by header,
 //   a how-this-page-works sheet. Each list only supplies a description: its rows, its pages, its chips, and what a tap does.
-export type EngineCol<T> = { label: string; w: number; tip?: string; names?: [string, string];   // names: a column with two meanings: the day name on a white band, the sale name on a pale blue band
+export type EngineCol<T> = { label: string; w: number; tip?: string; names?: [string, string]; align?: 'left';   // align: a text column reads from the left, header and cells alike
+    // names: a column with two meanings: the day name on a white band, the sale name on a pale blue band
   render: (r: T) => ReactNode; sort?: (r: T) => number | string | null }
 export type EnginePage = { title: string; line: string; keys: string[]; how: { what: string; text: string }[]; custom?: boolean }   // custom: the list draws this page itself (e.g. Live's sale boxes)
 export type EngineChip<T> = { key: string; label: string; level?: string; kind: 'flag' | 'info'; test: (r: T) => boolean; fix?: EnginePage; sort?: { key: string; dir: 1 | -1 } }
@@ -151,13 +152,13 @@ export default function ListEngine<T>(p: EngineProps<T>) {
     <button key={key} type="button" title={col.tip} disabled={!col.sort}
       onClick={() => setSort(s => s?.key === key ? (s.dir === -1 ? { key, dir: 1 } : null) : { key, dir: -1 })}
       style={{ width: w }}
-      className={`flex shrink-0 flex-col whitespace-nowrap text-right font-bold uppercase tracking-tight ${dualHdr ? 'h-10' : 'h-8'} ${sort?.key === key ? 'text-blue-700' : 'text-gray-500'}`}>
+      className={`flex shrink-0 flex-col whitespace-nowrap ${col.align === 'left' ? 'text-left' : 'text-right'} font-bold uppercase tracking-tight ${dualHdr ? 'h-10' : 'h-8'} ${sort?.key === key ? 'text-blue-700' : 'text-gray-500'}`}>
       {col.names
         ? <>
-            <span className={`flex h-5 items-center justify-end border-b border-white px-0.5 text-[9px] leading-none ${sort?.key === key ? 'bg-white' : 'bg-white text-slate-700'}`}>{col.names[0]}{ind(key)}</span>
-            <span className="flex h-5 items-center justify-end bg-sky-100 px-0.5 text-[9px] leading-none text-sky-800">{col.names[1]}</span>
+            <span className={`flex h-5 items-center ${col.align === 'left' ? 'justify-start' : 'justify-end'} border-b border-white px-0.5 text-[9px] leading-none ${sort?.key === key ? 'bg-white' : 'bg-white text-slate-700'}`}>{col.names[0]}{ind(key)}</span>
+            <span className={`flex h-5 items-center ${col.align === 'left' ? 'justify-start' : 'justify-end'} bg-sky-100 px-0.5 text-[9px] leading-none text-sky-800`}>{col.names[1]}</span>
           </>
-        : <span className={`flex flex-1 items-center justify-end px-0.5 text-[11px] ${dualHdr ? 'bg-gray-100' : ''}`}>{col.label}{ind(key)}</span>}
+        : <span className={`flex flex-1 items-center ${col.align === 'left' ? 'justify-start' : 'justify-end'} px-0.5 text-[11px] ${dualHdr ? 'bg-gray-100' : ''}`}>{col.label}{ind(key)}</span>}
     </button>
   )
   const chipsOf = (kind: 'flag' | 'info') => p.chips.filter(c => c.kind === kind && (filter === c.key || everyRow.some(c.test)))
@@ -249,7 +250,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
               <div key={p.rowKey(r)} onClick={() => p.onRowClick?.(r)} {...(p.rowProps?.(r) ?? {})} className={`flex h-11 cursor-pointer select-none items-center border-b border-slate-200 text-[12px] tabular-nums [-webkit-touch-callout:none] [&_input]:select-text ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
                 {laid.map((pg, pi) => (
                   <div key={pi} className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>
-                    {pages[pi]?.custom ? p.customCell?.(r) : pg.map(({ key, col, w }) => <span key={key} className="shrink-0 px-0.5 text-right" style={{ width: w }}>{col.render(r)}</span>)}
+                    {pages[pi]?.custom ? p.customCell?.(r) : pg.map(({ key, col, w }) => <span key={key} className={`shrink-0 px-0.5 ${col.align === 'left' ? 'text-left' : 'text-right'}`} style={{ width: w }}>{col.render(r)}</span>)}
                   </div>
                 ))}
               </div>

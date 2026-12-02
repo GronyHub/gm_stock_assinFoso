@@ -39,7 +39,7 @@ const COLS: Record<string, EngineCol<Row>> = {
   gap: { label: 'WNW', w: 58, tip: 'A day: cash counted minus Total WIC (negative: cash is short)', render: r => (!isDay(r) ? null : r.gap == null ? dash : <span className={r.gap < -0.5 ? 'font-bold text-red-600' : r.gap > 0.5 ? 'text-green-600' : 'text-gray-500'}>{sgn(r.gap)}</span>), sort: r => (isDay(r) ? r.gap ?? null : null) },
   count: { label: 'Qty', w: 48, tip: 'A sale: the quantity.', render: r => (isDay(r) ? null : r.qty != null ? <span className="text-gray-800">{r.qty}</span> : dash), sort: r => (isDay(r) ? r.rcpt ?? 0 : r.qty ?? null) },
   time: { label: 'Time', w: 60, tip: 'When the sale was tapped', render: r => (r.kind === 'sale' && !r.rec && r.ts ? <span className="text-gray-700">{fmtTime(r.ts)}</span> : null) },
-  customer: { label: 'Customer', w: 92, tip: 'Who bought', render: r => (r.kind !== 'sale' ? null : r.customer ? <span className="block truncate text-green-800">{r.customer}</span> : !r.rec && !r.undone ? <span className="text-gray-400">＋ walk-in</span> : dash) },
+  customer: { align: 'left', label: 'Customer', w: 92, tip: 'Who bought', render: r => (r.kind !== 'sale' ? null : r.customer ? <span className="block truncate text-green-800">{r.customer}</span> : !r.rec && !r.undone ? <span className="text-gray-400">＋ walk-in</span> : dash) },
   staff: { label: 'Staff', w: 54, tip: 'Who tapped the sale', render: r => (r.kind === 'sale' ? <span className="text-gray-700">{r.staff || '—'}</span> : null) },
   stock: { label: 'Stock', w: 48, tip: 'Stock left after the sale', render: r => (r.kind === 'sale' ? (r.stock != null ? <span className="text-gray-700">{Math.ceil(r.stock)}</span> : dash) : null) },
   bills: { label: 'Bills', w: 60, tip: 'A day: goods bills paid', render: r => (isDay(r) ? (r.bills ? <span className="text-gray-800">{c0(r.bills)}</span> : dash) : null), sort: r => (isDay(r) ? r.bills ?? null : null) },
@@ -180,7 +180,7 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
   const cols = useMemo<Record<string, EngineCol<Row>>>(() => ({
     ...COLS_ALL,
     item: {
-      label: 'Item', w: 150, tip: 'What was sold. W: sold to a customer. G: taken for use in the shop. The name opens the item.',
+      align: 'left', label: 'Item', w: 150, tip: 'What was sold. W: sold to a customer. G: taken for use in the shop. The name opens the item.',
       render: r => (r.isTotal ? null : r.kind === 'day'
         ? <span className="text-[11px] text-gray-400">{r.kids?.length ?? 0} sale{(r.kids?.length ?? 0) === 1 ? '' : 's'}</span>
         : <span className="flex min-w-0 items-center gap-1">
