@@ -554,8 +554,10 @@ export default function HubScrollArea({ h }: { h: HubCtx }) {
                   ) })()}
                   {liveBillsAddingNew || liveBillsShowAnalytics
                     ? <button type="button" onClick={() => { setLiveBillsShowAnalytics(false); selectLiveBillsRadio('all') }} className="shrink-0 rounded-md bg-gray-800 px-2 py-1 text-[12px] font-bold text-white">← Bills</button>
-                    : <button type="button" onClick={() => selectLiveBillsRadio('new_bill')} className="shrink-0 rounded-md bg-blue-600 px-2 py-1 text-[12px] font-bold text-white">＋ Bill</button>}
-                  <select aria-label="More" value="" onChange={e => { const v = e.target.value; if (v === 'analytics') setLiveBillsShowAnalytics(a => !a); else if (v === 'help') h.openEmbed('/how-to'); else if (v === 'classic' || v === 'list') window.dispatchEvent(new CustomEvent('list-classic', { detail: { id: 'bills', mode: v } })); else selectLiveBillsRadio(v); e.target.value = '' }}
+                    : liveBillsShowPurchaseOrders
+                      ? <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('list-classic', { detail: { id: 'po', mode: 'classic' } }))} className="shrink-0 rounded-md bg-blue-600 px-2 py-1 text-[12px] font-bold text-white">＋ Order</button>
+                      : <button type="button" onClick={() => selectLiveBillsRadio('new_bill')} className="shrink-0 rounded-md bg-blue-600 px-2 py-1 text-[12px] font-bold text-white">＋ Bill</button>}
+                  <select aria-label="More" value="" onChange={e => { const v = e.target.value; if (v === 'analytics') setLiveBillsShowAnalytics(a => !a); else if (v === 'help') h.openEmbed('/how-to'); else if (v === 'classic' || v === 'list') window.dispatchEvent(new CustomEvent('list-classic', { detail: { id: liveBillsShowPurchaseOrders ? 'po' : 'bills', mode: v } })); else selectLiveBillsRadio(v); e.target.value = '' }}
                     className="w-7 shrink-0 rounded-md border border-gray-300 bg-gray-100 px-0 py-1 text-center text-[13px] text-gray-800">
                     <option value="">⋯</option>
                     <option value="all">All bills</option>
@@ -594,7 +596,7 @@ export default function HubScrollArea({ h }: { h: HubCtx }) {
               ) : liveBillsShowAnalytics ? (
                 <div className="px-3 pt-3 flex-1 overflow-auto"><BillsAnalyticsSection /></div>
               ) : liveBillsShowPurchaseOrders ? (
-                <div className="flex-1 min-h-0"><ListOrClassic id="po" list={openClassic => <HubPOList h={h} onClassic={openClassic} />} classic={q => <POTab search={q || liveEmbeddedSearch} />} /></div>
+                <div className="flex-1 min-h-0"><ListOrClassic id="po" bar={isDesktop} list={openClassic => <HubBillsList h={h} mode="orders" onClassic={openClassic} search={liveEmbeddedSearch} />} classic={q => <POTab search={q || liveEmbeddedSearch} />} /></div>
               ) : liveBillsShowVendors ? (
                 <div className="px-4 pt-2 flex-1 overflow-auto space-y-2">
                   <ListOrClassic id="vendors" list={openClassic => <HubVendorsList onClassic={openClassic} />} classic={q => <VendorsPage openAddSignal={vendorSignal} initialSearch={q || liveEmbeddedSearch} onFlagCountChange={setVendorsFlagsCount} />} />

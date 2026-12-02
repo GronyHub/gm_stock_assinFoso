@@ -4,7 +4,7 @@ import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './
 import { InfoSheet, ItemLink, c0, c2, dShort, dash, how, useJson } from './HubListKit'
 import type { HubCtx } from './useHubState'
 
-// Bills on the shared list engine: a row per bill that expands to its lines. Open purchase orders sit at the top of the same list, as a second group: an order is a bill that has not arrived yet.
+// Bills on the shared list engine: a row per bill that expands to its lines. Open purchase orders have their own list (mode 'orders'): an order is a bill that has not arrived yet.
 type Bill = { id: number; bill_number: string | null; bill_date: string; vendor_name: string | null; total: string | number | null; status: string | null; entered_by: string | null; attachments?: unknown[] }
 type Line = { id: number; bill_id: number; item_name: string | null; quantity: string | number | null; unit_price: string | number | null; item_total: string | number | null }
 type PL = { item_name: string | null; qty_ordered: string | number | null; qty_received: string | number | null; unit_price: string | number | null }
@@ -49,6 +49,12 @@ const PAGES: EnginePage[] = [
   { title: 'What is in it?', line: 'Expand a bill to see these for each line.', keys: ['qty', 'price'], how: [how('Qty', 'Quantity bought.'), how('Unit price', 'What each one cost.')] },
   { title: "What's wrong?", line: 'Bills only. Tap a row with a ⚠ and fix it.', keys: ['novendor', 'noitems', 'mismatch', 'noreceipt', 'noexpense'], how: [how('Vendor', 'No vendor was recorded.'), how('Items', 'No item list.'), how('Total', 'The items do not add up to the bill total.'), how('Receipt', 'No receipt or scan attached.'), how('Expense', 'No expense recorded for it.'), how('Late', 'An order past its expected date.'), how('Short', 'An order not fully received.')] },
 ]
+const PAGES_ORD: EnginePage[] = [
+  { title: 'What was ordered?', line: 'Tap a row for details, ▸ for its lines.', keys: ['date', 'total', 'lines', 'status'], how: [how('Ordered', 'The date it was ordered.'), how('Total', 'Its value: quantity ordered times price.'), how('Lines', 'How many items are on the order.'), how('Status', 'Where the order stands.')] },
+  { title: 'Who from?', line: 'Red "none" means no vendor was recorded.', keys: ['vendor', 'by'], how: [how('Vendor', 'Who the order is with.'), how('By', 'Who created the order.')] },
+  { title: 'Did it arrive?', line: 'Ordered, received, still to come.', keys: ['expected', 'qo', 'qr', 'left', 'overdue'], how: [how('Expected', 'When it should arrive. Red means it is late.'), how('Ordered, Got', 'Quantity ordered and received.'), how('Short', 'Still to arrive.'), how('Late', 'Past its expected date.')] },
+  { title: 'What is in it?', line: 'Expand an order to see these for each line.', keys: ['qty', 'price'], how: [how('Qty', 'Quantity ordered.'), how('Unit price', 'Price per unit.')] },
+]
 const fix = (title: string, line: string, keys: string[]): EnginePage => ({ title, line, keys, how: [] })
 const monthKey = () => new Date().toISOString().slice(0, 7)
 const CHIPS: EngineChip<Row>[] = [
@@ -65,7 +71,7 @@ const CHIPS: EngineChip<Row>[] = [
   { key: 'oopen', level: 'order', kind: 'info', label: 'Waiting', test: r => isOrder(r), sort: { key: 'total', dir: -1 }, fix: fix('Orders still waiting', 'Not fully received yet, largest first.', ['total', 'expected', 'left']) },
 ]
 
-export default function HubBillsList({ h, onClassic, search = '' }: { h: HubCtx; onClassic: (search?: string) => void; search?: string }) {
+export default function HubBillsList({ h, onClassic, search = '', mode = 'bills' }: { h: HubCtx; onClassic: (search?: string) => void; search?: string; mode?: 'bills' | 'orders' }) {
   const { data: bills, loading } = useJson<Bill[]>('/api/bills', [])
   const { data: lines } = useJson<Line[]>('/api/bills/all-lines', [])
   const { data: pos } = useJson<PO[]>('/api/purchase-orders', [])
@@ -96,11 +102,12 @@ export default function HubBillsList({ h, onClassic, search = '' }: { h: HubCtx;
       orderRows.push({ kind: 'order', key: 'o' + o.id, id: o.id, date: o.order_date ? String(o.order_date).slice(0, 10) : '', vendor: o.vendor_name ?? '', number: o.po_number ?? '', total: kids.reduce((x, k) => x + k.total, 0), status: o.status ?? '', by: o.created_by ?? '', lineCount: kids.length,
         expected, qo, qr, overdue: !!expected && expected < today(), short: qo - qr > 0, noVendor: !o.vendor_name, notes: o.notes ?? '', kids })
     }
-    const all = [...orderRows, ...billRows]
+    const all = mode === 'orders' ? orderRows : billRows
     const q = search.trim().toLowerCase()
     if (!q) return all
     return all.filter(r => [r.vendor, r.number, r.status, r.by, r.date, r.notes].some(x => (x ?? '').toLowerCase().includes(q)) || (r.kids ?? []).some(k => (k.name ?? '').toLowerCase().includes(q)))
-  }, [bills, lines, pos, f, search])
+  }, [bills, lines, pos, f, search, mode])
+  const openOrders = useMemo(() => (Array.isArray(pos) ? pos : []).filter(o => { const ls = o.lines ?? []; return !/cancel/i.test(o.status ?? '') && !((ls.length > 0 && ls.every(l => Number(l.qty_received ?? 0) >= Number(l.qty_ordered ?? 0))) || /receiv|complete|closed/i.test(o.status ?? '')) }).length, [pos])
   const leftCell = (r: Row, _i: number, ctx: { hasChildren: boolean; expanded: boolean; toggle: () => void }): ReactNode => isTop(r) ? (
     <>
       {ctx.hasChildren ? <button type="button" onClick={e => { e.stopPropagation(); ctx.toggle() }} aria-expanded={ctx.expanded} aria-label={ctx.expanded ? 'Hide lines' : 'Show lines'} className="chip-sm ml-0.5 flex h-8 w-6 shrink-0 items-center justify-center text-[13px] font-bold text-gray-500">{ctx.expanded ? '▾' : '▸'}</button> : <span className="w-6 shrink-0" />}
@@ -109,11 +116,11 @@ export default function HubBillsList({ h, onClassic, search = '' }: { h: HubCtx;
   ) : <span className="flex min-w-0 pl-5 pr-1"><ItemLink h={h} name={r.name || 'Item'} className="text-[12px] text-gray-800" />{r.kind === 'oline' && <span className="ml-1 shrink-0 text-[10px] text-gray-500">{r.qr}/{r.qo}</span>}</span>
   return (
     <>
-      <ListEngine<Row> chipsOneLine pageFilter={(r, i) => (i === 2 ? isOrder(r) : i === 4 ? isBill(r) : true)} rows={rows} persistKey="bills" rowKey={r => r.key} leftHeader="Bill / order" leftNames={['Bill', 'Order']} leftWidth={150} leftSort={r => (isTop(r) ? r.vendor ?? '' : '').toLowerCase()}
-        leftCell={leftCell} cols={COLS} pages={PAGES} chips={CHIPS} levelLabels={{ bill: 'BILLS', order: 'ORDERS' }} childrenOf={r => r.kids ?? []}
+      <ListEngine<Row> chipsOneLine rows={rows} persistKey={mode === 'orders' ? 'orders' : 'bills'} rowKey={r => r.key} leftHeader={mode === 'orders' ? 'Order' : 'Bill'} leftWidth={150} leftSort={r => (isTop(r) ? r.vendor ?? '' : '').toLowerCase()}
+        leftCell={leftCell} cols={COLS} pages={mode === 'orders' ? PAGES_ORD : PAGES} chips={CHIPS.filter(c => c.level === (mode === 'orders' ? 'order' : 'bill'))} extras={mode === 'bills' && openOrders > 0 ? [{ key: 'orders', label: 'Orders waiting', n: openOrders, go: () => h.selectLiveBillsRadio('purchase_orders') }] : undefined} childrenOf={r => r.kids ?? []}
         onRowClick={r => setSel(r)} rowFill={r => (isOrder(r) || r.kind === 'oline' ? 'bg-sky-50' : r.kind === 'line' ? 'bg-slate-50' : undefined)}
         edgeClass={r => (isOrder(r) ? (r.overdue || r.noVendor ? 'border-l-red-500' : r.short ? 'border-l-orange-400' : 'border-l-sky-400') : isBill(r) ? (r.noVendor || r.noItems ? 'border-l-red-500' : r.mismatch || r.noReceipt || r.noExpense ? 'border-l-orange-400' : 'border-l-transparent') : 'border-l-sky-200')}
-        emptyText={loading ? 'Loading…' : 'No bills or orders match.'} />
+        emptyText={loading ? 'Loading…' : mode === 'orders' ? 'No open orders match.' : 'No bills match.'} />
       {sel && isOrder(sel) && (
         <InfoSheet title={sel.vendor || 'No vendor'} subtitle={`Order ${sel.number || sel.id} · ${dShort(sel.date)}`} onClose={() => setSel(null)}
           facts={[['Value', c2(sel.total)], ['Status', sel.status || '—'], ['Expected', sel.expected ? dShort(sel.expected) : '—'], ['Created by', sel.by || '—'], ['Ordered', String(sel.qo ?? 0)], ['Received', String(sel.qr ?? 0)], ['Notes', sel.notes || '—']]}

@@ -26,7 +26,8 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
       { key: 'customers', icon: '👥', label: 'Customers', active: here(paneActive(lossView === 'customers')), go: page(() => jumpToCustomersTab()) },
       ...(isOwnerOrJoe ? [
         { key: 'vendors', icon: '🏭', label: 'Vendors', active: here(paneActive(lossView === 'vendors')), go: page(() => pickLossView('vendors')), line: true },
-        { key: 'bills', icon: '📥', label: 'Bills', active: here(paneActive(modeActive('bills'))), go: page(() => goItemsMode('bills')) },
+        { key: 'orders', icon: '📦', label: 'Orders', active: here(paneActive(modeActive('bills')) && h.liveBillsShowPurchaseOrders), go: page(() => { goItemsMode('bills'); h.selectLiveBillsRadio('purchase_orders') }) },
+        { key: 'bills', icon: '📥', label: 'Bills', active: here(paneActive(modeActive('bills')) && !h.liveBillsShowPurchaseOrders), go: page(() => { goItemsMode('bills'); h.selectLiveBillsRadio('all') }) },
         { key: 'expenses', icon: '💸', label: 'Expenses', active: here(paneActive(modeActive('expenses'))), go: page(() => goItemsMode('expenses')) },
       ] : []),
       { key: 'cash', icon: '🏦', label: 'Cash left', active: here(paneActive(modeActive('log') && h.logLens === 'cash')), go: page(() => { h.setLogLens('cash'); goItemsMode('log') }), line: true },
