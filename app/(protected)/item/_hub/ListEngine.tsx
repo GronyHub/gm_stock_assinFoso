@@ -123,7 +123,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
       const ks = kids(r)
       if (ks.length === 0) continue
       // Always open: every sale shows, unless a chip is on: a chip that matches the day keeps all its sales, a chip about sales keeps only the matching ones.
-      const shownKids = p.alwaysOpen && p.hideChildren ? (active ? ks.filter(active.test) : []) : p.alwaysOpen ? (!active || active.test(r) ? ks : ks.filter(active.test)) : isOpen(r) ? ks : active ? ks.filter(active.test) : []
+      const shownKids = p.alwaysOpen && p.hideChildren ? (active ? ks.filter(active.test) : []) : p.alwaysOpen ? (!active || active.test(r) ? ks : ks.filter(active.test)) : active && !active.test(r) ? ks.filter(active.test) : isOpen(r) ? ks : []
       for (const k of shownKids) out.push({ row: k, depth: 1 })
     }
     return out
