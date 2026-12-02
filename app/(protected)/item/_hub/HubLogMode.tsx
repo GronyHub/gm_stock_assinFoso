@@ -25,20 +25,20 @@ export default function HubLogMode({ h }: { h: HubCtx }) {
           {logYears.map(y => <option key={y} value={y}>{y}</option>)}
         </select>
         {/* What kind of sales: customers' (WIC), internal use (GMC) or both. One choice instead of two switches. */}
-        <select value={logShowW && logShowG ? 'all' : logShowG ? 'gmc' : 'wic'} onChange={e => { const v = e.target.value; setLogShowW(v !== 'gmc'); setLogShowG(v !== 'wic') }} aria-label="Sales to show"
+        {h.logLens === 'sales' && <select value={logShowW && logShowG ? 'all' : logShowG ? 'gmc' : 'wic'} onChange={e => { const v = e.target.value; setLogShowW(v !== 'gmc'); setLogShowG(v !== 'wic') }} aria-label="Sales to show"
           className={compact ? 'w-[54px] shrink-0 rounded-md border border-gray-300 bg-white py-1 pl-1 text-[12px] font-semibold text-gray-800' : 'w-[86px] shrink-0 rounded-lg border border-gray-300 bg-white p-2 text-[14px] font-semibold text-gray-800'}>
           <option value="all">All</option>
           <option value="wic">WIC</option>
           <option value="gmc">GMC</option>
-        </select>
+        </select>}
         {/* Totals (day bars only) is for the wide table; the phone list already shows each day as a total and has Expand / Collapse. */}
         <button type="button" aria-pressed={logBarsOnly} onClick={() => setLogBarsOnly(v => !v)} className={`hidden shrink-0 rounded-lg border border-gray-300 px-3 py-2 text-[13px] font-semibold sm:block ${logBarsOnly ? 'bg-green-600 text-white' : 'bg-white text-gray-700'}`}>Totals</button>
         <details className="relative">
           <summary aria-label="Add" className={compact ? 'flex h-7 min-w-[28px] cursor-pointer list-none items-center justify-center rounded-md bg-green-100 px-2 text-[14px] font-bold text-green-800 [&::-webkit-details-marker]:hidden' : 'flex min-h-[40px] cursor-pointer list-none items-center rounded-lg bg-green-100 px-3 text-[13px] font-semibold text-green-800 [&::-webkit-details-marker]:hidden'}>{compact ? '＋' : '＋ Add'}</summary>
           <div className={menuCls}>
-            <button type="button" className="block w-full px-4 py-3 text-left hover:bg-gray-50" onClick={e => { e.currentTarget.closest('details')?.removeAttribute('open'); setMiDate(new Date(Date.now() - 86400000).toISOString().slice(0, 10)); setMiOn(true) }}>Sale for a past day</button>
-            <button type="button" className="block w-full border-t border-gray-100 px-4 py-3 text-left hover:bg-gray-50" onClick={e => { e.currentTarget.closest('details')?.removeAttribute('open'); setLiveNewEntryOpen(true) }}>New log entry</button>
-            <button type="button" className="block w-full border-t border-gray-100 px-4 py-3 text-left hover:bg-gray-50" onClick={e => { e.currentTarget.closest('details')?.removeAttribute('open'); setRcptSelect(v => !v); setRcptSel(new Set()) }}>{rcptSelect ? 'Cancel receipt' : 'Receipt from sales…'}</button>
+            {h.logLens === 'sales' && <button type="button" className="block w-full px-4 py-3 text-left hover:bg-gray-50" onClick={e => { e.currentTarget.closest('details')?.removeAttribute('open'); setMiDate(new Date(Date.now() - 86400000).toISOString().slice(0, 10)); setMiOn(true) }}>Sale for a past day</button>}
+            {h.logLens === 'sales' && <button type="button" className="block w-full border-t border-gray-100 px-4 py-3 text-left hover:bg-gray-50" onClick={e => { e.currentTarget.closest('details')?.removeAttribute('open'); setLiveNewEntryOpen(true) }}>New log entry</button>}
+            {h.logLens === 'sales' && <button type="button" className="block w-full border-t border-gray-100 px-4 py-3 text-left hover:bg-gray-50" onClick={e => { e.currentTarget.closest('details')?.removeAttribute('open'); setRcptSelect(v => !v); setRcptSel(new Set()) }}>{rcptSelect ? 'Cancel receipt' : 'Receipt from sales…'}</button>}
             <ConfirmBankMenuItem onPick={() => document.querySelectorAll('details[open]').forEach(d => d.removeAttribute('open'))} />
             {areaForGuide('log') && <><button type="button" className="block w-full border-t border-gray-100 px-4 py-3 text-left hover:bg-gray-50" onClick={e => { e.currentTarget.closest('details')?.removeAttribute('open'); setLawsOpen(true) }}>📜 Laws for this page</button>{lawsOpen && <LawsSheet areaKey={areaForGuide('log')!.key} label={areaForGuide('log')!.label} onClose={() => setLawsOpen(false)} />}</>}
           </div>
@@ -46,7 +46,7 @@ export default function HubLogMode({ h }: { h: HubCtx }) {
         <details className="relative">
           <summary aria-label="More" className={compact ? 'flex h-7 min-w-[28px] cursor-pointer list-none items-center justify-center rounded-md bg-gray-100 text-base text-gray-700 [&::-webkit-details-marker]:hidden' : 'flex min-h-[40px] min-w-[40px] cursor-pointer list-none items-center justify-center rounded-lg bg-gray-100 text-lg text-gray-700 [&::-webkit-details-marker]:hidden'}>⋯</summary>
           <div className={menuCls}>
-            <button type="button" className="block w-full px-4 py-3 text-left hover:bg-gray-50" onClick={e => { e.currentTarget.closest('details')?.removeAttribute('open'); setLogFlag(logFlag === 'history' ? '' : 'history') }}>{logFlag === 'history' ? 'Hide change history' : 'Change history'}</button>
+            {h.logLens === 'sales' && <button type="button" className="block w-full px-4 py-3 text-left hover:bg-gray-50" onClick={e => { e.currentTarget.closest('details')?.removeAttribute('open'); setLogFlag(logFlag === 'history' ? '' : 'history') }}>{logFlag === 'history' ? 'Hide change history' : 'Change history'}</button>}
             <button type="button" className="block w-full border-t border-gray-100 px-4 py-3 text-left hover:bg-gray-50" onClick={e => { e.currentTarget.closest('details')?.removeAttribute('open'); setLiveLogShowAnalytics(a => !a) }}>{liveLogShowAnalytics ? 'Hide analytics' : 'Analytics'}</button>
           </div>
         </details>

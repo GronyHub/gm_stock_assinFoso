@@ -3152,7 +3152,7 @@ export function useHubState() {
     return new Set(rows.map(r => String(r.receipt_date ?? '').slice(0, 10)))
   }, [logFlag, logFlagsData])
   const logDays = useMemo(() => {
-    const keep = (g: boolean | null | undefined) => (g ? logShowG : logShowW)
+    const keep = (g: boolean | null | undefined) => (logLens !== 'sales' || (g ? logShowG : logShowW))   // the WIC / GMC choice is a Sales Log thing: Profit and Cash always count everything
     const map = new Map<string, { taps: Tap[]; receipts: LogRec[]; lines: LogRecLine[] }>()
     const get = (d: string) => { let v = map.get(d); if (!v) { v = { taps: [], receipts: [], lines: [] }; map.set(d, v) } return v }
     for (const t of (logPeriod.y ? logPeriodTaps : liveTaps) ?? []) {
@@ -3166,7 +3166,7 @@ export function useHubState() {
       .sort(([a], [b]) => b.localeCompare(a))
     if (logFlagDates) days = days.filter(([d]) => logFlagDates.has(d))
     return days
-  }, [liveTaps, logPeriodTaps, logPeriod.y, logRecs, logShowW, logShowG, logFlagDates])
+  }, [liveTaps, logPeriodTaps, logPeriod.y, logRecs, logShowW, logShowG, logFlagDates, logLens])
 
   // Records (and, for a picked Period, that period's taps) load when the Log is open and the period changes.
   useEffect(() => {
