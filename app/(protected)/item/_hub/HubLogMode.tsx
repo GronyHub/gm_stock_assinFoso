@@ -13,7 +13,7 @@ import HubLogAnalytics from './HubLogAnalytics'
 export default function HubLogMode({ h }: { h: HubCtx }) {
   const [lawsOpen, setLawsOpen] = useState(false)   // the Sales Log's Laws sheet (Rules, Done, Not done)
   const { liveExpanded, setLiveExpanded, liveMode, items, salesFlagsCount, session, rcptSelect, setRcptSelect, setRcptSel, setMiOn, setMiDate, liveReconcilingTaps, setLiveNewEntryOpen, liveRootClassName, liveLogShowAnalytics, setLiveLogShowAnalytics, logPeriod, setLogPeriod, logShowW, setLogShowW, logShowG, setLogShowG, logBarsOnly, setLogBarsOnly, logFlag, setLogFlag, logFlagsData, logYears, reconcileUndoneTaps, renderModeToggleRow } = h
-  const lead = useSlotEl('lead')   // on a phone the controls sit at the front of the list's chip line instead of a row of their own
+  const lead = useSlotEl('title')   // on a phone the controls sit at the right of the list's dark title strip, so the chips keep a whole row to themselves
   const compact = !!lead
   const menuCls = compact ? 'fixed inset-x-3 bottom-16 z-[70] max-h-[65vh] overflow-y-auto rounded-xl border border-gray-200 bg-white text-[14px] shadow-xl' : 'absolute right-0 z-30 mt-1 w-56 overflow-hidden rounded-xl border border-gray-200 bg-white text-[14px] shadow-xl'
   const controls = (
