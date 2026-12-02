@@ -48,7 +48,7 @@ const COLS: Record<string, EngineCol<Row>> = {
   loss: { label: 'GDS LOSS', w: 72, tip: 'A day: goods (stock) lost, found at counts', render: r => (isDay(r) ? (r.loss ? <span className="font-bold text-red-600">{c0(r.loss)}</span> : dash) : null), sort: r => (isDay(r) ? r.loss ?? null : null) },
   price: { label: 'Price', w: 54, tip: 'A sale: the selling price', render: r => (r.kind === 'sale' ? (r.price != null ? <span className="text-blue-700">{c2(r.price)}</span> : dash) : null) },
   cost: { label: 'Cost', w: 54, tip: 'A sale: what the item costs us', render: r => (r.kind === 'sale' ? (r.cost != null ? <span className="text-gray-700">{c2(r.cost)}</span> : dash) : null) },
-  profit: { label: 'Profit', w: 64, tip: 'Goods profit: sales minus the cost of what was sold', render: r => { const v = isDay(r) ? r.gprofit : r.profit; return v == null ? dash : <span className={v < 0 ? 'font-bold text-red-600' : 'text-emerald-700'}>{isDay(r) ? c0(v) : c2(v)}</span> }, sort: r => (isDay(r) ? r.gprofit ?? null : r.profit ?? null) },
+  profit: { label: 'Profit', w: 64, tip: 'Profit on customer sales (WIC): sales minus the cost of what was sold. GMC use in the shop is not counted', render: r => { const v = isDay(r) ? r.gprofit : r.profit; return v == null ? dash : <span className={v < 0 ? 'font-bold text-red-600' : 'text-emerald-700'}>{isDay(r) ? c0(v) : c2(v)}</span> }, sort: r => (isDay(r) ? r.gprofit ?? null : r.profit ?? null) },
   margin: { label: 'Margin', w: 54, tip: 'Profit as a share of the total. Amber under 20%.', render: r => { const v = isDay(r) ? r.margin : (r.profit != null && (r.total ?? 0) > 0 ? Math.round((r.profit / (r.total ?? 1)) * 100) : null); return v == null ? dash : <span className={v <= 0 ? 'font-bold text-red-600' : v < 20 ? 'text-amber-600' : 'text-gray-700'}>{v}%</span> } },
   net: { label: 'Net', w: 62, tip: 'A day: cash counted, minus bills and expenses, minus the loss', render: r => (isDay(r) ? (r.net == null ? dash : <span className={r.net < 0 ? 'font-bold text-red-600' : 'text-green-700'}>{sgn(r.net)}</span>) : null), sort: r => (isDay(r) ? r.net ?? null : null) },
   nocash: { label: 'CC', w: 46, tip: 'Flag: no cash counted that day', render: r => (isDay(r) ? (r.noCash ? <span className="font-bold text-red-600">⚠</span> : dash) : null) },
@@ -76,14 +76,14 @@ const COLS_ALL: Record<string, EngineCol<Row>> = {
 const PAGES_SALES: EnginePage[] = [
   { title: 'What was sold?', line: 'Tap a day to open it. Sales are listed under each day.', keys: ['item', 'total', 'gmctotal'], how: [how('Item', 'What was sold, under its day. The first column shows the time. The name opens the item; the rest of the row opens the sale.'), how('Total WIC', 'A day: what was sold to customers (WIC), not counting GMC use in the shop. A sale: price times quantity.'), how('Total GMC', 'A day: what was taken for use in the shop (GMC). A GMC sale shows its amount here instead of under Total WIC.'), how('(W) (G)', 'After a sale\'s name: W is sold to a customer, G is taken for use in the shop (GMC). Lines from the day receipt show neither.'), how('Tap', 'A day: opens it (cash, bank, photos). On a sale: the name opens the item and the rest of the row opens the sale.')] },
   { title: 'Cash and who bought?', line: 'Day: cash counted and WNW. Sale: who bought.', keys: ['count', 'cashwho', 'gapstaff', 'stock'], how: [how('Qty', 'A sale: the quantity.'), how('CC / Customer', 'Day: the cash counted (CC), red "none" when nobody entered it. Sale: the customer ("＋ walk-in" means nobody is named: tap the sale and add them).'), how('WNW / Staff', 'Day: cash counted (CC) minus Total WIC (WNW), red when short. Sale: who tapped it.'), how('Stock', 'What was left after the sale.')] },
-  { title: 'At what price?', line: 'Sales only: what it sold for and cost.', keys: ['price', 'cost', 'profit', 'margin'], how: [how('Price, Cost', 'What it sold for and what it cost.'), how('Profit', 'Sales minus the cost of what was sold.'), how('Margin', 'Profit as a share of the total. Amber under 20%.')] },
+  { title: 'At what price?', line: 'Sales only: what it sold for and cost.', keys: ['price', 'cost', 'profit', 'margin'], how: [how('Price, Cost', 'What it sold for and what it cost.'), how('Profit', 'Customer sales (WIC) minus the cost of what was sold. GMC use in the shop is not counted.'), how('Margin', 'Profit as a share of Total WIC. Amber under 20%.')] },
   { title: "What's wrong?", line: 'Tap a ⚠ to open it and fix it.', keys: ['wnw', 'dup', 'sale'], how: [how('Walk-in', 'Too many sales went to the walk-in customer, not a named one.'), how('Dupes', 'A receipt was recorded twice.'), how('Sale', 'A sale at or under cost, for nothing, or cancelled.')] },
 ]
 // Money: one row per day, no sales under it. Cash and bank, then what went out, then what was left.
 const PAGES_MONEY: EnginePage[] = [
   { title: 'Cash and bank', line: 'Tap a day to count the cash or confirm the bank.', keys: ['cash', 'bank'], how: [how('CC', 'The cash counted for the day. Red "none" means nobody entered it: tap the day.'), how('CAB', 'A tick when the bank is confirmed, an amber estimate while it is still to confirm.')] },
   { title: 'What went out?', line: 'Bills, expenses and goods lost, for the day.', keys: ['bills', 'exp', 'loss'], how: [how('Bills', 'Goods paid for that day.'), how('Expenses', 'Expenses paid that day.'), how('GDS LOSS', 'Goods (stock) lost, found at counts.')] },
-  { title: 'Did it make money?', line: 'Profit is sales minus cost. Net is what is left after bills, expenses and loss.', keys: ['profit', 'margin', 'net'], how: [how('Profit', 'Sales minus the cost of what was sold.'), how('Margin', 'Profit as a share of the total. Amber under 20%.'), how('Net', 'Cash counted minus bills, expenses and loss. Red means the day lost money.')] },
+  { title: 'Did it make money?', line: 'Profit is sales minus cost. Net is what is left after bills, expenses and loss.', keys: ['profit', 'margin', 'net'], how: [how('Profit', 'Customer sales (WIC) minus the cost of what was sold. GMC use in the shop is not counted.'), how('Margin', 'Profit as a share of Total WIC. Amber under 20%.'), how('Net', 'Cash counted minus bills, expenses and loss. Red means the day lost money.')] },
   { title: "What's wrong?", line: 'Tap a ⚠ to open the day and fix it.', keys: ['nocash'], how: [how('CC', 'No cash was counted for that day.')] },
 ]
 const fix = (title: string, line: string, keys: string[]): EnginePage => ({ title, line, keys, how: [] })
@@ -119,12 +119,12 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
     return h.logDays.map(([date, logDay]) => {
       const dateTaps = (logDay.taps || []).filter((t): t is Tap => t != null)
       const recTotal = logDay.lines.reduce((s, l) => s + Number(l.item_total ?? 0), 0)
-      const recProfit = logDay.lines.reduce((s, l) => { const cp = l.item_id ? h.liveCostPriceByItemId.get(l.item_id) : undefined; return s + (cp !== undefined && l.quantity != null ? Number(l.item_total ?? 0) - cp * Number(l.quantity) : 0) }, 0)
+      const recProfit = logDay.lines.filter(l => !l.is_gmc).reduce((s, l) => { const cp = l.item_id ? h.liveCostPriceByItemId.get(l.item_id) : undefined; return s + (cp !== undefined && l.quantity != null ? Number(l.item_total ?? 0) - cp * Number(l.quantity) : 0) }, 0)
       const live = dateTaps.filter(t => !t.undone)
       const sales = live.reduce((s, t) => s + Number(t.price) * t.quantity, 0) + recTotal + h.jobMoneyOn(date)
       const wicSales = live.filter(t => !t.is_gmc).reduce((s, t) => s + Number(t.price) * t.quantity, 0) + logDay.lines.filter(l => !l.is_gmc).reduce((s, l) => s + Number(l.item_total ?? 0), 0) + h.jobMoneyOn(date)
       const gmcAmt = live.filter(t => t.is_gmc).reduce((s, t) => s + Number(t.price) * t.quantity, 0) + logDay.lines.filter(l => l.is_gmc).reduce((s, l) => s + Number(l.item_total ?? 0), 0)
-      const gprofit = live.reduce((s, t) => s + (Number(t.price) - (h.liveCostPriceByItemId.get(t.item_id) ?? 0)) * t.quantity, 0) + recProfit
+      const gprofit = live.filter(t => !t.is_gmc).reduce((s, t) => s + (Number(t.price) - (h.liveCostPriceByItemId.get(t.item_id) ?? 0)) * t.quantity, 0) + recProfit
       const wicRec = logDay.receipts.find(r => !r.is_gmc) ?? null
       const wic = dateTaps.filter(t => !t.is_gmc)
       const rid = wicRec?.id ?? wic.find(t => t.receipt_id)?.receipt_id ?? null
@@ -134,15 +134,15 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
       const kids: Row[] = []
       for (const t of dateTaps) {
         const cost = h.liveCostPriceByItemId.get(t.item_id) ?? null, total = Number(t.price) * t.quantity
-        kids.push({ kind: 'sale', key: `${date}:t${t.id}`, date, ts: t.tapped_at, item: t.item_name, itemId: t.item_id, qty: t.quantity, price: Number(t.price), total, cost, profit: cost != null ? (Number(t.price) - cost) * t.quantity : null,
+        kids.push({ kind: 'sale', key: `${date}:t${t.id}`, date, ts: t.tapped_at, item: t.item_name, itemId: t.item_id, qty: t.quantity, price: Number(t.price), total, cost, profit: cost != null && !t.is_gmc ? (Number(t.price) - cost) * t.quantity : null,
           customer: t.customer_name ?? t.buyer_name ?? t.customer_id_code ?? t.buyer_phone ?? null, staff: nm(t.staff_name), stock: t.soh ?? null, undone: !!t.undone, gmc: !!t.is_gmc, tap: t })
       }
       for (const l of logDay.lines) {
         const q = l.quantity == null ? null : Number(l.quantity), amt = Number(l.item_total ?? 0), cp = l.item_id ? (h.liveCostPriceByItemId.get(l.item_id) ?? null) : null
-        kids.push({ kind: 'sale', key: `${date}:r${l.id}`, date, rec: true, item: l.item_name, itemId: l.item_id, qty: q, price: l.item_price != null ? Number(l.item_price) : null, total: amt, cost: cp, profit: q !== null && cp !== null ? amt - cp * q : null, gmc: !!l.is_gmc })
+        kids.push({ kind: 'sale', key: `${date}:r${l.id}`, date, rec: true, item: l.item_name, itemId: l.item_id, qty: q, price: l.item_price != null ? Number(l.item_price) : null, total: amt, cost: cp, profit: q !== null && cp !== null && !l.is_gmc ? amt - cp * q : null, gmc: !!l.is_gmc })
       }
       return {
-        kind: 'day' as const, key: date, date, sales, wic: wicSales, gmcAmt, gprofit, margin: sales > 0 ? Math.round((gprofit / sales) * 100) : null, cash, gap: cash != null ? cash - wicSales : null, rcpt: live.length + logDay.lines.length,
+        kind: 'day' as const, key: date, date, sales, wic: wicSales, gmcAmt, gprofit, margin: wicSales > 0 ? Math.round((gprofit / wicSales) * 100) : null, cash, gap: cash != null ? cash - wicSales : null, rcpt: live.length + logDay.lines.length,
         bills: pl ? pl.bills : null, exp: pl ? pl.expenses : null, loss: pl ? pl.loss : null, net: pl ? pl.profit : null,
         bankConfirmed: !!bank && bank.total != null, bankPending: !!bank && bank.total == null, bankEst: bank?.running ?? null,
         noCash: noCash.has(date), wnw: wnw.has(date), dup: dup.has(date), kids,
@@ -202,7 +202,7 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
     const any = (f: (r: Row) => number | null | undefined) => days.some(r => f(r) != null)
     const sales = sum(r => r.sales), gp = sum(r => r.gprofit)
     return {
-      kind: 'day', key: '__total', date: '', isTotal: true, nDays: days.length, sales, wic: sum(r => r.wic), gmcAmt: sum(r => r.gmcAmt), gprofit: gp, margin: sales > 0 ? Math.round((gp / sales) * 100) : null, rcpt: sum(r => r.rcpt),
+      kind: 'day', key: '__total', date: '', isTotal: true, nDays: days.length, sales, wic: sum(r => r.wic), gmcAmt: sum(r => r.gmcAmt), gprofit: gp, margin: sum(r => r.wic) > 0 ? Math.round((gp / sum(r => r.wic)) * 100) : null, rcpt: sum(r => r.rcpt),
       cash: any(r => r.cash) ? sum(r => r.cash) : null, gap: any(r => r.gap) ? sum(r => r.gap) : null,
       bills: any(r => r.bills) ? sum(r => r.bills) : null, exp: any(r => r.exp) ? sum(r => r.exp) : null, loss: any(r => r.loss) ? sum(r => r.loss) : null, net: any(r => r.net) ? sum(r => r.net) : null,
       kids: [], okIds: [],
