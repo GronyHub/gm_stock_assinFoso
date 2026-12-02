@@ -31,6 +31,8 @@ export type EngineProps<T> = {
   tight?: boolean                     // natural column widths, packed to the left, so more columns show at once (columns only shrink when a page is too wide)
   views?: { key: string; label: string; rows: T[] }[]   // other row sets reached by their own chips (for example weekly and monthly summaries); one at a time
   viewsLabel?: string
+  startOpen?: boolean                 // every parent row starts open (the master button then folds them all); a tap on one parent folds or unfolds just that one
+  toggleOnRowClick?: boolean          // tapping a parent row that has children folds or unfolds it (instead of calling onRowClick)
   hideChildren?: boolean              // with alwaysOpen: show only the parent rows (for example, days without their sales); a chip about the children still shows the matching ones
   alwaysOpen?: boolean                // parent rows are always open (a day heading with its sales under it): no expand or collapse
   expandLabels?: [string, string]     // names for the expand / collapse button, for example ['Sales', 'Days']
@@ -63,7 +65,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
   const [helpOpen, setHelpOpen] = useState(false)
   const [pageIdx, setPageIdx] = useState(0)
   const [openKeys, setOpenKeys] = useState<Set<string>>(new Set())
-  const [allOpen, setAllOpen] = useState(false)
+  const [allOpen, setAllOpen] = useState(!!p.startOpen)
   const [view, setView] = useState<string | null>(null)
   const baseRows = useMemo(() => (view ? p.views?.find(v => v.key === view)?.rows ?? p.rows : p.rows), [view, p.views, p.rows])
   const wrapEl = useRef<HTMLDivElement | null>(null)
@@ -92,7 +94,9 @@ export default function ListEngine<T>(p: EngineProps<T>) {
   if (p.controlRef) p.controlRef.current = setFilter
 
   const kids = (r: T): T[] => p.childrenOf?.(r) ?? []
-  const isOpen = (r: T) => !!p.alwaysOpen || allOpen || openKeys.has(p.rowKey(r))
+  // Open = the master setting, flipped for the parents that were tapped on their own.
+  const isOpen = (r: T) => !!p.alwaysOpen || (allOpen ? !openKeys.has(p.rowKey(r)) : openKeys.has(p.rowKey(r)))
+  const rowTap = (r: T) => { if (p.toggleOnRowClick && kids(r).length > 0) toggleKey(p.rowKey(r)); else p.onRowClick?.(r) }
   const toggleKey = (k: string) => setOpenKeys(prev => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n })
   // Every row the chips can count: the parents and their children.
   const everyRow = useMemo(() => baseRows.flatMap(r => [r, ...kids(r)]), [baseRows, p.childrenOf]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -141,7 +145,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
         const s = JSON.parse(raw) as { f?: string; s?: { key: string; dir: 1 | -1 } | null; o?: boolean; p?: number; v?: string | null }
         if (s.f && s.f !== 'all') { skipReset.current = true; setFilter(s.f) }
         if (s.s !== undefined) setSort(s.s)
-        if (s.o) setAllOpen(true)
+        if (s.o !== undefined) { setAllOpen(!!s.o); setOpenKeys(new Set()) }
         if (s.v) setView(s.v)
         if (s.p) { pendingPage.current = s.p; setPageIdx(s.p) }
       }
@@ -232,7 +236,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
         <div className="flex items-center justify-between gap-2 bg-slate-800 px-3 py-1 text-white">
           <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-bold">{pageIdx + 1}. {help?.title}</span><span className="block truncate text-[11px] text-white/75">{help?.line}</span></span>
           {p.titleExtra}
-          {p.childrenOf && !p.alwaysOpen && <button type="button" onClick={() => setAllOpen(o => !o)} aria-pressed={allOpen} className="chip-sm flex h-6 shrink-0 items-center justify-center rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">{allOpen ? `▾ ${p.expandLabels?.[1] ?? 'Collapse'}` : `▸ ${p.expandLabels?.[0] ?? 'Expand'}`}</button>}
+          {p.childrenOf && !p.alwaysOpen && <button type="button" onClick={() => { setAllOpen(o => !o); setOpenKeys(new Set()) }} aria-pressed={allOpen} className="chip-sm flex h-6 shrink-0 items-center justify-center rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">{allOpen ? `▾ ${p.expandLabels?.[1] ?? 'Collapse'}` : `▸ ${p.expandLabels?.[0] ?? 'Expand'}`}</button>}
           <button type="button" onClick={() => setHelpOpen(true)} aria-label="How this page works" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/60 text-[13px] font-bold">i</button>
           <span className="flex shrink-0 gap-1" aria-hidden="true">{pages.map((_, i) => <span key={i} className={`h-1.5 rounded-full ${i === pageIdx ? 'w-4 bg-white' : 'w-1.5 bg-white/40'}`} />)}</span>
         </div>
@@ -260,7 +264,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
       <div className="flex">
         <div className="shrink-0" style={{ width: W_ALL }}>
           {visible.slice(0, shown).map(({ row: r, depth }, i) => (
-            <div key={p.rowKey(r)} onClick={() => p.onRowClick?.(r)} {...(p.rowProps?.(r) ?? {})} className={`flex h-11 cursor-pointer select-none items-center border-b border-slate-200 border-l-4 text-[12px] [-webkit-touch-callout:none] active:bg-blue-100 ${p.edgeClass?.(r) ?? 'border-l-transparent'} ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
+            <div key={p.rowKey(r)} onClick={() => rowTap(r)} {...(p.rowProps?.(r) ?? {})} className={`flex h-11 cursor-pointer select-none items-center border-b border-slate-200 border-l-4 text-[12px] [-webkit-touch-callout:none] active:bg-blue-100 ${p.edgeClass?.(r) ?? 'border-l-transparent'} ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
               {frozenCols.length === 0
                 ? p.leftCell(r, i, { depth, hasChildren: kids(r).length > 0, expanded: isOpen(r), toggle: () => toggleKey(p.rowKey(r)) })
                 : <>
@@ -273,7 +277,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
         <div ref={wrapEl} onScroll={e => { const sl = e.currentTarget.scrollLeft; if (hdrInner.current) hdrInner.current.style.transform = `translateX(${-sl}px)`; const i = Math.max(0, Math.min(pages.length - 1, Math.round(sl / pageW))); setPageIdx(q => (q === i ? q : i)) }} className="min-w-0 flex-1 snap-x snap-mandatory overflow-x-auto">
           <div style={{ width: laid.length * pageW }}>
             {visible.slice(0, shown).map(({ row: r }, i) => (
-              <div key={p.rowKey(r)} onClick={() => p.onRowClick?.(r)} {...(p.rowProps?.(r) ?? {})} className={`flex h-11 cursor-pointer select-none items-center border-b border-slate-200 text-[12px] tabular-nums [-webkit-touch-callout:none] [&_input]:select-text ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
+              <div key={p.rowKey(r)} onClick={() => rowTap(r)} {...(p.rowProps?.(r) ?? {})} className={`flex h-11 cursor-pointer select-none items-center border-b border-slate-200 text-[12px] tabular-nums [-webkit-touch-callout:none] [&_input]:select-text ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
                 {laid.map((pg, pi) => (
                   <div key={pi} className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>
                     {pages[pi]?.custom ? p.customCell?.(r) : pg.map(({ key, col, w }) => <span key={key} className={`shrink-0 px-0.5 ${col.align === 'left' ? 'text-left' : 'text-right'}`} style={{ width: w }}>{col.render(r)}</span>)}

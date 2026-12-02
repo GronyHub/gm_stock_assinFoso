@@ -75,8 +75,8 @@ const COLS_ALL: Record<string, EngineCol<Row>> = {
   expcost: dual('Expenses / Cost', 72, 'A day: expenses paid. A sale: what the item costs us.', 'exp', 'cost'),
 }
 const PAGES_SALES: EnginePage[] = [
-  { title: 'What was sold?', line: 'Time and item stay in view. Swipe for more.', keys: ['total', 'gmctotal', 'count', 'cashwho'], how: [how('Time, Item', 'Always in view. A day shows its date and how many sales it has. A sale shows its time and the item: the name opens the item, the rest of the row opens the sale. A purple name with a purple edge is stock taken for use in the shop (GMC); the rest are customer sales.'), how('Total WIC', 'A day: what was sold to customers (WIC), not counting GMC use in the shop. A sale: price times quantity.'), how('Total GMC', 'A day: what was taken for use in the shop (GMC). A GMC sale shows its amount here instead of under Total WIC.'), how('Qty', 'A sale: the quantity.'), how('CC / Customer', 'Day: the cash counted (CC), red "none" when nobody entered it. Sale: the customer ("＋ walk-in" means nobody is named: tap the sale and add them).')] },
-  { title: 'WNW and prices', line: 'Day: WNW. Sale: staff, stock, price, cost, profit.', keys: ['gapstaff', 'stock', 'price', 'cost', 'profit'], how: [how('WNW / Staff', 'Day: cash counted (CC) minus Total WIC (WNW), red when short. Sale: who tapped it.'), how('Stock', 'What was left after the sale.'), how('Price, Cost', 'What it sold for and what it cost.'), how('Profit', 'Customer sales (WIC) minus the cost of what was sold. GMC use in the shop is not counted.')] },
+  { title: 'The day, and who bought', line: 'Tap a day to unfold its sales. Tap its date for the day sheet.', keys: ['total', 'gmctotal', 'cashwho', 'gapstaff'], how: [how('Time, Item', 'Always in view. A day shows its date (tap it for cash, bank and photos) and how many sales it has: tap the rest of the row to unfold or fold just that day. A sale shows its time and the item: the name opens the item, the rest of the row opens the sale. A purple name with a purple edge is stock taken for use in the shop (GMC).'), how('Total WIC', 'A day: what was sold to customers (WIC), not counting GMC use in the shop. A sale: price times quantity.'), how('Total GMC', 'A day: what was taken for use in the shop (GMC). A GMC sale shows its amount here instead of under Total WIC.'), how('CC / Customer', 'Day: the cash counted (CC), red "none" when nobody entered it. Sale: the customer ("＋ walk-in" means nobody is named: tap the sale and add them).'), how('WNW / Staff', 'Day: cash counted (CC) minus Total WIC (WNW), red when short. Sale: who tapped it.')] },
+  { title: 'Each sale in detail', line: 'Sales only: quantity, stock, price, cost, profit.', keys: ['count', 'stock', 'price', 'cost', 'profit'], how: [how('Qty', 'A sale: the quantity.'), how('Stock', 'What was left after the sale.'), how('Price, Cost', 'What it sold for and what it cost.'), how('Profit', 'Customer sales (WIC) minus the cost of what was sold. On a day, the day\'s profit. GMC use in the shop is not counted.')] },
   { title: "Margin and what's wrong?", line: 'Tap a ⚠ to open it and fix it.', keys: ['margin', 'wnw', 'dup', 'sale'], how: [how('Margin', 'Profit as a share of Total WIC. Amber under 20%.'), how('Walk-in', 'Too many sales went to the walk-in customer, not a named one.'), how('Dupes', 'A receipt was recorded twice.'), how('Sale', 'A sale at or under cost, for nothing, or cancelled.')] },
 ]
 // Money: one row per day, no sales under it. Cash and bank, then what went out, then what was left.
@@ -156,13 +156,13 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
     if (r.isTotal) return <span className="min-w-0 truncate pl-2 pr-1 text-[12px] font-bold text-gray-900">Total · {r.nDays} day{r.nDays === 1 ? '' : 's'}</span>
     if (r.kind === 'day') return (
       <>
-        <span className="w-2 shrink-0" />
+        {lens === 'money' ? <span className="w-2 shrink-0" /> : <span className="w-2.5 shrink-0 text-center text-[9px] text-gray-400" aria-hidden="true">{ctx.expanded ? '▾' : '▸'}</span>}
         {h.rcptSelect && (r.okIds?.length ?? 0) > 0 && (
           <input type="checkbox" className="mr-1 h-4 w-4 shrink-0 accent-orange-500" aria-label="Select this day's sales without a receipt" onClick={e => e.stopPropagation()}
             checked={(r.okIds ?? []).every(id => h.rcptSel.has(id))}
             onChange={e => h.setRcptSel(prev => { const n = new Set(prev); (r.okIds ?? []).forEach(id => (e.target.checked ? n.add(id) : n.delete(id))); return n })} />
         )}
-        <span className="min-w-0 truncate pr-1 font-semibold text-blue-700">{r.isPeriod ? r.label : lens === 'money' ? dayLabel(r.date) : dayShort(r.date)}</span>
+        <span className={`min-w-0 truncate pr-1 font-semibold text-blue-700 ${!r.isPeriod && lens !== 'money' ? 'underline decoration-dotted underline-offset-2' : ''}`} onClick={!r.isPeriod && lens !== 'money' ? e => { e.stopPropagation(); onOpenDay(r.date) } : undefined}>{r.isPeriod ? r.label : lens === 'money' ? dayLabel(r.date) : dayShort(r.date)}</span>
       </>
     )
     return (
@@ -191,7 +191,6 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
     },
   }), [h]) // eslint-disable-line react-hooks/exhaustive-deps
   const money_ = lens === 'money'
-  const [daysOnly, setDaysOnly] = usePersisted('logDaysOnly', false)   // days only, or days with their sales
   // Money has no sales figure: its Fix-it pages drop Total WIC (the Sales Log owns it).
   const CHIPS = useMemo(() => ALL_CHIPS.filter(c => MONEY_CHIPS.has(c.key) === money_).map(c => (money_ && c.fix ? { ...c, fix: { ...c.fix, keys: c.fix.keys.filter(k => k !== 'total') } } : c)), [money_])
   const shownRows = useMemo(() => (money_ ? rows.map(r => ({ ...r, kids: [] })) : rows), [rows, money_])
@@ -223,8 +222,7 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
   }, [rows, money_]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
-      <ListEngine<Row> key={lens} rows={shownRows} persistKey={`log-${lens}`} rowKey={r => r.key} leftHeader={money_ ? 'Day' : 'Day / time'} leftNames={money_ ? undefined : ['Day', 'Time']} alwaysOpen={!money_} hideChildren={!money_ && daysOnly} chipsOneLine={!money_} frozen={money_ ? undefined : ['item']} tight={!money_} views={views} viewsLabel="SUMMARY" titleExtra={money_ ? undefined : (
-          <button type="button" onClick={() => setDaysOnly(v => !v)} aria-pressed={daysOnly} className={`chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold ${daysOnly ? 'bg-white text-slate-800' : 'text-white'}`}>{daysOnly ? 'Days only' : 'With sales'}</button>)} leftWidth={money_ ? 120 : 72}
+      <ListEngine<Row> key={lens} rows={shownRows} persistKey={`log2-${lens}`} rowKey={r => r.key} leftHeader={money_ ? 'Day' : 'Day / time'} leftNames={money_ ? undefined : ['Day', 'Time']} startOpen={!money_} toggleOnRowClick={!money_} expandLabels={money_ ? undefined : ['Show sales', 'Days only']} chipsOneLine={!money_} frozen={money_ ? undefined : ['item']} tight={!money_} views={views} viewsLabel="SUMMARY" leftWidth={money_ ? 120 : 72}
         leftCell={leftCell} cols={cols} pages={money_ ? PAGES_MONEY : PAGES_SALES} chips={CHIPS} levelLabels={money_ ? undefined : { day: 'DAYS', sale: 'SALES' }} childrenOf={money_ ? undefined : r => r.kids ?? []}
         onRowClick={r => (r.isTotal || r.isPeriod ? undefined : r.kind === 'day' ? onOpenDay(r.date) : setSel(r))} totalOf={money_ ? totalOf : undefined}
         rowFill={r => (r.isTotal || (r.isPeriod && r.key === 'all') ? 'bg-amber-50 font-bold' : r.kind === 'sale' ? 'bg-sky-50' : undefined)}
