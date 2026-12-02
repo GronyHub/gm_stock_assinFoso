@@ -25,6 +25,7 @@ export type EngineProps<T> = {
   edgeClass?: (r: T) => string        // a Tailwind border-l colour for the row's left edge
   totalOf?: (rows: T[]) => T | null   // a pinned summary row at the top, built from the rows that are showing (after the chip and any sort)
   leftNames?: [string, string]        // with two-name columns: the two names for the first column's header (for example Day, Sale)
+  alwaysOpen?: boolean                // parent rows are always open (a day heading with its sales under it): no expand or collapse
   expandLabels?: [string, string]     // names for the expand / collapse button, for example ['Sales', 'Days']
   topSlot?: ReactNode                 // e.g. the Today strip
   belowChips?: (activeChip: string) => ReactNode
@@ -77,7 +78,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
   if (p.controlRef) p.controlRef.current = setFilter
 
   const kids = (r: T): T[] => p.childrenOf?.(r) ?? []
-  const isOpen = (r: T) => allOpen || openKeys.has(p.rowKey(r))
+  const isOpen = (r: T) => !!p.alwaysOpen || allOpen || openKeys.has(p.rowKey(r))
   const toggleKey = (k: string) => setOpenKeys(prev => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n })
   // Every row the chips can count: the parents and their children.
   const everyRow = useMemo(() => p.rows.flatMap(r => [r, ...kids(r)]), [p.rows, p.childrenOf]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -98,7 +99,8 @@ export default function ListEngine<T>(p: EngineProps<T>) {
       out.push({ row: r, depth: 0 })
       const ks = kids(r)
       if (ks.length === 0) continue
-      const shownKids = isOpen(r) ? ks : active ? ks.filter(active.test) : []
+      // Always open: every sale shows, unless a chip is on: a chip that matches the day keeps all its sales, a chip about sales keeps only the matching ones.
+      const shownKids = p.alwaysOpen ? (!active || active.test(r) ? ks : ks.filter(active.test)) : isOpen(r) ? ks : active ? ks.filter(active.test) : []
       for (const k of shownKids) out.push({ row: k, depth: 1 })
     }
     return out
@@ -211,7 +213,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
         <div className="flex items-center justify-between gap-2 bg-slate-800 px-3 py-1 text-white">
           <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-bold">{pageIdx + 1}. {help?.title}</span><span className="block truncate text-[11px] text-white/75">{help?.line}</span></span>
           {p.titleExtra}
-          {p.childrenOf && <button type="button" onClick={() => setAllOpen(o => !o)} aria-pressed={allOpen} className="chip-sm flex h-6 shrink-0 items-center justify-center rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">{allOpen ? `▾ ${p.expandLabels?.[1] ?? 'Collapse'}` : `▸ ${p.expandLabels?.[0] ?? 'Expand'}`}</button>}
+          {p.childrenOf && !p.alwaysOpen && <button type="button" onClick={() => setAllOpen(o => !o)} aria-pressed={allOpen} className="chip-sm flex h-6 shrink-0 items-center justify-center rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">{allOpen ? `▾ ${p.expandLabels?.[1] ?? 'Collapse'}` : `▸ ${p.expandLabels?.[0] ?? 'Expand'}`}</button>}
           <button type="button" onClick={() => setHelpOpen(true)} aria-label="How this page works" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/60 text-[13px] font-bold">i</button>
           <span className="flex shrink-0 gap-1" aria-hidden="true">{pages.map((_, i) => <span key={i} className={`h-1.5 rounded-full ${i === pageIdx ? 'w-4 bg-white' : 'w-1.5 bg-white/40'}`} />)}</span>
         </div>

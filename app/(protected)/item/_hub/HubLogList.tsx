@@ -73,8 +73,8 @@ const COLS_ALL: Record<string, EngineCol<Row>> = {
   expcost: dual('Expenses / Cost', 72, 'A day: expenses paid. A sale: what the item costs us.', 'exp', 'cost'),
 }
 const PAGES_SALES: EnginePage[] = [
-  { title: 'What was sold?', line: 'Tap a day to open it, ▸ for sales.', keys: ['total', 'gmctotal', 'count'], how: [how('Total WIC', 'A day: what was sold to customers (WIC), not counting GMC use in the shop. A sale: price times quantity.'), how('Total GMC', 'A day: what was taken for use in the shop (GMC). A GMC sale shows its amount here instead of under Total WIC.'), how('(W) (G)', 'After a sale\'s name: W is sold to a customer, G is taken for use in the shop (GMC). Lines from the day receipt show neither.'), how('Tap', 'A day: opens it (cash, bank, photos). On a sale: the name opens the item and the rest of the row opens the sale.'), how('Qty', 'A sale: the quantity.')] },
-  { title: 'Who and when?', line: 'Sales only: who bought, when, and stock left.', keys: ['customer', 'gapstaff', 'time', 'stock'], how: [how('Customer', '"＋ walk-in" means nobody is named: tap the sale and add them.'), how('WNW / Staff', 'Day: cash counted (CC) minus Total WIC (WNW), red when short. Sale: who tapped it.'), how('Time', 'When it was tapped.'), how('Stock', 'What was left after the sale.')] },
+  { title: 'What was sold?', line: 'Tap a day to open it. Sales are listed under each day.', keys: ['item', 'total', 'gmctotal'], how: [how('Item', 'What was sold, under its day. The first column shows the time. The name opens the item; the rest of the row opens the sale.'), how('Total WIC', 'A day: what was sold to customers (WIC), not counting GMC use in the shop. A sale: price times quantity.'), how('Total GMC', 'A day: what was taken for use in the shop (GMC). A GMC sale shows its amount here instead of under Total WIC.'), how('(W) (G)', 'After a sale\'s name: W is sold to a customer, G is taken for use in the shop (GMC). Lines from the day receipt show neither.'), how('Tap', 'A day: opens it (cash, bank, photos). On a sale: the name opens the item and the rest of the row opens the sale.')] },
+  { title: 'Who bought?', line: 'Sales only: quantity, who bought, stock left.', keys: ['count', 'customer', 'gapstaff', 'stock'], how: [how('Qty', 'A sale: the quantity.'), how('Customer', '"＋ walk-in" means nobody is named: tap the sale and add them.'), how('WNW / Staff', 'Day: cash counted (CC) minus Total WIC (WNW), red when short. Sale: who tapped it.'), how('Stock', 'What was left after the sale.')] },
   { title: 'At what price?', line: 'Sales only: what it sold for and cost.', keys: ['price', 'cost', 'profit', 'margin'], how: [how('Price, Cost', 'What it sold for and what it cost.'), how('Profit', 'Sales minus the cost of what was sold.'), how('Margin', 'Profit as a share of the total. Amber under 20%.')] },
   { title: "What's wrong?", line: 'Tap a ⚠ to open it and fix it.', keys: ['wnw', 'dup', 'sale'], how: [how('Walk-in', 'Too many sales went to the walk-in customer, not a named one.'), how('Dupes', 'A receipt was recorded twice.'), how('Sale', 'A sale at or under cost, for nothing, or cancelled.')] },
 ]
@@ -155,9 +155,7 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
     if (r.isTotal) return <span className="min-w-0 truncate pl-2 pr-1 text-[12px] font-bold text-gray-900">Total · {r.nDays} day{r.nDays === 1 ? '' : 's'}</span>
     if (r.kind === 'day') return (
       <>
-        {ctx.hasChildren
-          ? <button type="button" onClick={e => { e.stopPropagation(); ctx.toggle() }} aria-label={ctx.expanded ? 'Hide sales' : 'Show sales'} aria-expanded={ctx.expanded} className="chip-sm ml-0.5 flex h-8 w-6 shrink-0 items-center justify-center text-[13px] font-bold text-gray-500">{ctx.expanded ? '▾' : '▸'}</button>
-          : <span className="w-6 shrink-0" />}
+        <span className="w-2 shrink-0" />
         {h.rcptSelect && (r.okIds?.length ?? 0) > 0 && (
           <input type="checkbox" className="mr-1 h-4 w-4 shrink-0 accent-orange-500" aria-label="Select this day's sales without a receipt" onClick={e => e.stopPropagation()}
             checked={(r.okIds ?? []).every(id => h.rcptSel.has(id))}
@@ -173,12 +171,25 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
             checked={h.rcptSel.has(r.tap.id)}
             onChange={e => h.setRcptSel(prev => { const n = new Set(prev); if (e.target.checked) n.add(r.tap!.id); else n.delete(r.tap!.id); return n })} />
         )}
-        <ItemLink h={h} name={r.item ?? ''} id={r.itemId} className={`text-[12px] ${r.undone ? 'text-red-600 line-through' : 'text-gray-800'}`} />
-        {!r.rec && <span className={`shrink-0 text-[10px] font-bold ${r.gmc ? 'text-purple-700' : 'text-blue-700'}`} title={r.gmc ? 'GMC: taken for use in the shop' : 'WIC: sold to a customer'}>({r.gmc ? 'G' : 'W'})</span>}
+        <span className={`truncate text-[12px] ${r.undone ? 'text-red-600' : 'text-gray-600'}`}>{r.ts ? fmtTime(r.ts) : 'Receipt'}</span>
       </span>
     )
   }
   const t = sel?.tap ?? null
+  // The item is the second column (the first holds the day, or the time of a sale): its name opens the item; the rest of the row opens the sale.
+  const cols = useMemo<Record<string, EngineCol<Row>>>(() => ({
+    ...COLS_ALL,
+    item: {
+      label: 'Item', w: 150, tip: 'What was sold. W: sold to a customer. G: taken for use in the shop. The name opens the item.',
+      render: r => (r.isTotal ? null : r.kind === 'day'
+        ? <span className="text-[11px] text-gray-400">{r.kids?.length ?? 0} sale{(r.kids?.length ?? 0) === 1 ? '' : 's'}</span>
+        : <span className="flex min-w-0 items-center gap-1">
+            <ItemLink h={h} name={r.item ?? ''} id={r.itemId} className={`text-[12px] ${r.undone ? 'text-red-600 line-through' : 'text-gray-800'}`} />
+            {!r.rec && <span className={`shrink-0 text-[10px] font-bold ${r.gmc ? 'text-purple-700' : 'text-blue-700'}`} title={r.gmc ? 'GMC: taken for use in the shop' : 'WIC: sold to a customer'}>({r.gmc ? 'G' : 'W'})</span>}
+          </span>),
+      sort: r => (r.kind === 'sale' ? (r.item ?? '').toLowerCase() : null),
+    },
+  }), [h]) // eslint-disable-line react-hooks/exhaustive-deps
   const money_ = lens === 'money'
   const CHIPS = useMemo(() => ALL_CHIPS.filter(c => MONEY_CHIPS.has(c.key) === money_), [money_])
   const shownRows = useMemo(() => (money_ ? rows.map(r => ({ ...r, kids: [] })) : rows), [rows, money_])
@@ -196,8 +207,8 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
   }
   return (
     <>
-      <ListEngine<Row> key={lens} rows={shownRows} persistKey={`log-${lens}`} rowKey={r => r.key} leftHeader={money_ ? 'Day' : 'Day / sale'} leftNames={money_ ? undefined : ['Day', 'Sale']} expandLabels={money_ ? undefined : ['Sales', 'Days']} leftWidth={money_ ? 120 : 150}
-        leftCell={leftCell} cols={COLS_ALL} pages={money_ ? PAGES_MONEY : PAGES_SALES} chips={CHIPS} levelLabels={money_ ? undefined : { day: 'DAYS', sale: 'SALES' }} childrenOf={money_ ? undefined : r => r.kids ?? []}
+      <ListEngine<Row> key={lens} rows={shownRows} persistKey={`log-${lens}`} rowKey={r => r.key} leftHeader={money_ ? 'Day' : 'Day / time'} leftNames={money_ ? undefined : ['Day', 'Time']} alwaysOpen={!money_} leftWidth={money_ ? 120 : 108}
+        leftCell={leftCell} cols={cols} pages={money_ ? PAGES_MONEY : PAGES_SALES} chips={CHIPS} levelLabels={money_ ? undefined : { day: 'DAYS', sale: 'SALES' }} childrenOf={money_ ? undefined : r => r.kids ?? []}
         onRowClick={r => (r.isTotal ? undefined : r.kind === 'day' ? onOpenDay(r.date) : setSel(r))} totalOf={totalOf}
         rowFill={r => (r.isTotal ? 'bg-amber-50 font-bold' : r.kind === 'sale' ? 'bg-sky-50' : undefined)}
         edgeClass={r => (r.kind === 'sale' ? (r.undone ? 'border-l-red-400' : belowCost(r) ? 'border-l-purple-500' : 'border-l-sky-200') : r.noCash ? 'border-l-red-500' : r.dup || r.wnw ? 'border-l-orange-400' : r.bankPending ? 'border-l-amber-400' : 'border-l-transparent')}
