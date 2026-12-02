@@ -56,10 +56,21 @@ const BASE_CHIPS: EngineChip<Row>[] = [
   { key: 'bundled', level: 'exp', kind: 'flag', label: 'Bundled', test: r => !!r.bundled, fix: fix('Bundled purchases', 'Tap an expense and split it into its own lines.', ['expense', 'amount', 'account']) },
   { key: 'noloc', level: 'exp', kind: 'flag', label: 'No location', test: r => !!r.noLoc, fix: fix('Properties with no location', 'Tap and record where it is kept.', ['expense', 'amount', 'where']) },
   { key: 'delivery', level: 'exp', kind: 'flag', label: 'Delivery', test: r => !!r.delivery, fix: fix('Deliveries to resolve', 'Tap and mark it as related to its bill or property.', ['expense', 'amount', 'vendor']) },
+  { key: 'nodesc', level: 'exp', kind: 'flag', label: 'No description', test: r => !r.isTotal && !r.desc.trim(), fix: fix('Expenses with no description', 'Tap and say what it was for.', ['expense', 'account', 'amount']) },
+  { key: 'nogroup', level: 'exp', kind: 'info', label: 'No group', test: r => !r.isTotal && !r.raw?.expense_group, fix: fix('Expenses with no group', 'Not filed under an expense group.', ['expense', 'account', 'group', 'amount']) },
   { key: 'month', level: 'exp', kind: 'info', label: 'This month', test: r => !r.isTotal && r.date.slice(0, 7) === new Date().toISOString().slice(0, 7), fix: fix('Spent this month', 'Everything spent this month.', ['expense', 'account', 'amount']) },
   { key: 'big', level: 'exp', kind: 'info', label: 'Big', test: r => !r.isTotal && (r.amount ?? 0) >= 500, sort: { key: 'amount', dir: -1 }, fix: fix('Big expenses', 'Expenses of ₵500 or more, largest first.', ['expense', 'account', 'amount']) },
-  { key: 'prop', level: 'exp', kind: 'info', label: 'Property', test: r => !!r.property, fix: fix('Properties bought', 'Expenses that bought a property.', ['expense', 'amount', 'property', 'type', 'where']) },
-  { key: 'nonprop', level: 'exp', kind: 'info', label: 'Not property', test: r => !r.isTotal && !r.property, fix: fix('Not properties', 'Ordinary expenses, not equipment the shop keeps.', ['expense', 'account', 'amount', 'property']) },
+  { key: 'prop', level: 'prop', kind: 'info', label: 'Property', test: r => !!r.property, fix: fix('Properties bought', 'Expenses that bought a property.', ['expense', 'amount', 'property', 'type', 'where']) },
+  { key: 'nonprop', level: 'prop', kind: 'info', label: 'Not property', test: r => !r.isTotal && !r.property, fix: fix('Not properties', 'Ordinary expenses, not equipment the shop keeps.', ['expense', 'account', 'amount', 'property']) },
+  { key: 'notype', level: 'prop', kind: 'flag', label: 'No type', test: r => !!r.property && !r.raw?.property_type, fix: fix('Properties with no type', 'Tap and choose what kind of equipment it is.', ['expense', 'amount', 'type']) },
+  { key: 'away', level: 'prop', kind: 'flag', label: 'Away', test: r => !!r.property && r.raw?.availability === 'not_available', fix: fix('Properties that are away', 'Not available at the shop.', ['expense', 'type', 'avail', 'reason']) },
+  { key: 'notworking', level: 'prop', kind: 'flag', label: 'Not working', test: r => !!r.property && r.raw?.working === 'not_working', fix: fix('Properties not working', 'Equipment that does not work.', ['expense', 'type', 'working', 'reason']) },
+  { key: 'spoilt', level: 'prop', kind: 'flag', label: 'Not at shop', test: r => !!r.property && !!r.raw?.property_status && r.raw.property_status !== 'at_shop', fix: fix('Properties not at the shop', 'Away from the shop or spoilt.', ['expense', 'type', 'pstatus', 'reason']) },
+  { key: 'noreason', level: 'prop', kind: 'flag', label: 'No reason', test: r => !!r.property && (r.raw?.availability === 'not_available' || r.raw?.working === 'not_working') && !(r.raw?.not_working_reason || r.raw?.not_available_reason), fix: fix('Away or not working, with no reason', 'Tap and record why.', ['expense', 'type', 'avail', 'working', 'reason']) },
+  { key: 'related', level: 'rel', kind: 'info', label: 'Related', test: r => !!r.raw?.is_related_expense, fix: fix('Related expenses', 'Costs that belong to a property or a bill.', ['expense', 'amount', 'related', 'relprop', 'relreason']) },
+  { key: 'notrelated', level: 'rel', kind: 'info', label: 'Not related', test: r => !r.isTotal && !r.raw?.is_related_expense, fix: fix('Not related', 'Expenses that stand on their own.', ['expense', 'account', 'amount', 'related']) },
+  { key: 'relnoprop', level: 'rel', kind: 'flag', label: 'No property', test: r => !!r.raw?.is_related_expense && !r.raw.related_to_property_id, fix: fix('Related, but to no property', 'Tap and choose the property it belongs to.', ['expense', 'amount', 'related', 'relprop']) },
+  { key: 'relnoreason', level: 'rel', kind: 'flag', label: 'No reason', test: r => !!r.raw?.is_related_expense && !r.raw.related_expense_reasons, fix: fix('Related, with no reason', 'Tap and say why it is related.', ['expense', 'amount', 'related', 'relreason']) },
 ]
 
 export default function HubExpensesList({ search = '', accountsOpen = false, onAccountsOpen, onAccountsClose }: { search?: string; accountsOpen?: boolean; onAccountsOpen?: () => void; onAccountsClose?: () => void }) {
@@ -96,7 +107,7 @@ export default function HubExpensesList({ search = '', accountsOpen = false, onA
     // One chip per kind of equipment bought (Printer, Computer…), from the expenses that are properties.
     const kinds = new Map<string, number>()
     for (const e of list) if (e.property_type) kinds.set(e.property_type, (kinds.get(e.property_type) ?? 0) + 1)
-    const types: EngineChip<Row>[] = Array.from(kinds.keys()).sort().map(t => ({ key: 'type:' + t, level: 'type', kind: 'info' as const, label: t, test: (r: Row) => !r.isTotal && r.raw?.property_type === t, fix: fix(`${t}s bought`, `Expenses that bought a ${t.toLowerCase()}.`, ['expense', 'amount', 'type', 'where']) }))
+    const types: EngineChip<Row>[] = Array.from(kinds.keys()).sort().map(t => ({ key: 'type:' + t, level: 'prop', kind: 'info' as const, label: t, test: (r: Row) => !r.isTotal && r.raw?.property_type === t, fix: fix(`${t}s bought`, `Expenses that bought a ${t.toLowerCase()}.`, ['expense', 'amount', 'type', 'where']) }))
     return [...BASE_CHIPS, ...types, ...acct]
   }, [list])
   const totalOf = (shown: Row[]): Row => {
@@ -123,7 +134,7 @@ export default function HubExpensesList({ search = '', accountsOpen = false, onA
   return (
     <>
       <ListEngine<Row> persistKey="expenses" rows={rows} rowKey={r => r.key} leftHeader="Date" leftWidth={104} leftSort={r => (r.isTotal ? '' : r.date)}
-        leftCell={leftCell} cols={COLS} pages={PAGES} chips={chips} levelLabels={{ exp: 'EXPENSES', type: 'TYPES', acct: 'ACCOUNTS' }} totalOf={totalOf} belowChips={accountBar}
+        leftCell={leftCell} cols={COLS} pages={PAGES} chips={chips} levelLabels={{ exp: 'EXPENSES', prop: 'PROPERTY', rel: 'RELATED', acct: 'ACCOUNTS' }} totalOf={totalOf} belowChips={accountBar}
         onRowClick={r => { if (!r.isTotal && r.raw) setEditing(r.raw) }}
         rowFill={r => (r.isTotal ? 'bg-amber-50 font-bold' : undefined)}
         edgeClass={r => (r.isTotal ? 'border-l-transparent' : r.noVendor ? 'border-l-red-400' : r.bundled || r.noLoc || r.delivery ? 'border-l-orange-400' : 'border-l-transparent')}

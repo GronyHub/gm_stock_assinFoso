@@ -192,16 +192,16 @@ export default function ListEngine<T>(p: EngineProps<T>) {
               </div>
             )
             // Two or more levels (for example days and sales): each level is its own band, stacked, scrolling together. The same white / pale blue bands as the column headers.
-            const BANDS = ['bg-white', 'bg-sky-100', 'bg-gray-100']
+            const BANDS = ['bg-white', 'bg-sky-100', 'bg-gray-100', 'bg-sky-50', 'bg-slate-100']
             return (
               <div className="flex items-stretch gap-1" role="group" aria-label="Filter rows">
                 <div className="flex shrink-0 items-center">{allBtn}</div>
                 <div className="min-w-0 flex-1 overflow-x-auto">
                   <div className="w-max min-w-full">
                     {groups.map((g, gi) => (
-                      <div key={g.lv} className={`flex items-center gap-1 px-1 py-0.5 ${BANDS[Math.min(gi, 2)]}`}>{lab(p.levelLabels?.[g.lv] ?? '')}{groupChips(g)}</div>
+                      <div key={g.lv} className={`flex items-center gap-1 px-1 py-0.5 ${BANDS[Math.min(gi, BANDS.length - 1)]}`}>{lab(p.levelLabels?.[g.lv] ?? '')}{groupChips(g)}</div>
                     ))}
-                    {shownExtras.length > 0 && <div className={`flex items-center gap-1 px-1 py-0.5 ${BANDS[Math.min(groups.length, 2)]}`}>{lab(p.extrasLabel ?? '')}{extraBtns}</div>}
+                    {shownExtras.length > 0 && <div className={`flex items-center gap-1 px-1 py-0.5 ${BANDS[Math.min(groups.length, BANDS.length - 1)]}`}>{lab(p.extrasLabel ?? '')}{extraBtns}</div>}
                   </div>
                 </div>
               </div>
