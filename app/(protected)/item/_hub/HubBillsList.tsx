@@ -13,7 +13,7 @@ type Row = {
   kind: 'bill' | 'line' | 'order' | 'oline'; key: string; id: number; date: string; vendor?: string; number?: string; total: number; status?: string; by?: string; lineCount?: number
   qty?: number | null; price?: number | null; name?: string
   expected?: string; qo?: number; qr?: number; overdue?: boolean; short?: boolean; notes?: string
-  closed?: boolean; cancelled?: boolean; noVendor?: boolean; noItems?: boolean; mismatch?: boolean; noReceipt?: boolean; noExpense?: boolean; kids?: Row[]
+  closed?: boolean; cancelled?: boolean; draft?: boolean; notBilled?: boolean; noVendor?: boolean; noItems?: boolean; mismatch?: boolean; noReceipt?: boolean; noExpense?: boolean; kids?: Row[]
 }
 const isBill = (r: Row) => r.kind === 'bill'
 const isOrder = (r: Row) => r.kind === 'order'
@@ -68,6 +68,8 @@ const CHIPS: EngineChip<Row>[] = [
   { key: 'late', level: 'order', kind: 'flag', label: 'Late', test: r => isOrder(r) && !!r.overdue, sort: { key: 'expected', dir: 1 }, fix: fix('Late orders', 'Past their expected date. Oldest first: call the vendor.', ['total', 'expected', 'left']) },
   { key: 'oshort', level: 'order', kind: 'flag', label: 'Short', test: r => isOrder(r) && !!r.short, fix: fix('Not fully received', 'Something is still to arrive.', ['total', 'qo', 'qr', 'left']) },
   { key: 'onovendor', level: 'order', kind: 'flag', label: 'No vendor', test: r => isOrder(r) && !!r.noVendor, fix: fix('Orders with no vendor', 'Tap and record who the order is with.', ['total', 'date']) },
+  { key: 'odraft', level: 'order', kind: 'flag', label: 'Draft', test: r => isOrder(r) && !!r.draft, fix: fix('Draft orders', 'Started but never sent to the vendor. Send or delete them.', ['total', 'date', 'vendor']) },
+  { key: 'onotbilled', level: 'order', kind: 'flag', label: 'Not billed', test: r => isOrder(r) && !!r.notBilled, fix: fix('Sent, nothing received', 'Sent to the vendor but nothing received and no bill yet.', ['total', 'date', 'vendor']) },
   { key: 'ogot', level: 'order', kind: 'info', label: 'Received', test: r => isOrder(r) && !!r.closed && !r.cancelled, fix: fix('Received orders', 'Orders that arrived in full. Newest first.', ['total', 'date', 'vendor']) },
   { key: 'ocancel', level: 'order', kind: 'info', label: 'Cancelled', test: r => isOrder(r) && !!r.cancelled, fix: fix('Cancelled orders', 'Orders that were called off.', ['total', 'date', 'vendor']) },
   { key: 'oopen', level: 'order', kind: 'info', label: 'Waiting', test: r => isOrder(r) && !r.closed, sort: { key: 'total', dir: -1 }, fix: fix('Orders still waiting', 'Not fully received yet, largest first.', ['total', 'expected', 'left']) },
@@ -102,7 +104,7 @@ export default function HubBillsList({ h, onClassic, search = '', mode = 'bills'
       const closed = cancelled || complete   // received or cancelled: kept in the list as history
       const expected = o.expected_date ? String(o.expected_date).slice(0, 10) : ''
       orderRows.push({ kind: 'order', key: 'o' + o.id, id: o.id, date: o.order_date ? String(o.order_date).slice(0, 10) : '', vendor: o.vendor_name ?? '', number: o.po_number ?? '', total: kids.reduce((x, k) => x + k.total, 0), status: o.status ?? '', by: o.created_by ?? '', lineCount: kids.length,
-        expected, qo, qr, closed, cancelled, overdue: !closed && !!expected && expected < today(), short: !closed && qo - qr > 0, noVendor: !o.vendor_name, notes: o.notes ?? '', kids })
+        expected, qo, qr, closed, cancelled, draft: /draft/i.test(o.status ?? ''), notBilled: /sent/i.test(o.status ?? '') && qr === 0, overdue: !closed && !!expected && expected < today(), short: !closed && qo - qr > 0, noVendor: !o.vendor_name, notes: o.notes ?? '', kids })
     }
     const all = mode === 'orders' ? [...orderRows].sort((a, b2) => (b2.date || '').localeCompare(a.date || '')) : billRows
     const q = search.trim().toLowerCase()

@@ -27,10 +27,10 @@ export function useJson<T>(url: string, fallback: T): { data: T; loading: boolea
 export function ListOrClassic({ id, list, classic, bar = true }: { bar?: boolean; id: string; list: (openClassic: (search?: string) => void) => ReactNode; classic: (search: string) => ReactNode }) {
   const [mode, setMode] = useState<'list' | 'classic'>('list')
   const [search, setSearch] = useState('')
-  useEffect(() => { try { if (localStorage.getItem('listClassic:' + id) === 'classic') setMode('classic') } catch { /* ignore */ } }, [id])
+  useEffect(() => { try { if (bar && localStorage.getItem('listClassic:' + id) === 'classic') setMode('classic') } catch { /* ignore */ } }, [id, bar])
   const choose = (m: 'list' | 'classic') => { setMode(m); try { localStorage.setItem('listClassic:' + id, m) } catch { /* ignore */ } }
   // A page that hides this bar (a phone) can still switch it with window.dispatchEvent(new CustomEvent('list-classic', { detail: { id, mode } })).
-  useEffect(() => { const f = (e: Event) => { const d = (e as CustomEvent).detail; if (d?.id === id) choose(d.mode === 'classic' ? 'classic' : 'list') }; window.addEventListener('list-classic', f); return () => window.removeEventListener('list-classic', f) }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const f = (e: Event) => { const d = (e as CustomEvent).detail; if (d?.id === id) setMode(d.mode === 'classic' ? 'classic' : 'list') }; window.addEventListener('list-classic', f); return () => window.removeEventListener('list-classic', f) }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div>
       {bar && <div className="flex items-center justify-end gap-1 border-b border-gray-100 bg-white px-3 py-1">
