@@ -189,7 +189,7 @@ export function useHubState() {
   const rawLiveMode = searchParams.get('mode')
   // 'sales' was Sales Rec / Summary, now retired: old links open the Sales Log instead.
   const initialLiveMode = ((rawLiveMode === 'sales' ? 'log' : rawLiveMode) as 'sale' | 'sales' | 'bills' | 'log' | 'expenses' | 'manage' | 'advert' | 'gronyChecks' | null) ?? 'sale'
-  const [logLens, setLogLens] = usePersisted<'sales' | 'money'>('logLens', 'sales')   // the Sales Log phone list shows the sales, or the day's money (cash, bank, bills, expenses, goods loss, profit and net)
+  const [logLens, setLogLens] = usePersisted<'sales' | 'profit' | 'cash'>('logLens', 'sales')   // the Sales Log phone list shows the sales, or the day's money (cash, bank, bills, expenses, goods loss, profit and net)
   const [liveMode, setLiveMode] = useState<'sale' | 'sales' | 'bills' | 'log' | 'expenses' | 'manage' | 'advert' | 'gronyChecks'>(initialLiveMode)
   const [itemsPageMode, setItemsPageMode] = useState<'sale' | 'sales' | 'bills' | 'log' | 'expenses' | 'manage' | 'advert' | 'gronyChecks'>(initialLiveMode)
   // Manage tab -- folds the old "Manage"/"Team" left-pane sections into one

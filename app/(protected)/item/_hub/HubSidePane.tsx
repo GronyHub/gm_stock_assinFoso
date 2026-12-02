@@ -72,8 +72,10 @@ export default function HubSidePane({ h }: { h: HubCtx }) {
                 onClick={() => { if (lossView !== 'items') pickLossView('items'); pickSaleFilter('noViolations') }} />
               <SidePaneButton icon="📈" label="Sales Log" mode={cashDisplayMode} divider shared={isOwnerOrJoe}
                 active={paneActive(modeActive('log') && logLens === 'sales')} badge={fl((violationCounts['dup_receipts'] ?? 0) + (violationCounts['high_wnw'] ?? 0))} onClick={() => { setLogLens('sales'); goItemsMode('log') }} />
-              <SidePaneButton icon="🏦" label="Money" mode={cashDisplayMode} divider shared={isOwnerOrJoe}
-                active={paneActive(modeActive('log') && logLens === 'money')} badge={fl((violationCounts['no_cash'] ?? 0) + (violationCounts['missing_days'] ?? 0) + cabFlagsCount)} onClick={() => { setLogLens('money'); goItemsMode('log') }} />
+              <SidePaneButton icon="📊" label="Profit" mode={cashDisplayMode} divider shared={isOwnerOrJoe}
+                active={paneActive(modeActive('log') && logLens === 'profit')} onClick={() => { setLogLens('profit'); goItemsMode('log') }} />
+              <SidePaneButton icon="🏦" label="Cash left" mode={cashDisplayMode} divider shared={isOwnerOrJoe}
+                active={paneActive(modeActive('log') && ((logLens as string) === 'cash' || (logLens as string) === 'money'))} badge={fl((violationCounts['no_cash'] ?? 0) + (violationCounts['missing_days'] ?? 0) + cabFlagsCount)} onClick={() => { setLogLens('cash'); goItemsMode('log') }} />
             </div>
             )}
             {show('cashGroup') && (
