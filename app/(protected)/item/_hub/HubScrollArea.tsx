@@ -552,7 +552,9 @@ export default function HubScrollArea({ h }: { h: HubCtx }) {
                   {(() => { const on = liveBillsVendorFilter !== null || liveBillsMonthFilter !== null || liveBillsYearFilter !== null; return (
                     <button type="button" onClick={() => setBillsFilterOpen(v => !v)} className={`relative shrink-0 rounded-md border px-2 py-1 text-[12px] font-semibold ${on ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-gray-300 bg-white text-gray-800'}`}>Filter ▾{on && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-red-500" />}</button>
                   ) })()}
-                  <button type="button" onClick={() => selectLiveBillsRadio('new_bill')} className="shrink-0 rounded-md bg-blue-600 px-2 py-1 text-[12px] font-bold text-white">＋ Bill</button>
+                  {liveBillsAddingNew || liveBillsShowAnalytics
+                    ? <button type="button" onClick={() => { setLiveBillsShowAnalytics(false); selectLiveBillsRadio('all') }} className="shrink-0 rounded-md bg-gray-800 px-2 py-1 text-[12px] font-bold text-white">← Bills</button>
+                    : <button type="button" onClick={() => selectLiveBillsRadio('new_bill')} className="shrink-0 rounded-md bg-blue-600 px-2 py-1 text-[12px] font-bold text-white">＋ Bill</button>}
                   <select aria-label="More" value="" onChange={e => { const v = e.target.value; if (v === 'analytics') setLiveBillsShowAnalytics(a => !a); else if (v === 'help') h.openEmbed('/how-to'); else if (v === 'classic' || v === 'list') window.dispatchEvent(new CustomEvent('list-classic', { detail: { id: 'bills', mode: v } })); else selectLiveBillsRadio(v); e.target.value = '' }}
                     className="w-7 shrink-0 rounded-md border border-gray-300 bg-gray-100 px-0 py-1 text-center text-[13px] text-gray-800">
                     <option value="">⋯</option>
@@ -654,7 +656,9 @@ export default function HubScrollArea({ h }: { h: HubCtx }) {
               {titleSlot && !isDesktop ? (<>
                 {createPortal(<>
                   <button type="button" aria-label="Search" onClick={() => setPhoneSearch(v => !v)} className="shrink-0 rounded border border-gray-500 px-1.5 py-0.5 text-[12px] text-white">🔍</button>
-                  <button type="button" onClick={() => selectLiveExpensesRadio('new_expense')} className="shrink-0 rounded bg-blue-600 px-1.5 py-0.5 text-[12px] font-bold text-white">＋ New</button>
+                  {liveExpensesAddingNew || liveExpensesShowAnalytics || liveExpensesShowOrders
+                    ? <button type="button" onClick={() => { h.setLiveExpensesShowAnalytics(false); selectLiveExpensesRadio('all') }} className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[12px] font-bold text-gray-900">← Back</button>
+                    : <button type="button" onClick={() => selectLiveExpensesRadio('new_expense')} className="shrink-0 rounded bg-blue-600 px-1.5 py-0.5 text-[12px] font-bold text-white">＋ New</button>}
                 <select aria-label="More" value="" onChange={e => { const v = e.target.value; if (v === 'analytics') h.setLiveExpensesShowAnalytics(a => !a); else if (v === 'accounts') setLiveExpensesShowAccountsManager(true); else if (v === 'orders') selectLiveExpensesRadio('expense_orders'); else if (v === 'help') h.openEmbed('/how-to') }}
                   className="w-7 shrink-0 rounded border border-gray-500 bg-[#14213D] px-0 py-0.5 text-center text-[12px] text-white">
                   <option value="">⋯</option>

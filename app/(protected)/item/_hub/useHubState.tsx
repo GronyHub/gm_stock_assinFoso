@@ -4844,6 +4844,9 @@ async function recordCountFromModal(lossExtra?: LossExtra, gainExtra?: GainExtra
   function goItemsMode(mode: 'sale' | 'log' | 'sales' | 'bills' | 'expenses' | 'manage' | 'advert' | 'gronyChecks') {
     toGrid()
     pickItemsMode(mode)
+    // Tapping Bills or Expenses in the menu always lands on the list, even from the New form, Analytics or Orders.
+    if (mode === 'bills') { setLiveBillsAddingNew(false); setLiveBillsShowAnalytics(false) }
+    if (mode === 'expenses') { setLiveExpensesAddingNew(false); setLiveExpensesShowAnalytics(false); setLiveExpensesShowOrders(false) }
   }
   function goSaleFilter(filter: typeof liveSaleViolationFilter, view: typeof liveSaleView = null) {
     toGrid()
