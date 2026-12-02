@@ -4,7 +4,7 @@ import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './
 import { InfoSheet, ItemLink, c0, c2, dShort, dash, how, useJson } from './HubListKit'
 import type { HubCtx } from './useHubState'
 
-// Bills on the shared list engine: a row per bill that expands to its lines. Open purchase orders have their own list (mode 'orders'): an order is a bill that has not arrived yet.
+// Bills on the shared list engine: a row per bill that expands to its lines. Purchase orders (open, received and cancelled) have their own list (mode 'orders'): an order is a bill that has not arrived yet.
 type Bill = { id: number; bill_number: string | null; bill_date: string; vendor_name: string | null; total: string | number | null; status: string | null; entered_by: string | null; attachments?: unknown[] }
 type Line = { id: number; bill_id: number; item_name: string | null; quantity: string | number | null; unit_price: string | number | null; item_total: string | number | null }
 type PL = { item_name: string | null; qty_ordered: string | number | null; qty_received: string | number | null; unit_price: string | number | null }
@@ -13,7 +13,7 @@ type Row = {
   kind: 'bill' | 'line' | 'order' | 'oline'; key: string; id: number; date: string; vendor?: string; number?: string; total: number; status?: string; by?: string; lineCount?: number
   qty?: number | null; price?: number | null; name?: string
   expected?: string; qo?: number; qr?: number; overdue?: boolean; short?: boolean; notes?: string
-  noVendor?: boolean; noItems?: boolean; mismatch?: boolean; noReceipt?: boolean; noExpense?: boolean; kids?: Row[]
+  closed?: boolean; cancelled?: boolean; noVendor?: boolean; noItems?: boolean; mismatch?: boolean; noReceipt?: boolean; noExpense?: boolean; kids?: Row[]
 }
 const isBill = (r: Row) => r.kind === 'bill'
 const isOrder = (r: Row) => r.kind === 'order'
@@ -68,7 +68,9 @@ const CHIPS: EngineChip<Row>[] = [
   { key: 'late', level: 'order', kind: 'flag', label: 'Late', test: r => isOrder(r) && !!r.overdue, sort: { key: 'expected', dir: 1 }, fix: fix('Late orders', 'Past their expected date. Oldest first: call the vendor.', ['total', 'expected', 'left']) },
   { key: 'oshort', level: 'order', kind: 'flag', label: 'Short', test: r => isOrder(r) && !!r.short, fix: fix('Not fully received', 'Something is still to arrive.', ['total', 'qo', 'qr', 'left']) },
   { key: 'onovendor', level: 'order', kind: 'flag', label: 'No vendor', test: r => isOrder(r) && !!r.noVendor, fix: fix('Orders with no vendor', 'Tap and record who the order is with.', ['total', 'date']) },
-  { key: 'oopen', level: 'order', kind: 'info', label: 'Waiting', test: r => isOrder(r), sort: { key: 'total', dir: -1 }, fix: fix('Orders still waiting', 'Not fully received yet, largest first.', ['total', 'expected', 'left']) },
+  { key: 'ogot', level: 'order', kind: 'info', label: 'Received', test: r => isOrder(r) && !!r.closed && !r.cancelled, fix: fix('Received orders', 'Orders that arrived in full. Newest first.', ['total', 'date', 'vendor']) },
+  { key: 'ocancel', level: 'order', kind: 'info', label: 'Cancelled', test: r => isOrder(r) && !!r.cancelled, fix: fix('Cancelled orders', 'Orders that were called off.', ['total', 'date', 'vendor']) },
+  { key: 'oopen', level: 'order', kind: 'info', label: 'Waiting', test: r => isOrder(r) && !r.closed, sort: { key: 'total', dir: -1 }, fix: fix('Orders still waiting', 'Not fully received yet, largest first.', ['total', 'expected', 'left']) },
 ]
 
 export default function HubBillsList({ h, onClassic, search = '', mode = 'bills' }: { h: HubCtx; onClassic: (search?: string) => void; search?: string; mode?: 'bills' | 'orders' }) {
@@ -97,12 +99,12 @@ export default function HubBillsList({ h, onClassic, search = '', mode = 'bills'
       const kids: Row[] = ols.map((l, i) => { const qo = Number(l.qty_ordered ?? 0), qr = Number(l.qty_received ?? 0), pr = Number(l.unit_price ?? 0); return { kind: 'oline' as const, key: `ol${o.id}-${i}`, id: o.id, date: '', total: qo * pr, qo, qr, qty: qo, price: pr, name: l.item_name ?? 'Item' } })
       const qo = kids.reduce((x, k) => x + (k.qo ?? 0), 0), qr = kids.reduce((x, k) => x + (k.qr ?? 0), 0)
       const cancelled = /cancel/i.test(o.status ?? ''), complete = (kids.length > 0 && kids.every(k => (k.qr ?? 0) >= (k.qo ?? 0))) || /receiv|complete|closed/i.test(o.status ?? '')
-      if (cancelled || complete) continue
+      const closed = cancelled || complete   // received or cancelled: kept in the list as history
       const expected = o.expected_date ? String(o.expected_date).slice(0, 10) : ''
       orderRows.push({ kind: 'order', key: 'o' + o.id, id: o.id, date: o.order_date ? String(o.order_date).slice(0, 10) : '', vendor: o.vendor_name ?? '', number: o.po_number ?? '', total: kids.reduce((x, k) => x + k.total, 0), status: o.status ?? '', by: o.created_by ?? '', lineCount: kids.length,
-        expected, qo, qr, overdue: !!expected && expected < today(), short: qo - qr > 0, noVendor: !o.vendor_name, notes: o.notes ?? '', kids })
+        expected, qo, qr, closed, cancelled, overdue: !closed && !!expected && expected < today(), short: !closed && qo - qr > 0, noVendor: !o.vendor_name, notes: o.notes ?? '', kids })
     }
-    const all = mode === 'orders' ? orderRows : billRows
+    const all = mode === 'orders' ? [...orderRows].sort((a, b2) => (b2.date || '').localeCompare(a.date || '')) : billRows
     const q = search.trim().toLowerCase()
     if (!q) return all
     return all.filter(r => [r.vendor, r.number, r.status, r.by, r.date, r.notes].some(x => (x ?? '').toLowerCase().includes(q)) || (r.kids ?? []).some(k => (k.name ?? '').toLowerCase().includes(q)))
@@ -120,7 +122,7 @@ export default function HubBillsList({ h, onClassic, search = '', mode = 'bills'
         leftCell={leftCell} cols={COLS} pages={mode === 'orders' ? PAGES_ORD : PAGES} chips={CHIPS.filter(c => c.level === (mode === 'orders' ? 'order' : 'bill'))} extras={mode === 'bills' && openOrders > 0 ? [{ key: 'orders', label: 'Orders waiting', n: openOrders, go: () => h.selectLiveBillsRadio('purchase_orders') }] : undefined} childrenOf={r => r.kids ?? []}
         onRowClick={r => setSel(r)} rowFill={r => (isOrder(r) || r.kind === 'oline' ? 'bg-sky-50' : r.kind === 'line' ? 'bg-slate-50' : undefined)}
         edgeClass={r => (isOrder(r) ? (r.overdue || r.noVendor ? 'border-l-red-500' : r.short ? 'border-l-orange-400' : 'border-l-sky-400') : isBill(r) ? (r.noVendor || r.noItems ? 'border-l-red-500' : r.mismatch || r.noReceipt || r.noExpense ? 'border-l-orange-400' : 'border-l-transparent') : 'border-l-sky-200')}
-        emptyText={loading ? 'Loading…' : mode === 'orders' ? 'No open orders match.' : 'No bills match.'} />
+        emptyText={loading ? 'Loading…' : mode === 'orders' ? 'No orders match.' : 'No bills match.'} />
       {sel && isOrder(sel) && (
         <InfoSheet title={sel.vendor || 'No vendor'} subtitle={`Order ${sel.number || sel.id} · ${dShort(sel.date)}`} onClose={() => setSel(null)}
           facts={[['Value', c2(sel.total)], ['Status', sel.status || '—'], ['Expected', sel.expected ? dShort(sel.expected) : '—'], ['Created by', sel.by || '—'], ['Ordered', String(sel.qo ?? 0)], ['Received', String(sel.qr ?? 0)], ['Notes', sel.notes || '—']]}
