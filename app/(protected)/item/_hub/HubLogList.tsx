@@ -66,7 +66,7 @@ const dual = (label: string, w: number, tip: string, dayKey: string, saleKey: st
 })
 const COLS_ALL: Record<string, EngineCol<Row>> = {
   ...COLS,
-  cashwho: dual('CC / Who', 70, 'A day: the cash counted. A sale: who bought ("＋ walk-in" means nobody is named: tap the sale).', 'cash', 'customer'),
+  cashwho: dual('CC / Customer', 76, 'A day: the cash counted. A sale: who bought ("＋ walk-in" means nobody is named: tap the sale).', 'cash', 'customer'),
   gapstaff: dual('WNW / Staff', 70, 'A day: cash counted minus Total WIC (red: cash is short). A sale: who tapped it.', 'gap', 'staff'),
   banktime: dual('CAB / Time', 72, 'A day: the bank (a tick when confirmed, an amber estimate while it is still to confirm). A sale: when it was tapped.', 'bank', 'time'),
   lossstock: dual('GDS LOSS / Stock', 78, 'A day: stock lost, found at counts. A sale: the stock left after the sale.', 'loss', 'stock'),
@@ -75,13 +75,13 @@ const COLS_ALL: Record<string, EngineCol<Row>> = {
 }
 const PAGES_SALES: EnginePage[] = [
   { title: 'What was sold?', line: 'Tap a day to open it. Sales are listed under each day.', keys: ['item', 'total', 'gmctotal'], how: [how('Item', 'What was sold, under its day. The first column shows the time. The name opens the item; the rest of the row opens the sale.'), how('Total WIC', 'A day: what was sold to customers (WIC), not counting GMC use in the shop. A sale: price times quantity.'), how('Total GMC', 'A day: what was taken for use in the shop (GMC). A GMC sale shows its amount here instead of under Total WIC.'), how('(W) (G)', 'After a sale\'s name: W is sold to a customer, G is taken for use in the shop (GMC). Lines from the day receipt show neither.'), how('Tap', 'A day: opens it (cash, bank, photos). On a sale: the name opens the item and the rest of the row opens the sale.')] },
-  { title: 'Who bought?', line: 'Sales only: quantity, who bought, stock left.', keys: ['count', 'customer', 'gapstaff', 'stock'], how: [how('Qty', 'A sale: the quantity.'), how('Customer', '"＋ walk-in" means nobody is named: tap the sale and add them.'), how('WNW / Staff', 'Day: cash counted (CC) minus Total WIC (WNW), red when short. Sale: who tapped it.'), how('Stock', 'What was left after the sale.')] },
+  { title: 'Cash and who bought?', line: 'Day: cash counted and WNW. Sale: who bought.', keys: ['count', 'cashwho', 'gapstaff', 'stock'], how: [how('Qty', 'A sale: the quantity.'), how('CC / Customer', 'Day: the cash counted (CC), red "none" when nobody entered it. Sale: the customer ("＋ walk-in" means nobody is named: tap the sale and add them).'), how('WNW / Staff', 'Day: cash counted (CC) minus Total WIC (WNW), red when short. Sale: who tapped it.'), how('Stock', 'What was left after the sale.')] },
   { title: 'At what price?', line: 'Sales only: what it sold for and cost.', keys: ['price', 'cost', 'profit', 'margin'], how: [how('Price, Cost', 'What it sold for and what it cost.'), how('Profit', 'Sales minus the cost of what was sold.'), how('Margin', 'Profit as a share of the total. Amber under 20%.')] },
   { title: "What's wrong?", line: 'Tap a ⚠ to open it and fix it.', keys: ['wnw', 'dup', 'sale'], how: [how('Walk-in', 'Too many sales went to the walk-in customer, not a named one.'), how('Dupes', 'A receipt was recorded twice.'), how('Sale', 'A sale at or under cost, for nothing, or cancelled.')] },
 ]
 // Money: one row per day, no sales under it. Cash and bank, then what went out, then what was left.
 const PAGES_MONEY: EnginePage[] = [
-  { title: 'Did the cash add up?', line: 'Tap a day to count the cash or confirm the bank.', keys: ['total', 'cash', 'bank'], how: [how('Total WIC', 'What was sold to customers that day.'), how('CC', 'The cash counted for the day. Red "none" means nobody entered it: tap the day.'), how('CAB', 'A tick when the bank is confirmed, an amber estimate while it is still to confirm.')] },
+  { title: 'Cash and bank', line: 'Tap a day to count the cash or confirm the bank.', keys: ['cash', 'bank'], how: [how('CC', 'The cash counted for the day. Red "none" means nobody entered it: tap the day.'), how('CAB', 'A tick when the bank is confirmed, an amber estimate while it is still to confirm.')] },
   { title: 'What went out?', line: 'Bills, expenses and goods lost, for the day.', keys: ['bills', 'exp', 'loss'], how: [how('Bills', 'Goods paid for that day.'), how('Expenses', 'Expenses paid that day.'), how('GDS LOSS', 'Goods (stock) lost, found at counts.')] },
   { title: 'Did it make money?', line: 'Profit is sales minus cost. Net is what is left after bills, expenses and loss.', keys: ['profit', 'margin', 'net'], how: [how('Profit', 'Sales minus the cost of what was sold.'), how('Margin', 'Profit as a share of the total. Amber under 20%.'), how('Net', 'Cash counted minus bills, expenses and loss. Red means the day lost money.')] },
   { title: "What's wrong?", line: 'Tap a ⚠ to open the day and fix it.', keys: ['nocash'], how: [how('CC', 'No cash was counted for that day.')] },
@@ -193,7 +193,8 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
   }), [h]) // eslint-disable-line react-hooks/exhaustive-deps
   const money_ = lens === 'money'
   const [daysOnly, setDaysOnly] = usePersisted('logDaysOnly', false)   // days only, or days with their sales
-  const CHIPS = useMemo(() => ALL_CHIPS.filter(c => MONEY_CHIPS.has(c.key) === money_), [money_])
+  // Money has no sales figure: its Fix-it pages drop Total WIC (the Sales Log owns it).
+  const CHIPS = useMemo(() => ALL_CHIPS.filter(c => MONEY_CHIPS.has(c.key) === money_).map(c => (money_ && c.fix ? { ...c, fix: { ...c.fix, keys: c.fix.keys.filter(k => k !== 'total') } } : c)), [money_])
   const shownRows = useMemo(() => (money_ ? rows.map(r => ({ ...r, kids: [] })) : rows), [rows, money_])
   // The pinned total: the same figures as the days showing, added up (so a chip or the Period select changes it). Cash and Gap add up only the days that have cash entered.
   const totalOf = (days: Row[]): Row => {
