@@ -223,24 +223,13 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   ]
   // The flags that are not about one item on this list (the old Flags page rows): tapping one opens the page where it is fixed, with the same count the Flags page showed.
   const vc = h.violationCounts as Record<string, number>
+  // Only what has no list of its own is signposted here. Bills, Expenses, Customers, Vendors, and the day flags (no cash, dupes, walk-in) show as chips on their own pages;
+  // missing days and cash at bank by the week are on the Sales Log and Cash left pages.
   const EXTRAS: { key: string; label: string; n: number; go: () => void }[] = [
     ...h.liveSaleFlagList.filter(f => f.key === 'unknownQty' || f.key.startsWith('alias_')).map(f => ({ key: 'x:' + f.key, label: f.label, n: f.n, go: () => { h.pickLossView('items'); h.pickLiveFlag(f.value) } })),
-    { key: 'x:no_cash', label: 'Log: No cash', n: vc['no_cash'] ?? 0, go: () => h.goItemsMode('log') },
-    { key: 'x:missing_days', label: 'Log: Missing days', n: vc['missing_days'] ?? 0, go: () => h.goItemsMode('log') },
-    { key: 'x:dup_receipts', label: 'Log: Dupes', n: vc['dup_receipts'] ?? 0, go: () => h.goItemsMode('log') },
-    { key: 'x:high_wnw', label: 'Log: Walk-in', n: vc['high_wnw'] ?? 0, go: () => h.goItemsMode('log') },
-    { key: 'x:no_vendor', label: 'Bills: No vendor', n: vc['no_vendor'] ?? 0, go: () => h.goItemsMode('bills') },
-    { key: 'x:no_items_bills', label: 'Bills: No items', n: vc['no_items_bills'] ?? 0, go: () => h.goItemsMode('bills') },
-    { key: 'x:bill_total_mismatch', label: 'Bills: Mismatch', n: vc['bill_total_mismatch'] ?? 0, go: () => h.goItemsMode('bills') },
-    { key: 'x:bill_no_attachment', label: 'Bills: No file', n: vc['bill_no_attachment'] ?? 0, go: () => h.goItemsMode('bills') },
-    { key: 'x:bill_no_expense', label: 'Bills: No expense', n: vc['bill_no_expense'] ?? 0, go: () => h.goItemsMode('bills') },
-    { key: 'x:cab', label: 'Bank: Unchecked', n: h.cabFlagsCount, go: () => h.pickLossView('cab') },
     { key: 'x:losses', label: 'Losses', n: h.lossByDateFlagsCount, go: () => h.goLossSubView('loss_by_date') },
     { key: 'x:staff_times', label: 'Team: Times', n: h.staffTimesFlagsCount, go: () => h.pickLossView('teamTimes') },
     { key: 'x:dress', label: 'Team: Dress', n: h.dressFlagsCount, go: () => h.pickLossView('staff_dress' as never) },
-    { key: 'x:expenses', label: 'Expenses', n: h.expensesFlagsCount, go: () => h.goItemsMode('expenses') },
-    { key: 'x:customers', label: 'Customers', n: h.customersFlagsCount, go: () => h.jumpToCustomersTab() },
-    { key: 'x:vendors', label: 'Vendors', n: h.vendorsFlagsCount, go: () => h.pickLossView('vendors') },
   ]
   const ctl = useRef<((k: string) => void) | null>(null)   // lets the Today strip set the active chip
   const whoOn = !miOn && !!features.live_who

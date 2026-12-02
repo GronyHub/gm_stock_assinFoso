@@ -4,7 +4,7 @@ import { fmtTime } from '@/lib/fmtDate'
 import { usePersisted } from '@/lib/usePersisted'
 import { useDayMoney } from '../_components/DayMoney'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
-import { ItemLink } from './HubListKit'
+import { InfoSheet, ItemLink } from './HubListKit'
 import type { Tap } from './hubShared'
 import type { HubCtx } from './useHubState'
 
@@ -198,6 +198,10 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
       sort: r => (r.kind === 'sale' ? (r.item ?? '').toLowerCase() : null),
     },
   }), [h]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [pageList, setPageList] = useState<'missing' | 'cab' | null>(null)   // the two flags that are not a row of the list: days with no sales, and weeks with no cash-at-bank check
+  const gf = h.globalFlags as { missingDays?: { missing_date: string }[]; uncheckedCab?: { week_start: string; week_end: string }[] } | null
+  const missingDays = gf?.missingDays ?? [], cabWeeks = gf?.uncheckedCab ?? []
+  const extras = lens === 'sales' ? [{ key: 'missing', label: 'Missing days', n: missingDays.length, go: () => setPageList('missing') }] : lens === 'cash' ? [{ key: 'cabweeks', label: 'CAB weeks', n: cabWeeks.length, go: () => setPageList('cab') }] : []
   const money_ = lens !== 'sales'   // a plain list of days (Profit and Cash): no sales under the days
   const cash_ = lens === 'cash'
   // Money has no sales figure: its Fix-it pages drop Total WIC (the Sales Log owns it).
@@ -233,10 +237,21 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
     <>
       <ListEngine<Row> key={lens} rows={shownRows} persistKey={`log2-${lens}`} rowKey={r => r.key} leftHeader={money_ ? 'Day' : 'Day / time'} leftNames={money_ ? undefined : ['Day', 'Time']} startOpen={!money_} toggleOnRowClick={!money_} expandLabels={money_ ? undefined : ['Show sales', 'Days only']} chipsOneLine={!money_} frozen={money_ ? undefined : ['item']} tight={!money_} views={views} viewsLabel="SUMMARY" leftWidth={money_ ? 120 : 72}
         leftCell={leftCell} cols={cols} pages={lens === 'profit' ? PAGES_PROFIT : cash_ ? PAGES_CASH : PAGES_SALES} chips={CHIPS} levelLabels={money_ ? undefined : { day: 'DAYS', sale: 'SALES' }} childrenOf={money_ ? undefined : r => r.kids ?? []}
-        onRowClick={r => (r.isTotal || r.isPeriod ? undefined : r.kind === 'day' ? onOpenDay(r.date) : setSel(r))} totalOf={cash_ ? totalOf : undefined}
+        onRowClick={r => (r.isTotal || r.isPeriod ? undefined : r.kind === 'day' ? onOpenDay(r.date) : setSel(r))} totalOf={cash_ ? totalOf : undefined} extras={extras}
         rowFill={r => (r.isTotal || (r.isPeriod && r.key === 'all') ? 'bg-amber-50 font-bold' : r.kind === 'sale' ? 'bg-sky-50' : undefined)}
         edgeClass={r => (r.kind === 'sale' ? (r.undone ? 'border-l-red-400' : r.gmc ? 'border-l-purple-500' : belowCost(r) ? 'border-l-orange-500' : 'border-l-sky-200') : r.noCash ? 'border-l-red-500' : r.dup || r.wnw ? 'border-l-orange-400' : r.bankPending ? 'border-l-amber-400' : 'border-l-transparent')}
         emptyText="No days match." />
+      {pageList === 'missing' && (
+        <InfoSheet title="Days with no sales recorded" subtitle={`${missingDays.length} working day${missingDays.length === 1 ? '' : 's'} someone was in, and no sale was recorded`} onClose={() => setPageList(null)}
+          facts={[['Newest', missingDays[0] ? dayLabel(missingDays[0].missing_date) : 'none'], ['Oldest', missingDays.length ? dayLabel(missingDays[missingDays.length - 1].missing_date) : 'none']]}
+          extra={missingDays.length ? <ul className="max-h-56 overflow-y-auto rounded-lg bg-gray-50 p-2 text-[13px]">{missingDays.map(d => <li key={d.missing_date} className="border-b border-gray-100 py-1 text-gray-800">{dayLabel(d.missing_date)}</li>)}</ul> : undefined}
+          actions={[{ label: '＋ Record a day (new log entry)', onClick: () => { setPageList(null); h.setLiveNewEntryOpen(true) } }]} />
+      )}
+      {pageList === 'cab' && (
+        <InfoSheet title="Weeks with no cash-at-bank check" subtitle={`${cabWeeks.length} week${cabWeeks.length === 1 ? '' : 's'} where the bank was never confirmed`} onClose={() => setPageList(null)}
+          facts={[['Newest', cabWeeks[0] ? `${dayShort(cabWeeks[0].week_start)} to ${dayShort(cabWeeks[0].week_end)}` : 'none']]}
+          extra={cabWeeks.length ? <ul className="max-h-56 overflow-y-auto rounded-lg bg-gray-50 p-2 text-[13px]">{cabWeeks.map(w => <li key={w.week_start}><button type="button" onClick={() => { setPageList(null); onOpenDay(w.week_end) }} className="w-full border-b border-gray-100 py-1.5 text-left font-semibold text-blue-700">{dayShort(w.week_start)} to {dayShort(w.week_end)} · open the last day</button></li>)}</ul> : undefined} />
+      )}
       {sel && (
         <div className="fixed inset-0 z-[85] flex items-end bg-black/40" onClick={() => setSel(null)}>
           <div className="w-full rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}>
