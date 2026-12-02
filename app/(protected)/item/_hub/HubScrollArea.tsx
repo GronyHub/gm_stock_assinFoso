@@ -560,10 +560,7 @@ export default function HubScrollArea({ h }: { h: HubCtx }) {
                   <select aria-label="More" value="" onChange={e => { const v = e.target.value; if (v === 'analytics') setLiveBillsShowAnalytics(a => !a); else if (v === 'help') h.openEmbed('/how-to'); else if (v === 'classic' || v === 'list') window.dispatchEvent(new CustomEvent('list-classic', { detail: { id: liveBillsShowPurchaseOrders ? 'po' : 'bills', mode: v } })); else selectLiveBillsRadio(v); e.target.value = '' }}
                     className="w-7 shrink-0 rounded-md border border-gray-300 bg-gray-100 px-0 py-1 text-center text-[13px] text-gray-800">
                     <option value="">⋯</option>
-                    <option value="all">All bills</option>
-                    <option value="bars_only">Bars only</option>
-                    <option value="history">History</option>
-                    <option value="analytics">Analytics</option>
+                    {!liveBillsShowPurchaseOrders && <option value="analytics">Bill analytics</option>}
                     <option value="classic">Classic (add and edit)</option>
                     <option value="list">Back to the list</option>
                     <option value="help">Help</option>

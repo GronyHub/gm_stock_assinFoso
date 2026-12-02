@@ -1,5 +1,5 @@
 'use client'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
 import { InfoSheet, ItemLink, c0, c2, dShort, dash, how, useJson } from './HubListKit'
 import type { HubCtx } from './useHubState'
@@ -108,9 +108,18 @@ export default function HubBillsList({ h, onClassic, search = '', mode = 'bills'
     }
     const all = mode === 'orders' ? [...orderRows].sort((a, b2) => (b2.date || '').localeCompare(a.date || '')) : billRows
     const q = search.trim().toLowerCase()
-    if (!q) return all
-    return all.filter(r => [r.vendor, r.number, r.status, r.by, r.date, r.notes].some(x => (x ?? '').toLowerCase().includes(q)) || (r.kids ?? []).some(k => (k.name ?? '').toLowerCase().includes(q)))
-  }, [bills, lines, pos, f, search, mode])
+    const vf = h.liveBillsVendorFilter, mf = h.liveBillsMonthFilter, yf = h.liveBillsYearFilter
+    const scoped = all.filter(r => (vf == null || (r.vendor ?? '') === vf) && (mf == null || Number(r.date.slice(5, 7)) === mf) && (yf == null || Number(r.date.slice(0, 4)) === yf))
+    if (!q) return scoped
+    return scoped.filter(r => [r.vendor, r.number, r.status, r.by, r.date, r.notes].some(x => (x ?? '').toLowerCase().includes(q)) || (r.kids ?? []).some(k => (k.name ?? '').toLowerCase().includes(q)))
+  }, [bills, lines, pos, f, search, mode, h.liveBillsVendorFilter, h.liveBillsMonthFilter, h.liveBillsYearFilter])
+  // The Filter menu on the toolbar offers the vendors and years that exist in this list.
+  const { setLiveBillsAvailableVendors, setLiveBillsAvailableYears } = h
+  useEffect(() => {
+    const src: { vendor?: string; date: string }[] = mode === 'orders' ? (Array.isArray(pos) ? pos : []).map(o => ({ vendor: o.vendor_name ?? '', date: String(o.order_date ?? '').slice(0, 10) })) : (Array.isArray(bills) ? bills : []).map(x => ({ vendor: x.vendor_name ?? '', date: String(x.bill_date).slice(0, 10) }))
+    setLiveBillsAvailableVendors(Array.from(new Set(src.map(s => s.vendor ?? '').filter(Boolean))).sort((a, c) => a.localeCompare(c)))
+    setLiveBillsAvailableYears(Array.from(new Set(src.map(s => Number(s.date.slice(0, 4))).filter(Boolean))).sort((a, c) => c - a))
+  }, [bills, pos, mode, setLiveBillsAvailableVendors, setLiveBillsAvailableYears])
   const openOrders = useMemo(() => (Array.isArray(pos) ? pos : []).filter(o => { const ls = o.lines ?? []; return !/cancel/i.test(o.status ?? '') && !((ls.length > 0 && ls.every(l => Number(l.qty_received ?? 0) >= Number(l.qty_ordered ?? 0))) || /receiv|complete|closed/i.test(o.status ?? '')) }).length, [pos])
   const leftCell = (r: Row, _i: number, ctx: { hasChildren: boolean; expanded: boolean; toggle: () => void }): ReactNode => isTop(r) ? (
     <>
