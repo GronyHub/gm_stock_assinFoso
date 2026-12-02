@@ -9,6 +9,7 @@ import { logActivity } from '@/lib/logger'
 // never touches expenses at all, since no new cash was spent. That split is
 // what stops a GMC stock draw from being double-counted as both a sale and
 // a fresh expense.
+let stockUseReady = false
 export async function GET(req: Request) {
   const { error } = await requireAuth()
   if (error) return error
@@ -26,11 +27,14 @@ export async function GET(req: Request) {
   }
 
   try {
+    // stock_use: a property row that is really stock used up in the shop (envelopes, staple pins...). The Properties list hides these unless asked.
+    if (!stockUseReady) { await sql`ALTER TABLE properties ADD COLUMN IF NOT EXISTS stock_use boolean NOT NULL DEFAULT false`; stockUseReady = true }
     const rows = await sql`
       SELECT p.id, p.item_id, p.name, p.acquired_date, p.acquired_via, p.expense_id, p.amount,
              COALESCE(p.vendor_name, e.vendor_name) AS vendor_name,
              p.property_status, p.property_type, p.availability, p.working, p.location,
-             p.not_working_reason, p.not_available_reason, p.source, p.entered_by
+             p.not_working_reason, p.not_available_reason, p.source, p.entered_by, p.stock_use,
+             e.expense_account, e.description AS expense_description
       FROM properties p
       LEFT JOIN expenses e ON e.id = p.expense_id
       ORDER BY p.acquired_date DESC NULLS LAST, p.id DESC

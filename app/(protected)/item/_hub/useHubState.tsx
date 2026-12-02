@@ -1527,7 +1527,7 @@ export function useHubState() {
     if (!canSeeCash && CASH_VIEW_KEYS.has(lossView)) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       pickLossView(canSeeManage ? MANAGE_LIST_ITEMS[0].key : 'home')
-    } else if (!canSeeManage && MANAGE_VIEW_KEYS.has(lossView)) {
+    } else if (!canSeeManage && MANAGE_VIEW_KEYS.has(lossView) && lossView !== 'properties') {   // Properties is open to every member of staff
       pickLossView(canSeeCash ? 'items' : 'home')
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1538,7 +1538,7 @@ export function useHubState() {
     if (isOwnerOrJoe || outerTab !== 'loss') return
     const lossesOnly = lossView === 'pl' && plSubView !== 'pl'
     const ok = lossView === 'items' || lossView === 'sales' || lossView === 'counts' || lossView === 'item360' || lossesOnly
-      || lossView === 'staffPayslips' || lossView === 'staffProfile' || lossView === 'home' || lossView === 'customers' || lossView === 'teamTimes' || (lossView === 'flags' && showFlags)
+      || lossView === 'staffPayslips' || lossView === 'staffProfile' || lossView === 'home' || lossView === 'customers' || lossView === 'properties' || lossView === 'teamTimes' || (lossView === 'flags' && showFlags)
     const stuckOnMode = (lossView === 'items' || lossView === 'sales') && ['bills', 'expenses', 'manage', 'advert', 'gronyChecks'].includes(itemsPageMode)
     if (!ok || stuckOnMode) {
       // eslint-disable-next-line react-hooks/set-state-in-effect

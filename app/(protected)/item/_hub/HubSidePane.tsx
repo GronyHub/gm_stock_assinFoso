@@ -79,6 +79,8 @@ export default function HubSidePane({ h }: { h: HubCtx }) {
               <p className="px-2 pt-2 pb-0.5 text-[11px] font-semibold uppercase tracking-wide text-white/60">Records</p>
               <SidePaneButton icon="👥" label="Customers" mode={cashDisplayMode} divider shared={isOwnerOrJoe}
                 active={paneActive(lossView === 'customers')} badge={fl(customersFlagsCount)} onClick={() => jumpToCustomersTab()} />
+              <SidePaneButton icon="🏠" label="Properties" mode={cashDisplayMode} divider
+                active={paneActive(lossView === 'properties')} onClick={() => pickLossView('properties')} />
               {/* Cust. Receipts and New Customer are tabs inside Customers (its own tab row), not sidebar rows. */}
               {applyPaneOrder(combinedCashItems, paneOrder.cash).filter(v => v.key !== 'items' && (v.key !== 'pl' || canSeePL) && !paneHidden[v.key]).map((v, i) => (
                 <Fragment key={v.key}>

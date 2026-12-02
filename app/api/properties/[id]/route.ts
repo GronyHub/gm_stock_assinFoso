@@ -29,6 +29,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     location?: string | null
     notWorkingReason?: string | null
     notAvailableReason?: string | null
+    stock_use?: boolean
   }
 
   if (body.property_status !== undefined && !['at_shop', 'not_at_shop', 'spoilt'].includes(body.property_status)) {
@@ -51,6 +52,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
         location = CASE WHEN ${body.location !== undefined} THEN ${body.location ?? null} ELSE location END,
         not_working_reason = CASE WHEN ${body.notWorkingReason !== undefined} THEN ${body.notWorkingReason ?? null} ELSE not_working_reason END,
         not_available_reason = CASE WHEN ${body.notAvailableReason !== undefined} THEN ${body.notAvailableReason ?? null} ELSE not_available_reason END,
+        stock_use = CASE WHEN ${body.stock_use !== undefined} THEN ${body.stock_use ?? false} ELSE stock_use END,
         updated_at = NOW()
       WHERE id = ${Number(id)}
       RETURNING id, name, acquired_date, property_status, property_type, availability, working, location, not_working_reason, not_available_reason

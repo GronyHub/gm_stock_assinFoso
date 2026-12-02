@@ -1,6 +1,7 @@
 'use client'
 import { ListOrClassic } from './HubListKit'
 import HubPOList from './HubPOList'
+import HubPropertiesList from './HubPropertiesList'
 import { HubVendorsList, HubCustomersList } from './HubPartiesList'
 import FlagQuotaLine from '../_components/FlagQuotaLine'
 import { MyAssignmentsSummary } from '../_components/MyAssignmentsSummary'
@@ -168,7 +169,12 @@ export default function HubContentColumn({ h }: { h: HubCtx }) {
             </div>
           </TabErrorBoundary>
         )}
-        {outerTab === 'loss' && MANAGE_VIEW_KEYS.has(lossView) && (
+        {outerTab === 'loss' && lossView === 'properties' && (
+          <TabErrorBoundary>
+            <div className="px-4 pt-2 space-y-2"><HubPropertiesList /></div>
+          </TabErrorBoundary>
+        )}
+        {outerTab === 'loss' && MANAGE_VIEW_KEYS.has(lossView) && lossView !== 'properties' && (
           <TabErrorBoundary>
             <GronyManageContent view={lossView as ManageView}
               canManage={canManage} categoryIds={fixedCategoryIds}
