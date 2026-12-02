@@ -1,6 +1,6 @@
 'use client'
 import HubPhoneTools, { HubPhoneCamera } from './HubPhoneTools'
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import PageToolbar from '@/lib/pageToolbar'
 import PageGuide from '@/components/PageGuide'
 import { CountsTab, COMPACT_SELECT_CLS, COMPACT_SELECT_STYLE, type Item } from './hubShared'
@@ -8,52 +8,9 @@ import type { HubCtx } from './useHubState'
 
 export default function HubFilterBar({ h }: { h: HubCtx }) {
   const { outerTab, group, lossView, search, violation, liveExpanded, liveProductTypeFilter, setLiveProductTypeFilter, liveGroupFilter, setLiveGroupFilter, liveGmcTypeFilter, setLiveGmcTypeFilter, setLiveSortOrderModalOpen, liveMode, itemsPageMode, liveSaleFilter, setLiveSaleFilter, items, liveGroups, openEmbed, showControls, inCountTab, isDesktop, isOwnerOrJoe, liveCurrentView, setLiveCurrentView, liveSalesRadioValue, liveNegSohCount, liveSaleFilterFlags, activeFlagValue, pickLiveFlag, renderCriticalBar, pickSaleFilter, pickSalesView, renderTabSwitcher, renderModeProgressSummary, renderLiveSearchControls } = h
-  return (<>{outerTab === 'loss' && (lossView === 'items' || lossView === 'sales' || lossView === 'pl' || lossView === 'cab' || lossView === 'customers') && (
-            <div className="shrink-0 bg-white border-b border-gray-200">
-              {/* Tab switcher: Items vs Live Sale modes -- a 3-column grid
-                  (rather than flex+justify-between) so the tabs stay
-                  centered in the row when the right-side controls are there
-                  (Items' columns picker) or, on mobile where every pixel of
-                  width matters for this row, sit flush against a genuinely
-                  empty left column (most lossViews) instead of leaving a
-                  wasted equal-width gap opposite nothing.
-                  The two outer columns are `auto` (shrink to their own
-                  content, 0px when the placeholder div is empty), NOT `1fr`
-                  -- `1fr` on all three columns used to hand the empty left
-                  spacer and the middle tab row an equal one-third share each
-                  regardless of whether the right column had anything in it,
-                  which left the switcher scrolling within barely a third of
-                  the screen on a phone even before this row grew to 8 tabs.
-                  The middle column is `minmax(0, 1fr)`, not plain `auto` --
-                  with plain `auto`, justify-self-center used to size this
-                  column to its own max-content width (fitting every tab
-                  button with no clipping at all) instead of the space
-                  actually available, so overflow-x-auto below never had
-                  anything to scroll: the row just grew past the screen edge
-                  instead of scrolling, silently hiding whichever tabs didn't
-                  fit (worse the more tabs got added -- Manage/Advert/Grony
-                  1-10 checks is what made it visible on a phone).
-                  minmax(0, 1fr) caps the track at the space actually left
-                  over after the two outer columns and lets it shrink to 0,
-                  so the child below is properly width-constrained and its
-                  own overflow-x-auto can do its job.
-                  On desktop the tab buttons themselves live in Nav's bar
-                  (above), so this row only needs the Items columns picker;
-                  it drops out entirely (via the outer condition below) when
-                  there's nothing to show, which is the common case (Sales
-                  view, or Items view before customizing columns). */}
-              {lossView === 'items' && liveMode === 'sale' && renderModeProgressSummary(true, true) && (
-                <div className="px-6 py-1 border-b border-gray-200">{renderModeProgressSummary(true, true)}</div>
-              )}
-              {/* The old columns-picker strip (drawn white on white) is gone on every screen size -- it only left a blank
-                  band above the filters. Alias Wide / Service Matches are still in the Filter drop-down. */}
-              {/* Row 2: filter bar — hidden on report-style submenus. Type/
-                  Groups/Filter all share one row now -- Filter used to spill
-                  onto its own row by itself since it lived in a separate
-                  conditional block with its own wrapping div. */}
-              {showControls && outerTab === 'loss' && liveMode === 'sale' && (
-                <PageToolbar inline={liveExpanded} inlineClassName="w-full flex items-center gap-0.5 px-1.5 py-0.5 bg-white border-b border-gray-200">
-                  {liveMode === 'sale' && <PageGuide page="sale" />}
+  const [sheet, setSheet] = useState(false)
+  const filterOn = liveProductTypeFilter !== 'all' || !!liveGroupFilter || !!liveGmcTypeFilter || !!liveSaleFilter || !!liveCurrentView
+  const selects = (<>
                   {(lossView === 'sales' || lossView === 'items') && (<>
                   <select
                     value={liveProductTypeFilter}
@@ -158,6 +115,54 @@ export default function HubFilterBar({ h }: { h: HubCtx }) {
                       <option value="gmc:service_using_gmc">Service uses GMC</option>
                     </optgroup>
                   </select>
+  </>)
+  return (<>{outerTab === 'loss' && (lossView === 'items' || lossView === 'sales' || lossView === 'pl' || lossView === 'cab' || lossView === 'customers') && (
+            <div className="shrink-0 bg-white border-b border-gray-200">
+              {/* Tab switcher: Items vs Live Sale modes -- a 3-column grid
+                  (rather than flex+justify-between) so the tabs stay
+                  centered in the row when the right-side controls are there
+                  (Items' columns picker) or, on mobile where every pixel of
+                  width matters for this row, sit flush against a genuinely
+                  empty left column (most lossViews) instead of leaving a
+                  wasted equal-width gap opposite nothing.
+                  The two outer columns are `auto` (shrink to their own
+                  content, 0px when the placeholder div is empty), NOT `1fr`
+                  -- `1fr` on all three columns used to hand the empty left
+                  spacer and the middle tab row an equal one-third share each
+                  regardless of whether the right column had anything in it,
+                  which left the switcher scrolling within barely a third of
+                  the screen on a phone even before this row grew to 8 tabs.
+                  The middle column is `minmax(0, 1fr)`, not plain `auto` --
+                  with plain `auto`, justify-self-center used to size this
+                  column to its own max-content width (fitting every tab
+                  button with no clipping at all) instead of the space
+                  actually available, so overflow-x-auto below never had
+                  anything to scroll: the row just grew past the screen edge
+                  instead of scrolling, silently hiding whichever tabs didn't
+                  fit (worse the more tabs got added -- Manage/Advert/Grony
+                  1-10 checks is what made it visible on a phone).
+                  minmax(0, 1fr) caps the track at the space actually left
+                  over after the two outer columns and lets it shrink to 0,
+                  so the child below is properly width-constrained and its
+                  own overflow-x-auto can do its job.
+                  On desktop the tab buttons themselves live in Nav's bar
+                  (above), so this row only needs the Items columns picker;
+                  it drops out entirely (via the outer condition below) when
+                  there's nothing to show, which is the common case (Sales
+                  view, or Items view before customizing columns). */}
+              {lossView === 'items' && liveMode === 'sale' && renderModeProgressSummary(true, true) && (
+                <div className="px-6 py-1 border-b border-gray-200">{renderModeProgressSummary(true, true)}</div>
+              )}
+              {/* The old columns-picker strip (drawn white on white) is gone on every screen size -- it only left a blank
+                  band above the filters. Alias Wide / Service Matches are still in the Filter drop-down. */}
+              {/* Row 2: filter bar — hidden on report-style submenus. Type/
+                  Groups/Filter all share one row now -- Filter used to spill
+                  onto its own row by itself since it lived in a separate
+                  conditional block with its own wrapping div. */}
+              {isDesktop && showControls && outerTab === 'loss' && liveMode === 'sale' && (
+                <PageToolbar inline={liveExpanded} inlineClassName="w-full flex items-center gap-0.5 px-1.5 py-0.5 bg-white border-b border-gray-200">
+                  {isDesktop && liveMode === 'sale' && <PageGuide page="sale" />}
+                  {selects}
                   {/* Desktop only: Search/WIC-GMC/Analytics move up onto this
                       same row (see isDesktop below) instead of getting their
                       own row underneath (see Row 3, now desktop-only false)
@@ -228,11 +233,22 @@ export default function HubFilterBar({ h }: { h: HubCtx }) {
               {!isDesktop && showControls && liveMode === 'sale' && (
                 <div className="px-2 py-1 border-b border-green-700">
                   <div className="flex items-center gap-2">
+                    {(lossView === 'sales' || lossView === 'items') && (
+                      <button type="button" onClick={() => setSheet(true)} aria-label="Filters" className={`relative shrink-0 rounded-md border px-2 py-1 text-[12px] font-semibold ${filterOn ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-gray-300 bg-white text-gray-800'}`}>Filter ▾{filterOn && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-red-500" />}</button>
+                    )}
                     {(lossView === 'sales' || lossView === 'items') && renderLiveSearchControls(true, <HubPhoneCamera h={h} />)}
                     {(lossView === 'sales' || lossView === 'items') && <HubPhoneTools h={h} />}
                   </div>
                 </div>
               )}
+            </div>
+          )}
+          {sheet && !isDesktop && (
+            <div className="fixed inset-0 z-[70] flex items-end bg-black/40" onClick={() => setSheet(false)}>
+              <div className="w-full rounded-t-2xl bg-white p-3 pb-5" onClick={e => e.stopPropagation()}>
+                <div className="mb-2 flex items-center justify-between"><span className="text-[14px] font-bold text-gray-900">Filter the items</span><div className="flex items-center gap-2">{liveMode === 'sale' && <PageGuide page="sale" />}<button type="button" onClick={() => setSheet(false)} className="rounded-md bg-[#14213D] px-3 py-1 text-[13px] font-semibold text-white">Done</button></div></div>
+                <div className="flex flex-col gap-2 [&_select]:!w-full [&_select]:!flex-none [&_select]:!py-2 [&_select]:!text-[14px]">{selects}</div>
+              </div>
             </div>
           )}</>)
 }
