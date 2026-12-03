@@ -576,7 +576,7 @@ export default function HubScrollArea({ h }: { h: HubCtx }) {
                         <div className="flex flex-wrap gap-1">{MONTHS.map((m, i) => <button key={m} type="button" onClick={() => { setLiveBillsMonthFilter(liveBillsMonthFilter === i + 1 ? null : i + 1); setBillsFilterOpen(false) }} className={`rounded-md border px-2 py-1 text-[13px] ${liveBillsMonthFilter === i + 1 ? 'border-blue-600 bg-blue-600 font-bold text-white' : 'border-gray-300 bg-white text-gray-800'}`}>{m}</button>)}</div>
                         <div className="px-1 pb-0.5 pt-2 text-[11px] font-bold uppercase tracking-wide text-gray-500">Vendor</div>
                         <div className="flex flex-wrap gap-1">{liveBillsAvailableVendors.map(v => <button key={v} type="button" onClick={() => { setLiveBillsVendorFilter(liveBillsVendorFilter === v ? null : v); setBillsFilterOpen(false) }} className={`rounded-md border px-2 py-1 text-[13px] ${liveBillsVendorFilter === v ? 'border-blue-600 bg-blue-600 font-bold text-white' : 'border-gray-300 bg-white text-gray-800'}`}>{v}</button>)}</div>
-                        <div className="mt-2 flex justify-end"><PageGuide page="bills" /></div>
+                        <div className="mt-2 flex justify-end"><PageGuide page={liveBillsShowPurchaseOrders ? 'purchase_orders' : 'bills'} /></div>
                       </div>
                     </div>
                   )}
@@ -655,6 +655,7 @@ export default function HubScrollArea({ h }: { h: HubCtx }) {
                   has no day-bar/item-line grouping like Sales/Bills. */}
               {titleSlot && !isDesktop ? (<>
                 {createPortal(<>
+                  <PageGuide page="expenses" />
                   <button type="button" aria-label="Search" onClick={() => setPhoneSearch(v => !v)} className="shrink-0 rounded border border-gray-500 px-1.5 py-0.5 text-[12px] text-white">🔍</button>
                   {liveExpensesAddingNew || liveExpensesShowAnalytics || liveExpensesShowOrders
                     ? <button type="button" onClick={() => { h.setLiveExpensesShowAnalytics(false); selectLiveExpensesRadio('all') }} className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[12px] font-bold text-gray-900">← Back</button>

@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { isOwnerLevel } from '@/lib/roles'
+import PageGuide from '@/components/PageGuide'
 import { ItemEditForm } from '../_components/ItemEditForm'
 import { ItemDetailErrorBoundary } from '../_components/ItemDetailErrorBoundary'
 import ItemCountRecords from '../_components/ItemCountRecords'
@@ -52,10 +53,11 @@ export default function HubGridItemEditor({ h }: { h: HubCtx }) {
                           {liveEditSaving ? 'Saving…' : '✓ Save'}
                         </button>
                       ) : (
+                        <><PageGuide page="item360" />
                         <button type="button" onClick={() => setLiveGridEditRelationsOpen(true)}
                           className="shrink-0 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100">
                           ✎ Edit
-                        </button>
+                        </button></>
                       ))}
                       <button type="button" onClick={() => setLiveEditingGridItemId(null)} aria-label="Close"
                         className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-full text-xl font-light text-gray-500 hover:bg-gray-100 hover:text-gray-700 sm:flex">×</button>
