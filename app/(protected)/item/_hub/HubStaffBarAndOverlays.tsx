@@ -31,6 +31,16 @@ const MANAGE_SECTIONS: { heading: string; test: (k: string, label: string) => bo
   { heading: 'Other', test: () => true },
 ]
 
+// The three Manage buttons on the bottom row each show their own tiles. A tile that is in none of them lands under Rules.
+const SHOP_TILES = ['m:opener', 'm:closer', 'm:cleanliness', 'm:arrangement', 'm:customer_display', 'm:repair_works', 'm:security_chk', 'm:unfortunate_events', 'm:quality_assurance', 'm:customer_service', 'm:grony_checks', 'm:future', 'm:equipment', 'm:properties']
+const ADVERT_TILES = ['m:advert', 'm:audio', 'm:audio_status', 'm:photoshop', 'm:facebook', 'm:tiktok', 'm:whatsapp', 'm:youtube', 'm:video', 'm:item_photos', 'm:advert_log']
+const TEAM_TILES = ['team', 'times', 'rota', 'penalties']   // now in Waiting
+const GROUP_SECTIONS: Record<string, { heading: string; test: (k: string, label: string) => boolean }[]> = {
+  shop: [{ heading: 'Opening and closing', test: k => ['m:opener', 'm:closer'].includes(k) }, { heading: 'Shop checks', test: k => SHOP_TILES.includes(k) }],
+  adverts: [{ heading: 'Adverts', test: k => ADVERT_TILES.includes(k) }],
+  rules: [{ heading: 'Rules and laws', test: k => ['m:staff_rules', 'm:question_groups', 'm:drafts', 'm:law_search', 'm:prompt_joe', 'm:cuttings', 'm:activity_times'].includes(k) }, { heading: 'Information', test: k => ['tasks', 'guide', 'm:app_info'].includes(k) }, { heading: 'Other', test: k => !SHOP_TILES.includes(k) && !ADVERT_TILES.includes(k) && !TEAM_TILES.includes(k) }],
+}
+
 export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
   const { initialTab, outerTab, lossView, search, setLiveManageSection, manageSideOptions, fixedCategoryIds, activeStaff, items, waitingBy, embedRef, embedUrl, personal, setPersonal, barH, barRef, shop, setShop, openShop, openPersonal, navSlotEl, isDesktop, role, username, isOwnerOrJoe, canManage, canSeeManage, canSeeTeam, routablePages, liveTapsStatus, liveTodaySalesTotal, salesByStaff, pickItemsMode, renderSectionFlags, goItemsMode, renderTabSwitcher } = h
   const { canSeeUsers, openerViolations, assignments, deadlines, assignedBy, assignedOn, vSettings, goToViolation, globalFlags, propertiesInitialTab, myStaffName, viewingName, staffTimeSignal } = h as any
@@ -67,7 +77,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
     ]
   }
   const inGroup = ['dashboard', 'todo', 'home'].includes(shop?.tab ?? '') || (!mgr && shop?.tab === 'laws')
-  const rowItems = shop ? ([...(inGroup ? [['todo', '⏳ Waiting'], ['home', '✔ Done']] : []), ...(inGroup ? [] : [...(mgr ? [['team', '👥 Team']] : []), ['times', '🕐 Times'], ...(isOwnerOrJoe ? [['rota', '🗓 Rota']] : [])]), ...(!inGroup && mgr ? [['penalties', '⚖ Penalty Points'], ...manageSideOptions().map(o => [`m:${o.key}`, o.label, o.badge] as const), ...(canSeeManage ? [...ADVERT_ITEMS.map(a => [`m:${a.key}`, `${a.icon} ${a.label}`]), ...GRONY_CHECKS_ITEMS.map(a => [`m:${a.key}`, `${a.icon} ${a.label}`])] : []), ['tasks', '📣 Tasks & notices'], ['guide', '🧭 Owner Guide']] : [])] as unknown as [ShopTab, string, number?][]) : []
+  const rowItems = shop ? ([...(inGroup ? [['todo', '⏳ Waiting'], ['home', '✔ Done']] : []), ...(inGroup ? [] : [...['times', '🕐 Times'], ...(isOwnerOrJoe ? [['rota', '🗓 Rota']] : [])]), ...(!inGroup && mgr ? [['penalties', '⚖ Penalty Points'], ...manageSideOptions().map(o => [`m:${o.key}`, o.label, o.badge] as const), ...(canSeeManage ? [...ADVERT_ITEMS.map(a => [`m:${a.key}`, `${a.icon} ${a.label}`]), ...GRONY_CHECKS_ITEMS.map(a => [`m:${a.key}`, `${a.icon} ${a.label}`])] : []), ['tasks', '📣 Tasks & notices'], ['guide', '🧭 Owner Guide']] : [])] as unknown as [ShopTab, string, number?][]) : []
   // A figure made on another page links to it: any list asks with window.dispatchEvent(new CustomEvent('goto-page', { detail: { page } })).
   useEffect(() => {
     const f = (e: Event) => {
@@ -149,7 +159,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
                   {shop.tab === 'guide' && <iframe key="g" src="/owner-guide" title="Owner Guide" className="h-full w-full border-0" />}
                   {shop.tab === 'manage' && mgr && (() => {
                     const taken = new Set<string>()
-                    const groups = (isDesktop ? [{ heading: '', test: () => true }] : MANAGE_SECTIONS).map(s => ({ heading: s.heading, items: rowItems.filter(([k, label]) => { const key = String(k); if (taken.has(key) || !s.test(key, String(label))) return false; taken.add(key); return true }) })).filter(g => g.items.length > 0)
+                    const groups = (isDesktop ? [{ heading: '', test: () => true }] : h.manageGroup ? GROUP_SECTIONS[h.manageGroup] : MANAGE_SECTIONS).map(s => ({ heading: s.heading, items: rowItems.filter(([k, label]) => { const key = String(k); if (taken.has(key) || !s.test(key, String(label))) return false; taken.add(key); return true }) })).filter(g => g.items.length > 0)
                     return (
                       <div className="space-y-3 px-3 pb-28 pt-3">
                         {groups.map(g => (

@@ -899,6 +899,7 @@ export function useHubState() {
   const openEmbed = (path: string) => { setPersonal(null); if (path.split('?')[0] === '/item') { setEmbedUrl(null); setShop(null); if (/[?&]view=counts\b/.test(path)) countsGoRef.current(); return } const mine = MINE_PATHS[path.split('?')[0]]; if (mine) { openMine(mine); return } if (path.split('?')[0] === '/laws' && !/[?&](embed|tile|law)=/.test(path)) { setEmbedUrl(null); setShop(null); setLiveMode('manage'); return } const r = shopRoute(path); if (r) { setEmbedUrl(null); setShop(r) } else { setShop(null); setEmbedUrl(path) } }
   // Home and Waiting for team are one page now ('todo'): the day's cards on top, the waiting list below.
   const openShop = (tab: ShopTab = 'todo') => { setEmbedUrl(null); setPersonal(null); setShop({ tab: tab === 'dashboard' ? 'todo' : tab }) }
+  const [manageGroup, setManageGroup] = useState<'' | 'shop' | 'adverts' | 'rules'>('')   // which of the three Manage buttons on the bottom row opened the Manage page
   const openPersonal = (name: string, tab = 'waiting') => { setEmbedUrl(null); setShop(null); setPersonal({ name, tab }) }
   const countsGoRef = useRef<() => void>(() => {})
   const openFlagRef = useRef<(k: string) => void>(() => {})
@@ -6428,6 +6429,8 @@ async function recordCountFromModal(lossExtra?: LossExtra, gainExtra?: GainExtra
     setEmbedUrl,
     personal,
     setPersonal,
+    manageGroup,
+    setManageGroup,
     barH,
     setBarH,
     barRef,

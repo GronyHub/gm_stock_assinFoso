@@ -20,8 +20,10 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
   const tabs: Tab[] = [
     { key: 'waiting', badge: myDayUrgent > 0 ? myDayUrgent : myDayBadge, urgent: myDayUrgent > 0, icon: '⏳', label: 'Waiting', active: !moreOpen && !!shop && shop.tab === 'todo', go: () => openShop('todo') },
     { key: 'done', icon: '✔', label: 'Done', active: !moreOpen && !!shop && shop.tab === 'home', go: () => openShop('home') },
+    ...(!canSeeCash ? [{ key: 'count', icon: '🔢', label: 'Count', active: here(paneActive(lossView === 'counts' || h.inCountTab)), go: page(() => pickLossView('counts')), line: true }] : []),
     ...(canSeeCash ? [
       { key: 'live', icon: '🛒', label: 'Live', active: here(paneActive(modeActive('sale'))), go: goLive, line: true },
+      { key: 'count', icon: '🔢', label: 'Count', active: here(paneActive(lossView === 'counts' || h.inCountTab)), go: page(() => pickLossView('counts')) },
       { key: 'log', icon: '📈', label: 'Sales Log', active: here(paneActive(modeActive('log') && h.logLens === 'sales')), go: page(() => { h.setLogLens('sales'); goItemsMode('log') }) },
       { key: 'customers', icon: '👥', label: 'Customers', active: here(paneActive(lossView === 'customers')), go: page(() => jumpToCustomersTab()) },
       ...(isOwnerOrJoe ? [
@@ -35,7 +37,10 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
       { key: 'lossdate', icon: '📉', label: 'GDS LOSS', active: here(paneActive(lossView === 'pl' && h.plSubView === 'loss_by_date')), go: page(() => h.goLossSubView('loss_by_date')) },
       { key: 'properties', icon: '🏠', label: 'Properties', active: here(paneActive(lossView === 'properties')), go: page(() => pickLossView('properties')), line: true },
     ] : []),
-    ...(manage ? [{ key: 'manage', icon: '🛠', label: 'Manage', active: !moreOpen && !!shop && !['dashboard', 'todo', 'home', 'analytics', 'record'].includes(shop.tab), go: () => openShop('manage'), line: true }] : []),
+    // Manage is three buttons: the shop's checks, the adverts, and the rules. (The team is in Waiting.)
+    ...(manage ? ([['shop', '🧹', 'Shop checks'], ['adverts', '📢', 'Adverts'], ['rules', '📜', 'Rules']] as const).map(([g, icon, label], i) => (
+      { key: 'manage-' + g, icon, label, active: !moreOpen && !!shop && shop.tab === 'manage' && h.manageGroup === g, go: () => { h.setManageGroup(g); openShop('manage') }, line: i === 0 }
+    )) : []),
     ...(canSeeCash ? [{ key: 'analytics', icon: '📈', label: 'Analytics', active: !moreOpen && !!shop && shop.tab === 'analytics', go: () => openShop('analytics') }] : []),
     { key: 'search', icon: '🔍', label: 'Search', active: false, go: () => h.setGlobalSearchOpen(true), line: true },
   ]
