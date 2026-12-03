@@ -18,9 +18,10 @@ const fix = (title: string, line: string, keys: string[]): EnginePage => ({ titl
 const flag = (on: boolean) => (on ? <span className="font-bold text-red-600">⚠</span> : dash)
 const daysSince = (iso: string) => (iso ? Math.floor((Date.now() - new Date(iso.slice(0, 10) + 'T00:00:00Z').getTime()) / 86400000) : null)
 
+const goPage = (page: string) => window.dispatchEvent(new CustomEvent('goto-page', { detail: { page } }))
 const CCOLS: Record<string, EngineCol<CRow>> = {
-  spent: { label: 'Spent', w: 70, tip: 'Everything they have bought', render: r => <span className="font-semibold text-blue-700">{c0(r.spent)}</span>, sort: r => r.spent },
-  visits: { label: 'Visits', w: 50, tip: 'Number of receipts', render: r => <span className="text-gray-700">{r.visits}</span>, sort: r => r.visits },
+  spent: { from: { page: 'Sales Log', go: () => goPage('sales') }, label: 'Spent', w: 70, tip: 'Everything they have bought', render: r => <span className="font-semibold text-blue-700">{c0(r.spent)}</span>, sort: r => r.spent },
+  visits: { from: { page: 'Sales Log', go: () => goPage('sales') }, label: 'Visits', w: 50, tip: 'Number of receipts', render: r => <span className="text-gray-700">{r.visits}</span>, sort: r => r.visits },
   last: { label: 'Last', w: 56, tip: 'Last visit', render: r => (r.last ? <span className="text-gray-700">{dShort(r.last)}</span> : dash), sort: r => r.last || null },
   owes: { label: 'Owes', w: 62, tip: 'What they still owe', render: r => (r.owes > 0.5 ? <span className="font-bold text-red-600">{c0(r.owes)}</span> : dash), sort: r => r.owes },
   phone: { label: 'Phone', w: 92, tip: 'Phone number', render: r => (r.phone ? <span className="text-gray-700">{r.phone}</span> : <span className="font-bold text-red-600">none</span>) },
@@ -72,8 +73,8 @@ export function HubCustomersList({ onClassic }: { onClassic: (search?: string) =
 }
 
 const VCOLS: Record<string, EngineCol<VRow>> = {
-  bought: { label: 'Bought', w: 70, tip: 'Everything bought from them', render: r => <span className="font-semibold text-blue-700">{c0(r.bought)}</span>, sort: r => r.bought },
-  bills: { label: 'Bills', w: 48, tip: 'Number of bills', render: r => <span className="text-gray-700">{r.bills}</span>, sort: r => r.bills },
+  bought: { from: { page: 'Bills', go: () => goPage('bills') }, label: 'Bought', w: 70, tip: 'Everything bought from them', render: r => <span className="font-semibold text-blue-700">{c0(r.bought)}</span>, sort: r => r.bought },
+  bills: { from: { page: 'Bills', go: () => goPage('bills') }, label: 'Bills', w: 48, tip: 'Number of bills', render: r => <span className="text-gray-700">{r.bills}</span>, sort: r => r.bills },
   paid: { label: 'Paid', w: 66, tip: 'Paid so far', render: r => <span className="text-gray-700">{c0(r.paid)}</span>, sort: r => r.paid },
   owed: { label: 'We owe', w: 66, tip: 'What we still owe them', render: r => (r.owed > 0.5 ? <span className="font-bold text-red-600">{c0(r.owed)}</span> : dash), sort: r => r.owed },
   phone: { label: 'Phone', w: 92, tip: 'Phone number', render: r => (r.phone ? <span className="text-gray-700">{r.phone}</span> : <span className="font-bold text-red-600">none</span>) },

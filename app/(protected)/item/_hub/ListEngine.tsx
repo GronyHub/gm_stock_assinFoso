@@ -8,7 +8,8 @@ import { setSlotEl } from '@/lib/engineSlots'
 //   a how-this-page-works sheet. Each list only supplies a description: its rows, its pages, its chips, and what a tap does.
 export type EngineCol<T> = { label: string; w: number; tip?: string; names?: [string, string]; align?: 'left';   // align: a text column reads from the left, header and cells alike
     // names: a column with two meanings: the day name on a white band, the sale name on a pale blue band
-  render: (r: T) => ReactNode; sort?: (r: T) => number | string | null }
+  render: (r: T) => ReactNode; sort?: (r: T) => number | string | null
+  from?: { page: string; go: (r: T) => void } }   // from: this figure is made on another page; the header shows ↗ and a tap on a figure opens that page
 export type EnginePage = { title: string; line: string; keys: string[]; how: { what: string; text: string }[]; custom?: boolean }   // custom: the list draws this page itself (e.g. Live's sale boxes)
 export type EngineChip<T> = { key: string; label: string; level?: string; kind: 'flag' | 'info'; test: (r: T) => boolean; fix?: EnginePage; sort?: { key: string; dir: 1 | -1 } }
 export type EngineExtra = { key: string; label: string; n: number; go: () => void }
@@ -185,7 +186,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
   const hh = dualHdr ? 'h-10' : 'h-8'
   const ind = (key: string) => (sort?.key === key ? (sort.dir === -1 ? '▼' : '▲') : '')
   const head = (key: string, col: EngineCol<T>, w: number) => (
-    <button key={key} type="button" title={col.tip} disabled={!col.sort}
+    <button key={key} type="button" title={col.from ? `${col.tip ?? ''} (From the ${col.from.page} page: tap a figure to open it.)` : col.tip} disabled={!col.sort}
       onClick={() => setSort(s => s?.key === key ? (s.dir === -1 ? { key, dir: 1 } : null) : { key, dir: -1 })}
       style={{ width: w }}
       className={`flex shrink-0 flex-col whitespace-nowrap ${col.align === 'left' ? 'text-left' : 'text-right'} font-bold uppercase tracking-tight ${dualHdr ? 'h-10' : 'h-8'} ${sort?.key === key ? 'text-blue-700' : 'text-gray-500'}`}>
@@ -194,9 +195,16 @@ export default function ListEngine<T>(p: EngineProps<T>) {
             <span className={`flex h-5 items-center ${col.align === 'left' ? 'justify-start' : 'justify-end'} border-b border-white px-0.5 text-[9px] leading-none ${sort?.key === key ? 'bg-white' : 'bg-white text-slate-700'}`}>{col.names[0]}{ind(key)}</span>
             <span className={`flex h-5 items-center ${col.align === 'left' ? 'justify-start' : 'justify-end'} bg-sky-100 px-0.5 text-[9px] leading-none text-sky-800`}>{col.names[1]}</span>
           </>
-        : <span className={`flex flex-1 items-center ${col.align === 'left' ? 'justify-start' : 'justify-end'} px-0.5 ${p.tight ? 'text-[10px]' : 'text-[11px]'} ${dualHdr ? 'bg-gray-100' : ''}`}>{col.label}{ind(key)}</span>}
+        : <span className={`flex flex-1 items-center ${col.align === 'left' ? 'justify-start' : 'justify-end'} px-0.5 ${p.tight ? 'text-[10px]' : 'text-[11px]'} ${dualHdr ? 'bg-gray-100' : ''}`}>{col.label}{col.from && <span aria-hidden="true" className="ml-0.5 text-[10px] font-extrabold text-indigo-500">↗</span>}{ind(key)}</span>}
     </button>
   )
+  // A figure made on another page is a link to that page.
+  const cell = (col: EngineCol<T>, r: T): ReactNode => {
+    const v = col.render(r)
+    const rr = r as unknown as { isTotal?: boolean; isPeriod?: boolean }
+    if (!col.from || v == null || rr.isTotal || rr.isPeriod) return v
+    return <button type="button" onClick={ev => { ev.stopPropagation(); col.from!.go(r) }} aria-label={`Open the ${col.from.page} page`} className="chip-sm !min-h-0 inline-flex max-w-full items-center justify-end underline decoration-indigo-400 decoration-dotted underline-offset-2">{v}</button>
+  }
   const chipsOf = (kind: 'flag' | 'info') => (view ? [] : p.chips.filter(c => c.kind === kind && (filter === c.key || everyRow.some(c.test))))
   const help = pages[pageIdx]
 
@@ -291,7 +299,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
                 ? p.leftCell(r, i, { depth, hasChildren: kids(r).length > 0, expanded: isOpen(r), toggle: () => toggleKey(p.rowKey(r)) })
                 : <>
                     <div className="flex min-w-0 shrink-0 items-center" style={{ width: W_LEFT - 4 }}>{p.leftCell(r, i, { depth, hasChildren: kids(r).length > 0, expanded: isOpen(r), toggle: () => toggleKey(p.rowKey(r)) })}</div>
-                    {frozenCols.map(({ key, col }) => <span key={key} className={`shrink-0 px-0.5 ${col.align === 'left' ? 'text-left' : 'text-right'}`} style={{ width: col.w }}>{col.render(r)}</span>)}
+                    {frozenCols.map(({ key, col }) => <span key={key} className={`shrink-0 px-0.5 ${col.align === 'left' ? 'text-left' : 'text-right'}`} style={{ width: col.w }}>{cell(col, r)}</span>)}
                   </>}
             </div>
           ))}
@@ -302,7 +310,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
               <div key={p.rowKey(r)} onClick={() => rowTap(r)} {...(p.rowProps?.(r) ?? {})} className={`flex h-7 cursor-pointer select-none items-center border-b border-slate-200 text-[12px] tabular-nums [-webkit-touch-callout:none] [&_input]:select-text ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
                 {laid.map((pg, pi) => (
                   <div key={pi} className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>
-                    {pages[pi]?.custom ? p.customCell?.(r) : pg.map(({ key, col, w }) => <span key={key} className={`shrink-0 px-0.5 ${col.align === 'left' ? 'text-left' : 'text-right'}`} style={{ width: w }}>{col.render(r)}</span>)}
+                    {pages[pi]?.custom ? p.customCell?.(r) : pg.map(({ key, col, w }) => <span key={key} className={`shrink-0 px-0.5 ${col.align === 'left' ? 'text-left' : 'text-right'}`} style={{ width: w }}>{cell(col, r)}</span>)}
                   </div>
                 ))}
               </div>

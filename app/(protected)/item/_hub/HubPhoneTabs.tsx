@@ -32,7 +32,7 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
       ] : []),
       { key: 'cash', icon: '🏦', label: 'Cash left', active: here(paneActive(modeActive('log') && h.logLens === 'cash')), go: page(() => { h.setLogLens('cash'); goItemsMode('log') }), line: true },
       { key: 'profit', icon: '📊', label: 'Profit', active: here(paneActive(modeActive('log') && h.logLens === 'profit')), go: page(() => { h.setLogLens('profit'); goItemsMode('log') }) },
-      { key: 'lossdate', icon: '📉', label: 'Loss by date', active: here(paneActive(lossView === 'pl' && h.plSubView === 'loss_by_date')), go: page(() => h.goLossSubView('loss_by_date')) },
+      { key: 'lossdate', icon: '📉', label: 'GDS LOSS', active: here(paneActive(lossView === 'pl' && h.plSubView === 'loss_by_date')), go: page(() => h.goLossSubView('loss_by_date')) },
       { key: 'properties', icon: '🏠', label: 'Properties', active: here(paneActive(lossView === 'properties')), go: page(() => pickLossView('properties')), line: true },
     ] : []),
     ...(manage ? [{ key: 'manage', icon: '🛠', label: 'Manage', active: !moreOpen && !!shop && !['dashboard', 'todo', 'home', 'analytics', 'record'].includes(shop.tab), go: () => openShop('manage'), line: true }] : []),

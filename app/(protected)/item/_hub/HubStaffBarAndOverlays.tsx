@@ -35,6 +35,19 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
   const mgr = !!isOwnerOrJoe && !!(canSeeManage || canSeeTeam)
   const inGroup = ['dashboard', 'todo', 'home'].includes(shop?.tab ?? '') || (!mgr && shop?.tab === 'laws')
   const rowItems = shop ? ([...(inGroup ? [['todo', '⏳ Waiting'], ['home', '✔ Done']] : []), ...(inGroup ? [] : [...(mgr ? [['team', '👥 Team']] : []), ['times', '🕐 Times'], ...(isOwnerOrJoe ? [['rota', '🗓 Rota']] : [])]), ...(!inGroup && mgr ? [['penalties', '⚖ Penalty Points'], ...manageSideOptions().map(o => [`m:${o.key}`, o.label, o.badge] as const), ...(canSeeManage ? [...ADVERT_ITEMS.map(a => [`m:${a.key}`, `${a.icon} ${a.label}`]), ...GRONY_CHECKS_ITEMS.map(a => [`m:${a.key}`, `${a.icon} ${a.label}`])] : []), ['tasks', '📣 Tasks & notices'], ['guide', '🧭 Owner Guide']] : [])] as unknown as [ShopTab, string, number?][]) : []
+  // A figure made on another page links to it: any list asks with window.dispatchEvent(new CustomEvent('goto-page', { detail: { page } })).
+  useEffect(() => {
+    const f = (e: Event) => {
+      const page = String((e as CustomEvent).detail?.page ?? '')
+      h.setShop(null); h.setPersonal(null); h.setEmbedUrl(null)
+      if (page === 'sales') { h.setLogLens('sales'); h.goItemsMode('log') }
+      else if (page === 'bills') { h.goItemsMode('bills'); h.selectLiveBillsRadio('all') }
+      else if (page === 'expenses') h.goItemsMode('expenses')
+      else if (page === 'loss') h.goLossSubView('loss_by_date')
+    }
+    window.addEventListener('goto-page', f)
+    return () => window.removeEventListener('goto-page', f)
+  }) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { window.dispatchEvent(new CustomEvent('waiting-view', { detail: personal?.tab === 'waiting' || shop?.tab === 'todo' })) }, [personal, shop])
   return (<><div className="relative flex-1 min-w-0 min-h-0 flex flex-col">
           {/* Staff time bar + tab switcher: on desktop these portal into

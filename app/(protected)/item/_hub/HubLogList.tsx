@@ -189,8 +189,16 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
   }
   const t = sel?.tap ?? null
   // The item is the second column (the first holds the day, or the time of a sale): its name opens the item; the rest of the row opens the sale.
+  // Figures that are made on another page link to it: Profit takes its Profit from the Sales Log, its Expenses from Expenses and its GDS LOSS from the GDS LOSS page; Cash left takes its CC from the Sales Log, its Bills from Bills and its Expenses from Expenses.
+  const toSales = () => { h.setLogLens('sales'); h.goItemsMode('log') }
+  const toExpenses = () => h.goItemsMode('expenses')
+  const toBills = () => { h.goItemsMode('bills'); h.selectLiveBillsRadio('all') }
+  const toLoss = () => h.goLossSubView('loss_by_date')
+  const linked: Record<string, { page: string; go: () => void }> = lens === 'profit'
+    ? { profit: { page: 'Sales Log', go: toSales }, exp: { page: 'Expenses', go: toExpenses }, loss: { page: 'GDS LOSS', go: toLoss } }
+    : lens === 'cash' ? { cash: { page: 'Sales Log', go: toSales }, bills: { page: 'Bills', go: toBills }, exp: { page: 'Expenses', go: toExpenses } } : {}
   const cols = useMemo<Record<string, EngineCol<Row>>>(() => ({
-    ...COLS_ALL,
+    ...Object.fromEntries(Object.entries(COLS_ALL).map(([k, c]) => [k, linked[k] ? { ...c, from: linked[k] } : c])),
     item: {
       align: 'left', label: 'Item', w: 112, tip: 'What was sold. Purple: taken for use in the shop (GMC). The name opens the item.',
       render: r => (r.isTotal ? null : r.isPeriod ? <span className="block truncate text-[11px] font-semibold text-gray-600">{r.sub}</span> : r.kind === 'day'
@@ -200,7 +208,7 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
           </span>),
       sort: r => (r.kind === 'sale' ? (r.item ?? '').toLowerCase() : null),
     },
-  }), [h]) // eslint-disable-line react-hooks/exhaustive-deps
+  }), [h, lens]) // eslint-disable-line react-hooks/exhaustive-deps
   const [pageList, setPageList] = useState<'missing' | 'cab' | null>(null)   // the two flags that are not a row of the list: days with no sales, and weeks with no cash-at-bank check
   const gf = h.globalFlags as { missingDays?: { missing_date: string }[]; uncheckedCab?: { week_start: string; week_end: string }[] } | null
   const missingDays = gf?.missingDays ?? [], cabWeeks = gf?.uncheckedCab ?? []
