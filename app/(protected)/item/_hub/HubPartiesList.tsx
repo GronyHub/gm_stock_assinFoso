@@ -60,7 +60,7 @@ export function HubCustomersList({ onClassic }: { onClassic: (search?: string) =
   }, [data])
   return (
     <>
-      <ListEngine<CRow> persistKey="customers" rows={rows} rowKey={r => String(r.id)} leftHeader="Customer" leftWidth={150} leftSort={r => r.name.toLowerCase()}
+      <ListEngine<CRow> searchText={r => `${r.name} ${r.phone} ${r.email} ${r.location}`} persistKey="customers" rows={rows} rowKey={r => String(r.id)} leftHeader="Customer" leftWidth={150} leftSort={r => r.name.toLowerCase()}
         leftCell={r => <span className="min-w-0 truncate pl-2 pr-1 font-semibold text-blue-700">{r.name}</span>} cols={CCOLS} pages={CPAGES} chips={CCHIPS}
         onRowClick={r => setSel(r)} edgeClass={r => (r.owes > 0.5 ? 'border-l-red-400' : r.noPhone ? 'border-l-orange-400' : 'border-l-transparent')} emptyText={loading ? 'Loading…' : 'No customers match.'} />
       {sel && <HubPartySheet key={sel.id} kind="customer" rec={(Array.isArray(data) ? data : []).find(c => c.id === sel.id) as unknown as Party ?? null} onChanged={reload} onClose={() => setSel(null)} />}
@@ -100,7 +100,7 @@ export function HubVendorsList({ onClassic }: { onClassic: (search?: string) => 
   })).sort((a, b) => b.bought - a.bought), [data])
   return (
     <>
-      <ListEngine<VRow> titleExtra={<button type="button" onClick={() => setAdding(true)} className="shrink-0 rounded bg-blue-600 px-2 py-0.5 text-[12px] font-bold text-white">＋ Vendor</button>} persistKey="vendors" rows={rows} rowKey={r => String(r.id)} leftHeader="Vendor" leftWidth={150} leftSort={r => r.name.toLowerCase()}
+      <ListEngine<VRow> searchText={r => `${r.name} ${r.phone} ${r.email} ${r.location}`} titleExtra={<button type="button" onClick={() => setAdding(true)} className="shrink-0 rounded bg-blue-600 px-2 py-0.5 text-[12px] font-bold text-white">＋ Vendor</button>} persistKey="vendors" rows={rows} rowKey={r => String(r.id)} leftHeader="Vendor" leftWidth={150} leftSort={r => r.name.toLowerCase()}
         leftCell={r => <span className="min-w-0 truncate pl-2 pr-1 font-semibold text-blue-700">{r.name}</span>} cols={VCOLS} pages={VPAGES} chips={VCHIPS}
         onRowClick={r => setSel(r)} edgeClass={r => (r.owed > 0.5 ? 'border-l-red-400' : r.noPhone || r.noLoc ? 'border-l-orange-400' : 'border-l-transparent')} emptyText={loading ? 'Loading…' : 'No vendors match.'} />
       {sel && <HubPartySheet key={sel.id} kind="vendor" rec={(Array.isArray(data) ? data : []).find(v => v.id === sel.id) as unknown as Party ?? null} onChanged={reload} onClose={() => setSel(null)} />}

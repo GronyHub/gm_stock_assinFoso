@@ -48,6 +48,7 @@ export type EngineProps<T> = {
   titleExtra?: ReactNode                         // extra buttons on the title strip
   controlRef?: MutableRefObject<((chipKey: string) => void) | null>   // lets the list set the active chip from outside (the Today strip)
   pageFilter?: (r: T, pageIdx: number) => boolean   // a page that only makes sense for some rows (e.g. orders) shows only those rows
+  searchText?: (r: T) => string                    // gives the list a search: a 🔍 button on the title strip opens a box that keeps the rows (and, under a parent, the children) whose text contains what was typed
   leftSort?: (r: T) => string | number           // makes the first column's header sort
   levelLabels?: Record<string, string>           // names for the chip levels (for example day / sale): shown once per group, in small capitals
   extrasLabel?: string                           // the label before the "elsewhere" chips
@@ -72,6 +73,8 @@ export default function ListEngine<T>(p: EngineProps<T>) {
   const [pageIdx, setPageIdx] = useState(0)
   const [openKeys, setOpenKeys] = useState<Set<string>>(new Set())
   const [allOpen, setAllOpen] = useState(!!p.startOpen)
+  const [q, setQ] = useState('')
+  const [searchOpen, setSearchOpen] = useState(false)
   const [pinned, setPinned] = useState<Set<string>>(new Set()) // with a chip on, only the days the user taps open show their full sales
   const [view, setView] = useState<string | null>(null)
   const baseRows = useMemo(() => (view ? p.views?.find(v => v.key === view)?.rows ?? p.rows : p.rows), [view, p.views, p.rows])
@@ -114,6 +117,9 @@ export default function ListEngine<T>(p: EngineProps<T>) {
     let tops = baseRows
     if (p.pageFilter && !fixPage) tops = tops.filter(r => p.pageFilter!(r, pageIdx))
     if (active) tops = tops.filter(r => active.test(r) || kids(r).some(active.test))
+    const qq = p.searchText ? q.trim().toLowerCase() : ''
+    const hit = (r: T) => p.searchText!(r).toLowerCase().includes(qq)
+    if (qq) tops = tops.filter(r => hit(r) || kids(r).some(hit))
     if (sort) {
       const col = sort.key === '__left' ? (p.leftSort ? { sort: p.leftSort } : undefined) : p.cols[sort.key]
       if (col?.sort) {
@@ -130,11 +136,12 @@ export default function ListEngine<T>(p: EngineProps<T>) {
       if (ks.length === 0) continue
       // Always open: every sale shows, unless a chip is on: a chip that matches the day keeps all its sales, a chip about sales keeps only the matching ones.
       const shownKids = p.alwaysOpen && p.hideChildren ? (active ? ks.filter(active.test) : []) : p.alwaysOpen ? (!active || active.test(r) ? ks : ks.filter(active.test)) : isOpen(r) ? ks : active && !active.test(r) ? ks.filter(active.test) : []
-      for (const k of shownKids) out.push({ row: k, depth: 1 })
+      const searched = qq && !hit(r) ? ks.filter(hit) : shownKids   // a search that matches only some sales shows just those
+      for (const k of searched) out.push({ row: k, depth: 1 })
     }
     return out
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [baseRows, active, pageIdx, fixPage, sort, p.cols, openKeys, pinned, allOpen, p.childrenOf, p.hideChildren])
+  }, [baseRows, active, q, pageIdx, fixPage, sort, p.cols, openKeys, pinned, allOpen, p.childrenOf, p.hideChildren])
 
   // Refresh: put the list back as it was (see persistKey).
   const skipReset = useRef(false)
@@ -248,11 +255,13 @@ export default function ListEngine<T>(p: EngineProps<T>) {
         <div className="flex items-center justify-between gap-2 bg-slate-800 px-3 py-1 text-white">
           <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-bold">{pageIdx + 1}. {help?.title}</span><span className="hidden truncate text-[11px] text-white/75 sm:block">{help?.line}</span></span>
           {p.slots && <div ref={titleRef} className="flex shrink-0 items-center gap-1" />}
+          {p.searchText && <button type="button" onClick={() => { setSearchOpen(o => !o); if (searchOpen) setQ('') }} aria-label="Search" aria-pressed={searchOpen} className="chip-sm flex h-6 shrink-0 items-center justify-center rounded-full border border-white/60 px-2 text-[12px] text-white">🔍</button>}
           {p.titleExtra}
           {p.childrenOf && !p.alwaysOpen && <button type="button" onClick={() => { setAllOpen(o => !o); setOpenKeys(new Set()) }} aria-pressed={allOpen} className="chip-sm flex h-6 shrink-0 items-center justify-center rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">{allOpen ? `▾ ${p.expandLabels?.[1] ?? 'Collapse'}` : `▸ ${p.expandLabels?.[0] ?? 'Expand'}`}</button>}
           <button type="button" onClick={() => setHelpOpen(true)} aria-label="How this page works" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/60 text-[13px] font-bold">i</button>
           <span className="flex shrink-0 gap-1" aria-hidden="true">{pages.map((_, i) => <span key={i} className={`h-1.5 rounded-full ${i === pageIdx ? 'w-4 bg-white' : 'w-1.5 bg-white/40'}`} />)}</span>
         </div>
+        {p.searchText && searchOpen && <div className="border-b border-gray-200 bg-white px-2 py-1"><input autoFocus value={q} onChange={ev => setQ(ev.target.value)} placeholder="Search this list…" aria-label="Search this list" className="w-full rounded-md border border-gray-300 px-2 py-1 text-[13px] focus:outline-none focus:ring-1 focus:ring-blue-400" /></div>}
         <div className="flex border-b border-gray-200 bg-gray-50">
           <div className="flex shrink-0" style={{ width: W_ALL }}>
           <div className={`flex shrink-0 text-[11px] font-bold uppercase text-gray-500 ${p.leftNames ? 'flex-col' : `${hh} items-center pl-2`}`} style={{ width: W_LEFT }}>

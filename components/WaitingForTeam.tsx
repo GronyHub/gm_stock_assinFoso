@@ -33,6 +33,8 @@ const todayKey = () => new Date().toISOString().slice(0, 10)
 
 // The Shop's first tab. One strip of small date tiles runs across the top (earlier days to the left, today, then the days ahead); the page below
 // holds only what belongs to the chosen date: today's live list, an earlier day's record, or a coming day's planned tasks (named from the rota).
+import SupervisorBreak from '@/app/(protected)/item/_components/SupervisorBreak'
+
 export default function WaitingForTeam({ canManage, below, noPeople }: { canManage: boolean; below?: React.ReactNode; noPeople?: boolean }) {
   const today = todayKey()
   const density: TileDensity = 'full'   // every tile shows its whole text: no Small setting
@@ -124,7 +126,9 @@ export default function WaitingForTeam({ canManage, below, noPeople }: { canMana
             <button key={n || 'all'} type="button" onClick={() => { whoTouched.current = true; setWho(n) }} className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-bold ${person === n ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{n ? nm(n) : 'Everyone'}</button>
           ))}
         </div>)}
+      <div className="px-2 pt-0.5"><button type="button" onClick={() => { const d = { handled: false }; window.dispatchEvent(new CustomEvent('open-absence-report', { detail: d })); if (!d.handled) window.location.href = '/item?me=times' }} className="rounded-full bg-amber-100 px-3 py-1 text-[12px] font-bold text-amber-900">🙋 Report late or absent</button></div>
       </div>
+      {sel === today && person !== '' && person !== self && <SupervisorBreak staffName={person} />}
       {below}
       {msg && <p className="mx-2 mt-1 rounded-lg bg-gray-900 px-3 py-1.5 text-xs text-white">{msg}</p>}
       {futureTile && <TileSheet t={futureTile} isToday={false} canEdit={canManage} present={[]} notYet={new Date(sel + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} onClose={() => setFutureTile(null)} onSaved={() => setFutureTile(null)} />}
