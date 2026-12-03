@@ -1,0 +1,51 @@
+'use client'
+import { useMemo } from 'react'
+import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
+import { c0, dash, how, useJson } from './HubListKit'
+
+// The team as one list (the Waiting page's Everyone view): one row per person. Pages: who is in, behaviour (points and lateness), the last 30 days (hours, days, sales). Tap a person to open them.
+type P = { name: string; in: string | null; out: string | null; onBreak: boolean; workedToday: number; minutes: number; days: number; points: number; pilot: number; pending: number; late: number; absent: number; sales: number }
+const nm = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+const hm = (m: number) => (m <= 0 ? '0' : m >= 60 ? `${Math.floor(m / 60)}h${Math.round(m % 60) ? ` ${Math.round(m % 60)}m` : ''}` : `${Math.round(m)}m`)
+const state = (r: P) => (!r.in ? 'Not in' : r.out ? 'Out' : r.onBreak ? 'On break' : 'Working')
+const flag = (on: boolean) => (on ? <span className="font-bold text-red-600">⚠</span> : dash)
+const COLS: Record<string, EngineCol<P>> = {
+  state: { align: 'left', label: 'Now', w: 62, tip: 'Working, on break, out for the day, or not in yet', render: r => <span className={r.onBreak ? 'font-bold text-blue-700' : !r.in ? 'font-bold text-red-600' : r.out ? 'text-gray-500' : 'font-semibold text-green-700'}>{state(r)}</span>, sort: r => state(r) },
+  in: { label: 'In', w: 56, tip: 'Clock-in time today', render: r => (r.in ? <span className="text-gray-800">{r.in.replace(/^0/, '')}</span> : dash) },
+  out: { label: 'Out', w: 56, tip: 'Clock-out time today', render: r => (r.out ? <span className="text-gray-800">{r.out.replace(/^0/, '')}</span> : dash) },
+  today: { label: 'Today', w: 52, tip: 'Hours worked today, not counting breaks', render: r => (r.workedToday > 0 ? <span className="font-semibold text-gray-800">{hm(r.workedToday)}</span> : dash), sort: r => r.workedToday },
+  points: { label: 'Points', w: 52, tip: 'Penalty points that count', render: r => (r.points > 0 ? <span className="font-bold text-red-600">{r.points}</span> : dash), sort: r => r.points },
+  pilot: { label: 'Practice', w: 56, tip: 'Points during the learning period: recorded, not counted', render: r => (r.pilot > 0 ? <span className="text-blue-700">{r.pilot}</span> : dash), sort: r => r.pilot },
+  late: { label: 'Late', w: 44, tip: 'Times late without reporting, last 30 days', render: r => (r.late > 0 ? <span className="font-bold text-orange-600">{r.late}</span> : dash), sort: r => r.late },
+  absent: { label: 'Absent', w: 52, tip: 'Times absent without reporting, last 30 days', render: r => (r.absent > 0 ? <span className="font-bold text-red-600">{r.absent}</span> : dash), sort: r => r.absent },
+  hours: { label: 'Hours', w: 52, tip: 'Hours worked in the last 30 days, not counting breaks', render: r => <span className="text-gray-800">{hm(r.minutes)}</span>, sort: r => r.minutes },
+  days: { label: 'Days', w: 44, tip: 'Days worked in the last 30 days', render: r => <span className="text-gray-800">{r.days}</span>, sort: r => r.days },
+  sales: { label: 'Sales', w: 64, tip: 'Sales tapped in the last 30 days', render: r => (r.sales > 0 ? <span className="font-semibold text-blue-700">{c0(r.sales)}</span> : dash), sort: r => r.sales },
+  nopoints: { label: 'Points', w: 52, tip: 'Penalty points that count', render: r => flag(r.points >= 10), sort: r => r.points },
+}
+const PAGES: EnginePage[] = [
+  { title: 'Who is in?', line: 'Tap a person to open them.', keys: ['state', 'in', 'out', 'today'], how: [how('Now', 'Working, on break, out for the day, or not in yet.'), how('In, Out', 'Clock-in and clock-out times today.'), how('Today', 'Hours worked today, not counting breaks.')] },
+  { title: 'Behaviour', line: 'Points and lateness, last 30 days.', keys: ['points', 'pilot', 'late', 'absent'], how: [how('Points', 'Penalty points that count.'), how('Practice', 'Points in the learning period: recorded, not counted.'), how('Late, Absent', 'Without reporting it in the app.')] },
+  { title: 'The last 30 days', line: 'Hours (breaks not counted), days and sales.', keys: ['hours', 'days', 'sales'], how: [how('Hours', 'Time worked, not counting breaks.'), how('Days', 'Days clocked in.'), how('Sales', 'What they tapped.')] },
+]
+const fix = (title: string, line: string, keys: string[]): EnginePage => ({ title, line, keys, how: [] })
+const CHIPS: EngineChip<P>[] = [
+  { key: 'notin', kind: 'flag', label: 'Not in', test: r => !r.in, fix: fix('Not clocked in today', 'Nobody has clocked them in yet.', ['state']) },
+  { key: 'break', kind: 'info', label: 'On break', test: r => r.onBreak, fix: fix('On break', 'Not counted as hours worked.', ['state', 'in', 'today']) },
+  { key: 'working', kind: 'info', label: 'Working', test: r => !!r.in && !r.out && !r.onBreak, fix: fix('Working now', 'Clocked in, not on break.', ['state', 'in', 'today']) },
+  { key: 'points', kind: 'flag', label: 'Points', test: r => r.points > 0, sort: { key: 'points', dir: -1 }, fix: fix('People with points', 'Most points first.', ['points', 'pilot', 'late', 'absent']) },
+  { key: 'late', kind: 'flag', label: 'Late', test: r => r.late > 0, sort: { key: 'late', dir: -1 }, fix: fix('Late without reporting', 'Last 30 days, most first.', ['late', 'absent', 'points']) },
+  { key: 'absent', kind: 'flag', label: 'Absent', test: r => r.absent > 0, sort: { key: 'absent', dir: -1 }, fix: fix('Absent without reporting', 'Last 30 days, most first.', ['absent', 'late', 'points']) },
+]
+
+export default function HubTeamList() {
+  const { data, loading } = useJson<{ people: P[] }>('/api/team-list', { people: [] })
+  const rows = useMemo(() => (data?.people ?? []).slice().sort((a, b) => a.name.localeCompare(b.name)), [data])
+  return (
+    <ListEngine<P> persistKey="team" rows={rows} rowKey={r => r.name} leftHeader="Person" leftWidth={110} leftSort={r => r.name}
+      leftCell={r => <span className="min-w-0 truncate pl-2 pr-1 font-semibold text-blue-700">{nm(r.name)}</span>} cols={COLS} pages={PAGES} chips={CHIPS} chipsOneLine searchText={r => r.name}
+      onRowClick={r => window.dispatchEvent(new CustomEvent('wft-pick', { detail: r.name }))}
+      edgeClass={r => (!r.in ? 'border-l-red-400' : r.onBreak ? 'border-l-blue-400' : r.points > 0 ? 'border-l-orange-400' : 'border-l-transparent')}
+      emptyText={loading ? 'Loading…' : 'Nobody to show.'} />
+  )
+}

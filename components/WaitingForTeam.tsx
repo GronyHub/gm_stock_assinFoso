@@ -35,7 +35,8 @@ const todayKey = () => new Date().toISOString().slice(0, 10)
 // holds only what belongs to the chosen date: today's live list, an earlier day's record, or a coming day's planned tasks (named from the rota).
 import SupervisorBreak from '@/app/(protected)/item/_components/SupervisorBreak'
 
-export default function WaitingForTeam({ canManage, below, noPeople }: { canManage: boolean; below?: React.ReactNode; noPeople?: boolean }) {
+export type WaitingSection = { key: string; label: string; node: React.ReactNode }
+export default function WaitingForTeam({ canManage, below, noPeople, sections }: { canManage: boolean; below?: React.ReactNode; noPeople?: boolean; sections?: (c: { person: string; self: string; canManage: boolean }) => WaitingSection[] }) {
   const today = todayKey()
   const density: TileDensity = 'full'   // every tile shows its whole text: no Small setting
   // Filter by person: on Today anyone can; on other dates only the people the signed-in supervisor may look at.
@@ -102,6 +103,12 @@ export default function WaitingForTeam({ canManage, below, noPeople }: { canMana
   const person = who && chipNames.includes(who) ? who : ''
   // With a person chosen, only what falls on them (and what is for everyone).
   const mine = (d: Duty) => fallsOn(d, person)
+  // The strip of sections under the person: Tasks (today's list), then whatever the hub offers for this person (or for Everyone).
+  const secs = sel === today && sections ? sections({ person, self, canManage }) : []
+  const [section, setSection] = useState('tasks')
+  useEffect(() => { setSection('tasks') }, [person])
+  useEffect(() => { const f = (e: Event) => { whoTouched.current = true; setWho(String((e as CustomEvent).detail ?? '')) }; window.addEventListener('wft-pick', f); return () => window.removeEventListener('wft-pick', f) }, [])
+  const activeSec = section !== 'tasks' ? secs.find(s => s.key === section) ?? null : null
   const minDate = today
   const more = () => setAhead(a => a + 31)
   return (
@@ -127,6 +134,10 @@ export default function WaitingForTeam({ canManage, below, noPeople }: { canMana
           ))}
         </div>)}
       <div className="px-2 pt-0.5"><button type="button" onClick={() => { const d = { handled: false }; window.dispatchEvent(new CustomEvent('open-absence-report', { detail: d })); if (!d.handled) window.location.href = '/item?me=times' }} className="rounded-full bg-amber-100 px-3 py-1 text-[12px] font-bold text-amber-900">🙋 Report late or absent</button></div>
+      {secs.length > 0 && (
+        <div className="mt-1 flex flex-nowrap gap-1 overflow-x-auto px-2" role="tablist" aria-label="Sections">
+          {[{ key: 'tasks', label: 'Tasks', node: null }, ...secs].map(s => <button key={s.key} type="button" role="tab" aria-selected={section === s.key} onClick={() => setSection(s.key)} className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-[12px] font-bold ${section === s.key ? 'border-[#14213D] bg-[#14213D] text-white' : 'border-gray-300 bg-white text-gray-700'}`}>{s.label}</button>)}
+        </div>)}
       </div>
       {sel === today && person !== '' && person !== self && <SupervisorBreak staffName={person} />}
       {below}
@@ -170,7 +181,8 @@ export default function WaitingForTeam({ canManage, below, noPeople }: { canMana
             {cardsOpen === 'cash' ? <CashChoices onChange={() => setRefresh(n => n + 1)} /> : cardsOpen === 'confirm' ? <ConfirmTasks onChange={() => setRefresh(n => n + 1)} /> : <><ClockNotices onChange={() => setRefresh(n => n + 1)} /><PenaltyDecisions onChange={() => setRefresh(n => n + 1)} />{canManage && <div className="grid grid-cols-1 gap-2"><ClockApprovals density={density} /></div>}</>}
           </div>
         </div>)}
-      <div className="mt-1">
+      {activeSec && <div className="mt-1">{activeSec.node}</div>}
+      {!activeSec && <div className="mt-1">
         {sel <= today
           ? <DailyChecklistClient key={`${sel}-${refresh}`} canManage={canManage} embedded density={density} person={person} dayParam={sel === today ? null : sel}
               inlineFor={sel === today && (!person || person === self) ? self : null} />
@@ -189,9 +201,9 @@ export default function WaitingForTeam({ canManage, below, noPeople }: { canMana
                   })}</div>
                 </div>) })}
             </div>)}
-      </div>
-      {sel === today && person !== '' && (canManage || person === self) && <PersonSummary who={person} />}
-      <WorkloadStrip date={sel} only={person || undefined} />
+      </div>}
+      {!activeSec && !sections && sel === today && person !== '' && (canManage || person === self) && <PersonSummary who={person} />}
+      {!activeSec && <WorkloadStrip date={sel} only={person || undefined} />}
     </div>
   )
 }

@@ -8,7 +8,9 @@ import PresentStaffBar from '../_components/PresentStaffBar'
 import { setPageToolbarEl } from '@/lib/pageToolbar'
 import { TabErrorBoundary, GronyManageContent, StaffContent, MANAGE_VIEW_KEYS, TodayContent, ShopTeamTimes, StaffMemberPersonalTab, STAFF_ROSTER, formatPrice, type ShopTab } from './hubShared'
 import type { HubCtx } from './useHubState'
-import WaitingForTeam from '@/components/WaitingForTeam'
+import WaitingForTeam, { type WaitingSection } from '@/components/WaitingForTeam'
+import PersonSummary from '@/components/PersonSummary'
+import HubTeamList from './HubTeamList'
 import ShopRota from '../_components/ShopRota'
 import HubFilterBar from './HubFilterBar'
 import { PartyOpener } from './HubPartyLink'
@@ -33,6 +35,19 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
   const { initialTab, outerTab, lossView, search, setLiveManageSection, manageSideOptions, fixedCategoryIds, activeStaff, items, waitingBy, embedRef, embedUrl, personal, setPersonal, barH, barRef, shop, setShop, openShop, openPersonal, navSlotEl, isDesktop, role, username, isOwnerOrJoe, canManage, canSeeManage, canSeeTeam, routablePages, liveTapsStatus, liveTodaySalesTotal, salesByStaff, pickItemsMode, renderSectionFlags, goItemsMode, renderTabSwitcher } = h
   const { canSeeUsers, openerViolations, assignments, deadlines, assignedBy, assignedOn, vSettings, goToViolation, globalFlags, propertiesInitialTab, myStaffName, viewingName, staffTimeSignal } = h as any
   const mgr = !!isOwnerOrJoe && !!(canSeeManage || canSeeTeam)
+  // The Waiting page's sections for one person (their summary, times, points, dress code, meeting, payslips and profile on their own page), or the team list for Everyone.
+  const waitingSections = ({ person, self, canManage: cm }: { person: string; self: string; canManage: boolean }): WaitingSection[] => {
+    const tab = (key: string, label: string): WaitingSection => ({ key, label, node: <StaffMemberPersonalTab key={person + key} hideTabs staffName={person} initialTab={key as never} username={h.username} role={h.role} canManage={h.canManage} staffRoster={STAFF_ROSTER} routablePages={h.routablePages} categoryIds={h.fixedCategoryIds} /> })
+    if (!person) return cm ? [{ key: 'team', label: 'Team', node: <HubTeamList /> }] : []
+    const isSelf = person === self
+    return [
+      ...(cm || isSelf ? [{ key: 'summary', label: 'Summary', node: <PersonSummary who={person} /> }] : []),
+      tab('times', 'Time'),
+      ...(cm || isSelf ? [tab('violations', 'Points')] : []),
+      tab('dressCode', 'Dress'), tab('meeting', 'Meeting'),
+      ...(isSelf ? [tab('payslips', 'Pay'), tab('profile', 'Profile')] : []),
+    ]
+  }
   const inGroup = ['dashboard', 'todo', 'home'].includes(shop?.tab ?? '') || (!mgr && shop?.tab === 'laws')
   const rowItems = shop ? ([...(inGroup ? [['todo', '⏳ Waiting'], ['home', '✔ Done']] : []), ...(inGroup ? [] : [...(mgr ? [['team', '👥 Team']] : []), ['times', '🕐 Times'], ...(isOwnerOrJoe ? [['rota', '🗓 Rota']] : [])]), ...(!inGroup && mgr ? [['penalties', '⚖ Penalty Points'], ...manageSideOptions().map(o => [`m:${o.key}`, o.label, o.badge] as const), ...(canSeeManage ? [...ADVERT_ITEMS.map(a => [`m:${a.key}`, `${a.icon} ${a.label}`]), ...GRONY_CHECKS_ITEMS.map(a => [`m:${a.key}`, `${a.icon} ${a.label}`])] : []), ['tasks', '📣 Tasks & notices'], ['guide', '🧭 Owner Guide']] : [])] as unknown as [ShopTab, string, number?][]) : []
   // A figure made on another page links to it: any list asks with window.dispatchEvent(new CustomEvent('goto-page', { detail: { page } })).
@@ -104,7 +119,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
                 <div className="min-h-0 flex-1 overflow-y-auto">
                   {shop.tab === 'todo' && (shop.src && shop.src !== '/todo'
                     ? <iframe key={'t' + shop.src} src={shop.src} title="Waiting for team" className="h-full w-full border-0" />
-                    : <div className="h-full overflow-y-auto px-2 pt-3"><WaitingForTeam canManage={!!isOwnerOrJoe} noPeople below={<HubHome h={h} />} /></div>)}
+                    : <div className="h-full overflow-y-auto px-2 pt-3"><WaitingForTeam canManage={!!isOwnerOrJoe} noPeople below={<HubHome h={h} />} sections={waitingSections} /></div>)}
                   {shop.tab === 'laws' && <iframe key={'l' + (shop.src ?? '')} src={shop.src ?? '/laws'} title="Company Laws" className="h-full w-full border-0" />}
                   {shop.tab === 'home' && <div className="px-2"><TodayContent /></div>}
                   {shop.tab === 'team' && <HubTeamPanel h={h} />}
