@@ -95,8 +95,10 @@ export default function ListEngine<T>(p: EngineProps<T>) {
   const pages = useMemo(() => (fixPage ? [fixPage] : p.pages), [fixPage, p.pages])
   const laid = useMemo(() => pages.map(pg => {
     const keys = pg.keys.filter(k => !(p.frozen ?? []).includes(k))
-    const sum = keys.reduce((a, k) => a + (p.cols[k]?.w ?? 50), 0) || 1
-    const sc = p.tight ? Math.min(1, pageW / sum) : pageW / sum
+    // Compact: every list packs its columns to their natural width (a little tighter than designed) instead of spreading them across the screen, so the gaps between columns are small and more columns show at once.
+    const NAT = 0.85
+    const sum = (keys.reduce((a, k) => a + (p.cols[k]?.w ?? 50), 0) || 1) * NAT
+    const sc = Math.min(1, pageW / sum) * NAT
     return keys.map(k => ({ key: k, col: p.cols[k], w: (p.cols[k]?.w ?? 50) * sc })).filter(x => x.col)
   }), [pages, pageW, p.cols, p.frozen, p.tight])
   if (p.controlRef) p.controlRef.current = setFilter
