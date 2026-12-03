@@ -232,6 +232,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     { key: 'x:dress', label: 'Team: Dress', n: h.dressFlagsCount, go: () => h.pickLossView('staff_dress' as never) },
   ]
   const ctl = useRef<((k: string) => void) | null>(null)   // lets the Today strip set the active chip
+  useEffect(() => { const f = (e: Event) => ctl.current?.(String((e as CustomEvent).detail ?? '')); window.addEventListener('live-chip', f); return () => window.removeEventListener('live-chip', f) }, [])
   const whoOn = !miOn && !!features.live_who
   const W_NAME = picsOn ? W_NAME_PIC : W_NAME_BASE
   const [recordsOpen, setRecordsOpen] = useState(false)   // the old To count page's records (edit, delete, history), opened from the Count due page

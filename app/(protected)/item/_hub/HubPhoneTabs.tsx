@@ -23,7 +23,7 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
     ...(!canSeeCash ? [{ key: 'count', icon: '🔢', label: 'Count', active: here(paneActive(lossView === 'counts' || h.inCountTab)), go: page(() => pickLossView('counts')), line: true }] : []),
     ...(canSeeCash ? [
       { key: 'live', icon: '🛒', label: 'Live', active: here(paneActive(modeActive('sale'))), go: goLive, line: true },
-      { key: 'count', icon: '🔢', label: 'Count', active: here(paneActive(lossView === 'counts' || h.inCountTab)), go: page(() => pickLossView('counts')) },
+      { key: 'count', icon: '🔢', label: 'Count', active: here(paneActive(lossView === 'counts' || h.inCountTab)), go: page(() => h.openCountList()) },
       { key: 'log', icon: '📈', label: 'Sales Log', active: here(paneActive(modeActive('log') && h.logLens === 'sales')), go: page(() => { h.setLogLens('sales'); goItemsMode('log') }) },
       { key: 'customers', icon: '👥', label: 'Customers', active: here(paneActive(lossView === 'customers')), go: page(() => jumpToCustomersTab()) },
       ...(isOwnerOrJoe ? [
