@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { c2, dShort } from './HubListKit'
+import LocationField from '@/components/LocationField'
 
 // A customer or a vendor opened from its list: change the details (or add a new vendor), and for a customer see their receipts or delete them.
 // Everything the classic Customers and Vendors pages did.
@@ -57,7 +58,7 @@ export default function HubPartySheet({ kind, rec, onChanged, onClose }: { kind:
           <div><label className={lab}>Phone</label><input inputMode="tel" value={f.phone} onChange={e => set('phone', e.target.value)} className={input} /></div>
           <div><label className={lab}>Email</label><input inputMode="email" value={f.email} onChange={e => set('email', e.target.value)} className={input} /></div>
         </div>
-        <label className={lab}>Location</label><input value={f.location} onChange={e => set('location', e.target.value)} className={input} />
+        <div className="mt-2"><LocationField label="Location" value={f.location} onChange={v => set('location', v)} /></div>
         {kind === 'customer' && (<>
           <div className="grid grid-cols-2 gap-2">
             <div><label className={lab}>Last visit</label><input type="date" value={f.last} onChange={e => set('last', e.target.value)} className={input} /></div>

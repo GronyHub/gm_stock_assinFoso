@@ -5,6 +5,7 @@ import { c0, dShort, dash, how, useJson } from './HubListKit'
 import PageGuide from '@/components/PageGuide'
 import HubPartySheet, { type Party } from './HubPartySheet'
 import HubVendorProfile from './HubVendorProfile'
+import HubCustomerProfile from './HubCustomerProfile'
 
 // Customers and Vendors on the shared list engine (a row per person or business).
 type Cust = { id: number; display_name: string | null; company_name: string | null; email: string | null; phone: string | null; location: string | null; status: string | null; whatsapp_group_added: boolean | null; last_visited: string | null
@@ -65,7 +66,7 @@ export function HubCustomersList({ onClassic }: { onClassic: (search?: string) =
       <ListEngine<CRow> searchText={r => `${r.name} ${r.phone} ${r.email} ${r.location}`} titleExtra={<PageGuide page="customers" />} persistKey="customers" rows={rows} rowKey={r => String(r.id)} leftHeader="Customer" leftWidth={150} leftSort={r => r.name.toLowerCase()}
         leftCell={r => <span className="min-w-0 truncate pl-2 pr-1 font-semibold text-blue-700">{r.name}</span>} cols={CCOLS} pages={CPAGES} chips={CCHIPS}
         onRowClick={r => setSel(r)} edgeClass={r => (r.owes > 0.5 ? 'border-l-red-400' : r.noPhone ? 'border-l-orange-400' : 'border-l-transparent')} emptyText={loading ? 'Loading…' : 'No customers match.'} />
-      {sel && <HubPartySheet key={sel.id} kind="customer" rec={(Array.isArray(data) ? data : []).find(c => c.id === sel.id) as unknown as Party ?? null} onChanged={reload} onClose={() => setSel(null)} />}
+      {sel && <HubCustomerProfile key={sel.id} customerId={sel.id} onChanged={reload} onClose={() => setSel(null)} />}
     </>
   )
 }
