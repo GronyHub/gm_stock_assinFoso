@@ -1,5 +1,6 @@
 import { auth } from '@/lib/auth'
 import sql from '@/lib/db'
+import { breakMinutes } from '@/lib/breaks'
 import { isOwnerLevel } from '@/lib/roles'
 import { NextRequest, NextResponse } from 'next/server'
 import { unpaidExtraMinutes } from '@/lib/extraTime'
@@ -31,18 +32,20 @@ export async function GET(req: NextRequest) {
   const endDate = `${month}-${String(lastDay).padStart(2, '0')}`
 
   const rows = await sql`
-    SELECT staff_name, actual_in, actual_out
+    SELECT staff_name, work_date::text AS work_date, actual_in, actual_out
     FROM staff_times
     WHERE work_date >= ${startDate} AND work_date <= ${endDate}
       AND actual_in IS NOT NULL AND actual_out IS NOT NULL
   `
 
+  const brk = await breakMinutes(startDate, endDate).catch(() => new Map<string, number>())   // time on a break is not time worked
   const mins: Record<string, number> = {}
   for (const r of rows) {
     const name = r.staff_name.charAt(0).toUpperCase() + r.staff_name.slice(1).toLowerCase()
     const inM = parseTimeMins(r.actual_in), outM = parseTimeMins(r.actual_out)
     if (inM == null || outM == null) continue
-    mins[name] = (mins[name] ?? 0) + (outM >= inM ? outM - inM : (outM + 1440) - inM)
+    const worked = (outM >= inM ? outM - inM : (outM + 1440) - inM) - (brk.get(`${String(r.staff_name).toLowerCase()}|${r.work_date}`) ?? 0)
+    mins[name] = (mins[name] ?? 0) + Math.max(0, worked)
   }
 
   // Time before the rostered start and after the rostered end is paid only once the manager has approved it.

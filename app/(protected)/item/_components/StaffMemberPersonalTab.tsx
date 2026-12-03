@@ -6,6 +6,7 @@ import StaffMeetingPanel from './StaffMeetingPanel'
 import StaffTimesView from './StaffTimesView'
 import ProfileTab from './ProfileTab'
 import SupervisorClockOut from './SupervisorClockOut'
+import SupervisorBreak from './SupervisorBreak'
 import { PenaltyCard } from '@/components/PenaltyChip'
 import PersonWaiting from '@/components/PersonWaiting'
 import PersonLaws from './PersonLaws'
@@ -124,7 +125,7 @@ export default function StaffMemberPersonalTab({
             else if (i.href) window.dispatchEvent(new CustomEvent('hub-open', { detail: { path: i.href, handled: false } }))
           }} />
         )}
-        {activeTab === 'times' && !isSelf && <SupervisorClockOut staffName={staffName} />}
+        {activeTab === 'times' && !isSelf && <><SupervisorBreak staffName={staffName} /><SupervisorClockOut staffName={staffName} /></>}
         {activeTab === 'times' && <div className="p-3"><PersonUpcoming staff={staffName} /><StaffTimesView staffName={staffName} username={username} onOpenDone={() => setActiveTab('done')} /></div>}
         {activeTab === 'violations' && (
           <div className="space-y-3 p-2">

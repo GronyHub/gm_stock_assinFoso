@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { requireAuth, badRequest, success, handleError } from '@/lib/api'
 import { actorKey } from '@/lib/clockState'
+import { breakMinutes } from '@/lib/breaks'
 import { isOwnerLevel } from '@/lib/roles'
 import sql from '@/lib/db'
 import { ensurePenalties, totalPoints, getSettings } from '@/lib/penalties'
@@ -39,10 +40,11 @@ async function computeBase(from: string, to: string) {
   ])
   for (const r of ev) { const b = per.get(String(r.who)); if (!b) continue; if (r.nd) { b.notDone += Number(r.n); area(b, String(r.cat)).notDone += Number(r.n) } else { b.done += Number(r.n); area(b, String(r.cat)).done += Number(r.n) } }
   const workedBy = new Map<string, Set<string>>()
+  const brk = await breakMinutes(from, to).catch(() => new Map<string, number>())   // time on a break is not time worked
   for (const t of times) {
     const who = String(t.who), b = per.get(who); if (!b) continue
     const d = ymdOf(t.work_date); if (!d) continue; (workedBy.get(who) ?? workedBy.set(who, new Set()).get(who)!).add(d)
-    const a = toMin(t.actual_in), z = toMin(t.actual_out); if (a != null && z != null && z > a) { b.minutes += z - a; b.fullDays += 1 }
+    const a = toMin(t.actual_in), z = toMin(t.actual_out); if (a != null && z != null && z > a) { b.minutes += Math.max(0, z - a - (brk.get(`${who}|${d}`) ?? 0)); b.fullDays += 1 }
   }
   for (const [who, set] of workedBy) per.get(who)!.daysWorked = set.size
   for (const p of pens) { const b = per.get(String(p.staff).toLowerCase()); if (!b) continue; const r = String(p.reason); if (p.counted && p.status === 'active') b.points += Number(p.points); else if (!p.counted) b.pilotPoints += Number(p.points); b.pointsEntries += 1
@@ -111,7 +113,8 @@ export async function GET(req: NextRequest) {
     const total = total0
     const lateByDay = new Map<string, number>()
     for (const p of latePens) { const m = /on (\d{4}-\d{2}-\d{2}) \(rostered (\d\d:\d\d), clocked in (\d\d:\d\d)\)/.exec(String(p.reason)); if (m) { const a = toMin(m[2])!, z = toMin(m[3])!; if (z > a) lateByDay.set(m[1], z - a) } }
-    const perDay = timeRows.map(r => { const d = ymdOf(r.work_date), a = toMin(r.actual_in), z = toMin(r.actual_out); return { day: d, in: r.actual_in ? String(r.actual_in).slice(0, 5) : null, out: r.actual_out ? String(r.actual_out).slice(0, 5) : null, minutes: a != null && z != null && z > a ? z - a : null, lateMin: lateByDay.get(d) ?? 0 } })
+    const brkDay = await breakMinutes(from, to).catch(() => new Map<string, number>())
+    const perDay = timeRows.map(r => { const d = ymdOf(r.work_date), a = toMin(r.actual_in), z = toMin(r.actual_out); const brk = brkDay.get(`${who}|${d}`) ?? 0; return { day: d, in: r.actual_in ? String(r.actual_in).slice(0, 5) : null, out: r.actual_out ? String(r.actual_out).slice(0, 5) : null, minutes: a != null && z != null && z > a ? Math.max(0, z - a - brk) : null, lateMin: lateByDay.get(d) ?? 0 } })
     const weeks = new Map<string, { week: string; minutes: number; days: number; lateMin: number }>()
     for (const d of perDay) { if (!d.day) continue; const w = weekStart(d.day); const r = weeks.get(w) ?? { week: w, minutes: 0, days: 0, lateMin: 0 }; r.minutes += d.minutes ?? 0; r.days += 1; r.lateMin += d.lateMin; weeks.set(w, r) }
 

@@ -2,11 +2,11 @@ import { requireAuth, badRequest, success, handleError } from '@/lib/api'
 import sql from '@/lib/db'
 import { NextRequest } from 'next/server'
 import { once } from '@/lib/once'
+import { startBreak, endBreak } from '@/lib/breaks'
 
 // on_break is a lightweight, display-only status flag (drives the red dot
-// on PresentStaffBar/StaffTimesView, alongside "clocked out") -- it does NOT
-// pause worked-time accrual, which is derived from logged activity
-// durations (see /api/staff-times/worked-today), not a continuous clock.
+// on PresentStaffBar/StaffTimesView, alongside "clocked out") -- the minutes between pressing Break and ending it are also recorded
+// (lib/breaks.ts) and are not counted as hours worked.
 // Self-service only, same as Clock In/Out itself -- staff_name is always the
 // session's own username, never a request param, so nobody can toggle
 // anyone else's break status.
@@ -35,6 +35,8 @@ export async function POST(req: NextRequest) {
     if (existing.actual_out) return badRequest('You have already clocked out for today')
 
     await sql`UPDATE staff_times SET on_break = ${on_break} WHERE id = ${existing.id}`
+    // The time on a break is recorded (from now: it is never backdated) and is taken out of the hours worked.
+    if (on_break) await startBreak(username, today, username, false); else await endBreak(username, today)
 
     return success({ on_break })
   } catch (e) {
