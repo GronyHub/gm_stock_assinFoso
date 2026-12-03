@@ -140,7 +140,8 @@ export default function WaitingForTeam({ canManage, below, noPeople, sections }:
         </div>)}
       </div>
       {sel === today && person !== '' && person !== self && <SupervisorBreak staffName={person} />}
-      {below}
+      {/* My greeting, my avatar and my clock row belong to my own page: they are not shown while another person is picked. */}
+      {(person === '' || person === self) && below}
       {msg && <p className="mx-2 mt-1 rounded-lg bg-gray-900 px-3 py-1.5 text-xs text-white">{msg}</p>}
       {futureTile && <TileSheet t={futureTile} isToday={false} canEdit={canManage} present={[]} notYet={new Date(sel + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} onClose={() => setFutureTile(null)} onSaved={() => setFutureTile(null)} />}
       {peek && (
