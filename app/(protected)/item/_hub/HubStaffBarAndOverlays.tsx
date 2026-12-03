@@ -11,6 +11,7 @@ import type { HubCtx } from './useHubState'
 import WaitingForTeam, { type WaitingSection } from '@/components/WaitingForTeam'
 import PersonSummary from '@/components/PersonSummary'
 import HubTeamList from './HubTeamList'
+import HubAdvertsList from './HubAdvertsList'
 import ShopRota from '../_components/ShopRota'
 import HubFilterBar from './HubFilterBar'
 import { PartyOpener } from './HubPartyLink'
@@ -160,13 +161,16 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
                   {shop.tab === 'manage' && mgr && (() => {
                     const taken = new Set<string>()
                     const groups = (isDesktop ? [{ heading: '', test: () => true }] : h.manageGroup ? GROUP_SECTIONS[h.manageGroup] : MANAGE_SECTIONS).map(s => ({ heading: s.heading, items: rowItems.filter(([k, label]) => { const key = String(k); if (taken.has(key) || !s.test(key, String(label))) return false; taken.add(key); return true }) })).filter(g => g.items.length > 0)
+                    const listed = h.manageGroup === 'adverts' && !isDesktop   // the Adverts button shows its channels as one list; the tiles that are not channels stay below it
+                    const LISTED = ['m:audio', 'm:audio_status', 'm:photoshop', 'm:facebook', 'm:tiktok', 'm:whatsapp', 'm:youtube', 'm:video', 'm:item_photos']
                     return (
                       <div className="space-y-3 px-3 pb-28 pt-3">
+                        {listed && <div className="-mx-3"><HubAdvertsList h={h} /></div>}
                         {groups.map(g => (
                           <section key={g.heading}>
                             {g.heading && <p className="mb-1 text-[12px] font-extrabold uppercase tracking-wide text-gray-500">{g.heading}</p>}
                             <div className="grid grid-cols-5 gap-1.5">
-                              {g.items.map(([k, label, badge]) => {
+                              {g.items.filter(([k]) => !(listed && LISTED.includes(String(k)))).map(([k, label, badge]) => {
                                 const [icon, ...rest] = String(label).split(' ')
                                 return (
                                   <button key={String(k)} type="button" onClick={() => setShop({ tab: k as ShopTab })}
