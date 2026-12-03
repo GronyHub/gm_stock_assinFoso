@@ -1,5 +1,6 @@
 'use client'
 import { ListOrClassic } from './HubListKit'
+import HubBillsList from './HubBillsList'
 import HubPOList from './HubPOList'
 import HubPropertiesList from './HubPropertiesList'
 import { HubVendorsList, HubCustomersList } from './HubPartiesList'
@@ -121,7 +122,7 @@ export default function HubContentColumn({ h }: { h: HubCtx }) {
         )}
         {outerTab === 'loss' && lossView === 'purchaseOrders' && (
           <TabErrorBoundary>
-            <div className="px-4 pt-4 space-y-2"><ListOrClassic id="po" list={openClassic => <HubPOList h={h} onClassic={openClassic} />} classic={() => <PurchaseOrdersPage />} /></div>
+            <div className="px-4 pt-4 space-y-2"><div className="flex justify-end gap-2"><button type="button" onClick={() => window.dispatchEvent(new CustomEvent('po-new'))} className="rounded-md bg-blue-600 px-3 py-1 text-[13px] font-bold text-white">＋ Order</button><button type="button" onClick={() => window.dispatchEvent(new CustomEvent('po-reconcile'))} className="rounded-md bg-gray-100 px-3 py-1 text-[13px] font-bold text-gray-700">Check vs Bills</button></div><HubBillsList h={h} mode="orders" onClassic={() => {}} /></div>
           </TabErrorBoundary>
         )}
         {/* Settings' own non-navigation row (see SettingsPane.tsx) -- now a

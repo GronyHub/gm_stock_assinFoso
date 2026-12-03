@@ -123,7 +123,7 @@ const PO_COLUMNS: ColumnDef<ColKey>[] = [
 ]
 const PO_COL_DEFAULTS: Record<string, number> = { date: 64, vendor: 90, status: 56, receipt: 70 }
 
-type Props = { search: string }
+type Props = { search: string; openId?: number; onClose?: () => void }   // openId: show just that order's full screen (the Orders list opens it from a row)
 
 // One line's delivery tick: "Same" (all that is still due arrived), or "Different" with the number that did.
 function CheckCell({ line, onSet }: { line: POLine; onSet: (status: 'same' | 'different' | null, qty?: number) => void }) {
@@ -180,7 +180,7 @@ function POCards({ pos, selectedId, onOpen }: { pos: PO[]; selectedId: number | 
   )
 }
 
-export default function POTab({ search }: Props) {
+export default function POTab({ search, openId, onClose }: Props) {
   const [pos, setPos] = useState<PO[]>([])
   const [loading, setLoading] = useState(true)
   const [selectedId, setSelectedId] = useState<number | null>(null)
@@ -254,6 +254,8 @@ export default function POTab({ search }: Props) {
       setDetailLoading(false)
     }).catch(() => setDetailLoading(false))
   }
+
+  useEffect(() => { if (openId != null) { setSelectedId(openId); loadDetail(openId) } }, [openId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Row click expands/collapses the same PO's detail inline underneath it
   // (one at a time -- detail is fetched per-PO on demand, so there's no
@@ -410,7 +412,7 @@ export default function POTab({ search }: Props) {
     setBusy(true)
     const res = await fetch(`/api/purchase-orders/${detail.id}`, { method: 'DELETE' })
     setBusy(false)
-    if (res.ok) { setSelectedId(null); setDetail(null); loadList() }
+    if (res.ok) { setSelectedId(null); setDetail(null); loadList(); onClose?.() }
   }
 
   function openReceive() {
@@ -792,6 +794,17 @@ detailLoading || !detail ? (
               )}
             </div>
                       )
+  )
+
+  if (openId != null) return (
+    <div className="fixed inset-0 z-[85] flex flex-col bg-white">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-gray-200 px-3 py-2">
+        <p className="min-w-0 truncate text-[15px] font-bold text-[#14213D]">{detail?.po_number ?? 'Purchase order'}</p>
+        <button type="button" onClick={() => onClose?.()} className="shrink-0 rounded-lg bg-gray-100 px-3 py-1.5 text-[13px] font-bold text-gray-700">Close</button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-auto">{renderDetail()}</div>
+      {viewingItemId != null && <ItemDetailModal itemId={viewingItemId} onClose={() => setViewingItemId(null)} />}
+    </div>
   )
 
   return (

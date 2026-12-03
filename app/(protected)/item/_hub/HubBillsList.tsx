@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
 import { InfoSheet, ItemLink, c0, c2, dShort, dash, how, useJson } from './HubListKit'
 import type { HubCtx } from './useHubState'
+import POTab from '../_components/POTab'
+import NewPurchaseOrderPage from '../../purchase-orders/new/page'
 
 // Bills on the shared list engine: a row per bill that expands to its lines. Purchase orders (open, received and cancelled) have their own list (mode 'orders'): an order is a bill that has not arrived yet.
 type Bill = { id: number; bill_number: string | null; bill_date: string; vendor_name: string | null; total: string | number | null; status: string | null; entered_by: string | null; attachments?: unknown[] }
@@ -78,7 +80,20 @@ const CHIPS: EngineChip<Row>[] = [
 export default function HubBillsList({ h, onClassic, search = '', mode = 'bills' }: { h: HubCtx; onClassic: (search?: string) => void; search?: string; mode?: 'bills' | 'orders' }) {
   const { data: bills, loading } = useJson<Bill[]>('/api/bills', [])
   const { data: lines } = useJson<Line[]>('/api/bills/all-lines', [])
-  const { data: pos } = useJson<PO[]>('/api/purchase-orders', [])
+  const { data: pos, reload: reloadPos } = useJson<PO[]>('/api/purchase-orders', [])
+  const [openPo, setOpenPo] = useState<number | null>(null)   // an order opened full screen: receive, edit, send, cancel, discrepancies
+  const [newPo, setNewPo] = useState(false)
+  // The toolbar's ＋ Order and ⋯ → Check vs Bills reach this list by events.
+  useEffect(() => {
+    if (mode !== 'orders') return
+    const add = () => setNewPo(true)
+    const check = async () => {
+      if (!confirm('Check every received order against its bills? An order marked received with no bill is put back to not received.')) return
+      try { const r = await fetch('/api/purchase-orders/reconcile', { method: 'POST' }); const d = await r.json(); const fixed = (d.fixed ?? []) as { po_number: string }[]; alert(fixed.length ? `Put back to "not received" (no bill found): ${fixed.map(x => x.po_number).join(', ')}` : 'Every received purchase order has its bill. Nothing to fix.'); reloadPos() } catch { alert('Could not check. Try again.') }
+    }
+    window.addEventListener('po-new', add); window.addEventListener('po-reconcile', check)
+    return () => { window.removeEventListener('po-new', add); window.removeEventListener('po-reconcile', check) }
+  }, [mode]) // eslint-disable-line react-hooks/exhaustive-deps
   const [sel, setSel] = useState<Row | null>(null)
   const f = h.globalFlags as Record<string, { id?: number }[] | undefined> | null
   const rows: Row[] = useMemo(() => {
@@ -138,7 +153,7 @@ export default function HubBillsList({ h, onClassic, search = '', mode = 'bills'
         <InfoSheet title={sel.vendor || 'No vendor'} subtitle={`Order ${sel.number || sel.id} · ${dShort(sel.date)}`} onClose={() => setSel(null)}
           facts={[['Value', c2(sel.total)], ['Status', sel.status || '—'], ['Expected', sel.expected ? dShort(sel.expected) : '—'], ['Created by', sel.by || '—'], ['Ordered', String(sel.qo ?? 0)], ['Received', String(sel.qr ?? 0)], ['Notes', sel.notes || '—']]}
           extra={sel.kids && sel.kids.length > 0 ? <ul className="max-h-48 overflow-y-auto rounded-lg bg-gray-50 p-2 text-[12px]">{sel.kids.map(k => <li key={k.key} className="flex justify-between gap-2 border-b border-gray-100 py-0.5"><ItemLink h={h} name={k.name ?? ''} className="text-[12px]" /><span className="shrink-0 tabular-nums">{k.qr}/{k.qo}</span></li>)}</ul> : undefined}
-          actions={[{ label: 'Open all orders, including received (edit, receive)', onClick: () => { setSel(null); h.pickLossView('purchaseOrders') } }]} />
+          actions={[{ label: 'Open the order: receive, edit, send, cancel', onClick: () => { setOpenPo(sel.id); setSel(null) } }, { label: 'Print the order', onClick: () => { window.open(`/purchase-orders/${sel.id}/print`, '_blank') } }]} />
       )}
       {sel && isBill(sel) && (
         <InfoSheet title={sel.vendor || 'No vendor'} subtitle={`Bill ${sel.number || sel.id} · ${dShort(sel.date)}`} onClose={() => setSel(null)}
@@ -150,6 +165,13 @@ export default function HubBillsList({ h, onClassic, search = '', mode = 'bills'
       {sel && sel.kind === 'line' && (
         <InfoSheet title={sel.name || 'Item'} subtitle={dShort(sel.date)} onClose={() => setSel(null)}
           facts={[['Quantity', String(sel.qty ?? '–')], ['Unit price', sel.price != null ? c2(sel.price) : '–'], ['Line total', c2(sel.total)]]} />
+      )}
+      {openPo != null && <POTab search="" openId={openPo} onClose={() => { setOpenPo(null); reloadPos() }} />}
+      {newPo && (
+        <div className="fixed inset-0 z-[85] flex flex-col bg-white">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-gray-200 px-3 py-2"><p className="text-[15px] font-bold text-[#14213D]">New purchase order</p><button type="button" onClick={() => setNewPo(false)} className="shrink-0 rounded-lg bg-gray-100 px-3 py-1.5 text-[13px] font-bold text-gray-700">Close</button></div>
+          <div className="min-h-0 flex-1 overflow-auto px-3 pb-6"><NewPurchaseOrderPage onSuccess={() => { setNewPo(false); reloadPos() }} /></div>
+        </div>
       )}
     </>
   )
