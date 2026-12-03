@@ -4,7 +4,7 @@ import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './
 import { dShort, dash, how, useJson } from './HubListKit'
 import type { HubCtx } from './useHubState'
 
-// The adverts as one list: a row per channel (how its tasks went in the last 30 days) and two coverage rows (items with an audio advert, items with a photo). Tap a row to open that channel's page.
+// A Manage group as one list (Adverts, or Shop checks): a row per page (how its tasks went in the last 30 days) and two coverage rows (items with an audio advert, items with a photo). Tap a row to open that channel's page.
 type R = { key: string; label: string; icon: string; kind: 'channel' | 'coverage'; laws: number; tiles: number; done: number; notDone: number; lastDone: string | null; lastBy: string | null; have: number | null; total: number | null }
 const nm = (s: string | null) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '')
 const pct = (r: R) => (r.total ? Math.round(((r.total - (r.have ?? 0)) / r.total) * 100) : 0)
@@ -32,12 +32,12 @@ const CHIPS: EngineChip<R>[] = [
   { key: 'missing', kind: 'flag', label: 'Missing', test: r => r.kind === 'coverage' && pct(r) > 0, sort: { key: 'missing', dir: -1 }, fix: fix('Items still without', 'Most missing first.', ['have', 'total', 'missing']) },
 ]
 
-export default function HubAdvertsList({ h }: { h: HubCtx }) {
-  const { data, loading } = useJson<{ rows: R[] }>('/api/adverts-list', { rows: [] })
+export default function HubAdvertsList({ h, group = 'adverts' }: { h: HubCtx; group?: 'adverts' | 'shop' }) {
+  const { data, loading } = useJson<{ rows: R[] }>(`/api/adverts-list?group=${group}`, { rows: [] })
   const rows = useMemo(() => data?.rows ?? [], [data])
   return (
-    <ListEngine<R> persistKey="adverts" rows={rows} rowKey={r => r.key} leftHeader="Channel" leftWidth={128} chipsOneLine searchText={r => r.label}
-      leftCell={r => <span className="min-w-0 truncate pl-2 pr-1 font-semibold text-blue-700"><span aria-hidden="true" className="mr-1">{r.icon}</span>{r.label}</span>} cols={COLS} pages={PAGES} chips={CHIPS}
+    <ListEngine<R> persistKey={group} rows={rows} rowKey={r => r.key} leftHeader={group === 'shop' ? 'Check' : 'Channel'} leftWidth={128} chipsOneLine searchText={r => r.label}
+      leftCell={r => <span className="min-w-0 truncate pl-2 pr-1 font-semibold text-blue-700"><span aria-hidden="true" className="mr-1">{r.icon}</span>{r.label}</span>} cols={COLS} pages={group === 'shop' ? PAGES.slice(0, 2) : PAGES} chips={group === 'shop' ? CHIPS.filter(c => c.key !== 'missing') : CHIPS}
       onRowClick={r => h.setShop({ tab: `m:${r.key}` as never })}
       edgeClass={r => (r.kind === 'channel' ? (r.tiles > 0 && r.done === 0 ? 'border-l-red-400' : r.notDone > 0 ? 'border-l-orange-400' : 'border-l-transparent') : pct(r) > 50 ? 'border-l-red-400' : 'border-l-transparent')}
       emptyText={loading ? 'Loading…' : 'Nothing to show.'} />

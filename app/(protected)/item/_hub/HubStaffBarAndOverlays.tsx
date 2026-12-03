@@ -161,11 +161,11 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
                   {shop.tab === 'manage' && mgr && (() => {
                     const taken = new Set<string>()
                     const groups = (isDesktop ? [{ heading: '', test: () => true }] : h.manageGroup ? GROUP_SECTIONS[h.manageGroup] : MANAGE_SECTIONS).map(s => ({ heading: s.heading, items: rowItems.filter(([k, label]) => { const key = String(k); if (taken.has(key) || !s.test(key, String(label))) return false; taken.add(key); return true }) })).filter(g => g.items.length > 0)
-                    const listed = h.manageGroup === 'adverts' && !isDesktop   // the Adverts button shows its channels as one list; the tiles that are not channels stay below it
-                    const LISTED = ['m:audio', 'm:audio_status', 'm:photoshop', 'm:facebook', 'm:tiktok', 'm:whatsapp', 'm:youtube', 'm:video', 'm:item_photos']
+                    const listed = (h.manageGroup === 'adverts' || h.manageGroup === 'shop') && !isDesktop   // the Adverts and Shop checks buttons show their pages as one list; the tiles that are not in it stay below
+                    const LISTED = h.manageGroup === 'shop' ? ['m:opener', 'm:closer', 'm:cleanliness', 'm:arrangement', 'm:customer_display', 'm:repair_works', 'm:security_chk', 'm:unfortunate_events', 'm:quality_assurance', 'm:customer_service', 'm:equipment'] : ['m:audio', 'm:audio_status', 'm:photoshop', 'm:facebook', 'm:tiktok', 'm:whatsapp', 'm:youtube', 'm:video', 'm:item_photos']
                     return (
                       <div className="space-y-3 px-3 pb-28 pt-3">
-                        {listed && <div className="-mx-3"><HubAdvertsList h={h} /></div>}
+                        {listed && <div className="-mx-3"><HubAdvertsList h={h} group={h.manageGroup === 'shop' ? 'shop' : 'adverts'} /></div>}
                         {groups.map(g => (
                           <section key={g.heading}>
                             {g.heading && <p className="mb-1 text-[12px] font-extrabold uppercase tracking-wide text-gray-500">{g.heading}</p>}
