@@ -4,6 +4,7 @@ import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './
 import { c0, dShort, dash, how, useJson } from './HubListKit'
 import PageGuide from '@/components/PageGuide'
 import HubPartySheet, { type Party } from './HubPartySheet'
+import HubVendorProfile from './HubVendorProfile'
 
 // Customers and Vendors on the shared list engine (a row per person or business).
 type Cust = { id: number; display_name: string | null; company_name: string | null; email: string | null; phone: string | null; location: string | null; status: string | null; whatsapp_group_added: boolean | null; last_visited: string | null
@@ -104,7 +105,7 @@ export function HubVendorsList({ onClassic }: { onClassic: (search?: string) => 
       <ListEngine<VRow> searchText={r => `${r.name} ${r.phone} ${r.email} ${r.location}`} titleExtra={<><PageGuide page="vendors" /><button type="button" onClick={() => setAdding(true)} className="shrink-0 rounded bg-blue-600 px-2 py-0.5 text-[12px] font-bold text-white">＋ Vendor</button></>} persistKey="vendors" rows={rows} rowKey={r => String(r.id)} leftHeader="Vendor" leftWidth={150} leftSort={r => r.name.toLowerCase()}
         leftCell={r => <span className="min-w-0 truncate pl-2 pr-1 font-semibold text-blue-700">{r.name}</span>} cols={VCOLS} pages={VPAGES} chips={VCHIPS}
         onRowClick={r => setSel(r)} edgeClass={r => (r.owed > 0.5 ? 'border-l-red-400' : r.noPhone || r.noLoc ? 'border-l-orange-400' : 'border-l-transparent')} emptyText={loading ? 'Loading…' : 'No vendors match.'} />
-      {sel && <HubPartySheet key={sel.id} kind="vendor" rec={(Array.isArray(data) ? data : []).find(v => v.id === sel.id) as unknown as Party ?? null} onChanged={reload} onClose={() => setSel(null)} />}
+      {sel && <HubVendorProfile key={sel.id} vendorId={sel.id} onChanged={reload} onClose={() => setSel(null)} />}
       {adding && <HubPartySheet kind="vendor" rec={null} onChanged={reload} onClose={() => setAdding(false)} />}
     </>
   )

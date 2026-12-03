@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useJson } from './HubListKit'
 import HubPartySheet, { type Party } from './HubPartySheet'
+import HubVendorProfile from './HubVendorProfile'
 
 // A vendor or customer name anywhere in a list: tapping it opens that vendor's or customer's page (their details, and for a customer their receipts).
 // The link only asks (by an event); PartyOpener, mounted once in the hub, finds the record by name and opens it. Stops the tap so the row's own action does not also fire.
@@ -16,6 +17,7 @@ function Resolver({ kind, name, onClose }: { kind: 'vendor' | 'customer'; name: 
   const rec = (Array.isArray(data) ? data : []).find(p => (p.display_name ?? '').toLowerCase() === n || (p.company_name ?? '').toLowerCase() === n) ?? null
   useEffect(() => { if (Array.isArray(data) && data.length > 0 && !rec) onClose() }, [data, rec]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!rec) return null
+  if (kind === 'vendor') return <HubVendorProfile key={rec.id} vendorId={rec.id} onChanged={reload} onClose={onClose} />
   return <HubPartySheet key={rec.id} kind={kind} rec={rec} onChanged={reload} onClose={onClose} />
 }
 
