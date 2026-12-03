@@ -44,7 +44,7 @@ export async function selectJobs(where: 'open' | 'ready' | 'done' | 'all' | 'deb
     FROM pending_jobs j LEFT JOIN (SELECT job_id, SUM(amount) AS paid FROM pending_job_payments GROUP BY job_id) p ON p.job_id = j.id
     WHERE (${id} > 0 AND j.id = ${id}) OR (${id} < 0 AND (
         (${st} = 'debt' AND NOT j.prepaid AND j.total - COALESCE(p.paid, 0) > 0.005) OR
-        (${st} <> 'debt' AND (${st} = 'all' OR (${st} = 'open' AND j.status <> 'done') OR j.status = ${st}) AND (j.status <> 'done' OR j.done_at > now() - interval '30 days' OR (NOT j.prepaid AND j.total - COALESCE(p.paid, 0) > 0.005)))))
+        (${st} <> 'debt' AND (${st} = 'all' OR (${st} = 'open' AND j.status <> 'done') OR j.status = ${st}))))
     ORDER BY (j.status = 'done'), j.due_on NULLS LAST, j.left_on, j.id LIMIT 400`
   return rows.map(r => ({ ...r, total: Number(r.total), paid: Number(r.paid), balance: r.prepaid ? 0 : Math.max(0, Number(r.total) - Number(r.paid)), lines: Array.isArray(r.lines) ? r.lines : [] })) as unknown as PendingJob[]
 }
