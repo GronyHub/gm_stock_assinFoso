@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
 import { InfoSheet, ItemLink, c0, c2, dShort, dash, how, useJson } from './HubListKit'
 import type { HubCtx } from './useHubState'
+import HubBillSheet from './HubBillSheet'
 import POTab from '../_components/POTab'
 import NewPurchaseOrderPage from '../../purchase-orders/new/page'
 
@@ -78,8 +79,8 @@ const CHIPS: EngineChip<Row>[] = [
 ]
 
 export default function HubBillsList({ h, onClassic, search = '', mode = 'bills' }: { h: HubCtx; onClassic: (search?: string) => void; search?: string; mode?: 'bills' | 'orders' }) {
-  const { data: bills, loading } = useJson<Bill[]>('/api/bills', [])
-  const { data: lines } = useJson<Line[]>('/api/bills/all-lines', [])
+  const { data: bills, loading, reload: reloadBills } = useJson<Bill[]>('/api/bills', [])
+  const { data: lines, reload: reloadLines } = useJson<Line[]>('/api/bills/all-lines', [])
   const { data: pos, reload: reloadPos } = useJson<PO[]>('/api/purchase-orders', [])
   const [openPo, setOpenPo] = useState<number | null>(null)   // an order opened full screen: receive, edit, send, cancel, discrepancies
   const [newPo, setNewPo] = useState(false)
@@ -155,13 +156,13 @@ export default function HubBillsList({ h, onClassic, search = '', mode = 'bills'
           extra={sel.kids && sel.kids.length > 0 ? <ul className="max-h-48 overflow-y-auto rounded-lg bg-gray-50 p-2 text-[12px]">{sel.kids.map(k => <li key={k.key} className="flex justify-between gap-2 border-b border-gray-100 py-0.5"><ItemLink h={h} name={k.name ?? ''} className="text-[12px]" /><span className="shrink-0 tabular-nums">{k.qr}/{k.qo}</span></li>)}</ul> : undefined}
           actions={[{ label: 'Open the order: receive, edit, send, cancel', onClick: () => { setOpenPo(sel.id); setSel(null) } }, { label: 'Print the order', onClick: () => { window.open(`/purchase-orders/${sel.id}/print`, '_blank') } }]} />
       )}
-      {sel && isBill(sel) && (
-        <InfoSheet title={sel.vendor || 'No vendor'} subtitle={`Bill ${sel.number || sel.id} · ${dShort(sel.date)}`} onClose={() => setSel(null)}
-          facts={[['Total', c2(sel.total)], ['Status', sel.status || '—'], ['Entered by', sel.by || '—'], ['Lines', String(sel.lineCount ?? 0)],
-            ['Missing', [sel.noVendor && 'vendor', sel.noItems && 'items', sel.mismatch && 'total mismatch', sel.noReceipt && 'receipt', sel.noExpense && 'expense'].filter(Boolean).join(', ') || 'nothing']]}
-          extra={sel.kids && sel.kids.length > 0 ? <ul className="max-h-48 overflow-y-auto rounded-lg bg-gray-50 p-2 text-[12px]">{sel.kids.map(k => <li key={k.key} className="flex justify-between gap-2 border-b border-gray-100 py-0.5"><ItemLink h={h} name={k.name ?? ""} className="text-[12px]" /><span className="shrink-0 tabular-nums">{k.qty ?? '–'} × {k.price != null ? c2(k.price) : '–'} = {c2(k.total)}</span></li>)}</ul> : undefined}
-          actions={[{ label: 'Open in the classic Bills page (edit)', onClick: () => { setSel(null); onClassic(sel.vendor) } }]} />
-      )}
+      {sel && isBill(sel) && (() => {
+        const cur = rows.find(r => r.key === sel.key) ?? sel
+        return <HubBillSheet key={cur.id} bill={{ id: cur.id, vendor: cur.vendor ?? '', date: cur.date, number: cur.number ?? '', total: cur.total, status: cur.status ?? '', by: cur.by ?? '',
+          missing: [cur.noVendor && 'vendor', cur.noItems && 'items', cur.mismatch && 'total mismatch', cur.noReceipt && 'receipt', cur.noExpense && 'expense'].filter(Boolean).join(', '),
+          lines: (cur.kids ?? []).map(k => ({ id: k.id, name: k.name ?? '', qty: k.qty ?? null, price: k.price ?? null, total: k.total })) }}
+          onChanged={() => { reloadBills(); reloadLines() }} onClose={() => setSel(null)} />
+      })()}
       {sel && sel.kind === 'line' && (
         <InfoSheet title={sel.name || 'Item'} subtitle={dShort(sel.date)} onClose={() => setSel(null)}
           facts={[['Quantity', String(sel.qty ?? '–')], ['Unit price', sel.price != null ? c2(sel.price) : '–'], ['Line total', c2(sel.total)]]} />
