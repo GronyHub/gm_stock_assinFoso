@@ -1,7 +1,8 @@
 'use client'
 import { useMemo, useState } from 'react'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
-import { InfoSheet, c0, c2, dShort, dash, how, useJson } from './HubListKit'
+import { c0, dShort, dash, how, useJson } from './HubListKit'
+import HubPartySheet, { type Party } from './HubPartySheet'
 
 // Customers and Vendors on the shared list engine (a row per person or business).
 type Cust = { id: number; display_name: string | null; company_name: string | null; email: string | null; phone: string | null; location: string | null; status: string | null; whatsapp_group_added: boolean | null; last_visited: string | null
@@ -45,7 +46,7 @@ const CCHIPS: EngineChip<CRow>[] = [
 let TOP20 = 0
 
 export function HubCustomersList({ onClassic }: { onClassic: (search?: string) => void }) {
-  const { data, loading } = useJson<Cust[]>('/api/customers', [])
+  const { data, loading, reload } = useJson<Cust[]>('/api/customers', [])
   const [sel, setSel] = useState<CRow | null>(null)
   const rows: CRow[] = useMemo(() => {
     const r = (Array.isArray(data) ? data : []).filter(c => !c.is_internal).map(c => ({
@@ -62,11 +63,7 @@ export function HubCustomersList({ onClassic }: { onClassic: (search?: string) =
       <ListEngine<CRow> persistKey="customers" rows={rows} rowKey={r => String(r.id)} leftHeader="Customer" leftWidth={150} leftSort={r => r.name.toLowerCase()}
         leftCell={r => <span className="min-w-0 truncate pl-2 pr-1 font-semibold text-blue-700">{r.name}</span>} cols={CCOLS} pages={CPAGES} chips={CCHIPS}
         onRowClick={r => setSel(r)} edgeClass={r => (r.owes > 0.5 ? 'border-l-red-400' : r.noPhone ? 'border-l-orange-400' : 'border-l-transparent')} emptyText={loading ? 'Loading…' : 'No customers match.'} />
-      {sel && (
-        <InfoSheet title={sel.name} subtitle={sel.location || undefined} onClose={() => setSel(null)}
-          facts={[['Spent', c2(sel.spent)], ['Visits', String(sel.visits)], ['Last visit', sel.last ? dShort(sel.last) : '—'], ['Owes', c2(sel.owes)], ['Phone', sel.phone || 'none'], ['Email', sel.email || 'none'], ['Location', sel.location || 'none'], ['WhatsApp group', sel.wa ? 'yes' : 'not yet']]}
-          actions={[{ label: 'Open in the classic Customers page (edit)', onClick: () => { setSel(null); onClassic(sel.name) } }]} />
-      )}
+      {sel && <HubPartySheet key={sel.id} kind="customer" rec={(Array.isArray(data) ? data : []).find(c => c.id === sel.id) as unknown as Party ?? null} onChanged={reload} onClose={() => setSel(null)} />}
     </>
   )
 }
@@ -94,22 +91,20 @@ const VCHIPS: EngineChip<VRow>[] = [
   { key: 'big', kind: 'info', label: 'Big', test: r => r.bought >= 5000, sort: { key: 'bought', dir: -1 }, fix: fix('Big suppliers', 'Vendors we bought ₵5,000 or more from.', ['bought', 'bills', 'paid']) },
 ]
 export function HubVendorsList({ onClassic }: { onClassic: (search?: string) => void }) {
-  const { data, loading } = useJson<Vend[]>('/api/vendors', [])
+  const { data, loading, reload } = useJson<Vend[]>('/api/vendors', [])
   const [sel, setSel] = useState<VRow | null>(null)
+  const [adding, setAdding] = useState(false)
   const rows: VRow[] = useMemo(() => (Array.isArray(data) ? data : []).filter(v => !v.is_internal).map(v => ({
     id: v.id, name: v.display_name || v.company_name || `Vendor ${v.id}`, phone: v.phone ?? '', email: v.email ?? '', location: v.location ?? '',
     bills: Number(v.bill_count ?? 0), bought: Number(v.bill_total ?? 0), paid: Number(v.amount_paid ?? 0), owed: Number(v.outstanding ?? 0), noPhone: !v.phone, noLoc: !v.location,
   })).sort((a, b) => b.bought - a.bought), [data])
   return (
     <>
-      <ListEngine<VRow> persistKey="vendors" rows={rows} rowKey={r => String(r.id)} leftHeader="Vendor" leftWidth={150} leftSort={r => r.name.toLowerCase()}
+      <ListEngine<VRow> titleExtra={<button type="button" onClick={() => setAdding(true)} className="shrink-0 rounded bg-blue-600 px-2 py-0.5 text-[12px] font-bold text-white">＋ Vendor</button>} persistKey="vendors" rows={rows} rowKey={r => String(r.id)} leftHeader="Vendor" leftWidth={150} leftSort={r => r.name.toLowerCase()}
         leftCell={r => <span className="min-w-0 truncate pl-2 pr-1 font-semibold text-blue-700">{r.name}</span>} cols={VCOLS} pages={VPAGES} chips={VCHIPS}
         onRowClick={r => setSel(r)} edgeClass={r => (r.owed > 0.5 ? 'border-l-red-400' : r.noPhone || r.noLoc ? 'border-l-orange-400' : 'border-l-transparent')} emptyText={loading ? 'Loading…' : 'No vendors match.'} />
-      {sel && (
-        <InfoSheet title={sel.name} subtitle={sel.location || undefined} onClose={() => setSel(null)}
-          facts={[['Bought', c2(sel.bought)], ['Bills', String(sel.bills)], ['Paid', c2(sel.paid)], ['We owe', c2(sel.owed)], ['Phone', sel.phone || 'none'], ['Location', sel.location || 'none'], ['Email', sel.email || '—']]}
-          actions={[{ label: 'Open in the classic Vendors page (edit)', onClick: () => { setSel(null); onClassic(sel.name) } }]} />
-      )}
+      {sel && <HubPartySheet key={sel.id} kind="vendor" rec={(Array.isArray(data) ? data : []).find(v => v.id === sel.id) as unknown as Party ?? null} onChanged={reload} onClose={() => setSel(null)} />}
+      {adding && <HubPartySheet kind="vendor" rec={null} onChanged={reload} onClose={() => setAdding(false)} />}
     </>
   )
 }
