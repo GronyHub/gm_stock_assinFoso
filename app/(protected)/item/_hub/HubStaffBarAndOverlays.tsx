@@ -38,7 +38,16 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
   // The Waiting page's sections for one person (their summary, times, points, dress code, meeting, payslips and profile on their own page), or the team list for Everyone.
   const waitingSections = ({ person, self, canManage: cm }: { person: string; self: string; canManage: boolean }): WaitingSection[] => {
     const tab = (key: string, label: string): WaitingSection => ({ key, label, node: <StaffMemberPersonalTab key={person + key} hideTabs staffName={person} initialTab={key as never} username={h.username} role={h.role} canManage={h.canManage} staffRoster={STAFF_ROSTER} routablePages={h.routablePages} categoryIds={h.fixedCategoryIds} /> })
-    if (!person) return cm ? [{ key: 'team', label: 'Team', node: <HubTeamList /> }] : []
+    const staff = (view: string) => (myStaffName
+      ? <StaffContent key={view} view={view as StaffView} viewingName={viewingName} role={role} username={username} canSeeTeam={canSeeTeam} canSeeUsers={canSeeUsers} canSeeRoles={canManage} canManage={canManage} staffRoster={STAFF_ROSTER} routablePages={routablePages} categoryIds={fixedCategoryIds} openAddSignal={staffTimeSignal} />
+      : <p className="py-10 text-center text-sm text-gray-400">No staff profile is set up for your account.</p>)
+    if (!person) return cm ? [
+      { key: 'team', label: 'Team', node: <HubTeamList /> },
+      ...(canSeeTeam ? [{ key: 'pay', label: 'Pay', node: staff('team_payments') }, { key: 'display', label: 'Display', node: staff('staff_display') }] : []),
+      { key: 'rota', label: 'Rota', node: <div className="p-2"><ShopRota canManage /></div> },
+      ...(canSeeTeam ? [{ key: 'logs', label: 'Logs', node: staff('logs') }] : []),
+      { key: 'penalties', label: 'Penalties', node: <iframe key="pen" src="/penalties" title="Penalty Points" className="h-[75vh] w-full border-0" /> },
+    ] : []
     const isSelf = person === self
     return [
       ...(cm || isSelf ? [{ key: 'summary', label: 'Summary', node: <PersonSummary who={person} /> }] : []),
@@ -46,6 +55,15 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
       ...(cm || isSelf ? [tab('violations', 'Points')] : []),
       tab('dressCode', 'Dress'), tab('meeting', 'Meeting'),
       ...(isSelf ? [tab('payslips', 'Pay'), tab('profile', 'Profile')] : []),
+      ...(cm && !isSelf ? [{ key: 'more', label: 'PIN', node: (
+        <div className="space-y-2 p-3">
+          <p className="text-[13px] text-gray-600">If {person.charAt(0).toUpperCase() + person.slice(1)} has forgotten their PIN, reset it. They choose a new one the next time they open their account.</p>
+          <button type="button" onClick={async () => {
+            if (!confirm(`Reset ${person.charAt(0).toUpperCase() + person.slice(1)}'s PIN? They will choose a new one next time they open their account.`)) return
+            const r = await fetch('/api/profile-pin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'reset', username: person }) }).catch(() => null)
+            alert(r && r.ok ? 'The PIN is reset.' : 'Could not reset the PIN.')
+          }} className="w-full rounded-xl bg-amber-100 py-2.5 text-[14px] font-bold text-amber-900">🔑 Reset PIN</button>
+        </div>) }] : []),
     ]
   }
   const inGroup = ['dashboard', 'todo', 'home'].includes(shop?.tab ?? '') || (!mgr && shop?.tab === 'laws')
