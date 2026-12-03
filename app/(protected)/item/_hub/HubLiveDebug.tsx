@@ -2,7 +2,6 @@
 import { LossDialog, GainDialog, PairingDialog } from '../_components/CountDialogs'
 import type { HubCtx } from './useHubState'
 import HubLiveExpanded from './HubLiveExpanded'
-import HubGridItemEditor from './HubGridItemEditor'
 
 export default function HubLiveDebug({ h }: { h: HubCtx }) {
   const { liveSaleMounted, liveMode, liveDebugLogs, liveLossPrompt, setLiveLossPrompt, liveGainPrompt, setLiveGainPrompt, livePairingPrompt, setLivePairingPrompt } = h
@@ -13,8 +12,6 @@ export default function HubLiveDebug({ h }: { h: HubCtx }) {
             </div>
           )}
           <HubLiveExpanded h={h} />
-
-          {<HubGridItemEditor h={h} />}
 
           {liveLossPrompt && <LossDialog prompt={liveLossPrompt} onClose={() => setLiveLossPrompt(null)} />}
           {liveGainPrompt && <GainDialog prompt={liveGainPrompt} onClose={() => setLiveGainPrompt(null)} />}
