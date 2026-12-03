@@ -119,7 +119,7 @@ const ALL_CHIPS: EngineChip<Row>[] = [
 export type LogLens = 'sales' | 'profit' | 'cash'
 // The Money lens: cash counted, bank, bills, expenses, goods loss, profit and net. Everything about the sales themselves, including WNW, stays in the Sales Log.
 const PROFIT_CHIPS = new Set(['pl', 'loss', 'losing'])
-const CASH_CHIPS = new Set(['nocash', 'bank', 'confirmed', 'cashshort'])
+const CASH_CHIPS = new Set(['bank', 'confirmed', 'cashshort'])
 export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx; onOpenDay: (date: string) => void; lens?: LogLens }) {
   const { days: money } = useDayMoney()
   const [sel, setSel] = useState<Row | null>(null)
