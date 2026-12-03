@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
 import { InfoSheet, ItemLink, c0, c2, dShort, dash, how, useJson } from './HubListKit'
 import type { HubCtx } from './useHubState'
+import { PartyLink } from './HubPartyLink'
 import HubBillSheet from './HubBillSheet'
 import POTab from '../_components/POTab'
 import NewPurchaseOrderPage from '../../purchase-orders/new/page'
@@ -29,7 +30,7 @@ const COLS: Record<string, EngineCol<Row>> = {
   date: { label: 'Date / Ordered', w: 70, names: ['Date', 'Ordered'], tip: 'A bill: the bill date. An order: the date it was ordered.', render: r => (isTop(r) ? <span className="text-gray-700">{dShort(r.date)}</span> : null), sort: r => (isTop(r) ? r.date : null) },
   lines: { label: 'Lines', w: 48, tip: 'How many items are on the bill or order', render: r => (isTop(r) ? (r.lineCount ? <span className="text-gray-700">{r.lineCount}</span> : <span className="text-red-600">0</span>) : null), sort: r => (isTop(r) ? r.lineCount ?? 0 : null) },
   status: { align: 'left', label: 'Status', w: 62, tip: 'Open, paid and so on', render: r => (isTop(r) ? <span className="text-gray-600">{r.status || '—'}</span> : null) },
-  vendor: { align: 'left', label: 'Vendor', w: 110, tip: 'Who we bought from, or ordered from', render: r => (isTop(r) ? (r.vendor ? <span className="block truncate text-gray-800">{r.vendor}</span> : <span className="font-bold text-red-600">none</span>) : null), sort: r => (isTop(r) ? (r.vendor ?? '').toLowerCase() : null) },
+  vendor: { align: 'left', label: 'Vendor', w: 110, tip: 'Who we bought from, or ordered from', render: r => (isTop(r) ? (r.vendor ? <PartyLink kind="vendor" name={r.vendor} className="block text-gray-800" /> : <span className="font-bold text-red-600">none</span>) : null), sort: r => (isTop(r) ? (r.vendor ?? '').toLowerCase() : null) },
   by: { align: 'left', label: 'By', w: 70, tip: 'Who entered the bill, or created the order', render: r => (isTop(r) ? <span className="text-gray-600">{r.by || '—'}</span> : null) },
   expected: { label: 'Expected', w: 62, tip: 'An order: when it should arrive (red when late)', render: r => (isOrder(r) ? (r.expected ? <span className={r.overdue ? 'font-bold text-red-600' : 'text-gray-700'}>{dShort(r.expected)}</span> : dash) : null), sort: r => (isOrder(r) ? r.expected ?? null : null) },
   qo: { label: 'Ordered', w: 58, tip: 'Quantity ordered', render: r => (isOrder(r) || r.kind === 'oline' ? <span className="text-gray-800">{r.qo}</span> : null), sort: r => (isOrder(r) || r.kind === 'oline' ? r.qo ?? 0 : null) },

@@ -2,6 +2,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import AccountsManager from '../_components/AccountsManager'
 import ExpenseForm from '../../expenses/ExpenseForm'
+import { PartyLink } from './HubPartyLink'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
 import { c0, c2, dash, how, useJson } from './HubListKit'
 
@@ -23,7 +24,7 @@ const COLS: Record<string, EngineCol<Row>> = {
   expense: { align: 'left', label: 'Expense', w: 130, tip: 'What it was for', render: r => (r.isTotal ? null : <span className="block truncate text-gray-900">{r.desc || r.account}</span>), sort: r => (r.isTotal ? null : (r.desc || r.account).toLowerCase()) },
   account: { align: 'left', label: 'Account', w: 100, tip: 'The account it was charged to', render: r => (r.isTotal ? null : <span className="block truncate text-gray-700">{r.account}</span>), sort: r => (r.isTotal ? null : r.account.toLowerCase()) },
   amount: { label: 'Amount', w: 72, tip: 'What was spent', render: r => (r.amount == null ? <span className="text-gray-300">hidden</span> : <span className={r.isTotal ? 'font-semibold text-blue-700' : 'text-gray-800'}>{r.isTotal ? c0(r.amount) : c2(r.amount)}</span>), sort: r => r.amount },
-  vendor: { align: 'left', label: 'Vendor', w: 110, tip: 'Who was paid', render: r => (r.isTotal ? null : r.vendor ? <span className="block truncate text-gray-800">{r.vendor}</span> : <span className="font-bold text-red-600">none</span>), sort: r => (r.isTotal ? null : r.vendor.toLowerCase()) },
+  vendor: { align: 'left', label: 'Vendor', w: 110, tip: 'Who was paid', render: r => (r.isTotal ? null : r.vendor ? <PartyLink kind="vendor" name={r.vendor} className="block text-gray-800" /> : <span className="font-bold text-red-600">none</span>), sort: r => (r.isTotal ? null : r.vendor.toLowerCase()) },
   by: { label: 'Entered by', w: 70, tip: 'Who entered it', render: r => (r.isTotal ? null : <span className="text-gray-600">{r.by || '—'}</span>) },
   property: { label: 'Property', w: 60, tip: 'Yes when the expense bought a property (equipment the shop keeps)', render: r => (r.isTotal ? null : r.property ? <span className="font-semibold text-emerald-700">Yes</span> : <span className="text-gray-400">No</span>), sort: r => (r.isTotal ? null : r.property ? 1 : 0) },
   group: { align: 'left', label: 'Group', w: 80, tip: 'The expense group (for example Utilities)', render: r => (r.isTotal ? null : r.raw?.expense_group ? <span className="block truncate text-gray-700">{r.raw.expense_group}</span> : dash), sort: r => (r.isTotal ? null : (r.raw?.expense_group ?? '').toLowerCase()) },

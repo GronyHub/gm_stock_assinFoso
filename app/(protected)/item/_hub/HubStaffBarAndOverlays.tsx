@@ -11,6 +11,7 @@ import type { HubCtx } from './useHubState'
 import WaitingForTeam from '@/components/WaitingForTeam'
 import ShopRota from '../_components/ShopRota'
 import HubFilterBar from './HubFilterBar'
+import { PartyOpener } from './HubPartyLink'
 import HubContentColumn from './HubContentColumn'
 import { STAFF_TEAM_ITEMS, type StaffView } from '../_components/staffViewData'
 import { ADVERT_ITEMS, GRONY_CHECKS_ITEMS, type ManageView } from '../_components/manageViewData'
@@ -175,6 +176,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
           {<HubFilterBar h={h} />}
           {/* ── Content ── */}
           <HubContentColumn h={h} />
+          <PartyOpener />
           </>}
         </div></>)
 }
