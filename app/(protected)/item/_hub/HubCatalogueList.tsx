@@ -26,7 +26,7 @@ type Row = {
 
 // The list reads like a story, one swipe page per question. Page 1 is for selling; the rest answer "is it moving?", "are we making money?" and "what's wrong?".
 const W_NAME_BASE = 148, W_NAME_PIC = 188   // the name column is wider when item pictures are on
-const W_TICK = 42
+const W_TICK = 32
 const COLS: Record<Exclude<SortKey, 'name'>, { label: string; w: number; tip: string }> = {
   soh: { label: 'Stk', w: 46, tip: 'Stock on hand' },
   days: { label: 'Cnt', w: 50, tip: 'Count due: days overdue' },
@@ -315,8 +315,8 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
       fix: fx ? { title: fx.title, line: fx.line, keys: fx.keys.map(k => (k === 'why' ? 'why_' + f.key : k)) as string[], how: fx.how } : undefined }
   })
 
-  const boxCls = 'min-w-0 rounded-md border border-gray-300 bg-white px-1 py-0.5 flex items-center gap-0.5 focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-200'
-  const inpCls = 'w-full min-w-0 text-[13px] font-semibold text-gray-900 outline-none bg-transparent disabled:opacity-50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none'
+  const boxCls = 'min-w-0 h-6 rounded border border-gray-300 bg-white px-1 py-0 flex items-center gap-0.5 focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-200'
+  const inpCls = '!min-h-0 h-5 w-full min-w-0 p-0 text-[12px] leading-none font-semibold text-gray-900 outline-none bg-transparent disabled:opacity-50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none'
   const customHeader = (
     <>
       <span className="flex-[0.75] px-0.5 text-[11px] font-bold uppercase text-gray-500">Qty</span>
@@ -361,14 +361,14 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
                   onLabel={l => setLiveLabelByKey(prev => ({ ...prev, [String(item.id)]: l ?? '' }))}
                   onRegister={(phone, done) => setRegisterFor({ phone, done })}
                   onEnter={() => recordInlineTap(item)} placeholder="Who?"
-                  className="w-full min-w-0 text-[13px] font-semibold text-gray-900 outline-none bg-transparent disabled:opacity-50" />
+                  className="!min-h-0 h-5 w-full min-w-0 p-0 text-[12px] leading-none font-semibold text-gray-900 outline-none bg-transparent disabled:opacity-50" />
               </label>
             </span>
           )}
         </>) : <span className="flex-1 px-1 text-[11px] text-gray-400">no stock</span>}
         <span className="flex shrink-0 items-center justify-center" style={{ width: W_TICK }} onClick={e => e.stopPropagation()}>
           {canSell && <button type="button" disabled={liveSaving || !session} onClick={() => recordInlineTap(item)} aria-label={`Record sale for ${item.name}`}
-            className={`flex h-8 w-8 items-center justify-center rounded-full text-[14px] font-bold text-white disabled:opacity-50 ${justTappedItemIds.has(item.id) ? 'bg-green-900 ring-2 ring-green-300' : 'bg-green-600 hover:bg-green-700'}`}>✓</button>}
+            className={`!min-h-0 flex h-6 w-6 items-center justify-center rounded-full p-0 text-[12px] font-bold text-white disabled:opacity-50 ${justTappedItemIds.has(item.id) ? 'bg-green-900 ring-2 ring-green-300' : 'bg-green-600 hover:bg-green-700'}`}>✓</button>}
         </span>
       </>
     )
@@ -381,14 +381,14 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
         {selected && <span className="ml-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-green-600 text-[12px] font-bold text-white" aria-label="Selected">✓</span>}
         {picsOn && (
           <span className="relative ml-1 shrink-0">
-            <button type="button" onClick={open(item.id, 'photo')} aria-label={`Photo of ${item.name}`} className="chip-sm flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded bg-gray-100">
+            <button type="button" onClick={open(item.id, 'photo')} aria-label={`Photo of ${item.name}`} className="chip-sm !min-h-0 flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded bg-gray-100">
               {img
                 ? <img src={thumbUrlOf(img)} alt="" loading="lazy" onError={e => { const el = e.currentTarget; if (!el.dataset.fb) { el.dataset.fb = '1'; el.src = img } }} className="h-full w-full object-cover" />
                 : <span className="text-[13px] text-gray-400" aria-hidden="true">📷</span>}
             </button>
           </span>
         )}
-        <span className={`flex min-w-0 items-center pl-1.5 pr-1.5 font-semibold ${goods && r.soh === 0 ? 'text-gray-400 line-through' : 'text-blue-700'}`} style={{ width: W_NAME - (picsOn ? 50 : 4) - (selected ? 24 : 0) }}>
+        <span className={`flex min-w-0 items-center pl-1.5 pr-1.5 font-semibold ${goods && r.soh === 0 ? 'text-gray-400 line-through' : 'text-blue-700'}`} style={{ width: W_NAME - (picsOn ? 36 : 4) - (selected ? 24 : 0) }}>
           <span className="min-w-0 truncate">{item.name}</span>
           {r.flags.length > 0 && <span className="ml-1 shrink-0 text-orange-600 no-underline" title={r.flags.join(', ')}>⚠{r.flags.length > 1 ? r.flags.length : ''}</span>}
         </span>
