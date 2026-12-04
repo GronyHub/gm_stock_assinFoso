@@ -102,7 +102,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
   const laid = useMemo(() => pages.map(pg => {
     const keys = pg.keys.filter(k => !(p.frozen ?? []).includes(k))
     // Compact: every list packs its columns to their natural width (a little tighter than designed) instead of spreading them across the screen, so the gaps between columns are small and more columns show at once.
-    const NAT = 0.85
+    const NAT = 0.9
     const sum = (keys.reduce((a, k) => a + (p.cols[k]?.w ?? 50), 0) || 1) * NAT
     const sc = Math.min(1, pageW / sum) * NAT
     return keys.map(k => ({ key: k, col: p.cols[k], w: (p.cols[k]?.w ?? 50) * sc })).filter(x => x.col)
@@ -197,7 +197,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
             <span className={`flex h-5 items-center ${col.align === 'left' ? 'justify-start' : 'justify-end'} border-b border-white px-0.5 text-[9px] leading-none ${sort?.key === key ? 'bg-white' : 'bg-white text-slate-700'}`}>{col.names[0]}{ind(key)}</span>
             <span className={`flex h-5 items-center ${col.align === 'left' ? 'justify-start' : 'justify-end'} bg-sky-100 px-0.5 text-[9px] leading-none text-sky-800`}>{col.names[1]}</span>
           </>
-        : <span className={`flex flex-1 items-center ${col.align === 'left' ? 'justify-start' : 'justify-end'} px-0.5 ${p.tight ? 'text-[10px]' : 'text-[11px]'} ${dualHdr ? 'bg-gray-100' : ''}`}>{col.label}{col.from && <span aria-hidden="true" className="ml-0.5 text-[10px] font-extrabold text-indigo-500">↗</span>}{ind(key)}</span>}
+        : <span className={`flex flex-1 items-center ${col.align === 'left' ? 'justify-start' : 'justify-end'} px-0.5 text-[10px] leading-[1.05] ${dualHdr ? 'bg-gray-100' : ''}`}>{(() => { const ws = col.label.split(' '); return ws.length > 1 && col.label.length > 6 ? <span className="flex flex-col" style={{ textAlign: col.align === 'left' ? 'left' : 'right' }}><span>{ws[0]}</span><span>{ws.slice(1).join(' ')}</span></span> : col.label })()}{col.from && <span aria-hidden="true" className="ml-0.5 text-[10px] font-extrabold text-indigo-500">↗</span>}{ind(key)}</span>}
     </button>
   )
   // A figure made on another page is a link to that page.
@@ -296,7 +296,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
       <div className="flex">
         <div className="shrink-0" style={{ width: W_ALL }}>
           {visible.slice(0, shown).map(({ row: r, depth }, i) => (
-            <div key={p.rowKey(r)} onClick={() => rowTap(r)} {...(p.rowProps?.(r) ?? {})} className={`flex h-7 cursor-pointer select-none items-center border-b border-slate-200 border-l-4 text-[12px] [-webkit-touch-callout:none] active:bg-blue-100 ${p.edgeClass?.(r) ?? 'border-l-transparent'} ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
+            <div key={p.rowKey(r)} onClick={() => rowTap(r)} {...(p.rowProps?.(r) ?? {})} className={`flex h-6 cursor-pointer select-none items-center border-b border-slate-200 border-l-4 text-[11px] [-webkit-touch-callout:none] active:bg-blue-100 ${p.edgeClass?.(r) ?? 'border-l-transparent'} ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
               {frozenCols.length === 0
                 ? p.leftCell(r, i, { depth, hasChildren: kids(r).length > 0, expanded: isOpen(r), toggle: () => toggleKey(p.rowKey(r)) })
                 : <>
@@ -309,7 +309,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
         <div ref={wrapEl} onScroll={e => { const sl = e.currentTarget.scrollLeft; if (hdrInner.current) hdrInner.current.style.transform = `translateX(${-sl}px)`; const i = Math.max(0, Math.min(pages.length - 1, Math.round(sl / pageW))); setPageIdx(q => (q === i ? q : i)) }} className="min-w-0 flex-1 snap-x snap-mandatory overflow-x-auto">
           <div style={{ width: laid.length * pageW }}>
             {visible.slice(0, shown).map(({ row: r }, i) => (
-              <div key={p.rowKey(r)} onClick={() => rowTap(r)} {...(p.rowProps?.(r) ?? {})} className={`flex h-7 cursor-pointer select-none items-center border-b border-slate-200 text-[12px] tabular-nums [-webkit-touch-callout:none] [&_input]:select-text ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
+              <div key={p.rowKey(r)} onClick={() => rowTap(r)} {...(p.rowProps?.(r) ?? {})} className={`flex h-6 cursor-pointer select-none items-center border-b border-slate-200 text-[11px] tabular-nums [-webkit-touch-callout:none] [&_input]:select-text ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
                 {laid.map((pg, pi) => (
                   <div key={pi} className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>
                     {pages[pi]?.custom ? p.customCell?.(r) : pg.map(({ key, col, w }) => <span key={key} className={`shrink-0 px-0.5 ${col.align === 'left' ? 'text-left' : 'text-right'}`} style={{ width: w }}>{cell(col, r)}</span>)}

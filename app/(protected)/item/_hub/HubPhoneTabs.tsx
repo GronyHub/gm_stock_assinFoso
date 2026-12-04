@@ -61,9 +61,9 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
       {tabs.map(t => (
         <button key={t.key} type="button" aria-label={t.label} aria-current={t.active ? 'page' : undefined}
           onClick={() => { t.go(); onNavigate() }}
-          className={`relative flex min-h-[52px] min-w-[66px] flex-none flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-bold ${t.line ? 'border-l border-gray-300' : ''} ${t.active ? 'bg-blue-50 text-blue-700' : 'text-gray-600'}`}>
+          className={`relative flex min-h-[44px] min-w-[56px] flex-none flex-col items-center justify-center gap-0 px-1 text-[10px] font-bold ${t.line ? 'border-l border-gray-300' : ''} ${t.active ? 'bg-blue-50 text-blue-700' : 'text-gray-600'}`}>
           {t.active && <span className="absolute inset-x-3 top-0 h-[3px] rounded-b bg-blue-600" aria-hidden="true" />}
-          <span className="relative text-lg leading-none" aria-hidden="true">{t.icon}{(t.badge ?? 0) > 0 && <span className={`absolute -right-3 -top-2 min-w-[16px] rounded-full px-1 text-center text-[10px] font-bold text-white ${t.urgent ? 'bg-red-600' : 'bg-amber-500'}`}>{t.badge}</span>}</span>
+          <span className="relative text-[15px] leading-none" aria-hidden="true">{t.icon}{(t.badge ?? 0) > 0 && <span className={`absolute -right-3 -top-2 min-w-[16px] rounded-full px-1 text-center text-[10px] font-bold text-white ${t.urgent ? 'bg-red-600' : 'bg-amber-500'}`}>{t.badge}</span>}</span>
           <span className="whitespace-nowrap">{t.label}</span>
         </button>
       ))}

@@ -30,6 +30,8 @@ const yy = (d: string) => `'${d.slice(2, 4)}`   // the year as two digits: '23
 const dayLabel = (d: string) => `${new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })} ${yy(d)}`
 const MON_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const dayShort = (d: string) => `${new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })} ${yy(d)}`
+// Staff in a list are their initials (J would be two people, so Joe and James take two letters).
+const initials = (n: string | null | undefined) => { const s = String(n ?? '').trim(); return !s ? '—' : /^j/i.test(s) ? s.slice(0, 2).charAt(0).toUpperCase() + s.slice(1, 2).toLowerCase() : s.charAt(0).toUpperCase() }
 const nm = (n: string | null | undefined) => (n ? n.charAt(0).toUpperCase() + n.slice(1) : '')
 const isDay = (r: Row) => r.kind === 'day'
 const trueProfit = (r: Row): number | null => (r.gprofit == null ? null : r.gprofit - (r.exp ?? 0) - (r.loss ?? 0))
@@ -45,7 +47,7 @@ const COLS: Record<string, EngineCol<Row>> = {
   count: { label: 'Qty', w: 32, tip: 'A sale: the quantity.', render: r => (isDay(r) ? null : r.qty != null ? <span className="text-gray-800">{r.qty}</span> : dash), sort: r => (isDay(r) ? r.rcpt ?? 0 : r.qty ?? null) },
   time: { label: 'Time', w: 60, tip: 'When the sale was tapped', render: r => (r.kind === 'sale' && !r.rec && r.ts ? <span className="text-gray-700">{fmtTime(r.ts)}</span> : null) },
   customer: { align: 'left', label: 'Customer', w: 140, tip: 'Who bought', render: r => (r.kind !== 'sale' ? null : r.customer ? <PartyLink kind="customer" name={r.customer} className="block text-green-800" /> : !r.rec && !r.undone ? <span className="text-gray-400">＋ walk-in</span> : dash) },
-  staff: { label: 'Staff', w: 54, tip: 'Who tapped the sale', render: r => (r.kind === 'sale' ? <span className="text-gray-700">{r.staff || '—'}</span> : null) },
+  staff: { label: 'Staff', w: 34, tip: 'Who tapped the sale', render: r => (r.kind === 'sale' ? <span className="text-gray-700" title={r.staff ?? ''}>{initials(r.staff)}</span> : null) },
   stock: { label: 'Stock', w: 36, tip: 'Stock left after the sale', render: r => (r.kind === 'sale' ? (r.stock != null ? <span className="text-gray-700">{Math.ceil(r.stock)}</span> : dash) : null) },
   bills: { label: 'Bills', w: 60, tip: 'A day: goods bills paid', render: r => (isDay(r) ? (r.bills ? <span className="text-gray-800">{c0(r.bills)}</span> : dash) : null), sort: r => (isDay(r) ? r.bills ?? null : null) },
   exp: { label: 'Expenses', w: 66, tip: 'A day: expenses paid', render: r => (isDay(r) ? (r.exp ? <span className="text-gray-800">{c0(r.exp)}</span> : dash) : null), sort: r => (isDay(r) ? r.exp ?? null : null) },
