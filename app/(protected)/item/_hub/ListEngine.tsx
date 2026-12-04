@@ -347,8 +347,9 @@ export default function ListEngine<T>(p: EngineProps<T>) {
           </div>
         </div>
       )}
-      {!lawsPage && <div className="flex" onTouchStart={ev => { drag.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, done: false, left: wrapEl.current?.scrollLeft ?? 1 } }} onTouchMove={ev => { const d = drag.current; /* the laws open only when the swipe BEGAN with the columns already at the first page: a swipe that brings the columns back to the first page must stop there */ if (!d || d.done || !p.lawsArea || (d.left ?? 1) > 2 || (wrapEl.current?.scrollLeft ?? 1) > 2) return; const dx = ev.touches[0].clientX - d.x, dy = Math.abs(ev.touches[0].clientY - d.y); if (dx > 70 && dy < 30) { d.done = true; setLawsPage(true) } }} onTouchEnd={() => { drag.current = null }}>
-        <div className="shrink-0" style={{ width: W_ALL }}>
+      {!lawsPage && <div className="flex">
+        {/* The frozen columns never scroll, so a swipe to the right on them is what opens the laws; the scrolling columns only ever scroll. */}
+        <div className="shrink-0" style={{ width: W_ALL }} onTouchStart={ev => { drag.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, done: false } }} onTouchMove={ev => { const d = drag.current; if (!d || d.done || !p.lawsArea) return; const dx = ev.touches[0].clientX - d.x, dy = Math.abs(ev.touches[0].clientY - d.y); if (dx > 60 && dy < 30) { d.done = true; setLawsPage(true) } }} onTouchEnd={() => { drag.current = null }}>
           {visible.slice(0, shown).map(({ row: r, depth }, i) => (
             <div key={p.rowKey(r)} onClick={() => rowTap(r)} {...(p.rowProps?.(r) ?? {})} className={`flex h-6 cursor-pointer select-none items-center border-b border-slate-200 border-l-4 text-[11px] [-webkit-touch-callout:none] active:bg-blue-100 ${p.edgeClass?.(r) ?? 'border-l-transparent'} ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
               {frozenCols.length === 0
