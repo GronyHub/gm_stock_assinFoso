@@ -10,11 +10,10 @@ import { tiersText } from '@/lib/penaltyRules'
 import { hasTraining } from '../../laws/CategoryTraining'
 import type { FullLaw } from '../../laws/LawsClient'
 import { LawTraining } from './TrainingRecords'
-const sheetFallback = { ssr: false, loading: () => <p className="p-6 text-center text-sm text-gray-400">Loading…</p> }
-const LawEditor = dynamic(() => import('../../laws/LawsClient').then(m => ({ default: m.LawEditor })), sheetFallback)
-const LawLogViolation = dynamic(() => import('../../laws/LawsClient').then(m => ({ default: m.LawLogViolation })), sheetFallback)
-const LawQuizSheet = dynamic(() => import('../../laws/LawsClient').then(m => ({ default: m.LawQuizSheet })), sheetFallback)
-const AreaMedia = dynamic(() => import('../../laws/LawsClient').then(m => ({ default: m.AreaMedia })), sheetFallback)
+const LawEditor = dynamic(() => import('../../laws/LawsClient').then(m => ({ default: m.LawEditor })), { ssr: false, loading: () => <p className="p-6 text-center text-sm text-gray-400">Loading…</p> })
+const LawLogViolation = dynamic(() => import('../../laws/LawsClient').then(m => ({ default: m.LawLogViolation })), { ssr: false, loading: () => <p className="p-6 text-center text-sm text-gray-400">Loading…</p> })
+const LawQuizSheet = dynamic(() => import('../../laws/LawsClient').then(m => ({ default: m.LawQuizSheet })), { ssr: false, loading: () => <p className="p-6 text-center text-sm text-gray-400">Loading…</p> })
+const AreaMedia = dynamic(() => import('../../laws/LawsClient').then(m => ({ default: m.AreaMedia })), { ssr: false, loading: () => <p className="p-6 text-center text-sm text-gray-400">Loading…</p> })
 import { LAW_AREAS, lawInArea } from '@/lib/lawAreas'
 import { scheduleText } from '@/lib/lawCategories'
 import { LAW_TYPES } from '@/lib/lawCategories'
