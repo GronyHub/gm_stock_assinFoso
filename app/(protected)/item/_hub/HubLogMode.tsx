@@ -15,7 +15,27 @@ export default function HubLogMode({ h }: { h: HubCtx }) {
   const { liveExpanded, setLiveExpanded, liveMode, items, salesFlagsCount, session, rcptSelect, setRcptSelect, setRcptSel, setMiOn, setMiDate, liveReconcilingTaps, setLiveNewEntryOpen, liveRootClassName, liveLogShowAnalytics, setLiveLogShowAnalytics, logPeriod, setLogPeriod, logShowW, setLogShowW, logShowG, setLogShowG, logBarsOnly, setLogBarsOnly, logFlag, setLogFlag, logFlagsData, logYears, reconcileUndoneTaps, renderModeToggleRow } = h
   const lead = useSlotEl('title')   // on a phone the controls sit at the right of the list's dark title strip, so the chips keep a whole row to themselves
   const compact = !!lead
-  const menuCls = compact ? 'fixed inset-x-3 bottom-16 z-[70] max-h-[65vh] overflow-y-auto rounded-xl border border-gray-200 bg-white text-[14px] shadow-xl' : 'absolute right-0 z-30 mt-1 w-56 overflow-hidden rounded-xl border border-gray-200 bg-white text-[14px] shadow-xl'
+  const [menu, setMenu] = useState<'add' | 'more' | null>(null)   // the + and ⋯ menus are drawn on the page itself (a portal), so the dark title strip can never hide them
+  const closeMenu = () => setMenu(null)
+  const menuCls = compact ? 'absolute inset-x-3 bottom-20 max-h-[65vh] overflow-y-auto rounded-xl border border-gray-200 bg-white text-[14px] shadow-xl' : 'absolute right-4 top-24 w-56 overflow-hidden rounded-xl border border-gray-200 bg-white text-[14px] shadow-xl'
+  const menuPortal = (<>
+    {menu && typeof document !== 'undefined' ? createPortal(
+      <div className="fixed inset-0 z-[95] bg-black/20" onClick={closeMenu}>
+        <div className={menuCls} onClick={e => e.stopPropagation()}>
+          {menu === 'add' ? (<>
+            {h.logLens === 'sales' && <button type="button" className="block w-full px-4 py-3 text-left hover:bg-gray-50" onClick={e => { closeMenu(); setMiDate(new Date(Date.now() - 86400000).toISOString().slice(0, 10)); setMiOn(true) }}>Sale for a past day</button>}
+            {h.logLens === 'sales' && <button type="button" className="block w-full border-t border-gray-100 px-4 py-3 text-left hover:bg-gray-50" onClick={e => { closeMenu(); setLiveNewEntryOpen(true) }}>New log entry</button>}
+            {h.logLens === 'sales' && <button type="button" className="block w-full border-t border-gray-100 px-4 py-3 text-left hover:bg-gray-50" onClick={e => { closeMenu(); setRcptSelect(v => !v); setRcptSel(new Set()) }}>{rcptSelect ? 'Cancel receipt' : 'Receipt from sales…'}</button>}
+            <ConfirmBankMenuItem onPick={() => closeMenu()} />
+            {areaForGuide('log') && <><button type="button" className="block w-full border-t border-gray-100 px-4 py-3 text-left hover:bg-gray-50" onClick={e => { closeMenu(); setLawsOpen(true) }}>📜 Laws for this page</button>{lawsOpen && <LawsSheet areaKey={areaForGuide('log')!.key} label={areaForGuide('log')!.label} onClose={() => setLawsOpen(false)} />}</>}
+          </>) : (<>
+            {h.logLens === 'sales' && <button type="button" className="block w-full px-4 py-3 text-left hover:bg-gray-50" onClick={e => { closeMenu(); setLogFlag(logFlag === 'history' ? '' : 'history') }}>{logFlag === 'history' ? 'Hide change history' : 'Change history'}</button>}
+            <button type="button" className="block w-full border-t border-gray-100 px-4 py-3 text-left hover:bg-gray-50" onClick={e => { closeMenu(); setLiveLogShowAnalytics(a => !a) }}>{liveLogShowAnalytics ? 'Hide analytics' : 'Analytics'}</button>
+          </>)}
+        </div>
+      </div>, document.body) : null}
+    {lawsOpen && areaForGuide('log') && <LawsSheet areaKey={areaForGuide('log')!.key} label={areaForGuide('log')!.label} onClose={() => setLawsOpen(false)} />}
+  </>)
   const controls = (
 <div className={compact ? 'flex shrink-0 items-center gap-1' : 'flex w-full flex-col gap-2 sm:max-w-md sm:ml-auto'}>
       <div className={compact ? 'contents' : 'flex items-center gap-2'}>
@@ -33,23 +53,8 @@ export default function HubLogMode({ h }: { h: HubCtx }) {
         </select>}
         {/* Totals (day bars only) is for the wide table; the phone list already shows each day as a total and has Expand / Collapse. */}
         <button type="button" aria-pressed={logBarsOnly} onClick={() => setLogBarsOnly(v => !v)} className={`hidden shrink-0 rounded-lg border border-gray-300 px-3 py-2 text-[13px] font-semibold sm:block ${logBarsOnly ? 'bg-green-600 text-white' : 'bg-white text-gray-700'}`}>Totals</button>
-        <details className="relative">
-          <summary aria-label="Add" className={compact ? 'flex h-7 min-w-[28px] cursor-pointer list-none items-center justify-center rounded-md bg-green-100 px-2 text-[14px] font-bold text-green-800 [&::-webkit-details-marker]:hidden' : 'flex min-h-[40px] cursor-pointer list-none items-center rounded-lg bg-green-100 px-3 text-[13px] font-semibold text-green-800 [&::-webkit-details-marker]:hidden'}>{compact ? '＋' : '＋ Add'}</summary>
-          <div className={menuCls}>
-            {h.logLens === 'sales' && <button type="button" className="block w-full px-4 py-3 text-left hover:bg-gray-50" onClick={e => { e.currentTarget.closest('details')?.removeAttribute('open'); setMiDate(new Date(Date.now() - 86400000).toISOString().slice(0, 10)); setMiOn(true) }}>Sale for a past day</button>}
-            {h.logLens === 'sales' && <button type="button" className="block w-full border-t border-gray-100 px-4 py-3 text-left hover:bg-gray-50" onClick={e => { e.currentTarget.closest('details')?.removeAttribute('open'); setLiveNewEntryOpen(true) }}>New log entry</button>}
-            {h.logLens === 'sales' && <button type="button" className="block w-full border-t border-gray-100 px-4 py-3 text-left hover:bg-gray-50" onClick={e => { e.currentTarget.closest('details')?.removeAttribute('open'); setRcptSelect(v => !v); setRcptSel(new Set()) }}>{rcptSelect ? 'Cancel receipt' : 'Receipt from sales…'}</button>}
-            <ConfirmBankMenuItem onPick={() => document.querySelectorAll('details[open]').forEach(d => d.removeAttribute('open'))} />
-            {areaForGuide('log') && <><button type="button" className="block w-full border-t border-gray-100 px-4 py-3 text-left hover:bg-gray-50" onClick={e => { e.currentTarget.closest('details')?.removeAttribute('open'); setLawsOpen(true) }}>📜 Laws for this page</button>{lawsOpen && <LawsSheet areaKey={areaForGuide('log')!.key} label={areaForGuide('log')!.label} onClose={() => setLawsOpen(false)} />}</>}
-          </div>
-        </details>
-        <details className="relative">
-          <summary aria-label="More" className={compact ? 'flex h-7 min-w-[28px] cursor-pointer list-none items-center justify-center rounded-md bg-gray-100 text-base text-gray-700 [&::-webkit-details-marker]:hidden' : 'flex min-h-[40px] min-w-[40px] cursor-pointer list-none items-center justify-center rounded-lg bg-gray-100 text-lg text-gray-700 [&::-webkit-details-marker]:hidden'}>⋯</summary>
-          <div className={menuCls}>
-            {h.logLens === 'sales' && <button type="button" className="block w-full px-4 py-3 text-left hover:bg-gray-50" onClick={e => { e.currentTarget.closest('details')?.removeAttribute('open'); setLogFlag(logFlag === 'history' ? '' : 'history') }}>{logFlag === 'history' ? 'Hide change history' : 'Change history'}</button>}
-            <button type="button" className="block w-full border-t border-gray-100 px-4 py-3 text-left hover:bg-gray-50" onClick={e => { e.currentTarget.closest('details')?.removeAttribute('open'); setLiveLogShowAnalytics(a => !a) }}>{liveLogShowAnalytics ? 'Hide analytics' : 'Analytics'}</button>
-          </div>
-        </details>
+        <button type="button" aria-label="Add" onClick={() => setMenu(m => (m === 'add' ? null : 'add'))} className={compact ? 'flex h-7 min-w-[28px] cursor-pointer list-none items-center justify-center rounded-md bg-green-100 px-2 text-[14px] font-bold text-green-800 [&::-webkit-details-marker]:hidden' : 'flex min-h-[40px] cursor-pointer list-none items-center rounded-lg bg-green-100 px-3 text-[13px] font-semibold text-green-800 [&::-webkit-details-marker]:hidden'}>{compact ? '＋' : '＋ Add'}</button>
+        <button type="button" aria-label="More" onClick={() => setMenu(m => (m === 'more' ? null : 'more'))} className={compact ? 'flex h-7 min-w-[28px] cursor-pointer list-none items-center justify-center rounded-md bg-gray-100 text-base text-gray-700 [&::-webkit-details-marker]:hidden' : 'flex min-h-[40px] min-w-[40px] cursor-pointer list-none items-center justify-center rounded-lg bg-gray-100 text-lg text-gray-700 [&::-webkit-details-marker]:hidden'}>⋯</button>
       </div>
       {logPeriod.y && (
         <select value={logPeriod.m ?? ''} onChange={e => setLogPeriod(p => ({ ...p, m: e.target.value ? Number(e.target.value) : null }))} aria-label="Month"
@@ -61,7 +66,7 @@ export default function HubLogMode({ h }: { h: HubCtx }) {
       {logFlag && logFlag !== 'history' && <button type="button" onClick={() => setLogFlag('')} className={compact ? 'shrink-0 rounded-md bg-red-600 px-2 py-1 text-[12px] font-bold text-white' : 'self-start rounded-lg bg-red-600 px-3 py-1.5 text-[13px] font-bold text-white'}>Flag filter on ✕</button>}
     </div>
   )
-  return (<>{liveMode === 'log' && (
+  return (<>{menuPortal}{liveMode === 'log' && (
             <div className={liveRootClassName}>
               {/* "Large screen" makes this root `fixed inset-0`, covering
                   this component's own top green bar/footer -- still mounted
