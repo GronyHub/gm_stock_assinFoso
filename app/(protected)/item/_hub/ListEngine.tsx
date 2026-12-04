@@ -14,6 +14,18 @@ export type EngineCol<T> = { label: string; w: number; tip?: string; names?: [st
   from?: { page: string; go: (r: T) => void } }   // from: this figure is made on another page; the header shows ↗ and a tap on a figure opens that page
 export type EnginePage = { title: string; line: string; keys: string[]; how: { what: string; text: string }[]; custom?: boolean }   // custom: the list draws this page itself (e.g. Live's sale boxes)
 export type EngineChip<T> = { key: string; label: string; level?: string; kind: 'flag' | 'info'; test: (r: T) => boolean; fix?: EnginePage; sort?: { key: string; dir: 1 | -1 } }
+
+// Text of a rendered cell, to measure how wide a column's content really is.
+function textOf(n: ReactNode): string {
+  if (n == null || typeof n === 'boolean') return ''
+  if (typeof n === 'string' || typeof n === 'number') return String(n)
+  if (Array.isArray(n)) return n.map(textOf).join('')
+  const props = (n as { props?: { children?: ReactNode } }).props
+  return props ? textOf(props.children) : ''
+}
+// A long header is shortened when its column's content is short, so the column can close up.
+const SHORT: Record<string, string> = { Expected: 'Exp', Counted: 'Cnt', Received: 'Rcvd', Ordered: 'Ord', Quantity: 'Qty', Customer: 'Cust', 'Last price': 'Last ₵', Lowest: 'Min', Highest: 'Max', Receipts: 'Rcpts', Receipt: 'Rcpt', WhatsApp: 'WA', 'Gain/loss': '±', Practice: 'Prac', Missing: 'Miss', Expenses: 'Exp', Visits: 'Vis', Status: 'Stat', Location: 'Loc', 'Not done': 'Undone', 'Last done': 'Last', Lines: 'Ln', 'Unit price': 'Unit ₵', Margin: 'Mrg', Stock: 'Stk', Entered: 'By', 'Entered by': 'By' }
+
 export type EngineExtra = { key: string; label: string; n: number; go: () => void }
 
 export type EngineProps<T> = {
@@ -104,14 +116,35 @@ export default function ListEngine<T>(p: EngineProps<T>) {
   const fixPage = active?.fix ?? null
   useEffect(() => { setPinned(new Set()) }, [filter])
   const pages = useMemo(() => (fixPage ? [fixPage] : p.pages), [fixPage, p.pages])
+  // Each column is as wide as its longest figure needs (and its header, shortened when that helps), never wider than its designed width.
+  const fit = useMemo(() => {
+    const sample: T[] = []
+    const take = (list: T[]) => { for (const r of list.slice(0, 120)) { sample.push(r); for (const k of (p.childrenOf?.(r) ?? []).slice(0, 4)) sample.push(k) } }
+    take(p.rows); for (const v of p.views ?? []) take(v.rows)
+    const out: Record<string, { w: number; label: string }> = {}
+    for (const [k, col] of Object.entries(p.cols)) {
+      let maxLen = 0
+      try { for (const r of sample) { const t = textOf(col.render(r)).length; if (t > maxLen) maxLen = t } } catch { maxLen = 99 }
+      const names = col.names ? [col.names[0], col.names[1]] : null
+      const longestWord = (s: string) => s.split(/\s+/).reduce((m, w) => Math.max(m, w.length), 0)
+      const contentPx = maxLen * 6.3 + 8
+      let label = col.label
+      const hdrPx = (s: string) => (names ? Math.max(longestWord(names[0]), longestWord(names[1])) : longestWord(s)) * 5.9 + (col.sort ? 9 : 4)
+      if (!names && SHORT[col.label] && hdrPx(col.label) > contentPx) label = SHORT[col.label]
+      const w = col.align === 'left' ? col.w : Math.min(col.w, Math.max(26, contentPx, hdrPx(label)))
+      out[k] = { w, label }
+    }
+    return out
+  }, [p.rows, p.views, p.cols, p.childrenOf]) // eslint-disable-line react-hooks/exhaustive-deps
   const laid = useMemo(() => pages.map(pg => {
     const keys = pg.keys.filter(k => !(p.frozen ?? []).includes(k))
     // Compact: every list packs its columns to their natural width (a little tighter than designed) instead of spreading them across the screen, so the gaps between columns are small and more columns show at once.
-    const NAT = 0.9
-    const sum = (keys.reduce((a, k) => a + (p.cols[k]?.w ?? 50), 0) || 1) * NAT
+    const NAT = 1
+    const wOf = (k: string) => fit[k]?.w ?? p.cols[k]?.w ?? 50
+    const sum = (keys.reduce((a, k) => a + wOf(k), 0) || 1) * NAT
     const sc = Math.min(1, pageW / sum) * NAT
-    return keys.map(k => ({ key: k, col: p.cols[k], w: (p.cols[k]?.w ?? 50) * sc })).filter(x => x.col)
-  }), [pages, pageW, p.cols, p.frozen, p.tight])
+    return keys.map(k => ({ key: k, col: p.cols[k] ? { ...p.cols[k], label: fit[k]?.label ?? p.cols[k].label } : p.cols[k], w: wOf(k) * sc })).filter(x => x.col)
+  }), [pages, pageW, p.cols, p.frozen, p.tight, fit])
   if (p.controlRef) p.controlRef.current = setFilter
 
   const kids = (r: T): T[] => p.childrenOf?.(r) ?? []
