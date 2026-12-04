@@ -65,6 +65,7 @@ export type EngineProps<T> = {
   pageFilter?: (r: T, pageIdx: number) => boolean   // a page that only makes sense for some rows (e.g. orders) shows only those rows
   lawsTitle?: string                               // the name for several areas at once (lawsArea may be a comma list of area keys)
   lawsArea?: string                                // the law area of this page (lib/lawAreas): a drag to the left page, or the 📜 dot, opens its laws
+  onFrozenSwipe?: () => void                       // a swipe to the left on the frozen columns calls this (the laws list uses it to go back to the page)
   startFilter?: string                             // the chip that is on when the list opens (the chips stay)
   lockFilter?: string                              // the list is one fixed view (a chip forced on, the chips hidden): a page of its own
   searchText?: (r: T) => string                    // gives the list a search: a 🔍 button on the title strip opens a box that keeps the rows (and, under a parent, the children) whose text contains what was typed
@@ -342,14 +343,14 @@ export default function ListEngine<T>(p: EngineProps<T>) {
           <button type="button" onClick={() => setLawsPage(false)} onTouchStart={ev => { drag.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, done: false } }} onTouchMove={ev => { const d = drag.current; if (!d || d.done) return; if (Math.abs(ev.touches[0].clientX - d.x) > 30) { d.done = true; setLawsPage(false) } }} className="flex h-7 w-full items-center justify-between bg-amber-50 px-3 text-[12px] font-bold text-amber-900">
             <span>‹ {pages[0]?.title ?? 'Back to the page'}</span><span className="text-[11px] font-semibold text-amber-700">swipe or tap to go back</span>
           </button>
-          <div className="w-full max-w-full overflow-x-auto overscroll-x-contain pb-24" onTouchStart={ev => { drag.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, done: false } }} onTouchMove={ev => { const d = drag.current; if (!d || d.done) return; const dx = ev.touches[0].clientX - d.x, dy = Math.abs(ev.touches[0].clientY - d.y); if (Math.abs(dx) > 60 && dy < 40) { d.done = true; setLawsPage(false) } }}>
-            <HubLawsList area={p.lawsArea} title={p.lawsTitle} />
+          <div className="w-full max-w-full overflow-x-auto overscroll-x-contain pb-24">
+            <HubLawsList area={p.lawsArea} title={p.lawsTitle} onBack={() => setLawsPage(false)} />
           </div>
         </div>
       )}
       {!lawsPage && <div className="flex">
         {/* The frozen columns never scroll, so a swipe to the right on them is what opens the laws; the scrolling columns only ever scroll. */}
-        <div className="shrink-0" style={{ width: W_ALL }} onTouchStart={ev => { drag.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, done: false } }} onTouchMove={ev => { const d = drag.current; if (!d || d.done || !p.lawsArea) return; const dx = ev.touches[0].clientX - d.x, dy = Math.abs(ev.touches[0].clientY - d.y); if (dx > 60 && dy < 30) { d.done = true; setLawsPage(true) } }} onTouchEnd={() => { drag.current = null }}>
+        <div className="shrink-0" style={{ width: W_ALL }} onTouchStart={ev => { drag.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, done: false } }} onTouchMove={ev => { const d = drag.current; if (!d || d.done || !(p.lawsArea || p.onFrozenSwipe)) return; const dx = ev.touches[0].clientX - d.x, dy = Math.abs(ev.touches[0].clientY - d.y); if (p.lawsArea && dx > 60 && dy < 30) { d.done = true; setLawsPage(true) } else if (p.onFrozenSwipe && dx < -60 && dy < 30) { d.done = true; p.onFrozenSwipe() } }} onTouchEnd={() => { drag.current = null }}>
           {visible.slice(0, shown).map(({ row: r, depth }, i) => (
             <div key={p.rowKey(r)} onClick={() => rowTap(r)} {...(p.rowProps?.(r) ?? {})} className={`flex h-6 cursor-pointer select-none items-center border-b border-slate-200 border-l-4 text-[11px] [-webkit-touch-callout:none] active:bg-blue-100 ${p.edgeClass?.(r) ?? 'border-l-transparent'} ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
               {frozenCols.length === 0
