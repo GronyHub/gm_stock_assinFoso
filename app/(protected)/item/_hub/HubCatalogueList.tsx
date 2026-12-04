@@ -318,8 +318,8 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
       fix: fx ? { title: fx.title, line: fx.line, keys: fx.keys.map(k => (k === 'why' ? 'why_' + f.key : k)) as string[], how: fx.how } : undefined }
   })
 
-  const boxCls = 'min-w-0 h-6 rounded border border-gray-300 bg-white px-1 py-0 flex items-center gap-0.5 focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-200'
-  const inpCls = '!min-h-0 h-5 w-full min-w-0 p-0 text-[12px] leading-none font-semibold text-gray-900 outline-none bg-transparent disabled:opacity-50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none'
+  const boxCls = 'min-w-0 h-5 rounded border border-gray-300 bg-white px-1 py-0 flex items-center gap-0.5 focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-200'
+  const inpCls = '!min-h-0 h-4 w-full min-w-0 p-0 text-[11px] leading-none font-semibold text-gray-900 outline-none bg-transparent disabled:opacity-50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none'
   const customHeader = (
     <>
       <span className="flex-[0.75] px-0.5 text-[11px] font-bold uppercase text-gray-500">Qty</span>
@@ -364,14 +364,14 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
                   onLabel={l => setLiveLabelByKey(prev => ({ ...prev, [String(item.id)]: l ?? '' }))}
                   onRegister={(phone, done) => setRegisterFor({ phone, done })}
                   onEnter={() => recordInlineTap(item)} placeholder="Who?"
-                  className="!min-h-0 h-5 w-full min-w-0 p-0 text-[12px] leading-none font-semibold text-gray-900 outline-none bg-transparent disabled:opacity-50" />
+                  className="!min-h-0 h-4 w-full min-w-0 p-0 text-[11px] leading-none font-semibold text-gray-900 outline-none bg-transparent disabled:opacity-50" />
               </label>
             </span>
           )}
         </>) : <span className="flex-1 px-1 text-[11px] text-gray-400">no stock</span>}
         <span className="flex shrink-0 items-center justify-center" style={{ width: W_TICK }} onClick={e => e.stopPropagation()}>
           {canSell && <button type="button" disabled={liveSaving || !session} onClick={() => recordInlineTap(item)} aria-label={`Record sale for ${item.name}`}
-            className={`!min-h-0 flex h-6 w-6 items-center justify-center rounded-full p-0 text-[12px] font-bold text-white disabled:opacity-50 ${justTappedItemIds.has(item.id) ? 'bg-green-900 ring-2 ring-green-300' : 'bg-green-600 hover:bg-green-700'}`}>✓</button>}
+            className={`!min-h-0 flex h-[18px] w-[18px] items-center justify-center rounded-full p-0 text-[11px] font-bold leading-none text-white disabled:opacity-50 ${justTappedItemIds.has(item.id) ? 'bg-green-900 ring-2 ring-green-300' : 'bg-green-600 hover:bg-green-700'}`}>✓</button>}
         </span>
       </>
     )
