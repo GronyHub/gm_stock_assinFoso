@@ -21,7 +21,7 @@ import { LAW_TYPES } from '@/lib/lawCategories'
 // A page's laws as a compact list: a row per law with its type, when, who, the points, and how it went in the last 30 days. Tap a law to read it (its dos and don'ts) or to open the full law page to edit it or record a violation.
 type Law = FullLaw
 type Rec = { done: { law_id: number | null }[]; missed: { law_id?: number | null }[]; points: { law_id: number | null; points: number }[] }
-type Row = { id: number; title: string; text: string; type: string; typeLabel: string; when: string; who: string; pts: number; done: number; missed: number; viol: number; dos: string; donts: string; sub: string; draft: boolean; law: Law }
+type Row = { id: number; title: string; text: string; type: string; typeLabel: string; when: string; who: string; pts: number; done: number; missed: number; viol: number; dos: string; donts: string; sub: string; draft: boolean; topic: string; law: Law }
 const typeLabel = (k: string) => LAW_TYPES.find(t => t.key === k)?.label ?? k
 const short = (k: string) => ({ recurring: 'Task', standing: 'Rule', app: 'App', flag: 'Flag', target: 'Target' } as Record<string, string>)[k] ?? k
 const firstSentence = (t: string) => { const one = t.replace(/\s+/g, ' ').trim(); const m = one.match(/^(.{15,90}?)[.:!?](\s|$)/); return m ? m[1] : one.slice(0, 80) }
@@ -36,13 +36,15 @@ const COLS: Record<string, EngineCol<Row>> = {
   viol: { label: 'Viol.', w: 38, tip: 'Violations recorded in the last 30 days', render: r => (r.viol ? <span className="font-bold text-red-600">{r.viol}</span> : dash), sort: r => r.viol },
   dos: { align: 'left', label: 'Do', w: 200, tip: 'What to do', render: r => <span className="block truncate text-gray-700">{r.dos.replace(/\n+/g, ' · ') || '—'}</span> },
   donts: { align: 'left', label: "Don't", w: 200, tip: 'What not to do', render: r => <span className="block truncate text-gray-700">{r.donts.replace(/\n+/g, ' · ') || '—'}</span> },
+  topic: { align: 'left', label: 'Topic', w: 96, tip: 'The topic (page) the law belongs to', render: r => <span className="block truncate font-semibold text-indigo-700">{r.topic}</span>, sort: r => r.topic },
   sub: { align: 'left', label: 'Topic', w: 110, tip: 'The topic the law belongs to', render: r => <span className="block truncate text-gray-600">{r.sub || '—'}</span> },
 }
-const PAGES: EnginePage[] = [
+const BASE_PAGES: EnginePage[] = [
   { title: 'The laws', line: 'Tap a law to read it.', keys: ['type', 'when', 'who', 'pts'], how: [how('Type', 'Task (done on a schedule), Rule (always applies), App (the app checks it), Flag, Target (a weekly number).'), how('When', 'The days and time it applies.'), how('Who', 'All staff, the managers, or one person.'), how('Pts', 'Penalty points if it is broken.')] },
   { title: 'How it went', line: 'The last 30 days.', keys: ['done', 'missed', 'viol'], how: [how('Done', 'Times it was done.'), how('Not done', 'Times it was missed.'), how('Viol.', 'Violations recorded.')] },
   { title: 'What to do', line: 'Do and Don\'t, and its topic.', keys: ['dos', 'donts', 'sub'], how: [how('Do, Don\'t', 'What to do and what not to do.')] },
 ]
+const pagesFor = (multi: boolean): EnginePage[] => (multi ? BASE_PAGES.map((pg, i) => (i === 0 ? { ...pg, keys: ['topic', ...pg.keys] } : pg)) : BASE_PAGES)
 const fix = (title: string, line: string, keys: string[]): EnginePage => ({ title, line, keys, how: [] })
 const CHIPS: EngineChip<Row>[] = [
   { key: 'draft', kind: 'flag', label: 'Drafts', test: r => r.draft, fix: fix('Draft laws: not in force yet', 'Read each, edit if needed, then approve.', ['type', 'who', 'pts']) },
@@ -54,14 +56,27 @@ const CHIPS: EngineChip<Row>[] = [
   { key: 'target', kind: 'info', label: 'Weekly', test: r => r.type === 'target', fix: fix('Weekly targets', 'A number each week.', ['who', 'pts', 'viol']) },
 ]
 
-export default function HubLawsList({ area }: { area: string }) {
+export default function HubLawsList({ area, title }: { area: string; title?: string }) {
   const { data: session } = useSession()
   const mgr = isOwnerLevel(session?.user as never)
-  const a = LAW_AREAS.find(x => x.key === area)
-  const cats = Array.from(new Set((a?.match ?? []).map(m => m.cat)))
+  const areaKeys = area.split(',').filter(Boolean)
+  const areas = areaKeys.map(k => LAW_AREAS.find(x => x.key === k)).filter((x): x is NonNullable<typeof x> => !!x)
+  const multi = areas.length > 1
+  const a = areas[0]
+  const cats = Array.from(new Set(areas.flatMap(x => x.match.map(m => m.cat))))
   const { data: laws, loading, reload } = useJson<Law[]>(`/api/page-laws?cats=${encodeURIComponent(cats.join('|'))}`, [])
   const [recTick, setRecTick] = useState(0)
-  const { data: rec } = useJson<Rec>(`/api/area-record?area=${encodeURIComponent(area)}&days=30&t=${recTick}`, { done: [], missed: [], points: [] })
+  const [rec, setRec] = useState<Rec>({ done: [], missed: [], points: [] })
+  useEffect(() => {
+    let live = true
+    void Promise.all(areaKeys.map(k => fetch(`/api/area-record?area=${encodeURIComponent(k)}&days=30`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).catch(() => null))).then(all => {
+      if (!live) return
+      const m: Rec = { done: [], missed: [], points: [] }
+      for (const d of all) if (d) { m.done.push(...(d.done ?? [])); m.missed.push(...(d.missed ?? [])); m.points.push(...(d.points ?? [])) }
+      setRec(m)
+    })
+    return () => { live = false }
+  }, [area, recTick]) // eslint-disable-line react-hooks/exhaustive-deps
   const { data: sig } = useJson<{ signer?: boolean }>('/api/law-signatures', {})
   const { data: tg } = useJson<{ targets?: string[] }>('/api/penalties/log-targets', {})
   const [sel, setSel] = useState<Row | null>(null)
@@ -73,12 +88,16 @@ export default function HubLawsList({ area }: { area: string }) {
   const flash = (m: string) => { setMsg(m); setTimeout(() => setMsg(''), 3500) }
   const [lawsMod, setLawsMod] = useState<typeof import('../../laws/LawsClient') | null>(null)
   useEffect(() => { if ((mgr || draft) && !lawsMod) void import('../../laws/LawsClient').then(setLawsMod) }, [mgr, draft, lawsMod])
-  const media = !!a && !!(a.guide || (a.training && hasTraining(a.training)))
-  const rows: Row[] = useMemo(() => (Array.isArray(laws) ? laws : []).filter(l => a && lawInArea(a, l) && l.status !== 'retired' && (l.status !== 'draft' || mgr)).map(l => {
+  const mediaAreas = areas.filter(x => x.guide || (x.training && hasTraining(x.training)))
+  const media = mediaAreas.length > 0
+  const [videoKey, setVideoKey] = useState('')
+  const rows: Row[] = useMemo(() => (Array.isArray(laws) ? laws : []).filter(l => areas.some(x => lawInArea(x, l)) && l.status !== 'retired' && (l.status !== 'draft' || mgr)).map(l => {
     const cnt = (xs: { law_id?: number | null }[] | undefined) => (xs ?? []).filter(x => x.law_id === l.id).length
     const when = [l.days ? l.days.split(',').map(d => d.trim().slice(0, 3)).join(' ') : '', l.law_time ?? '', l.frequency && l.frequency !== 'daily' ? l.frequency : ''].filter(Boolean).join(' · ')
-    return { id: l.id, title: l.title || firstSentence(l.text), text: l.text, type: l.law_type, typeLabel: typeLabel(l.law_type), when, who: whoOf(l.assignment), pts: Number(l.points ?? 0), done: cnt(rec?.done), missed: cnt(rec?.missed), viol: (rec?.points ?? []).filter(x => x.law_id === l.id).length, dos: l.dos ?? '', donts: l.donts ?? '', sub: l.subcategory ?? '', draft: l.status === 'draft', law: l }
-  }), [laws, rec, a, mgr])
+    return { id: l.id, title: l.title || firstSentence(l.text), text: l.text, type: l.law_type, typeLabel: typeLabel(l.law_type), when, who: whoOf(l.assignment), pts: Number(l.points ?? 0), done: cnt(rec?.done), missed: cnt(rec?.missed), viol: (rec?.points ?? []).filter(x => x.law_id === l.id).length, dos: l.dos ?? '', donts: l.donts ?? '', sub: l.subcategory ?? '', draft: l.status === 'draft', topic: areas.find(x => lawInArea(x, l))?.label ?? '', law: l }
+  }), [laws, rec, area, mgr]) // eslint-disable-line react-hooks/exhaustive-deps
+  const areaChips: EngineChip<Row>[] = multi ? areas.map(x => ({ key: 'a:' + x.key, kind: 'info' as const, label: x.label.split(/[ &/,]/)[0], test: (r: Row) => r.topic === x.label, fix: fix(x.label, 'The laws of this topic.', ['who', 'pts', 'done', 'missed']) })) : []
+  const chips = [...CHIPS, ...areaChips]
   const refresh = () => { reload(); setRecTick(t => t + 1) }
   const json = { 'Content-Type': 'application/json' }
   const remove = async (l: Law) => {
@@ -129,10 +148,10 @@ export default function HubLawsList({ area }: { area: string }) {
     <>
       {msg && <p className="fixed inset-x-3 bottom-24 z-[95] rounded-xl bg-gray-900 px-3 py-2 text-center text-[13px] font-semibold text-white shadow-lg">{msg}</p>}
       <ListEngine<Row> persistKey={`laws-${area}`} rows={rows} rowKey={r => String(r.id)} leftHeader="Law" leftWidth={170} chipsOneLine searchText={r => `${r.title} ${r.text} ${r.sub} ${r.law.code ?? ''}`}
-        leftCell={r => <span className={`min-w-0 truncate pl-2 pr-1 font-semibold ${r.draft ? 'text-amber-700' : 'text-gray-900'}`}>{r.law.code ? <span className="mr-1 text-[10px] font-extrabold text-[#14213D]">{r.law.code}</span> : null}{r.title}</span>} cols={COLS} pages={PAGES} chips={CHIPS} onRowClick={setSel}
+        leftCell={r => <span className={`min-w-0 truncate pl-2 pr-1 font-semibold ${r.draft ? 'text-amber-700' : 'text-gray-900'}`}>{r.law.code ? <span className="mr-1 text-[10px] font-extrabold text-[#14213D]">{r.law.code}</span> : null}{r.title}</span>} cols={COLS} pages={pagesFor(multi)} chips={chips} onRowClick={setSel}
         edgeClass={r => (r.draft ? 'border-l-amber-400' : r.viol > 0 ? 'border-l-red-400' : r.missed > 0 ? 'border-l-orange-400' : 'border-l-transparent')}
         titleExtra={<span className="flex shrink-0 items-center gap-1">
-          {media && <button type="button" onClick={() => setVideo(true)} className="chip-sm shrink-0 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#14213D]">🎬 Video</button>}
+          {media && <button type="button" onClick={() => { setVideoKey(mediaAreas[0].key); setVideo(true) }} className="chip-sm shrink-0 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#14213D]">🎬 Video</button>}
           {mgr && drafts.length > 0 && <button type="button" onClick={() => { if (confirm(`Approve all ${drafts.length} draft laws here?`)) void approve({ category: drafts[0].law.category ?? undefined }) }} className="chip-sm shrink-0 rounded-full bg-amber-300 px-2.5 py-0.5 text-[11px] font-bold text-amber-950">✓ Approve {drafts.length}</button>}
           {mgr && <button type="button" onClick={() => { if (lawsMod && a) setDraft({ ...lawsMod.lawBlank(a.match[0]?.cat ?? ''), subcategory: a.addSub ?? a.match[0]?.subs?.[0] ?? '' }) }} className="chip-sm shrink-0 rounded-full bg-green-500 px-2.5 py-0.5 text-[11px] font-bold text-white">＋ Law</button>}
         </span>}
@@ -143,8 +162,8 @@ export default function HubLawsList({ area }: { area: string }) {
       {quizFor && <LawQuizSheet law={quizFor} onClose={() => setQuizFor(null)} onDone={() => setQuizFor(null)} />}
       {video && (
         <div className="fixed inset-0 z-[90] flex flex-col bg-white">
-          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-gray-200 px-3 py-2"><p className="text-[15px] font-bold text-[#14213D]">🎬 {a?.label}</p><button type="button" onClick={() => setVideo(false)} className="rounded-lg bg-gray-100 px-3 py-1.5 text-[13px] font-bold text-gray-700">Close</button></div>
-          <div className="min-h-0 flex-1 overflow-y-auto"><AreaMedia areaKey={area} /></div>
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-gray-200 px-3 py-2"><p className="text-[15px] font-bold text-[#14213D]">🎬 {title ?? a?.label}</p><button type="button" onClick={() => setVideo(false)} className="rounded-lg bg-gray-100 px-3 py-1.5 text-[13px] font-bold text-gray-700">Close</button></div>
+          <div className="min-h-0 flex-1 overflow-y-auto">{mediaAreas.length > 1 && <div className="flex flex-wrap gap-1 px-2 pt-2">{mediaAreas.map(x => <button key={x.key} type="button" onClick={() => setVideoKey(x.key)} className={`rounded-full px-3 py-1 text-[12px] font-bold ${videoKey === x.key ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{x.icon} {x.label}</button>)}</div>}<AreaMedia key={videoKey || mediaAreas[0]?.key} areaKey={videoKey || mediaAreas[0]?.key || area} /></div>
         </div>
       )}
     </>

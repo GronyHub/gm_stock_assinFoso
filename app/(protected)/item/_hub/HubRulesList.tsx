@@ -2,6 +2,7 @@
 import { useMemo } from 'react'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
 import { dash, how, useJson } from './HubListKit'
+import { LAW_AREAS } from '@/lib/lawAreas'
 import type { HubCtx } from './useHubState'
 
 // The Rules group as one list: a row per page with what it is and a count, so a row says something before it is opened. Tap a row to open that page.
@@ -30,7 +31,7 @@ export default function HubRulesList({ h }: { h: HubCtx }) {
     { key: 'app_info', label: 'App info', icon: 'ℹ️', about: 'Version and facts about the app', n: null, unit: '', tab: 'm:app_info' },
   ], [data])
   return (
-    <ListEngine<R> persistKey="rules" rows={rows} rowKey={r => r.key} leftHeader="Page" leftWidth={140} chipsOneLine searchText={r => `${r.label} ${r.about}`} lawsArea="staff"
+    <ListEngine<R> lawsArea={LAW_AREAS.map(a => a.key).join(',')} lawsTitle="All" persistKey="rules" rows={rows} rowKey={r => r.key} leftHeader="Page" leftWidth={140} chipsOneLine searchText={r => `${r.label} ${r.about}`}
       leftCell={r => <span className="min-w-0 truncate pl-2 pr-1 font-semibold text-blue-700"><span aria-hidden="true" className="mr-1">{r.icon}</span>{r.label}</span>} cols={COLS} pages={PAGES} chips={CHIPS}
       onRowClick={r => h.setShop({ tab: r.tab as never })} edgeClass={r => (r.key === 'drafts' && (r.n ?? 0) > 0 ? 'border-l-orange-400' : 'border-l-transparent')} emptyText="Nothing to show." />
   )

@@ -63,6 +63,7 @@ export type EngineProps<T> = {
   titleExtra?: ReactNode                         // extra buttons on the title strip
   controlRef?: MutableRefObject<((chipKey: string) => void) | null>   // lets the list set the active chip from outside (the Today strip)
   pageFilter?: (r: T, pageIdx: number) => boolean   // a page that only makes sense for some rows (e.g. orders) shows only those rows
+  lawsTitle?: string                               // the name for several areas at once (lawsArea may be a comma list of area keys)
   lawsArea?: string                                // the law area of this page (lib/lawAreas): a drag to the left page, or the 📜 dot, opens its laws
   startFilter?: string                             // the chip that is on when the list opens (the chips stay)
   lockFilter?: string                              // the list is one fixed view (a chip forced on, the chips hidden): a page of its own
@@ -98,7 +99,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
   // While the laws are open the page's own toolbar (filters, search, buttons) is hidden: html[data-laws-open] hides every [data-page-toolbar] (globals.css).
   useEffect(() => { if (!lawsPage) return; document.documentElement.dataset.lawsOpen = '1'; return () => { delete document.documentElement.dataset.lawsOpen } }, [lawsPage])
   const setLawsPage = (on: boolean) => { setLawsPageState(on); if (!on) setPageIdx(0); try { window.scrollTo({ left: 0, top: window.scrollY }); document.documentElement.scrollLeft = 0; document.body.scrollLeft = 0 } catch { /* ignore */ } }
-  const lawsLabel = p.lawsArea ? LAW_AREAS.find(a => a.key === p.lawsArea)?.label ?? 'Page' : ''
+  const lawsLabel = p.lawsArea ? p.lawsTitle ?? LAW_AREAS.find(a => a.key === p.lawsArea)?.label ?? 'Page' : ''
   const drag = useRef<{ x: number; y: number; done: boolean } | null>(null)
   const [pinned, setPinned] = useState<Set<string>>(new Set()) // with a chip on, only the days the user taps open show their full sales
   const [view, setView] = useState<string | null>(null)
@@ -342,7 +343,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
             <span>‹ {pages[0]?.title ?? 'Back to the page'}</span><span className="text-[11px] font-semibold text-amber-700">swipe or tap to go back</span>
           </button>
           <div className="w-full max-w-full overflow-x-auto overscroll-x-contain pb-24" onTouchStart={ev => { drag.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, done: false } }} onTouchMove={ev => { const d = drag.current; if (!d || d.done) return; const dx = ev.touches[0].clientX - d.x, dy = Math.abs(ev.touches[0].clientY - d.y); if (Math.abs(dx) > 60 && dy < 40) { d.done = true; setLawsPage(false) } }}>
-            <HubLawsList area={p.lawsArea} />
+            <HubLawsList area={p.lawsArea} title={p.lawsTitle} />
           </div>
         </div>
       )}
