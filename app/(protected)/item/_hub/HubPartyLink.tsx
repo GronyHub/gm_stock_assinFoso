@@ -7,9 +7,16 @@ import HubCustomerProfile from './HubCustomerProfile'
 
 // A vendor or customer name anywhere in a list: tapping it opens that vendor's or customer's page (their details, and for a customer their receipts).
 // The link only asks (by an event); PartyOpener, mounted once in the hub, finds the record by name and opens it. Stops the tap so the row's own action does not also fire.
+// A long business name is shortened to what identifies it: the common last words (Enterprise, Company, Ltd, Centre...) are dropped. The full name is the tooltip and opens in the sheet.
+const DROP = /\s+(enterprise|enterprises|company|co\.?|limited|ltd\.?|centre|center|ventures|services|association|group|investments)\.?$/i
+export function shortParty(name: string): string {
+  let s = name.trim()
+  while (DROP.test(s) && s.split(/\s+/).length > 2) s = s.replace(DROP, '')
+  return s
+}
 export function PartyLink({ kind, name, className }: { kind: 'vendor' | 'customer'; name: string; className?: string }) {
   if (!name) return null
-  return <button type="button" onClick={e => { e.stopPropagation(); window.dispatchEvent(new CustomEvent('open-party', { detail: { kind, name } })) }} className={`chip-sm min-w-0 truncate text-left ${className ?? ''}`}>{name}</button>
+  return <button type="button" title={name} onClick={e => { e.stopPropagation(); window.dispatchEvent(new CustomEvent('open-party', { detail: { kind, name } })) }} className={`chip-sm block w-full min-w-0 max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-left ${className ?? ''}`}>{shortParty(name)}</button>
 }
 
 function Resolver({ kind, name, onClose }: { kind: 'vendor' | 'customer'; name: string; onClose: () => void }) {
