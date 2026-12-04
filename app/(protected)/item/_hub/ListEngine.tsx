@@ -253,7 +253,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
     <div className="bg-white">
       <div className="sticky top-0 z-20 bg-white">
         {p.topSlot}
-        {!p.lockFilter && <div className="border-b border-gray-200 px-2 py-1">
+        {!p.lockFilter && !lawsPage && <div className="border-b border-gray-200 px-2 py-1">
           {(() => {
             const levels = Array.from(new Set(p.chips.map(c => c.level ?? '_')))
             const shownExtras = (p.extras ?? []).filter(x => x.n > 0)
@@ -301,14 +301,14 @@ export default function ListEngine<T>(p: EngineProps<T>) {
             )
           })()}
         </div>}
-        <div className="flex items-center justify-between gap-2 bg-slate-800 px-3 py-1 text-white">
+        {!lawsPage && <div className="flex items-center justify-between gap-2 bg-slate-800 px-3 py-1 text-white">
           <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-bold">{lawsPage ? `📜 ${lawsLabel} laws` : `${pageIdx + 1}. ${help?.title}`}</span><span className="hidden truncate text-[11px] text-white/75 sm:block">{help?.line}</span></span>
           {p.slots && <div ref={titleRef} className="flex shrink-0 items-center gap-1" />}
                     {p.titleExtra}
           {p.childrenOf && !p.alwaysOpen && <button type="button" onClick={() => { setAllOpen(o => !o); setOpenKeys(new Set()) }} aria-pressed={allOpen} className="chip-sm flex h-6 shrink-0 items-center justify-center rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">{allOpen ? `▾ ${p.expandLabels?.[1] ?? 'Collapse'}` : `▸ ${p.expandLabels?.[0] ?? 'Expand'}`}</button>}
           <button type="button" onClick={() => setHelpOpen(true)} aria-label="How this page works" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/60 text-[13px] font-bold">i</button>
                     <span className="flex shrink-0 items-center gap-1">{p.lawsArea && <button type="button" onClick={() => setLawsPage(true)} aria-label={`The laws for ${lawsLabel}`} className={`!min-h-0 h-1.5 rounded-full p-0 ${lawsPage ? 'w-4 bg-amber-300' : 'w-1.5 bg-amber-300/60'}`} />}{pages.map((_, i) => <button key={i} type="button" onClick={() => { if (lawsPage) setLawsPage(false) }} aria-label={`Page ${i + 1}`} className={`!min-h-0 h-1.5 rounded-full p-0 ${!lawsPage && i === pageIdx ? 'w-4 bg-white' : 'w-1.5 bg-white/40'}`} />)}</span>
-        </div>
+        </div>}
         {p.searchText && !lawsPage && <div className="relative border-b border-gray-200 bg-white px-2 py-0.5"><input value={q} onChange={ev => setQ(ev.target.value)} placeholder="Search this list…" aria-label="Search this list" className="!min-h-0 h-6 w-full rounded-md border border-gray-300 bg-gray-50 px-2 pr-6 text-[12px] focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-400" />{q && <button type="button" onClick={() => setQ('')} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 text-[12px] text-gray-400">✕</button>}</div>}
         {!lawsPage && <div className="flex border-b border-gray-200 bg-gray-50">
           <div className="flex shrink-0" style={{ width: W_ALL }}>
