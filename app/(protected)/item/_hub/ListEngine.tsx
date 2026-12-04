@@ -132,7 +132,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
       try { for (const r of sample) { const t = textOf(col.render(r)).length; if (t > maxLen) maxLen = t } } catch { maxLen = 99 }
       const names = col.names ? [col.names[0], col.names[1]] : null
       const longestWord = (s: string) => s.split(/\s+/).reduce((m, w) => Math.max(m, w.length), 0)
-      const contentPx = maxLen * 6.3 + 8
+      const contentPx = maxLen * 7 + 10   // bold figures and the cedi sign are wider than plain text, so a number never touches its neighbour
       let label = col.label
       const hdrPx = (s: string) => (names ? Math.max(longestWord(names[0]), longestWord(names[1])) : longestWord(s)) * 5.9 + (col.sort ? 9 : 4)
       if (!names && SHORT[col.label] && hdrPx(col.label) > contentPx) label = SHORT[col.label]
