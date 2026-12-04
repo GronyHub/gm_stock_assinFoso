@@ -4368,6 +4368,25 @@ async function recordCountFromModal(lossExtra?: LossExtra, gainExtra?: GainExtra
     }
   }
 
+  // The Count page: type a count on the item's own row and save it. The same rules as every other count (a loss needs a reason, a pack must be counted too); the dialogs for those are the ones already mounted.
+  async function recordCountDirect(itemId: number, qty: string, lossExtra?: LossExtra, gainExtra?: GainExtra): Promise<boolean> {
+    const qtyNum = Number(qty)
+    if (qty === '' || isNaN(qtyNum) || qtyNum < 0) { showToast('Type the count: 0 or more.', 'error'); return false }
+    try {
+      const res = await fetch('/api/stock/count', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ itemId, qty: qtyNum, notes: 'Count page', ...(lossExtra ?? {}), ...(gainExtra ?? {}) }) })
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        if (res.status === 409 && data?.requires_pack_count) { setLivePairingPrompt({ itemName: liveAllItems.find(i => i.id === itemId)?.name ?? '', packs: data.packs, retry: () => { void recordCountDirect(itemId, qty, lossExtra, gainExtra) } }); return false }
+        if (res.status === 409 && data?.requires_gain_confirmation) { setLiveGainPrompt({ d: data, retry: extra => { void recordCountDirect(itemId, qty, lossExtra, extra) } }); return false }
+        if (res.status === 409 && data?.requires_loss_reason) { setLiveLossPrompt({ d: data, retry: extra => { void recordCountDirect(itemId, qty, extra, gainExtra) } }); return false }
+        showToast(data.error || 'Could not save the count.', 'error'); return false
+      }
+      void loadLiveItems(1)
+      showToast('Counted', 'success')
+      return true
+    } catch { showToast('Network error: the count was not saved.', 'error'); return false }
+  }
+
   async function saveEditSelectedItem() {
     if (!liveSelectedItem) return
     setLiveEditSaving(true)
@@ -6939,6 +6958,7 @@ async function recordCountFromModal(lossExtra?: LossExtra, gainExtra?: GainExtra
     addToBasket,
     miComplete,
     recordInlineTap,
+    recordCountDirect,
     recordCountAndSale,
     undoTap,
     reconcileUndoneTaps,

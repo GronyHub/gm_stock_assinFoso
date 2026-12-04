@@ -64,6 +64,7 @@ export type EngineProps<T> = {
   controlRef?: MutableRefObject<((chipKey: string) => void) | null>   // lets the list set the active chip from outside (the Today strip)
   pageFilter?: (r: T, pageIdx: number) => boolean   // a page that only makes sense for some rows (e.g. orders) shows only those rows
   lawsArea?: string                                // the law area of this page (lib/lawAreas): a drag to the left page, or the 📜 dot, opens its laws
+  startFilter?: string                             // the chip that is on when the list opens (the chips stay)
   lockFilter?: string                              // the list is one fixed view (a chip forced on, the chips hidden): a page of its own
   searchText?: (r: T) => string                    // gives the list a search: a 🔍 button on the title strip opens a box that keeps the rows (and, under a parent, the children) whose text contains what was typed
   leftSort?: (r: T) => string | number           // makes the first column's header sort
@@ -84,6 +85,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
   const FW = frozenCols.reduce((s, x) => s + x.col.w, 0)
   const W_ALL = W_LEFT + FW
   const [filter, setFilter] = useState('all')
+  useEffect(() => { if (p.startFilter) setFilter(p.startFilter) }, [p.startFilter]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (p.lockFilter) setFilter(p.lockFilter) }, [p.lockFilter]) // eslint-disable-line react-hooks/exhaustive-deps
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null)
   const [shown, setShown] = useState(80)

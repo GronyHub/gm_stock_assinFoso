@@ -130,6 +130,8 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     justTappedItemIds, session, custNameRef, miOn, setRegisterFor, liveSaving, recordInlineTap,
     liveSelectedIds, toggleLiveSelect, liveSaleType } = h
   const features = useFeatures()
+  const countMode = !!h.countPage   // the Count page: this list with only the items to count, none of Live's selling controls
+  const countModeRef = useRef(countMode); countModeRef.current = countMode
   // Hold an item for half a second (finger not moving) to start selecting; once something is selected a tap selects or unselects.
   const selecting = liveSelectedIds.length > 0
   const pressTimer = useRef<number | null>(null)
@@ -200,7 +202,10 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
 
   const has = (r: Row, s: string) => r.flags.some(f => f.includes(s))
   const FILTERS: { key: string; label: string; kind: 'flag' | 'info'; test: (r: Row) => boolean }[] = [
-    { key: 'due', kind: 'flag', label: 'Count', test: r => r.due || has(r, 'NEGATIVE STOCK') },   // to count: due or overdue, plus anything below zero
+    { key: 'due', kind: 'flag', label: 'To count', test: r => r.due || has(r, 'NEGATIVE STOCK') },   // to count: due or overdue, plus anything below zero (the Count page only)
+    { key: 'neg', kind: 'flag', label: 'Negative', test: r => has(r, 'NEGATIVE STOCK') || r.soh < 0 },
+    { key: 'over90', kind: 'flag', label: 'Over 90d', test: r => r.days != null && r.days >= 90 },
+    { key: 'never', kind: 'flag', label: 'Never counted', test: r => r.due && !r.lastcnt },
     { key: 'loss', kind: 'info', label: 'Loss', test: r => r.loss > 0 },
     { key: 'cost', kind: 'flag', label: 'Cost≥SP', test: r => has(r, 'ACP > SP') },
     { key: 'below', kind: 'flag', label: 'Below cost', test: r => has(r, 'SOLD BELOW COST') },
@@ -234,7 +239,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     { key: 'x:dress', label: 'Team: Dress', n: h.dressFlagsCount, go: () => h.pickLossView('staff_dress' as never) },
   ]
   const ctl = useRef<((k: string) => void) | null>(null)   // lets the Today strip set the active chip
-  useEffect(() => { const f = (e: Event) => ctl.current?.(String((e as CustomEvent).detail ?? '')); window.addEventListener('live-chip', f); return () => window.removeEventListener('live-chip', f) }, [])
+  useEffect(() => { const f = (e: Event) => { const k = String((e as CustomEvent).detail ?? ''); if (k === 'due' && !countModeRef.current) { h.openCountList(); return } ctl.current?.(k) }; window.addEventListener('live-chip', f); return () => window.removeEventListener('live-chip', f) }, [])
   const whoOn = !miOn && !!features.live_who
   const W_NAME = picsOn ? W_NAME_PIC : W_NAME_BASE
   const [recordsOpen, setRecordsOpen] = useState(false)   // the old To count page's records (edit, delete, history), opened from the Count due page
@@ -308,19 +313,60 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     for (const k of Object.keys(WHY_PATTERN)) o['why_' + k] = { label: 'What is wrong', w: 200, tip: 'The detail of this flag on the item', render: r => statCell('why_' + k, r) }
     return o
   })()
-  const pages: EnginePage[] = useMemo(() => [
+  const pages: EnginePage[] = useMemo(() => countMode ? [
+    { title: 'Count these', line: 'Below-zero items first, then the most overdue. Type what is on the shelf and tap ✓.', keys: [], custom: true, how: [{ what: 'Stk', text: 'What the books say is on the shelf (red when below zero).' }, { what: 'Count', text: 'Type what you counted, then tap ✓ or press Enter. A loss needs a reason; a pack must be counted too.' }] },
+    { title: 'Last counts', line: 'When each was last counted and how often it should be.', keys: ['soh', 'days', 'lastcnt', 'interval'], how: [{ what: 'Cnt', text: 'Days the count is overdue.' }, { what: 'Counted', text: 'The date it was last counted.' }, { what: 'Every', text: 'How often it should be counted.' }] },
+  ] : [
     { title: STORY[0].title, line: PAGE_HELP[0].line, keys: [], how: PAGE_HELP[0].how, custom: true },
     ...STORY.slice(1).map((s2, i) => ({ title: s2.title, line: PAGE_HELP[i + 1].line, keys: s2.keys as string[], how: PAGE_HELP[i + 1].how })),
-  ], [])
-  const chips: EngineChip<Row>[] = FILTERS.map(f => {
-    const fx = FIX[f.key]
-    return { key: f.key, label: f.label, level: 'items', kind: f.kind, test: f.test, sort: FIX_SORT[f.key],
+  ], [countMode])
+  const COUNT_KEYS = ['due', 'neg', 'over90', 'never']
+  const chips: EngineChip<Row>[] = FILTERS.filter(f => countMode ? COUNT_KEYS.includes(f.key) : !COUNT_KEYS.includes(f.key)).map(f => {
+    const fx = countMode ? undefined : FIX[f.key]
+    return { key: f.key, label: f.label, level: 'items', kind: f.kind, test: f.test, sort: FIX_SORT[f.key] ?? (f.key === 'neg' ? { key: 'soh', dir: 1 } : f.key === 'over90' ? { key: 'dueorder', dir: -1 } : undefined),
       fix: fx ? { title: fx.title, line: fx.line, keys: fx.keys.map(k => (k === 'why' ? 'why_' + f.key : k)) as string[], how: fx.how } : undefined }
   })
 
   const boxCls = 'min-w-0 h-5 rounded border border-gray-300 bg-white px-1 py-0 flex items-center gap-0.5 focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-200'
   const inpCls = '!min-h-0 h-4 w-full min-w-0 p-0 text-[11px] leading-none font-semibold text-gray-900 outline-none bg-transparent disabled:opacity-50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none'
-  const customHeader = (
+  const [countVals, setCountVals] = useState<Record<number, string>>({})
+  const [countBusy, setCountBusy] = useState<number | null>(null)
+  const saveCount = async (id: number) => {
+    const v = countVals[id]; if (v === undefined || v === '') return
+    setCountBusy(id)
+    const ok = await h.recordCountDirect(id, v)
+    setCountBusy(null)
+    if (ok) setCountVals(prev => { const n = { ...prev }; delete n[id]; return n })
+  }
+  const countHeader = (
+    <>
+      <span className="shrink-0 px-0.5 text-right text-[11px] font-bold uppercase text-gray-500" style={{ width: 46 }}>Stk</span>
+      <span className="flex-1 px-1 text-[11px] font-bold uppercase text-gray-500" title="Type what you counted on the shelf">Count</span>
+      <span className="shrink-0" style={{ width: W_TICK }} />
+    </>
+  )
+  const countCell = (r: Row): ReactNode => {
+    const id = r.item.id, service = r.item.product_type === 'service'
+    return (
+      <>
+        <span className={`shrink-0 px-0.5 text-right font-semibold ${r.soh < 0 ? 'text-red-600' : 'text-gray-800'}`} style={{ width: 46 }}>{service ? '—' : r.soh}</span>
+        <span className="flex-1 px-1" onClick={e => e.stopPropagation()}>
+          {service ? <span className="text-[11px] text-gray-400">service</span> : (
+            <label className={boxCls}>
+              <input type="number" inputMode="decimal" min="0" placeholder="Count" disabled={!session || countBusy === id} value={countVals[id] ?? ''}
+                onChange={e => setCountVals(prev => ({ ...prev, [id]: e.target.value }))}
+                onKeyDown={e => { if (e.key === 'Enter') void saveCount(id) }}
+                className={inpCls} />
+            </label>)}
+        </span>
+        <span className="flex shrink-0 items-center justify-center" style={{ width: W_TICK }} onClick={e => e.stopPropagation()}>
+          {!service && <button type="button" disabled={!session || countBusy === id || (countVals[id] ?? '') === ''} onClick={() => void saveCount(id)} aria-label={`Save the count for ${r.item.name}`}
+            className="!min-h-0 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-green-600 p-0 text-[11px] font-bold leading-none text-white disabled:opacity-30">✓</button>}
+        </span>
+      </>
+    )
+  }
+  const customHeader = countMode ? countHeader : (
     <>
       <span className="flex-[0.75] px-0.5 text-[11px] font-bold uppercase text-gray-500">Qty</span>
       <span className="flex-[1.15] px-0.5 text-[11px] font-bold uppercase text-gray-500" title="The selling price is filled in. Amber means a different price was typed for this sale.">Price</span>
@@ -329,6 +375,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     </>
   )
   const customCell = (r: Row): ReactNode => {
+    if (countMode) return countCell(r)
     const item = r.item, canSell = item.product_type === 'service' || r.soh > 0
     return (
       <>
@@ -400,12 +447,11 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   }
 
   const [recMode, setRecMode] = useState<'list' | 'manual'>('list')   // the records sheet: the compact list, or the full tool with the Manual Count form
-  const countMode = !!h.countPage   // the Count page: this list with only the items to count, none of Live's selling controls
   const topSlot = !countMode && today.length > 0 ? (
     <div className="flex items-center gap-1.5 overflow-x-auto border-b border-amber-200 bg-amber-50 px-2 py-1" role="group" aria-label="Today's tasks">
       <span className="shrink-0 text-[11px] font-bold uppercase text-amber-800">Today</span>
       {today.map(t => (
-        <button key={t.key} type="button" onClick={() => t.filter && ctl.current?.(t.filter)}
+        <button key={t.key} type="button" onClick={() => { if (t.filter === 'due') h.openCountList(); else if (t.filter) ctl.current?.(t.filter) }}
           className={`chip-sm shrink-0 whitespace-nowrap rounded-full border px-2 py-0 text-[11px] font-semibold ${t.done ? 'border-green-600 bg-green-100 text-green-800' : 'border-amber-500 bg-white text-amber-900'}`}>
           {t.done ? '✓ ' : ''}{t.title.length > 46 ? t.title.slice(0, 44) + '…' : t.title}
         </button>
@@ -416,7 +462,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const titleExtra = (
     <button type="button" onClick={togglePics} aria-label={picsOn ? 'Hide item pictures' : 'Show item pictures'} aria-pressed={picsOn} className={`chip-sm flex h-6 shrink-0 items-center justify-center rounded-full border px-2 text-[11px] font-bold ${picsOn ? 'border-white bg-white text-slate-800' : 'border-white/60 text-white'}`}>🖼 Pics</button>
   )
-  const belowChips = (f: string): ReactNode => f === 'due' ? (
+  const belowChips = (f: string): ReactNode => countMode || f === 'due' ? (
     <div className="flex items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[12px] text-amber-900">
       <span className="min-w-0 truncate font-semibold">{today.find(t => /count/i.test(t.title))?.title ?? 'Counts this week'}</span>
       <button type="button" onClick={() => { setRecMode('list'); setRecordsOpen(true) }} className="chip-sm shrink-0 rounded-full border border-amber-500 bg-white px-2.5 py-0.5 text-[11px] font-bold">Count records ▸</button>
@@ -431,7 +477,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
         rowProps={r => pressProps(r.item.id)} rowFill={r => (liveSelectedIds.includes(r.item.id) ? 'bg-green-100' : undefined)}
         onRowClick={r => { setLiveGridEditStartTab('overview'); openEditGridItem(r.item.id) }}
         edgeClass={r => (r.overdue ? 'border-l-red-500' : r.due ? 'border-l-amber-400' : r.flags.length ? 'border-l-orange-400' : 'border-l-transparent')}
-        topSlot={topSlot} belowChips={belowChips} titleExtra={countMode ? (<><PageGuide page="counts" /><button type="button" onClick={() => { setRecMode('manual'); setRecordsOpen(true); setTimeout(() => window.dispatchEvent(new CustomEvent('open-manual-count')), 500) }} className="chip-sm shrink-0 rounded-full bg-blue-600 px-2.5 py-0.5 text-[11px] font-bold text-white">＋ Manual count</button></>) : titleExtra} controlRef={ctl} lockFilter={countMode ? 'due' : undefined}
+        topSlot={topSlot} belowChips={belowChips} titleExtra={countMode ? (<><PageGuide page="counts" /><button type="button" onClick={() => { setRecMode('manual'); setRecordsOpen(true); setTimeout(() => window.dispatchEvent(new CustomEvent('open-manual-count')), 500) }} className="chip-sm shrink-0 rounded-full bg-blue-600 px-2.5 py-0.5 text-[11px] font-bold text-white">＋ Manual count</button></>) : titleExtra} controlRef={ctl} startFilter={countMode ? 'due' : undefined}
         emptyText="No items match this filter." />
       {recordsOpen && (
         <div className="fixed inset-0 z-[85] flex flex-col bg-white">
