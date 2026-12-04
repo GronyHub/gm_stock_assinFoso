@@ -115,7 +115,7 @@ export default function HubFilterBar({ h }: { h: HubCtx }) {
                   </select>
   </>)
   return (<>{outerTab === 'loss' && (lossView === 'items' || lossView === 'sales' || lossView === 'pl' || lossView === 'cab' || lossView === 'customers') && (
-            <div className="shrink-0 bg-white border-b border-gray-200">
+            <div data-page-toolbar className="shrink-0 bg-white border-b border-gray-200">
               {/* Tab switcher: Items vs Live Sale modes -- a 3-column grid
                   (rather than flex+justify-between) so the tabs stay
                   centered in the row when the right-side controls are there

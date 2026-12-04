@@ -190,3 +190,6 @@ html.framed .no-frame { display: none !important; }
 .expense-sheet label { gap: 8px !important; padding: 4px 0; }
 .expense-sheet button { font-size: 15px !important; padding: 10px 16px !important; border-radius: 10px !important; min-height: 44px; }
 .expense-sheet td > div > div { margin-top: 12px; }
+
+/* Laws open on a list page: hide the page's own toolbar (see ListEngine). */
+html[data-laws-open] [data-page-toolbar] { display: none !important; }

@@ -93,6 +93,8 @@ export default function ListEngine<T>(p: EngineProps<T>) {
   const [allOpen, setAllOpen] = useState(!!p.startOpen)
   const [q, setQ] = useState('')
   const [lawsPage, setLawsPageState] = useState(false)   // the laws of this page: a page of its own to the left of the first page, reached by the normal swipe
+  // While the laws are open the page's own toolbar (filters, search, buttons) is hidden: html[data-laws-open] hides every [data-page-toolbar] (globals.css).
+  useEffect(() => { if (!lawsPage) return; document.documentElement.dataset.lawsOpen = '1'; return () => { delete document.documentElement.dataset.lawsOpen } }, [lawsPage])
   const setLawsPage = (on: boolean) => { setLawsPageState(on); if (!on) setPageIdx(0); try { window.scrollTo({ left: 0, top: window.scrollY }); document.documentElement.scrollLeft = 0; document.body.scrollLeft = 0 } catch { /* ignore */ } }
   const lawsLabel = p.lawsArea ? LAW_AREAS.find(a => a.key === p.lawsArea)?.label ?? 'Page' : ''
   const drag = useRef<{ x: number; y: number; done: boolean } | null>(null)
