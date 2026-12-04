@@ -68,7 +68,7 @@ const STORY: { title: string; keys: Exclude<SortKey, 'name'>[] }[] = [
 const PAGE_HELP: { line: string; how: { what: string; text: string }[] }[] = [
   { line: 'Type the quantity, check the price, tap the green ✓.', how: [
     { what: 'Qty', text: 'How many were sold. It starts at 1.' },
-    { what: 'Price', text: 'The selling price is filled in. Change it only if the customer really paid a different price.' },
+    { what: 'Price', text: 'The selling price (SP) is filled in. Change it only if the customer really paid a different price: the box turns amber so you can see it is a one-off price for this sale, not the standing price.' },
     { what: 'Who?', text: 'The customer, if you know them. Leave it empty otherwise.' },
     { what: '✓', text: 'Records the sale. It turns dark green for a moment so you know it went through. Undo is in the Sales Log.' },
     { what: 'Hold a row', text: 'Hold an item for half a second to select it, then tap others to add them. A bar appears to sell them together or make a job.' } ] },
@@ -323,7 +323,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const customHeader = (
     <>
       <span className="flex-[0.75] px-0.5 text-[11px] font-bold uppercase text-gray-500">Qty</span>
-      <span className="flex-[1.15] px-0.5 text-[11px] font-bold uppercase text-gray-500">Price</span>
+      <span className="flex-[1.15] px-0.5 text-[11px] font-bold uppercase text-gray-500" title="The selling price is filled in. Amber means a different price was typed for this sale.">Price</span>
       {whoOn && <span className="flex-[0.95] px-0.5 text-[11px] font-bold uppercase text-gray-500">Who</span>}
       <span className="shrink-0" style={{ width: W_TICK }} />
     </>
@@ -344,7 +344,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
             </label>
           </span>
           <span className="flex-[1.15] px-0.5" onClick={e => e.stopPropagation()}>
-            <label className={boxCls}>
+            <label className={`${boxCls} ${liveInlinePriceByItemId[item.id] !== undefined && liveInlinePriceByItemId[item.id] !== '' && Number(liveInlinePriceByItemId[item.id]) !== Number(item.selling_price) ? '!border-amber-500 !bg-amber-100' : ''}`} title={`The selling price is ${formatPrice(item.selling_price)}. Amber means a different price was typed for this sale.`}>
               <span className="text-[12px] text-gray-400">₵</span>
               <input type="number" inputMode="decimal" disabled={!session}
                 value={liveInlinePriceByItemId[item.id] ?? formatPrice(item.selling_price)}
@@ -425,7 +425,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
 
   return (
     <div className="col-span-2 sm:col-span-3 md:col-span-6">
-      <ListEngine<Row> rows={rows} persistKey="live" rowKey={r => String(r.item.id)} leftHeader="Item" leftWidth={W_NAME} leftSort={r => r.item.name.toLowerCase()}
+      <ListEngine<Row> lawsArea="items" rows={rows} persistKey="live" rowKey={r => String(r.item.id)} leftHeader="Item" leftWidth={W_NAME} leftSort={r => r.item.name.toLowerCase()}
         leftCell={leftCell} cols={cols} pages={pages} chips={chips} levelLabels={{ items: 'ITEMS' }} extrasLabel="ELSEWHERE" extras={EXTRAS} chipsOneLine
         customHeader={customHeader} customCell={customCell}
         rowProps={r => pressProps(r.item.id)} rowFill={r => (liveSelectedIds.includes(r.item.id) ? 'bg-green-100' : undefined)}

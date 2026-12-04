@@ -64,7 +64,7 @@ export default function HubCountRecordsList({ h }: { h: HubCtx }) {
   const input = 'w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-[14px] text-gray-900 focus:outline-none focus:ring-1 focus:ring-blue-400'
   return (
     <>
-      <ListEngine<Row> persistKey="countrecords" rows={rows} rowKey={r => String(r.id)} leftHeader="Item" leftWidth={140} leftSort={r => r.item.toLowerCase()} chipsOneLine searchText={r => `${r.item} ${r.by} ${r.notes} ${r.group} ${r.src}`}
+      <ListEngine<Row> lawsArea="counts" persistKey="countrecords" rows={rows} rowKey={r => String(r.id)} leftHeader="Item" leftWidth={140} leftSort={r => r.item.toLowerCase()} chipsOneLine searchText={r => `${r.item} ${r.by} ${r.notes} ${r.group} ${r.src}`}
         leftCell={r => <span className="flex min-w-0 pl-2 pr-1"><ItemLink h={h} name={r.item} id={r.itemId} className="text-[12px] font-semibold text-blue-700" /></span>}
         cols={COLS} pages={PAGES} chips={CHIPS} onRowClick={open} edgeClass={r => (r.kind === 'loss' ? 'border-l-red-400' : r.kind === 'gain' ? 'border-l-green-500' : 'border-l-transparent')}
         emptyText={loading ? 'Loading…' : 'No count records.'} />

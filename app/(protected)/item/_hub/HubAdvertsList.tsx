@@ -36,7 +36,7 @@ export default function HubAdvertsList({ h, group = 'adverts' }: { h: HubCtx; gr
   const { data, loading } = useJson<{ rows: R[] }>(`/api/adverts-list?group=${group}`, { rows: [] })
   const rows = useMemo(() => data?.rows ?? [], [data])
   return (
-    <ListEngine<R> persistKey={group} rows={rows} rowKey={r => r.key} leftHeader={group === 'shop' ? 'Check' : 'Channel'} leftWidth={128} chipsOneLine searchText={r => r.label}
+    <ListEngine<R> lawsArea={group === 'shop' ? 'clean' : 'adverts'} persistKey={group} rows={rows} rowKey={r => r.key} leftHeader={group === 'shop' ? 'Check' : 'Channel'} leftWidth={128} chipsOneLine searchText={r => r.label}
       leftCell={r => <span className="min-w-0 truncate pl-2 pr-1 font-semibold text-blue-700"><span aria-hidden="true" className="mr-1">{r.icon}</span>{r.label}</span>} cols={COLS} pages={group === 'shop' ? PAGES.slice(0, 2) : PAGES} chips={group === 'shop' ? CHIPS.filter(c => c.key !== 'missing') : CHIPS}
       onRowClick={r => h.setShop({ tab: `m:${r.key}` as never })}
       edgeClass={r => (r.kind === 'channel' ? (r.tiles > 0 && r.done === 0 ? 'border-l-red-400' : r.notDone > 0 ? 'border-l-orange-400' : 'border-l-transparent') : pct(r) > 50 ? 'border-l-red-400' : 'border-l-transparent')}
