@@ -93,7 +93,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
   const [allOpen, setAllOpen] = useState(!!p.startOpen)
   const [q, setQ] = useState('')
   const [lawsPage, setLawsPageState] = useState(false)   // the laws of this page: a page of its own to the left of the first page, reached by the normal swipe
-  const setLawsPage = (on: boolean) => { setLawsPageState(on); if (!on) setPageIdx(0) }
+  const setLawsPage = (on: boolean) => { setLawsPageState(on); if (!on) setPageIdx(0); try { window.scrollTo({ left: 0, top: window.scrollY }); document.documentElement.scrollLeft = 0; document.body.scrollLeft = 0 } catch { /* ignore */ } }
   const lawsLabel = p.lawsArea ? LAW_AREAS.find(a => a.key === p.lawsArea)?.label ?? 'Page' : ''
   const drag = useRef<{ x: number; y: number; done: boolean } | null>(null)
   const [pinned, setPinned] = useState<Set<string>>(new Set()) // with a chip on, only the days the user taps open show their full sales
@@ -337,7 +337,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
           <button type="button" onClick={() => setLawsPage(false)} onTouchStart={ev => { drag.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, done: false } }} onTouchMove={ev => { const d = drag.current; if (!d || d.done) return; if (Math.abs(ev.touches[0].clientX - d.x) > 30) { d.done = true; setLawsPage(false) } }} className="flex h-7 w-full items-center justify-between bg-amber-50 px-3 text-[12px] font-bold text-amber-900">
             <span>‹ {pages[0]?.title ?? 'Back to the page'}</span><span className="text-[11px] font-semibold text-amber-700">swipe or tap to go back</span>
           </button>
-          <div className="pb-24" onTouchStart={ev => { drag.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, done: false } }} onTouchMove={ev => { const d = drag.current; if (!d || d.done) return; const dx = ev.touches[0].clientX - d.x, dy = Math.abs(ev.touches[0].clientY - d.y); if (Math.abs(dx) > 60 && dy < 40) { d.done = true; setLawsPage(false) } }}>
+          <div className="w-full max-w-full overflow-x-auto overscroll-x-contain pb-24" onTouchStart={ev => { drag.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, done: false } }} onTouchMove={ev => { const d = drag.current; if (!d || d.done) return; const dx = ev.touches[0].clientX - d.x, dy = Math.abs(ev.touches[0].clientY - d.y); if (Math.abs(dx) > 60 && dy < 40) { d.done = true; setLawsPage(false) } }}>
             <HubLawsInline area={p.lawsArea} />
           </div>
         </div>
