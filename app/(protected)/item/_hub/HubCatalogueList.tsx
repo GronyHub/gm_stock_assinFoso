@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import PageGuide from '@/components/PageGuide'
+import HubCountRecordsList from './HubCountRecordsList'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
 import { formatACP } from '@/lib/fmtNumber'
 import { thumbUrlOf } from '@/lib/itemThumb'
@@ -398,6 +399,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     )
   }
 
+  const [recMode, setRecMode] = useState<'list' | 'manual'>('list')   // the records sheet: the compact list, or the full tool with the Manual Count form
   const countMode = !!h.countPage   // the Count page: this list with only the items to count, none of Live's selling controls
   const topSlot = !countMode && today.length > 0 ? (
     <div className="flex items-center gap-1.5 overflow-x-auto border-b border-amber-200 bg-amber-50 px-2 py-1" role="group" aria-label="Today's tasks">
@@ -417,7 +419,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const belowChips = (f: string): ReactNode => f === 'due' ? (
     <div className="flex items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[12px] text-amber-900">
       <span className="min-w-0 truncate font-semibold">{today.find(t => /count/i.test(t.title))?.title ?? 'Counts this week'}</span>
-      <button type="button" onClick={() => setRecordsOpen(true)} className="chip-sm shrink-0 rounded-full border border-amber-500 bg-white px-2.5 py-0.5 text-[11px] font-bold">Count records ▸</button>
+      <button type="button" onClick={() => { setRecMode('list'); setRecordsOpen(true) }} className="chip-sm shrink-0 rounded-full border border-amber-500 bg-white px-2.5 py-0.5 text-[11px] font-bold">Count records ▸</button>
     </div>
   ) : null
 
@@ -429,20 +431,25 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
         rowProps={r => pressProps(r.item.id)} rowFill={r => (liveSelectedIds.includes(r.item.id) ? 'bg-green-100' : undefined)}
         onRowClick={r => { setLiveGridEditStartTab('overview'); openEditGridItem(r.item.id) }}
         edgeClass={r => (r.overdue ? 'border-l-red-500' : r.due ? 'border-l-amber-400' : r.flags.length ? 'border-l-orange-400' : 'border-l-transparent')}
-        topSlot={topSlot} belowChips={belowChips} titleExtra={countMode ? (<><PageGuide page="counts" /><button type="button" onClick={() => { setRecordsOpen(true); setTimeout(() => window.dispatchEvent(new CustomEvent('open-manual-count')), 400) }} className="chip-sm shrink-0 rounded-full bg-blue-600 px-2.5 py-0.5 text-[11px] font-bold text-white">＋ Manual count</button></>) : titleExtra} controlRef={ctl} lockFilter={countMode ? 'due' : undefined}
+        topSlot={topSlot} belowChips={belowChips} titleExtra={countMode ? (<><PageGuide page="counts" /><button type="button" onClick={() => { setRecMode('manual'); setRecordsOpen(true); setTimeout(() => window.dispatchEvent(new CustomEvent('open-manual-count')), 500) }} className="chip-sm shrink-0 rounded-full bg-blue-600 px-2.5 py-0.5 text-[11px] font-bold text-white">＋ Manual count</button></>) : titleExtra} controlRef={ctl} lockFilter={countMode ? 'due' : undefined}
         emptyText="No items match this filter." />
       {recordsOpen && (
         <div className="fixed inset-0 z-[85] flex flex-col bg-white">
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-gray-200 px-3 py-2">
-            <p className="text-[15px] font-bold text-gray-900">Count records</p>
-            <button type="button" onClick={() => setRecordsOpen(false)} className="rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button>
+            <p className="text-[15px] font-bold text-gray-900">{recMode === 'manual' ? 'Manual count' : 'Count records'}</p>
+            <div className="flex items-center gap-2">
+              {recMode === 'list' ? <button type="button" onClick={() => { setRecMode('manual'); setTimeout(() => window.dispatchEvent(new CustomEvent('open-manual-count')), 500) }} className="rounded-full bg-blue-600 px-3 py-1 text-[13px] font-bold text-white">＋ Manual count</button>
+                : <button type="button" onClick={() => setRecMode('list')} className="rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">← Records</button>}
+              <button type="button" onClick={() => setRecordsOpen(false)} className="rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button>
+            </div>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-24 pt-2">
+          {recMode === 'list' && <div className="min-h-0 flex-1 overflow-y-auto pb-24"><HubCountRecordsList h={h} /></div>}
+          {recMode === 'manual' && <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-24 pt-2">
             <CountsTab items={h.liveCountsItems} groupFilter={h.liveGroupFilter} search={h.liveEmbeddedSearch} violation={null}
               onFixRecords={(view) => { setRecordsOpen(false); if (view === 'sales') h.jumpToLiveSaleTab('sales'); else if (view === 'bills') h.jumpToLiveSaleTab('bills') }}
               jumpToCountId={h.jumpToCountId} onJumpDone={() => h.setJumpToCountId(null)}
               onClearFilters={() => { h.setLiveGroupFilter(null); h.setLiveEmbeddedSearch('') }} />
-          </div>
+          </div>}
         </div>
       )}
     </div>
