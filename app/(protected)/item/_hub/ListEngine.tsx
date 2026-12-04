@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { setSlotEl } from '@/lib/engineSlots'
 import { LAW_AREAS } from '@/lib/lawAreas'
+import HubLawsInline from './HubLawsInline'
 
 // The shared list engine: one machine that draws any list the same way, so every page behaves alike and a fix is made once.
 //   Rows under fixed column headers (the first column stays put; the rest swipe page by page), a title strip that says what each page is,
@@ -332,15 +333,12 @@ export default function ListEngine<T>(p: EngineProps<T>) {
       {!lawsPage && p.belowChips?.(filter)}
       {lawsPage && p.lawsArea && (
         <div>
-          {/* The frame takes the touches inside it, so the way back is outside the frame: this bar (tap it, or swipe it either way) and a strip down each side. */}
+          {/* The laws are drawn in the page, so a swipe anywhere on them goes back; this bar does it too, by a tap. */}
           <button type="button" onClick={() => setLawsPage(false)} onTouchStart={ev => { drag.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, done: false } }} onTouchMove={ev => { const d = drag.current; if (!d || d.done) return; if (Math.abs(ev.touches[0].clientX - d.x) > 30) { d.done = true; setLawsPage(false) } }} className="flex h-7 w-full items-center justify-between bg-amber-50 px-3 text-[12px] font-bold text-amber-900">
             <span>‹ {pages[0]?.title ?? 'Back to the page'}</span><span className="text-[11px] font-semibold text-amber-700">swipe or tap to go back</span>
           </button>
-          <div className="relative" style={{ height: '62dvh' }}>
-            <iframe key={p.lawsArea} src={`/laws?tile=${encodeURIComponent(p.lawsArea)}&embed=1`} title={`${lawsLabel} laws`} className="h-full w-full border-0" />
-            {(['left-0', 'right-0'] as const).map(side => (
-              <div key={side} className={`absolute inset-y-0 ${side} w-8`} onTouchStart={ev => { drag.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, done: false } }} onTouchMove={ev => { const d = drag.current; if (!d || d.done) return; if (Math.abs(ev.touches[0].clientX - d.x) > 30) { d.done = true; setLawsPage(false) } }} />
-            ))}
+          <div className="pb-24" onTouchStart={ev => { drag.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, done: false } }} onTouchMove={ev => { const d = drag.current; if (!d || d.done) return; const dx = ev.touches[0].clientX - d.x, dy = Math.abs(ev.touches[0].clientY - d.y); if (Math.abs(dx) > 60 && dy < 40) { d.done = true; setLawsPage(false) } }}>
+            <HubLawsInline area={p.lawsArea} />
           </div>
         </div>
       )}

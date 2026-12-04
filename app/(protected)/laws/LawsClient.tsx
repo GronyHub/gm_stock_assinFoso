@@ -51,7 +51,7 @@ const blank = (category: string): Draft => ({ text: '', category, subcategory: '
 
 // Company Laws: category tiles, then each category's subcategories with the law, its dos and don'ts and its schedule.
 // initial: an embedded link (topic or law) is read on the server, so the topic is already set on the first paint -- the general list never flashes.
-export type LawsInitial = { embedded: boolean; tile: string | null; subs: string[]; assign: string; nolaw: boolean }
+export type LawsInitial = { embedded: boolean; tile: string | null; subs: string[]; assign: string; nolaw: boolean; inline?: boolean }   // inline: drawn inside a hub page (not its own URL), so the address bar is not read
 export default function LawsClient({ canManage, initial }: { canManage: boolean; initial?: LawsInitial }) {
   const [laws, setLaws] = useState<Law[] | null>(null)
   // Question groups (owner and manager): a recurring law can be put into one from its own card.
@@ -123,6 +123,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
   // Signing is switched off (SIGNING), so the signatures are not fetched.
   useEffect(() => { if (SIGNING) void loadSig() }, [loadSig])
   useEffect(() => {
+    if (initial?.inline) return
     const q = new URLSearchParams(window.location.search)
     const t = q.get('tile'), c = q.get('cat')
     if (q.get('view') === 'today') { const r = new URLSearchParams(q); r.delete('view'); window.location.replace('/todo' + (r.toString() ? '?' + r.toString() : '')); return }
@@ -154,7 +155,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
     return () => clearInterval(t)
   }, [focusLaw])
   useEffect(() => {
-    if (deepLaw.current || !laws) return
+    if (initial?.inline || deepLaw.current || !laws) return
     const q = new URLSearchParams(window.location.search); const id = Number(q.get('law'))
     deepLaw.current = true
     if (!id) return
