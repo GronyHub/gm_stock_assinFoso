@@ -17,7 +17,7 @@ type Row = {
   kind: 'bill' | 'line' | 'order' | 'oline'; key: string; id: number; date: string; vendor?: string; number?: string; total: number; status?: string; by?: string; lineCount?: number
   qty?: number | null; price?: number | null; name?: string
   expected?: string; qo?: number; qr?: number; overdue?: boolean; short?: boolean; notes?: string
-  closed?: boolean; cancelled?: boolean; draft?: boolean; notBilled?: boolean; noVendor?: boolean; noItems?: boolean; mismatch?: boolean; noReceipt?: boolean; noExpense?: boolean; kids?: Row[]
+  closed?: boolean; cancelled?: boolean; draft?: boolean; notBilled?: boolean; vcp?: boolean; noVendor?: boolean; noItems?: boolean; mismatch?: boolean; noReceipt?: boolean; noExpense?: boolean; kids?: Row[]
 }
 const isBill = (r: Row) => r.kind === 'bill'
 const isOrder = (r: Row) => r.kind === 'order'
@@ -67,6 +67,7 @@ const CHIPS: EngineChip<Row>[] = [
   { key: 'mismatch', level: 'bill', kind: 'flag', label: 'Mismatch', test: r => isBill(r) && !!r.mismatch, fix: fix('Items do not add up', 'Tap a bill and check its lines against its total.', ['total', 'lines', 'date']) },
   { key: 'noreceipt', level: 'bill', kind: 'flag', label: 'No receipt', test: r => isBill(r) && !!r.noReceipt, sort: { key: 'total', dir: -1 }, fix: fix('Bills with no receipt', 'Attach the receipt or scan. The biggest first.', ['total', 'date', 'vendor']) },
   { key: 'noexpense', level: 'bill', kind: 'flag', label: 'No expense', test: r => isBill(r) && !!r.noExpense, fix: fix('Bills with no expense', 'Record the expense for the bill.', ['total', 'date', 'vendor']) },
+  { key: 'vcp', level: 'bill', kind: 'flag', label: 'VCP jump', test: r => isBill(r) && !!r.vcp, sort: { key: 'total', dir: -1 }, fix: fix('Bills with a cost jump', 'An item on the bill cost 20% or more above its last price. Check the bill and the price.', ['total', 'date', 'vendor']) },
   { key: 'month', level: 'bill', kind: 'info', label: 'This month', test: r => isBill(r) && r.date.slice(0, 7) === monthKey(), fix: fix('Bills this month', 'Everything bought this month.', ['total', 'date', 'vendor']) },
   { key: 'big', level: 'bill', kind: 'info', label: 'Big', test: r => isBill(r) && r.total >= 1000, sort: { key: 'total', dir: -1 }, fix: fix('Big bills', 'Bills of ₵1,000 or more, largest first.', ['total', 'vendor', 'date']) },
   { key: 'late', level: 'order', kind: 'flag', label: 'Late', test: r => isOrder(r) && !!r.overdue, sort: { key: 'expected', dir: 1 }, fix: fix('Late orders', 'Past their expected date. Oldest first: call the vendor.', ['total', 'expected', 'left']) },
@@ -100,6 +101,7 @@ export default function HubBillsList({ h, onClassic, search = '', mode = 'bills'
   const f = h.globalFlags as Record<string, { id?: number }[] | undefined> | null
   const rows: Row[] = useMemo(() => {
     const set = (k: string) => new Set((f?.[k] ?? []).map(x => Number(x.id)))
+    const vcpBills = new Set(((f?.['vcpJumps'] ?? []) as unknown as { bill_id?: number }[]).map(x => Number(x.bill_id)))
     const nv = set('noVendorBills'), ni = set('noItemsBills'), mm = set('billTotalMismatch'), nr = set('billNoAttachment'), ne = set('billNoExpense')
     const byBill = new Map<number, Line[]>()
     for (const l of Array.isArray(lines) ? lines : []) { const a = byBill.get(l.bill_id) ?? []; a.push(l); byBill.set(l.bill_id, a) }
@@ -107,7 +109,7 @@ export default function HubBillsList({ h, onClassic, search = '', mode = 'bills'
       const ls = byBill.get(b.id) ?? []
       return {
         kind: 'bill' as const, key: 'b' + b.id, id: b.id, date: String(b.bill_date).slice(0, 10), vendor: b.vendor_name ?? '', number: b.bill_number ?? '', total: Number(b.total ?? 0), status: b.status ?? '', by: b.entered_by ?? '', lineCount: ls.length,
-        noVendor: nv.has(b.id), noItems: ni.has(b.id), mismatch: mm.has(b.id), noReceipt: nr.has(b.id), noExpense: ne.has(b.id),
+        vcp: vcpBills.has(b.id), noVendor: nv.has(b.id), noItems: ni.has(b.id), mismatch: mm.has(b.id), noReceipt: nr.has(b.id), noExpense: ne.has(b.id),
         kids: ls.map(l => ({ kind: 'line' as const, key: 'l' + l.id, id: l.id, date: String(b.bill_date).slice(0, 10), total: Number(l.item_total ?? 0), qty: l.quantity != null ? Number(l.quantity) : null, price: l.unit_price != null ? Number(l.unit_price) : null, name: l.item_name ?? '' })),
       }
     })

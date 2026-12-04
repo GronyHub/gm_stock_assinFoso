@@ -12,7 +12,7 @@ import type { HubCtx } from './useHubState'
 // The Sales Log as one list on the shared engine: a row per day, and each day expands in place to show its sales.
 // A day row shows the day's money; a sale row shows the sale. Both read down the same five pages.
 type Row = {
-  kind: 'day' | 'sale'; key: string; date: string; isTotal?: boolean; nDays?: number; isPeriod?: boolean; label?: string; sub?: string
+  kind: 'day' | 'sale'; key: string; date: string; isTotal?: boolean; noAtt?: boolean; nDays?: number; isPeriod?: boolean; label?: string; sub?: string
   // day
   wic?: number; gmcAmt?: number; sales?: number; gprofit?: number; margin?: number | null; cash?: number | null; gap?: number | null; rcpt?: number; bills?: number | null; exp?: number | null; loss?: number | null; net?: number | null
   bankConfirmed?: boolean; bankPending?: boolean; bankEst?: number | null; noCash?: boolean; wnw?: boolean; dup?: boolean
@@ -103,6 +103,7 @@ const ALL_CHIPS: EngineChip<Row>[] = [
   { key: 'wnwneg', level: 'day', kind: 'flag', label: 'WNW short', test: r => isDay(r) && r.gap != null && r.gap < -0.5, sort: { key: 'gap', dir: 1 }, fix: fix('Days with WNW below zero', 'Cash counted was less than the walk-in receipt. Worst first. Tap a day to check the cash.', ['total', 'cash', 'gap']) },
   { key: 'nocash', level: 'day', kind: 'flag', label: 'No CC', test: r => isDay(r) && !!r.noCash, sort: { key: 'total', dir: -1 }, fix: fix('Days with no cash counted', 'Tap a day and enter the cash counted. The biggest days first.', ['total', 'cash']) },
   { key: 'bank', level: 'day', kind: 'flag', label: 'CAB conf', test: r => isDay(r) && !!r.bankPending, fix: fix('Bank to confirm', 'Tap a day and confirm the bank for it.', ['total', 'cash', 'bank']) },
+  { key: 'noatt', level: 'day', kind: 'flag', label: 'No photo', test: r => isDay(r) && !!r.noAtt, sort: { key: 'total', dir: -1 }, fix: fix('Days with no receipt photo', 'The day has no photo or attachment on its receipt. Tap the day to add it. The biggest days first.', ['total', 'cash']) },
   { key: 'wnw', level: 'day', kind: 'flag', label: 'Walk-in', test: r => isDay(r) && !!r.wnw, sort: { key: 'total', dir: -1 }, fix: fix('Too many walk-in sales', 'Tap the day and name the customers who bought.', ['total', 'count']) },
   { key: 'dup', level: 'day', kind: 'flag', label: 'Dupes', test: r => isDay(r) && !!r.dup, fix: fix('Duplicate receipts', 'Tap the day and remove the receipt that was recorded twice.', ['total', 'count']) },
   { key: 'below', level: 'sale', kind: 'flag', label: 'Below cost', test: r => belowCost(r), sort: { key: 'profit', dir: 1 }, fix: fix('Sold at or under cost', 'Each day with such a sale, and the sale. Tap one to correct the price.', ['price', 'cost', 'profit']) },
@@ -130,7 +131,7 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
   const flags = h.globalFlags as Record<string, { receipt_date?: string }[] | undefined> | null
   const rows: Row[] = useMemo(() => {
     const dates = (k: string) => new Set((flags?.[k] ?? []).map(x => String(x.receipt_date ?? '').slice(0, 10)))
-    const noCash = dates('noCash'), wnw = dates('highWnw'), dup = dates('dupReceipts')
+    const noCash = dates('noCash'), wnw = dates('highWnw'), dup = dates('dupReceipts'), noAtt = dates('noAttachment')
     return h.logDays.map(([date, logDay]) => {
       const dateTaps = (logDay.taps || []).filter((t): t is Tap => t != null)
       const recTotal = logDay.lines.reduce((s, l) => s + Number(l.item_total ?? 0), 0)
@@ -160,7 +161,7 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
         kind: 'day' as const, key: date, date, sales, wic: wicSales, gmcAmt, gprofit, margin: wicSales > 0 ? Math.round((gprofit / wicSales) * 100) : null, cash, gap: cash != null ? cash - wicSales : null, rcpt: live.length + logDay.lines.length,
         bills: pl ? pl.bills : null, exp: pl ? pl.expenses : null, loss: pl ? pl.loss : null, net: pl ? pl.profit : null,
         bankConfirmed: !!bank && bank.total != null, bankPending: !!bank && bank.total == null, bankEst: bank?.running ?? null,
-        noCash: noCash.has(date), wnw: wnw.has(date), dup: dup.has(date), kids,
+        noCash: noCash.has(date), noAtt: noAtt.has(date), wnw: wnw.has(date), dup: dup.has(date), kids,
         okIds: dateTaps.filter(t => !t.undone && !t.invoice_id).map(t => t.id),
       }
     })

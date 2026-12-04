@@ -4770,8 +4770,7 @@ async function recordCountFromModal(lossExtra?: LossExtra, gainExtra?: GainExtra
     let section: 'counts' | 'items' | 'receipts' | 'bills' | null = null
     if (lossView === 'counts' || inCountTab) section = 'counts'
     else if (lossView === 'items' || lossView === 'sales') {
-      if (itemsPageMode === 'bills') section = 'bills'
-      else if (itemsPageMode === 'sales') section = 'receipts'
+      // Bills, Orders and the Sales Log show their flags as chips in their own lists (No vendor, No items, Mismatch, No receipt, No expense, VCP jump; No CC, No photo, Missing days, Dupes, Walk-in), so the red Flags bar is no longer drawn for them.
       // Live Sale's flags are all in its 🚩 Flags dropdown (see renderFlagHelp), so no separate bar for them.
     }
     return section ? renderCriticalBar(section) : null
