@@ -67,6 +67,7 @@ export type EngineProps<T> = {
   lawsArea?: string                                // the law area of this page (lib/lawAreas): a drag to the left page, or the 📜 dot, opens its laws
   sidePage?: { label: string; render: (back: () => void) => ReactNode }   // a page to the right of the list, reached by a swipe left on the frozen columns (or its blue dot); a swipe right on its own frozen columns comes back
   onFrozenSwipe?: (dir: 1 | -1) => void                       // a swipe on the frozen columns calls this (+1 right, -1 left) when it is not already a swipe to the laws or the side page
+  rejectFilters?: string[]                         // chips that must not be on here (a chip left on by another view of the same list is switched off)
   startFilter?: string                             // the chip that is on when the list opens (the chips stay)
   lockFilter?: string                              // the list is one fixed view (a chip forced on, the chips hidden): a page of its own
   searchText?: (r: T) => string                    // gives the list a search: a 🔍 button on the title strip opens a box that keeps the rows (and, under a parent, the children) whose text contains what was typed
@@ -157,6 +158,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
     return keys.map(k => ({ key: k, col: p.cols[k] ? { ...p.cols[k], label: fit[k]?.label ?? p.cols[k].label } : p.cols[k], w: wOf(k) * sc })).filter(x => x.col)
   }), [pages, pageW, p.cols, p.frozen, p.tight, fit])
   if (p.controlRef) p.controlRef.current = setFilter
+  useEffect(() => { if (p.rejectFilters?.includes(filter)) setFilter('all') }) // eslint-disable-line react-hooks/exhaustive-deps
 
   const kids = (r: T): T[] => p.childrenOf?.(r) ?? []
   // Open = the master setting, flipped for the parents that were tapped on their own.
