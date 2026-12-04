@@ -100,7 +100,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
   useEffect(() => { if (!lawsPage) return; document.documentElement.dataset.lawsOpen = '1'; return () => { delete document.documentElement.dataset.lawsOpen } }, [lawsPage])
   const setLawsPage = (on: boolean) => { setLawsPageState(on); if (!on) setPageIdx(0); try { window.scrollTo({ left: 0, top: window.scrollY }); document.documentElement.scrollLeft = 0; document.body.scrollLeft = 0 } catch { /* ignore */ } }
   const lawsLabel = p.lawsArea ? p.lawsTitle ?? LAW_AREAS.find(a => a.key === p.lawsArea)?.label ?? 'Page' : ''
-  const drag = useRef<{ x: number; y: number; done: boolean } | null>(null)
+  const drag = useRef<{ x: number; y: number; done: boolean; left?: number } | null>(null)   // left: how far the columns were scrolled when the finger went down
   const [pinned, setPinned] = useState<Set<string>>(new Set()) // with a chip on, only the days the user taps open show their full sales
   const [view, setView] = useState<string | null>(null)
   const baseRows = useMemo(() => (view ? p.views?.find(v => v.key === view)?.rows ?? p.rows : p.rows), [view, p.views, p.rows])
@@ -347,7 +347,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
           </div>
         </div>
       )}
-      {!lawsPage && <div className="flex" onTouchStart={ev => { drag.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, done: false } }} onTouchMove={ev => { const d = drag.current; if (!d || d.done || !p.lawsArea || (wrapEl.current?.scrollLeft ?? 1) > 2) return; const dx = ev.touches[0].clientX - d.x, dy = Math.abs(ev.touches[0].clientY - d.y); if (dx > 40 && dy < 40) { d.done = true; setLawsPage(true) } }} onTouchEnd={() => { drag.current = null }}>
+      {!lawsPage && <div className="flex" onTouchStart={ev => { drag.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, done: false, left: wrapEl.current?.scrollLeft ?? 1 } }} onTouchMove={ev => { const d = drag.current; /* the laws open only when the swipe BEGAN with the columns already at the first page: a swipe that brings the columns back to the first page must stop there */ if (!d || d.done || !p.lawsArea || (d.left ?? 1) > 2 || (wrapEl.current?.scrollLeft ?? 1) > 2) return; const dx = ev.touches[0].clientX - d.x, dy = Math.abs(ev.touches[0].clientY - d.y); if (dx > 70 && dy < 30) { d.done = true; setLawsPage(true) } }} onTouchEnd={() => { drag.current = null }}>
         <div className="shrink-0" style={{ width: W_ALL }}>
           {visible.slice(0, shown).map(({ row: r, depth }, i) => (
             <div key={p.rowKey(r)} onClick={() => rowTap(r)} {...(p.rowProps?.(r) ?? {})} className={`flex h-6 cursor-pointer select-none items-center border-b border-slate-200 border-l-4 text-[11px] [-webkit-touch-callout:none] active:bg-blue-100 ${p.edgeClass?.(r) ?? 'border-l-transparent'} ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
