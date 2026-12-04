@@ -10,6 +10,8 @@ import { TabErrorBoundary, GronyManageContent, StaffContent, MANAGE_VIEW_KEYS, T
 import type { HubCtx } from './useHubState'
 import WaitingForTeam, { type WaitingSection } from '@/components/WaitingForTeam'
 import PersonSummary from '@/components/PersonSummary'
+import TrainingRecords from './TrainingRecords'
+import HubTrainingList from './HubTrainingList'
 import HubTeamList from './HubTeamList'
 import HubAdvertsList from './HubAdvertsList'
 import HubRulesList from './HubRulesList'
@@ -65,6 +67,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
       ...(cm || isSelf ? [{ key: 'summary', label: 'Summary', node: <PersonSummary who={person} /> }] : []),
       tab('times', 'Time'),
       ...(cm || isSelf ? [tab('violations', 'Points')] : []),
+      { key: 'training', label: 'Training', node: <TrainingRecords key={person + 'tr'} person={person} canRecord={!!cm && !!isOwnerOrJoe} /> },
       tab('dressCode', 'Dress'), tab('meeting', 'Meeting'),
       ...(isSelf ? [tab('payslips', 'Pay'), tab('profile', 'Profile')] : []),
       ...(cm && !isSelf ? [{ key: 'more', label: 'PIN', node: (
@@ -153,6 +156,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
                   {shop.tab === 'laws' && <iframe key={'l' + (shop.src ?? '')} src={shop.src ?? '/laws'} title="Company Laws" className="h-full w-full border-0" />}
                   {shop.tab === 'home' && <div className="px-2"><TodayContent /></div>}
                   {shop.tab === 'team' && <HubTeamPanel h={h} />}
+                  {shop.tab === 'training' && <HubTrainingList mgr={!!isOwnerOrJoe} me={String(username ?? '').toLowerCase()} />}
                   {shop.tab === 'analytics' && <div className="h-full"><HubAnalytics h={h} /></div>}
                   {shop.tab === 'rota' && isOwnerOrJoe && <div className="p-2"><ShopRota canManage /></div>}
                   {shop.tab === 'times' && <div className="p-2"><ShopTeamTimes username={username} role={role} canManage={isOwnerOrJoe} /></div>}

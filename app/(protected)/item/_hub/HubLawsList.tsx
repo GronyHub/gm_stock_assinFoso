@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
 import { dash, how, useJson } from './HubListKit'
+import { LawTraining } from './TrainingRecords'
 import HubLawsInline from './HubLawsInline'
 import { LAW_AREAS, lawInArea } from '@/lib/lawAreas'
 import { LAW_TYPES } from '@/lib/lawCategories'
@@ -42,6 +43,7 @@ const CHIPS: EngineChip<Row>[] = [
 ]
 
 export default function HubLawsList({ area }: { area: string }) {
+  const mgrOk = true   // the training block hides itself for anyone but the owner and Joe
   const a = LAW_AREAS.find(x => x.key === area)
   const cats = Array.from(new Set((a?.match ?? []).map(m => m.cat)))
   const { data: laws, loading } = useJson<Law[]>(`/api/page-laws?cats=${encodeURIComponent(cats.join('|'))}`, [])
@@ -69,6 +71,7 @@ export default function HubLawsList({ area }: { area: string }) {
             {sel.dos && <><p className="mt-2 text-[11px] font-bold uppercase text-green-700">Do</p><p className="whitespace-pre-line text-[13px] text-gray-800">{sel.dos}</p></>}
             {sel.donts && <><p className="mt-2 text-[11px] font-bold uppercase text-red-700">Do not</p><p className="whitespace-pre-line text-[13px] text-gray-800">{sel.donts}</p></>}
             <p className="mt-2 text-[12px] text-gray-500">Last 30 days: {sel.done} done, {sel.missed} not done, {sel.viol} violation{sel.viol === 1 ? '' : 's'}.</p>
+            {mgrOk && <LawTraining lawId={sel.id} title={sel.title} />}
             <button type="button" onClick={() => { setSel(null); setFull(true) }} className="mt-3 w-full rounded-xl bg-gray-100 py-2.5 text-[14px] font-semibold text-blue-700">Open the full page: edit it or record a violation</button>
           </div>
         </div>
