@@ -77,7 +77,6 @@ export default function ListEngine<T>(p: EngineProps<T>) {
   const [openKeys, setOpenKeys] = useState<Set<string>>(new Set())
   const [allOpen, setAllOpen] = useState(!!p.startOpen)
   const [q, setQ] = useState('')
-  const [searchOpen, setSearchOpen] = useState(false)
   const [pinned, setPinned] = useState<Set<string>>(new Set()) // with a chip on, only the days the user taps open show their full sales
   const [view, setView] = useState<string | null>(null)
   const baseRows = useMemo(() => (view ? p.views?.find(v => v.key === view)?.rows ?? p.rows : p.rows), [view, p.views, p.rows])
@@ -265,13 +264,12 @@ export default function ListEngine<T>(p: EngineProps<T>) {
         <div className="flex items-center justify-between gap-2 bg-slate-800 px-3 py-1 text-white">
           <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-bold">{pageIdx + 1}. {help?.title}</span><span className="hidden truncate text-[11px] text-white/75 sm:block">{help?.line}</span></span>
           {p.slots && <div ref={titleRef} className="flex shrink-0 items-center gap-1" />}
-          {p.searchText && <button type="button" onClick={() => { setSearchOpen(o => !o); if (searchOpen) setQ('') }} aria-label="Search" aria-pressed={searchOpen} className="chip-sm flex h-6 shrink-0 items-center justify-center rounded-full border border-white/60 px-2 text-[12px] text-white">🔍</button>}
-          {p.titleExtra}
+                    {p.titleExtra}
           {p.childrenOf && !p.alwaysOpen && <button type="button" onClick={() => { setAllOpen(o => !o); setOpenKeys(new Set()) }} aria-pressed={allOpen} className="chip-sm flex h-6 shrink-0 items-center justify-center rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">{allOpen ? `▾ ${p.expandLabels?.[1] ?? 'Collapse'}` : `▸ ${p.expandLabels?.[0] ?? 'Expand'}`}</button>}
           <button type="button" onClick={() => setHelpOpen(true)} aria-label="How this page works" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/60 text-[13px] font-bold">i</button>
           <span className="flex shrink-0 gap-1" aria-hidden="true">{pages.map((_, i) => <span key={i} className={`h-1.5 rounded-full ${i === pageIdx ? 'w-4 bg-white' : 'w-1.5 bg-white/40'}`} />)}</span>
         </div>
-        {p.searchText && searchOpen && <div className="border-b border-gray-200 bg-white px-2 py-1"><input autoFocus value={q} onChange={ev => setQ(ev.target.value)} placeholder="Search this list…" aria-label="Search this list" className="w-full rounded-md border border-gray-300 px-2 py-1 text-[13px] focus:outline-none focus:ring-1 focus:ring-blue-400" /></div>}
+        {p.searchText && <div className="relative border-b border-gray-200 bg-white px-2 py-0.5"><input value={q} onChange={ev => setQ(ev.target.value)} placeholder="Search this list…" aria-label="Search this list" className="!min-h-0 h-6 w-full rounded-md border border-gray-300 bg-gray-50 px-2 pr-6 text-[12px] focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-400" />{q && <button type="button" onClick={() => setQ('')} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 text-[12px] text-gray-400">✕</button>}</div>}
         <div className="flex border-b border-gray-200 bg-gray-50">
           <div className="flex shrink-0" style={{ width: W_ALL }}>
           <div className={`flex shrink-0 text-[11px] font-bold uppercase text-gray-500 ${p.leftNames ? 'flex-col' : `${hh} items-center pl-2`}`} style={{ width: W_LEFT }}>
