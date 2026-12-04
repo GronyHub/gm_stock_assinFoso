@@ -21,7 +21,7 @@ import { LAW_TYPES } from '@/lib/lawCategories'
 // A page's laws as a compact list: a row per law with its type, when, who, the points, and how it went in the last 30 days. Tap a law to read it (its dos and don'ts) or to open the full law page to edit it or record a violation.
 type Law = FullLaw
 type Rec = { done: { law_id: number | null }[]; missed: { law_id?: number | null }[]; points: { law_id: number | null; points: number }[] }
-type Row = { id: number; title: string; text: string; type: string; typeLabel: string; when: string; who: string; pts: number; done: number; missed: number; viol: number; dos: string; donts: string; sub: string; draft: boolean; topic: string; law: Law }
+type Row = { id: number; title: string; text: string; type: string; typeLabel: string; when: string; who: string; pts: number; done: number; missed: number; viol: number; dos: string; donts: string; sub: string; draft: boolean; topic: string; trained: number | null; staffN: number; law: Law }
 const typeLabel = (k: string) => LAW_TYPES.find(t => t.key === k)?.label ?? k
 const short = (k: string) => ({ recurring: 'Task', standing: 'Rule', app: 'App', flag: 'Flag', target: 'Target' } as Record<string, string>)[k] ?? k
 const firstSentence = (t: string) => { const one = t.replace(/\s+/g, ' ').trim(); const m = one.match(/^(.{15,90}?)[.:!?](\s|$)/); return m ? m[1] : one.slice(0, 80) }
@@ -33,6 +33,7 @@ const COLS: Record<string, EngineCol<Row>> = {
   pts: { label: 'Pts', w: 30, tip: 'Penalty points if it is broken', render: r => (r.pts ? <span className="font-semibold text-red-600">{r.pts}</span> : dash), sort: r => r.pts },
   done: { label: 'Done', w: 40, tip: 'Times done in the last 30 days', render: r => (r.done ? <span className="font-semibold text-green-700">{r.done}</span> : dash), sort: r => r.done },
   missed: { label: 'Not done', w: 46, tip: 'Times missed in the last 30 days', render: r => (r.missed ? <span className="font-bold text-orange-600">{r.missed}</span> : dash), sort: r => r.missed },
+  trained: { label: 'Trained', w: 52, tip: 'How many staff have been trained on this law (a recorded training, or a quiz passed)', render: r => (r.trained == null ? dash : <span className={r.trained === 0 ? 'font-bold text-red-600' : r.trained < r.staffN ? 'font-semibold text-orange-600' : 'font-semibold text-green-700'}>{r.trained}/{r.staffN}</span>), sort: r => r.trained },
   viol: { label: 'Viol.', w: 38, tip: 'Violations recorded in the last 30 days', render: r => (r.viol ? <span className="font-bold text-red-600">{r.viol}</span> : dash), sort: r => r.viol },
   dos: { align: 'left', label: 'Do', w: 200, tip: 'What to do', render: r => <span className="block truncate text-gray-700">{r.dos.replace(/\n+/g, ' · ') || '—'}</span> },
   donts: { align: 'left', label: "Don't", w: 200, tip: 'What not to do', render: r => <span className="block truncate text-gray-700">{r.donts.replace(/\n+/g, ' · ') || '—'}</span> },
@@ -41,7 +42,7 @@ const COLS: Record<string, EngineCol<Row>> = {
 }
 const BASE_PAGES: EnginePage[] = [
   { title: 'The laws', line: 'Tap a law to read it.', keys: ['type', 'when', 'who', 'pts'], how: [how('Type', 'Task (done on a schedule), Rule (always applies), App (the app checks it), Flag, Target (a weekly number).'), how('When', 'The days and time it applies.'), how('Who', 'All staff, the managers, or one person.'), how('Pts', 'Penalty points if it is broken.')] },
-  { title: 'How it went', line: 'The last 30 days.', keys: ['done', 'missed', 'viol'], how: [how('Done', 'Times it was done.'), how('Not done', 'Times it was missed.'), how('Viol.', 'Violations recorded.')] },
+  { title: 'How it went', line: 'The last 30 days.', keys: ['done', 'missed', 'viol', 'trained'], how: [how('Trained', 'Staff trained on this law: a recorded training, or a quiz passed.'), how('Done', 'Times it was done.'), how('Not done', 'Times it was missed.'), how('Viol.', 'Violations recorded.')] },
   { title: 'What to do', line: 'Do and Don\'t, and its topic.', keys: ['dos', 'donts', 'sub'], how: [how('Do, Don\'t', 'What to do and what not to do.')] },
 ]
 const pagesFor = (multi: boolean): EnginePage[] => (multi ? BASE_PAGES.map((pg, i) => (i === 0 ? { ...pg, keys: ['topic', ...pg.keys] } : pg)) : BASE_PAGES)
@@ -79,6 +80,8 @@ export default function HubLawsList({ area, title }: { area: string; title?: str
   }, [area, recTick]) // eslint-disable-line react-hooks/exhaustive-deps
   const { data: sig } = useJson<{ signer?: boolean }>('/api/law-signatures', {})
   const { data: tg } = useJson<{ targets?: string[] }>('/api/penalties/log-targets', {})
+  const { data: tr } = useJson<{ counts?: Record<string, number>; total?: number }>('/api/trainings?bylaw=1', {})
+  const staffN = tr?.total ?? 0
   const [sel, setSel] = useState<Row | null>(null)
   const [draft, setDraft] = useState<ReturnType<typeof import('../../laws/LawsClient').lawToDraft> | null>(null)
   const [logFor, setLogFor] = useState<{ law: Law; vi: number } | null>(null)
@@ -94,10 +97,14 @@ export default function HubLawsList({ area, title }: { area: string; title?: str
   const rows: Row[] = useMemo(() => (Array.isArray(laws) ? laws : []).filter(l => areas.some(x => lawInArea(x, l)) && l.status !== 'retired' && (l.status !== 'draft' || mgr)).map(l => {
     const cnt = (xs: { law_id?: number | null }[] | undefined) => (xs ?? []).filter(x => x.law_id === l.id).length
     const when = [l.days ? l.days.split(',').map(d => d.trim().slice(0, 3)).join(' ') : '', l.law_time ?? '', l.frequency && l.frequency !== 'daily' ? l.frequency : ''].filter(Boolean).join(' · ')
-    return { id: l.id, title: l.title || firstSentence(l.text), text: l.text, type: l.law_type, typeLabel: typeLabel(l.law_type), when, who: whoOf(l.assignment), pts: Number(l.points ?? 0), done: cnt(rec?.done), missed: cnt(rec?.missed), viol: (rec?.points ?? []).filter(x => x.law_id === l.id).length, dos: l.dos ?? '', donts: l.donts ?? '', sub: l.subcategory ?? '', draft: l.status === 'draft', topic: areas.find(x => lawInArea(x, l))?.label ?? '', law: l }
-  }), [laws, rec, area, mgr]) // eslint-disable-line react-hooks/exhaustive-deps
+    return { id: l.id, title: l.title || firstSentence(l.text), text: l.text, type: l.law_type, typeLabel: typeLabel(l.law_type), when, who: whoOf(l.assignment), pts: Number(l.points ?? 0), done: cnt(rec?.done), missed: cnt(rec?.missed), viol: (rec?.points ?? []).filter(x => x.law_id === l.id).length, dos: l.dos ?? '', donts: l.donts ?? '', sub: l.subcategory ?? '', draft: l.status === 'draft', topic: areas.find(x => lawInArea(x, l))?.label ?? '', trained: mgr && staffN > 0 && l.status !== 'draft' ? (tr?.counts?.[String(l.id)] ?? 0) : null, staffN, law: l }
+  }), [laws, rec, area, mgr, tr]) // eslint-disable-line react-hooks/exhaustive-deps
+  const trainChips: EngineChip<Row>[] = mgr && staffN > 0 ? [
+    { key: 'untrained', kind: 'flag', label: 'Not trained', test: r => r.trained === 0, fix: fix('Laws nobody is trained on', 'Train staff on these first.', ['trained', 'who', 'pts']) },
+    { key: 'parttrained', kind: 'flag', label: 'Partly trained', test: r => r.trained != null && r.trained > 0 && r.trained < r.staffN, sort: { key: 'trained', dir: 1 }, fix: fix('Laws some staff lack training on', 'Fewest trained first.', ['trained', 'who', 'pts']) },
+  ] : []
   const areaChips: EngineChip<Row>[] = multi ? areas.map(x => ({ key: 'a:' + x.key, kind: 'info' as const, label: x.label.split(/[ &/,]/)[0], test: (r: Row) => r.topic === x.label, fix: fix(x.label, 'The laws of this topic.', ['who', 'pts', 'done', 'missed']) })) : []
-  const chips = [...CHIPS, ...areaChips]
+  const chips = [...CHIPS, ...trainChips, ...areaChips]
   const refresh = () => { reload(); setRecTick(t => t + 1) }
   const json = { 'Content-Type': 'application/json' }
   const remove = async (l: Law) => {

@@ -9,7 +9,10 @@ const LEVELS = ['Not yet', 'Learning', 'Can do it', 'Can teach it']
 const kindLabel = (k: string) => TRAINING_KINDS.find(x => x[0] === k)?.[1] ?? k
 const today = () => new Date().toISOString().slice(0, 10)
 
-export function RecordTraining({ person, lawId, lawTitle, people, onDone }: { person?: string; lawId?: number; lawTitle?: string; people?: string[]; onDone: () => void }) {
+export function RecordTraining({ person, lawId: lawIdProp, lawTitle, people, onDone }: { person?: string; lawId?: number; lawTitle?: string; people?: string[]; onDone: () => void }) {
+  const [lawId, setLawId] = useState<number | undefined>(lawIdProp)
+  const [laws, setLaws] = useState<{ id: number; title: string }[]>([])
+  useEffect(() => { if (lawIdProp) return; void fetch('/api/page-laws').then(r => (r.ok ? r.json() : [])).then((d: { id: number; title?: string | null; text: string; status?: string; code?: string | null }[]) => setLaws((Array.isArray(d) ? d : []).filter(l => l.status === 'live').map(l => ({ id: l.id, title: `${l.code ? l.code + ' ' : ''}${(l.title || l.text).replace(/\s+/g, ' ').slice(0, 70)}` })))).catch(() => {}) }, [lawIdProp])
   const [staff, setStaff] = useState(person ?? '')
   const [topic, setTopic] = useState(lawTitle ?? '')
   const [kind, setKind] = useState('coaching')
@@ -30,6 +33,7 @@ export function RecordTraining({ person, lawId, lawTitle, people, onDone }: { pe
     <div className="space-y-1.5 rounded-xl border border-blue-200 bg-blue-50 p-2.5">
       <p className="text-[12px] font-bold uppercase text-blue-800">Record a training</p>
       {!person && <select value={staff} onChange={e => setStaff(e.target.value)} className={inp + ' w-full'}><option value="">Who was trained?</option>{(people ?? []).map(p => <option key={p} value={p}>{nm(p)}</option>)}</select>}
+      {!lawIdProp && laws.length > 0 && <select value={lawId ?? ''} onChange={e => { const id = Number(e.target.value) || undefined; setLawId(id); const t = laws.find(l => l.id === id)?.title; if (t && !topic.trim()) setTopic(t) }} className={inp + ' w-full'}><option value="">Law it covers (optional)</option>{laws.map(l => <option key={l.id} value={l.id}>{l.title}</option>)}</select>}
       <input value={topic} onChange={e => setTopic(e.target.value)} placeholder="What was the training about?" className={inp + ' w-full'} />
       <div className="flex gap-1.5">
         <select value={kind} onChange={e => setKind(e.target.value)} className={inp + ' min-w-0 flex-1'}>{TRAINING_KINDS.filter(k => k[0] !== 'quiz').map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
@@ -62,6 +66,11 @@ export default function TrainingRecords({ person, canRecord, lawId, lawTitle, hi
     await fetch('/api/staff-skills', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ staff: person, skill, level }) }).catch(() => null)
   }
   const del = async (id: string) => { if (!confirm('Delete this training record?')) return; await fetch('/api/trainings?id=' + id, { method: 'DELETE' }).catch(() => null); void load() }
+  const [allLaws, setAllLaws] = useState<{ id: number; title: string; cat: string }[] | null>(null)
+  const [showLaws, setShowLaws] = useState(false)
+  useEffect(() => { if (!showLaws || allLaws || lawId) return; void fetch('/api/page-laws').then(r => (r.ok ? r.json() : [])).then((d: { id: number; title?: string | null; text: string; status?: string; code?: string | null; category?: string | null; audience?: string }[]) => setAllLaws((Array.isArray(d) ? d : []).filter(l => l.status === 'live' && l.audience !== 'managers').map(l => ({ id: l.id, title: `${l.code ? l.code + ' ' : ''}${(l.title || l.text).replace(/\s+/g, ' ').slice(0, 80)}`, cat: l.category ?? '' })))).catch(() => setAllLaws([])) }, [showLaws, allLaws, lawId])
+  const trainedIds = new Set((rows ?? []).filter(r => r.law_id).map(r => r.law_id as number))
+  const untrained = (allLaws ?? []).filter(l => !trainedIds.has(l.id))
   const hours = (rows ?? []).reduce((s, r) => s + (r.hours ?? 0), 0)
   return (
     <div className="space-y-2 p-2">
@@ -83,6 +92,16 @@ export default function TrainingRecords({ person, canRecord, lawId, lawTitle, hi
           </div>
         ))}
       </div>
+      {!lawId && !hideSkills && (
+        <div>
+          <button type="button" onClick={() => setShowLaws(v => !v)} className="w-full rounded-xl border border-gray-200 bg-white px-2.5 py-1.5 text-left text-[12px] font-bold text-blue-700">{showLaws ? '▾' : '▸'} Law coverage: which laws they have been trained on{allLaws ? ` (${allLaws.length - untrained.length} of ${allLaws.length})` : ''}</button>
+          {showLaws && (allLaws == null ? <p className="py-2 text-center text-[12px] text-gray-400">Loading…</p> : untrained.length === 0 ? <p className="py-2 text-center text-[12px] font-semibold text-green-700">Trained on every law.</p> : (
+            <div className="mt-1 max-h-72 divide-y divide-gray-100 overflow-y-auto rounded-xl border border-gray-200 bg-white">
+              <p className="px-2.5 py-1 text-[11px] font-bold uppercase text-orange-700">Not yet trained on ({untrained.length})</p>
+              {untrained.map(l => <p key={l.id} className="px-2.5 py-1 text-[12px] text-gray-800"><span className="mr-1 text-[10px] font-bold uppercase text-gray-400">{l.cat.split(/[ &/]/)[0]}</span>{l.title}</p>)}
+            </div>))}
+        </div>
+      )}
       {skills && (
         <div>
           <p className="mb-1 text-[12px] font-bold uppercase text-gray-500">Skills</p>
@@ -124,6 +143,7 @@ export function LawTraining({ lawId, title }: { lawId: number; title: string }) 
         <button type="button" onClick={() => setAdding(a => !a)} className="rounded-full bg-blue-600 px-2.5 py-0.5 text-[11px] font-bold text-white">{adding ? 'Close' : '＋ Record training'}</button>
       </div>
       <p className="mt-1 text-[12px] text-gray-700">{rows == null ? 'Loading…' : trained.length ? `Trained: ${trained.map(nm).join(', ')}` : 'Nobody trained on this law yet.'}{rows && people && people.length > trained.length && trained.length ? ` · Not yet: ${people.filter(p => !trained.includes(p)).map(nm).join(', ')}` : ''}</p>
+      {rows && rows.length > 0 && <div className="mt-1 divide-y divide-gray-100">{rows.map(r => <p key={r.id + r.staff} className="py-0.5 text-[11px] text-gray-600"><span className="font-semibold text-gray-800">{nm(r.staff!)}</span> · {r.day} · {kindLabel(r.kind)}{r.result ? ` · ${r.result}` : ''}{r.trainer ? ` · by ${nm(r.trainer)}` : ''}</p>)}</div>}
       {adding && <div className="mt-2"><RecordTraining lawId={lawId} lawTitle={title} people={people ?? []} onDone={() => { setAdding(false); void load() }} /></div>}
     </div>
   )

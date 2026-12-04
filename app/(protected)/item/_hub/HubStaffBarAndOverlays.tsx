@@ -61,6 +61,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
     if (!person) return cm ? [
       { key: 'team', label: 'Team', node: <HubTeamList /> },
       ...(canSeeTeam ? [{ key: 'pay', label: 'Pay', node: staff('team_payments') }, { key: 'display', label: 'Display', node: staff('staff_display') }] : []),
+      { key: 'training', label: 'Training', node: <HubTrainingList mgr={!!isOwnerOrJoe} me={String(username ?? '').toLowerCase()} /> },
       { key: 'rota', label: 'Rota', node: <div className="p-2"><ShopRota canManage /></div> },
       { key: 'prompt', label: 'Prompt Joe', node: <div className="p-2"><PromptJoe /></div> },
       { key: 'tasktimes', label: 'Task times', node: <div className="max-w-md p-2"><ActivityDurationsPanel group="manage" /></div> },

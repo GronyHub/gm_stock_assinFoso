@@ -29,6 +29,18 @@ export async function GET(req: NextRequest) {
       })
       return success({ people, skills: SKILLS })
     }
+    if (sp.get('bylaw') === '1') {
+      if (!mgr) return success({ counts: {}, total: 0 })
+      const [tot, a, b] = await Promise.all([
+        sql`SELECT COUNT(*)::int AS n FROM app_users WHERE active IS NOT FALSE AND role NOT IN ('owner', 'children_manager')`,
+        sql`SELECT law_id, ARRAY_AGG(DISTINCT staff) AS who FROM staff_trainings WHERE law_id IS NOT NULL GROUP BY law_id`,
+        sql`SELECT law_id, ARRAY_AGG(DISTINCT LOWER(staff)) AS who FROM law_quiz_marks WHERE score >= total * 0.7 GROUP BY law_id`.catch(() => []),
+      ])
+      const m: Record<number, Set<string>> = {}
+      for (const r of [...(a as { law_id: number; who: string[] }[]), ...(b as { law_id: number; who: string[] }[])]) { const set = (m[r.law_id] ??= new Set<string>()); r.who.forEach(w => set.add(w)) }
+      const counts: Record<number, number> = {}; for (const k of Object.keys(m)) counts[Number(k)] = m[Number(k)].size
+      return success({ counts, total: Number((tot as { n: number }[])[0]?.n ?? 0) })
+    }
     const staff = mgr ? String(sp.get('staff') ?? '').toLowerCase() : me
     if (!staff) return success({ rows: [] })
     const lawId = Number(sp.get('law')) || null
