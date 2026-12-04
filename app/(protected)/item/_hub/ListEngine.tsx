@@ -68,6 +68,7 @@ export type EngineProps<T> = {
   sidePage?: { label: string; render: (back: () => void) => ReactNode }   // a page to the right of the list, reached by a swipe left on the frozen columns (or its blue dot); a swipe right on its own frozen columns comes back
   onFrozenSwipe?: (dir: 1 | -1) => void                       // a swipe on the frozen columns calls this (+1 right, -1 left) when it is not already a swipe to the laws or the side page
   rejectFilters?: string[]                         // chips that must not be on here (a chip left on by another view of the same list is switched off)
+  hideAllChip?: boolean                            // no All chip: the list is only ever the rows it was given, narrowed by the other chips
   startFilter?: string                             // the chip that is on when the list opens (the chips stay)
   lockFilter?: string                              // the list is one fixed view (a chip forced on, the chips hidden): a page of its own
   searchText?: (r: T) => string                    // gives the list a search: a 🔍 button on the title strip opens a box that keeps the rows (and, under a parent, the children) whose text contains what was typed
@@ -276,7 +277,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
               const cls = on ? (c.kind === 'flag' ? 'border-amber-600 bg-amber-600 text-white' : 'border-sky-700 bg-sky-700 text-white') : c.kind === 'flag' ? 'border-amber-400 bg-amber-50 text-amber-900' : 'border-sky-300 bg-sky-50 text-sky-900'
               return <button key={c.key} type="button" onClick={() => setFilter(on ? 'all' : c.key)} className={`${CHIP} ${cls}`}>{c.kind === 'flag' && <span className="mr-px text-[9px]" aria-hidden="true">🚩</span>}{c.label} {n}</button>
             }
-            const allBtn = <button type="button" onClick={() => { setView(null); setFilter('all') }} className={`${CHIP} ${filter === 'all' && !view ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>All {p.rows.length}</button>
+            const allBtn = p.hideAllChip ? null : <button type="button" onClick={() => { setView(null); setFilter('all') }} className={`${CHIP} ${filter === 'all' && !view ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>All {p.rows.length}</button>
             const viewBtns = (p.views ?? []).map(v => <button key={v.key} type="button" onClick={() => { setFilter('all'); setView(view === v.key ? null : v.key) }} aria-pressed={view === v.key} className={`${CHIP} ${view === v.key ? 'border-slate-700 bg-slate-700 text-white' : 'border-slate-300 bg-white text-slate-700'}`}>{v.label}</button>)
             const sep = <span className="mx-0.5 h-4 w-px shrink-0 bg-gray-300" aria-hidden="true" />
             const tiny = (txt: string) => <span className="shrink-0 text-[9px] font-bold uppercase leading-none tracking-wide text-slate-500">{txt}</span>

@@ -172,7 +172,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
       .catch(() => {})
   }, [])
 
-  const rows: Row[] = useMemo(() => liveSortedCatalogueItems.map(item => {
+  const allRows: Row[] = useMemo(() => liveSortedCatalogueItems.map(item => {
     const st = liveCountStatus.get(item.id)
     const lg = liveLossByItemId.get(item.id)
     const flags = itemAttentionFlags(item, liveDuplicateItemIds, liveUnlinkedNamedIds, liveServiceViolationIdSet, liveNetGainByItemId, liveEmptyRowCountByItemId, liveSoldBelowCostDatesByItemId, liveVcpJumpDatesByItemId, liveGmcTargetStock, liveGmcOpenOverage, liveLowConfidenceAliasIds, livePrezohoNotesIds).map(f => f.label)
@@ -199,6 +199,8 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
       flagtext: flags.map(f => f.replace(/^[^A-Za-z0-9]+/, '').replace(/\(.*$/, '').replace(/:.*$/, '').trim().toLowerCase()).join(' · '),
     }
   }), [liveSortedCatalogueItems, liveCountStatus, liveLossByItemId, liveSalesCounts, liveLastCountDateByItemId, saleHist, liveDuplicateItemIds, liveUnlinkedNamedIds, liveServiceViolationIdSet, liveNetGainByItemId, liveEmptyRowCountByItemId, liveSoldBelowCostDatesByItemId, liveVcpJumpDatesByItemId, liveGmcTargetStock, liveGmcOpenOverage, liveLowConfidenceAliasIds, livePrezohoNotesIds])
+  // The Count page lists only what is to be counted: items due a count, and anything below zero. Never services, never items that are not due.
+  const rows: Row[] = useMemo(() => (countMode ? allRows.filter(r => r.item.product_type !== 'service' && (r.due || r.soh < 0 || r.flags.some(f => f.includes('NEGATIVE STOCK')))) : allRows), [allRows, countMode])
 
   const has = (r: Row, s: string) => r.flags.some(f => f.includes(s))
   const FILTERS: { key: string; label: string; kind: 'flag' | 'info'; test: (r: Row) => boolean }[] = [
@@ -462,12 +464,6 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const titleExtra = (
     <button type="button" onClick={togglePics} aria-label={picsOn ? 'Hide item pictures' : 'Show item pictures'} aria-pressed={picsOn} className={`chip-sm flex h-6 shrink-0 items-center justify-center rounded-full border px-2 text-[11px] font-bold ${picsOn ? 'border-white bg-white text-slate-800' : 'border-white/60 text-white'}`}>🖼 Pics</button>
   )
-  const belowChips = (_f: string): ReactNode => countMode ? (
-    <div className="flex items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[12px] text-amber-900">
-      <span className="min-w-0 truncate font-semibold">{today.find(t => /count/i.test(t.title))?.title ?? 'Counts this week'}</span>
-      <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('open-side-page'))} className="chip-sm shrink-0 rounded-full border border-amber-500 bg-white px-2.5 py-0.5 text-[11px] font-bold">Count records ▸</button>
-    </div>
-  ) : null
 
   return (
     <div className="col-span-2 sm:col-span-3 md:col-span-6">
@@ -477,7 +473,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
         rowProps={r => pressProps(r.item.id)} rowFill={r => (liveSelectedIds.includes(r.item.id) ? 'bg-green-100' : undefined)}
         onRowClick={r => { setLiveGridEditStartTab('overview'); openEditGridItem(r.item.id) }}
         edgeClass={r => (r.overdue ? 'border-l-red-500' : r.due ? 'border-l-amber-400' : r.flags.length ? 'border-l-orange-400' : 'border-l-transparent')}
-        topSlot={topSlot} belowChips={belowChips} titleExtra={countMode ? (<><PageGuide page="counts" /><button type="button" onClick={() => { setRecMode('manual'); setRecordsOpen(true); setTimeout(() => window.dispatchEvent(new CustomEvent('open-manual-count')), 500) }} className="chip-sm shrink-0 rounded-full bg-blue-600 px-2.5 py-0.5 text-[11px] font-bold text-white">＋ Manual count</button></>) : titleExtra} controlRef={ctl} startFilter={countMode ? 'due' : undefined} rejectFilters={countMode ? undefined : COUNT_KEYS}
+        topSlot={topSlot} titleExtra={countMode ? (<><PageGuide page="counts" /><button type="button" onClick={() => { setRecMode('manual'); setRecordsOpen(true); setTimeout(() => window.dispatchEvent(new CustomEvent('open-manual-count')), 500) }} className="chip-sm shrink-0 rounded-full bg-blue-600 px-2.5 py-0.5 text-[11px] font-bold text-white">＋ Manual count</button></>) : titleExtra} controlRef={ctl} startFilter={countMode ? 'due' : undefined} hideAllChip={countMode} rejectFilters={countMode ? undefined : COUNT_KEYS}
         emptyText="No items match this filter." />
       {recordsOpen && (
         <div className="fixed inset-0 z-[85] flex flex-col bg-white">
