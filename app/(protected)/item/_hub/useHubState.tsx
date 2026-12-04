@@ -899,11 +899,13 @@ export function useHubState() {
   const openEmbed = (path: string) => { setPersonal(null); if (path.split('?')[0] === '/item') { setEmbedUrl(null); setShop(null); if (/[?&]view=counts\b/.test(path)) countsGoRef.current(); return } const mine = MINE_PATHS[path.split('?')[0]]; if (mine) { openMine(mine); return } if (path.split('?')[0] === '/laws' && !/[?&](embed|tile|law)=/.test(path)) { setEmbedUrl(null); setShop(null); setLiveMode('manage'); return } const r = shopRoute(path); if (r) { setEmbedUrl(null); setShop(r) } else { setShop(null); setEmbedUrl(path) } }
   // Home and Waiting for team are one page now ('todo'): the day's cards on top, the waiting list below.
   const openShop = (tab: ShopTab = 'todo') => { setEmbedUrl(null); setPersonal(null); setShop({ tab: tab === 'dashboard' ? 'todo' : tab }) }
+  const [countPage, setCountPage] = useState(false)   // the Count button's page: the Live list with only the items to count
   const [manageGroup, setManageGroup] = useState<'' | 'shop' | 'adverts' | 'rules'>('')   // which of the three Manage buttons on the bottom row opened the Manage page
   const openPersonal = (name: string, tab = 'waiting') => { setEmbedUrl(null); setShop(null); setPersonal({ name, tab }) }
   const countsGoRef = useRef<() => void>(() => {})
   const openFlagRef = useRef<(k: string) => void>(() => {})
   useEffect(() => { setEmbedUrl(null); setPersonal(null); setShop(null) }, [lossView, outerTab])
+  useEffect(() => { if (lossView !== 'items' || liveMode !== 'sale' || shop) setCountPage(false) }, [lossView, liveMode, shop])
   useEffect(() => {
     const qs = new URLSearchParams(window.location.search)
     const open = qs.get('open'), me = qs.get('me')
@@ -4669,6 +4671,7 @@ async function recordCountFromModal(lossExtra?: LossExtra, gainExtra?: GainExtra
   const FLAG_LIVE_VALUE: Record<string, string> = { neg_soh: 'violation:neg_soh', no_sp: 'sale:noSp', no_cp: 'sale:noCp', no_group: 'sale:noGroup', duplicates: 'sale:duplicates', unlinked_named: 'sale:unlinked', unknown_qty: 'sale:unknownQty', gmc_overage: 'sale:gmcOverage', low_confidence_alias: 'sale:lowConfidenceAlias', prezoho_notes: 'sale:prezohoNotes', service_violation: 'sale:service', net_loss: 'sale:netLoss', cost_gte_sp: 'sale:acpGteSp', empty_row: 'sale:emptyRow', net_gain: 'sale:netGain', needs_review: 'sale:needsReview', alias_prezoho_sales: 'violation:alias_prezoho_sales', alias_prezoho_bills: 'violation:alias_prezoho_bills', alias_prezoho_receipts: 'violation:alias_prezoho_receipts', alias_flagged: 'violation:alias_flagged', alias_ambiguous: 'violation:alias_ambiguous', alias_name_conflicts: 'violation:alias_name_conflicts' }
   // The list of items to count: the Live page with its Count chip on (the compact list with Counted and Every, and Count records behind it).
   function openCountList() {
+    setCountPage(true)
     setShop(null); setPersonal(null); setEmbedUrl(null)
     if (lossView !== 'items') pickLossView('items')
     pickSaleFilter('noViolations')
@@ -6438,6 +6441,8 @@ async function recordCountFromModal(lossExtra?: LossExtra, gainExtra?: GainExtra
     setPersonal,
     manageGroup,
     openCountList,
+    countPage,
+    setCountPage,
     setManageGroup,
     barH,
     setBarH,

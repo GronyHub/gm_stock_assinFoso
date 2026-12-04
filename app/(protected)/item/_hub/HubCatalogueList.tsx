@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import PageGuide from '@/components/PageGuide'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
 import { formatACP } from '@/lib/fmtNumber'
 import { thumbUrlOf } from '@/lib/itemThumb'
@@ -397,7 +398,8 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     )
   }
 
-  const topSlot = today.length > 0 ? (
+  const countMode = !!h.countPage   // the Count page: this list with only the items to count, none of Live's selling controls
+  const topSlot = !countMode && today.length > 0 ? (
     <div className="flex items-center gap-1.5 overflow-x-auto border-b border-amber-200 bg-amber-50 px-2 py-1" role="group" aria-label="Today's tasks">
       <span className="shrink-0 text-[11px] font-bold uppercase text-amber-800">Today</span>
       {today.map(t => (
@@ -427,7 +429,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
         rowProps={r => pressProps(r.item.id)} rowFill={r => (liveSelectedIds.includes(r.item.id) ? 'bg-green-100' : undefined)}
         onRowClick={r => { setLiveGridEditStartTab('overview'); openEditGridItem(r.item.id) }}
         edgeClass={r => (r.overdue ? 'border-l-red-500' : r.due ? 'border-l-amber-400' : r.flags.length ? 'border-l-orange-400' : 'border-l-transparent')}
-        topSlot={topSlot} belowChips={belowChips} titleExtra={titleExtra} controlRef={ctl}
+        topSlot={topSlot} belowChips={belowChips} titleExtra={countMode ? (<><PageGuide page="counts" /><button type="button" onClick={() => { setRecordsOpen(true); setTimeout(() => window.dispatchEvent(new CustomEvent('open-manual-count')), 400) }} className="chip-sm shrink-0 rounded-full bg-blue-600 px-2.5 py-0.5 text-[11px] font-bold text-white">＋ Manual count</button></>) : titleExtra} controlRef={ctl} lockFilter={countMode ? 'due' : undefined}
         emptyText="No items match this filter." />
       {recordsOpen && (
         <div className="fixed inset-0 z-[85] flex flex-col bg-white">

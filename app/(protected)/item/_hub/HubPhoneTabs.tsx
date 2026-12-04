@@ -10,7 +10,7 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
   const [framed, setFramed] = useState(false)
   useEffect(() => { if (window.parent !== window) { setFramed(true); window.parent.postMessage({ type: 'close-embed' }, window.location.origin) } }, [])
   const manage = !!isOwnerOrJoe && !!(canSeeManage || canSeeTeam)
-  const goLive = () => { h.setShop(null); if (lossView !== 'items') pickLossView('items'); pickSaleFilter('noViolations') }
+  const goLive = () => { h.setCountPage(false); h.setShop(null); if (lossView !== 'items') pickLossView('items'); pickSaleFilter('noViolations') }
   // Every place on one row along the bottom that scrolls sideways, in the order of the business's story:
   // THE DAY (Waiting, Done) -> SELL (Live, Sales Log, Customers) -> BUY AND SPEND (Vendors, Bills, Expenses) -> THE MONEY (Cash left, Profit) -> WHAT WE OWN (Properties) -> RUN IT (Manage, Analytics) -> Search.
   // A thin line starts each chapter. (The top row and the green Cash button are gone: Live is the first of the sell tabs.)
@@ -22,8 +22,8 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
     { key: 'done', icon: '✔', label: 'Done', active: !moreOpen && !!shop && shop.tab === 'home', go: () => openShop('home') },
     ...(!canSeeCash ? [{ key: 'count', icon: '🔢', label: 'Count', active: here(paneActive(lossView === 'counts' || h.inCountTab)), go: page(() => pickLossView('counts')), line: true }] : []),
     ...(canSeeCash ? [
-      { key: 'live', icon: '🛒', label: 'Live', active: here(paneActive(modeActive('sale'))), go: goLive, line: true },
-      { key: 'count', icon: '🔢', label: 'Count', active: here(paneActive(lossView === 'counts' || h.inCountTab)), go: page(() => h.openCountList()) },
+      { key: 'live', icon: '🛒', label: 'Live', active: here(paneActive(modeActive('sale')) && !h.countPage), go: goLive, line: true },
+      { key: 'count', icon: '🔢', label: 'Count', active: here(paneActive((lossView === 'counts' || h.inCountTab || h.countPage))), go: page(() => h.openCountList()) },
       { key: 'log', icon: '📈', label: 'Sales Log', active: here(paneActive(modeActive('log') && h.logLens === 'sales')), go: page(() => { h.setLogLens('sales'); goItemsMode('log') }) },
       { key: 'customers', icon: '👥', label: 'Customers', active: here(paneActive(lossView === 'customers')), go: page(() => jumpToCustomersTab()) },
       ...(isOwnerOrJoe ? [

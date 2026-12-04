@@ -298,6 +298,7 @@ function CountsTab({ items, groupFilter, search, violation, onFixRecords, onGoTo
   const [overdueItems, setOverdueItems] = useState<DailyItem[]>([])
   const [dailyLoading, setDailyLoading] = useState(true)
   const [showManual, setShowManual] = useState(false)
+  useEffect(() => { const f = () => setShowManual(true); window.addEventListener('open-manual-count', f); return () => window.removeEventListener('open-manual-count', f) }, [])
   // A scanned barcode (see components/ScanButton.tsx) opens the Manual Count form with that item already chosen.
   const [scanned, setScanned] = useState<Item | null>(null)
   useEffect(() => {

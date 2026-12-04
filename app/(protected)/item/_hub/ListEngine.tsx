@@ -49,6 +49,7 @@ export type EngineProps<T> = {
   titleExtra?: ReactNode                         // extra buttons on the title strip
   controlRef?: MutableRefObject<((chipKey: string) => void) | null>   // lets the list set the active chip from outside (the Today strip)
   pageFilter?: (r: T, pageIdx: number) => boolean   // a page that only makes sense for some rows (e.g. orders) shows only those rows
+  lockFilter?: string                              // the list is one fixed view (a chip forced on, the chips hidden): a page of its own
   searchText?: (r: T) => string                    // gives the list a search: a 🔍 button on the title strip opens a box that keeps the rows (and, under a parent, the children) whose text contains what was typed
   leftSort?: (r: T) => string | number           // makes the first column's header sort
   levelLabels?: Record<string, string>           // names for the chip levels (for example day / sale): shown once per group, in small capitals
@@ -68,6 +69,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
   const FW = frozenCols.reduce((s, x) => s + x.col.w, 0)
   const W_ALL = W_LEFT + FW
   const [filter, setFilter] = useState('all')
+  useEffect(() => { if (p.lockFilter) setFilter(p.lockFilter) }, [p.lockFilter]) // eslint-disable-line react-hooks/exhaustive-deps
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null)
   const [shown, setShown] = useState(80)
   const [helpOpen, setHelpOpen] = useState(false)
@@ -212,7 +214,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
     <div className="bg-white">
       <div className="sticky top-0 z-20 bg-white">
         {p.topSlot}
-        <div className="border-b border-gray-200 px-2 py-1">
+        {!p.lockFilter && <div className="border-b border-gray-200 px-2 py-1">
           {(() => {
             const levels = Array.from(new Set(p.chips.map(c => c.level ?? '_')))
             const shownExtras = (p.extras ?? []).filter(x => x.n > 0)
@@ -259,7 +261,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
               </div>
             )
           })()}
-        </div>
+        </div>}
         <div className="flex items-center justify-between gap-2 bg-slate-800 px-3 py-1 text-white">
           <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-bold">{pageIdx + 1}. {help?.title}</span><span className="hidden truncate text-[11px] text-white/75 sm:block">{help?.line}</span></span>
           {p.slots && <div ref={titleRef} className="flex shrink-0 items-center gap-1" />}
