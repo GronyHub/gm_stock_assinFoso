@@ -857,3 +857,26 @@ function ManagerSection({ area, laws, Card }: { area: LawArea; laws: Law[]; Card
     </div>
   )
 }
+
+// Pieces the hub's laws list (HubLawsList) uses so the list can do everything this page does: edit, add, log a violation, practice quiz, and the page's video.
+export { Editor as LawEditor, LogViolation as LawLogViolation, LawQuiz as LawQuizSheet, toDraft as lawToDraft, blank as lawBlank }
+export type { Law as FullLaw }
+export function AreaMedia({ areaKey }: { areaKey: string }) {
+  const area = LAW_AREAS.find(a => a.key === areaKey)
+  const vref = useRef<HTMLVideoElement | null>(null)
+  const { mine: quizMine, reload: reloadQuiz } = useQuizMine()
+  if (!area) return null
+  const watched = () => void fetch('/api/law-video', { method: 'POST', headers: json, body: JSON.stringify({ area: area.key, label: area.label + ' video' }) }).catch(() => {})
+  return (<div className="space-y-2 p-2">
+    {AREA_VIDEO[area.key] && area.guide ? (
+      <div className="space-y-2 rounded-2xl border border-indigo-200 bg-indigo-50 p-2">
+        <p className="px-1 text-xs font-extrabold uppercase tracking-wide text-indigo-900">🎬 {area.label}: watch, and tap any line to jump to it</p>
+        <GuideVideo page={area.guide} videoRef={vref} onEnded={watched} />
+        {area.training && hasTraining(area.training) && <CategoryTraining cat={area.training} result={quizMine[area.training]} onDone={() => void reloadQuiz()} hideVideo />}
+      </div>
+    ) : area.training && hasTraining(area.training)
+      ? <CategoryTraining cat={area.training} result={quizMine[area.training]} onDone={() => void reloadQuiz()} onWatched={watched} />
+      : area.guide ? <div className="space-y-1 rounded-2xl border border-indigo-200 bg-indigo-50 p-2"><p className="px-1 text-xs font-extrabold uppercase tracking-wide text-indigo-900">🎬 Watch and learn: {area.label}</p><GuideVideo page={area.guide} /></div> : <p className="p-4 text-center text-sm text-gray-400">No video for this page yet.</p>}
+  </div>)
+}
+export const areaHasMedia = (areaKey: string) => { const a = LAW_AREAS.find(x => x.key === areaKey); return !!a && !!(a.guide || (a.training && hasTraining(a.training))) }

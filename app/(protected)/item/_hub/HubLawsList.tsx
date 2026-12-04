@@ -1,16 +1,28 @@
 'use client'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
 import { dash, how, useJson } from './HubListKit'
+import dynamic from 'next/dynamic'
+import { useSession } from 'next-auth/react'
+import { isOwnerLevel } from '@/lib/roles'
+import { parseViolations } from '@/lib/lawViolations'
+import { tiersText } from '@/lib/penaltyRules'
+import { hasTraining } from '../../laws/CategoryTraining'
+import type { FullLaw } from '../../laws/LawsClient'
 import { LawTraining } from './TrainingRecords'
-import HubLawsInline from './HubLawsInline'
+const sheetFallback = { ssr: false, loading: () => <p className="p-6 text-center text-sm text-gray-400">Loading…</p> }
+const LawEditor = dynamic(() => import('../../laws/LawsClient').then(m => ({ default: m.LawEditor })), sheetFallback)
+const LawLogViolation = dynamic(() => import('../../laws/LawsClient').then(m => ({ default: m.LawLogViolation })), sheetFallback)
+const LawQuizSheet = dynamic(() => import('../../laws/LawsClient').then(m => ({ default: m.LawQuizSheet })), sheetFallback)
+const AreaMedia = dynamic(() => import('../../laws/LawsClient').then(m => ({ default: m.AreaMedia })), sheetFallback)
 import { LAW_AREAS, lawInArea } from '@/lib/lawAreas'
+import { scheduleText } from '@/lib/lawCategories'
 import { LAW_TYPES } from '@/lib/lawCategories'
 
 // A page's laws as a compact list: a row per law with its type, when, who, the points, and how it went in the last 30 days. Tap a law to read it (its dos and don'ts) or to open the full law page to edit it or record a violation.
-type Law = { id: number; text: string; title?: string | null; category: string | null; subcategory: string | null; law_type: string; days: string | null; law_time: string | null; frequency: string | null; dos: string | null; donts: string | null; assignment?: string; points?: number; status?: string; code?: string | null }
+type Law = FullLaw
 type Rec = { done: { law_id: number | null }[]; missed: { law_id?: number | null }[]; points: { law_id: number | null; points: number }[] }
-type Row = { id: number; title: string; text: string; type: string; typeLabel: string; when: string; who: string; pts: number; done: number; missed: number; viol: number; dos: string; donts: string; sub: string }
+type Row = { id: number; title: string; text: string; type: string; typeLabel: string; when: string; who: string; pts: number; done: number; missed: number; viol: number; dos: string; donts: string; sub: string; draft: boolean; law: Law }
 const typeLabel = (k: string) => LAW_TYPES.find(t => t.key === k)?.label ?? k
 const short = (k: string) => ({ recurring: 'Task', standing: 'Rule', app: 'App', flag: 'Flag', target: 'Target' } as Record<string, string>)[k] ?? k
 const firstSentence = (t: string) => { const one = t.replace(/\s+/g, ' ').trim(); const m = one.match(/^(.{15,90}?)[.:!?](\s|$)/); return m ? m[1] : one.slice(0, 80) }
@@ -34,6 +46,7 @@ const PAGES: EnginePage[] = [
 ]
 const fix = (title: string, line: string, keys: string[]): EnginePage => ({ title, line, keys, how: [] })
 const CHIPS: EngineChip<Row>[] = [
+  { key: 'draft', kind: 'flag', label: 'Drafts', test: r => r.draft, fix: fix('Draft laws: not in force yet', 'Read each, edit if needed, then approve.', ['type', 'who', 'pts']) },
   { key: 'missed', kind: 'flag', label: 'Not done', test: r => r.missed > 0, sort: { key: 'missed', dir: -1 }, fix: fix('Laws not done', 'Most missed first.', ['missed', 'done', 'pts']) },
   { key: 'viol', kind: 'flag', label: 'Violations', test: r => r.viol > 0, sort: { key: 'viol', dir: -1 }, fix: fix('Laws with violations', 'Most first.', ['viol', 'pts', 'who']) },
   { key: 'recurring', kind: 'info', label: 'Tasks', test: r => r.type === 'recurring', fix: fix('Recurring tasks', 'Done on a schedule.', ['when', 'who', 'done', 'missed']) },
@@ -43,43 +56,96 @@ const CHIPS: EngineChip<Row>[] = [
 ]
 
 export default function HubLawsList({ area }: { area: string }) {
-  const mgrOk = true   // the training block hides itself for anyone but the owner and Joe
+  const { data: session } = useSession()
+  const mgr = isOwnerLevel(session?.user as never)
   const a = LAW_AREAS.find(x => x.key === area)
   const cats = Array.from(new Set((a?.match ?? []).map(m => m.cat)))
-  const { data: laws, loading } = useJson<Law[]>(`/api/page-laws?cats=${encodeURIComponent(cats.join('|'))}`, [])
-  const { data: rec } = useJson<Rec>(`/api/area-record?area=${encodeURIComponent(area)}&days=30`, { done: [], missed: [], points: [] })
+  const { data: laws, loading, reload } = useJson<Law[]>(`/api/page-laws?cats=${encodeURIComponent(cats.join('|'))}`, [])
+  const [recTick, setRecTick] = useState(0)
+  const { data: rec } = useJson<Rec>(`/api/area-record?area=${encodeURIComponent(area)}&days=30&t=${recTick}`, { done: [], missed: [], points: [] })
+  const { data: sig } = useJson<{ signer?: boolean }>('/api/law-signatures', {})
+  const { data: tg } = useJson<{ targets?: string[] }>('/api/penalties/log-targets', {})
   const [sel, setSel] = useState<Row | null>(null)
-  const [full, setFull] = useState(false)
-  const rows: Row[] = useMemo(() => (Array.isArray(laws) ? laws : []).filter(l => a && lawInArea(a, l) && l.status !== 'retired' && l.status !== 'draft').map(l => {
+  const [draft, setDraft] = useState<ReturnType<typeof import('../../laws/LawsClient').lawToDraft> | null>(null)
+  const [logFor, setLogFor] = useState<{ law: Law; vi: number } | null>(null)
+  const [quizFor, setQuizFor] = useState<Law | null>(null)
+  const [video, setVideo] = useState(false)
+  const [msg, setMsg] = useState('')
+  const flash = (m: string) => { setMsg(m); setTimeout(() => setMsg(''), 3500) }
+  const [lawsMod, setLawsMod] = useState<typeof import('../../laws/LawsClient') | null>(null)
+  useEffect(() => { if ((mgr || draft) && !lawsMod) void import('../../laws/LawsClient').then(setLawsMod) }, [mgr, draft, lawsMod])
+  const media = !!a && !!(a.guide || (a.training && hasTraining(a.training)))
+  const rows: Row[] = useMemo(() => (Array.isArray(laws) ? laws : []).filter(l => a && lawInArea(a, l) && l.status !== 'retired' && (l.status !== 'draft' || mgr)).map(l => {
     const cnt = (xs: { law_id?: number | null }[] | undefined) => (xs ?? []).filter(x => x.law_id === l.id).length
     const when = [l.days ? l.days.split(',').map(d => d.trim().slice(0, 3)).join(' ') : '', l.law_time ?? '', l.frequency && l.frequency !== 'daily' ? l.frequency : ''].filter(Boolean).join(' · ')
-    return { id: l.id, title: l.title || firstSentence(l.text), text: l.text, type: l.law_type, typeLabel: typeLabel(l.law_type), when, who: whoOf(l.assignment), pts: Number(l.points ?? 0), done: cnt(rec?.done), missed: cnt(rec?.missed), viol: (rec?.points ?? []).filter(x => x.law_id === l.id).length, dos: l.dos ?? '', donts: l.donts ?? '', sub: l.subcategory ?? '' }
-  }), [laws, rec, a])
+    return { id: l.id, title: l.title || firstSentence(l.text), text: l.text, type: l.law_type, typeLabel: typeLabel(l.law_type), when, who: whoOf(l.assignment), pts: Number(l.points ?? 0), done: cnt(rec?.done), missed: cnt(rec?.missed), viol: (rec?.points ?? []).filter(x => x.law_id === l.id).length, dos: l.dos ?? '', donts: l.donts ?? '', sub: l.subcategory ?? '', draft: l.status === 'draft', law: l }
+  }), [laws, rec, a, mgr])
+  const refresh = () => { reload(); setRecTick(t => t + 1) }
+  const json = { 'Content-Type': 'application/json' }
+  const remove = async (l: Law) => {
+    if (!confirm('Delete this law? It disappears from Company Laws and the page it was written on.')) return
+    const r = await fetch(`/api/page-laws/${l.id}`, { method: 'DELETE' }); setSel(null); if (r.ok) { flash('Law deleted'); refresh() } else flash('Could not delete')
+  }
+  const approve = async (body: { id?: number; category?: string }) => {
+    const r = await fetch('/api/page-laws/approve', { method: 'POST', headers: json, body: JSON.stringify(body) }); const d = await r.json().catch(() => ({}))
+    if (r.ok) { flash(d.approved ? `Approved ${d.approved}. Tiles are in Waiting for team.` : 'Approved'); setSel(null); refresh() } else flash(d.error ?? 'Could not approve')
+  }
+  const drafts = rows.filter(r => r.draft)
+  const openFlag = (key: string) => { setSel(null); window.postMessage({ type: 'open-flag', key }, window.location.origin) }
+  const sheet = sel && (() => {
+    const l = sel.law, vs = parseViolations(l.violations)
+    return (
+      <div className="fixed inset-0 z-[90] flex items-end bg-black/40" onClick={() => setSel(null)}>
+        <div className="max-h-[88vh] w-full overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}>
+          <div className="mb-2 flex items-start justify-between gap-2"><p className="text-[15px] font-bold text-gray-900">{l.code && <span className="mr-1 rounded bg-[#14213D] px-1 text-[11px] font-extrabold text-white">{l.code}</span>}{sel.title}</p><button type="button" onClick={() => setSel(null)} className="shrink-0 rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button></div>
+          {sel.draft && <p className="mb-1 rounded-lg bg-amber-50 p-2 text-[12px] font-bold text-amber-800">Draft: not in force yet. Read it, edit if needed, then approve.</p>}
+          {mgr && <div className="mb-2 flex flex-wrap gap-1.5">
+            {sel.draft && <button type="button" onClick={() => void approve({ id: l.id })} className="rounded-lg bg-green-600 px-3 py-1.5 text-[13px] font-bold text-white">✓ Approve</button>}
+            <button type="button" onClick={() => { if (lawsMod) { setDraft(lawsMod.lawToDraft(l)); setSel(null) } }} className="rounded-lg bg-blue-50 px-3 py-1.5 text-[13px] font-bold text-blue-700">✎ Edit</button>
+            <button type="button" onClick={() => void remove(l)} className="rounded-lg bg-red-50 px-3 py-1.5 text-[13px] font-bold text-red-700">🗑 Delete</button>
+          </div>}
+          <p className="text-[12px] font-bold uppercase text-gray-500">{sel.typeLabel}{sel.sub ? ` · ${sel.sub}` : ''}{sel.when ? ` · ${sel.when}` : ''}</p>
+          <p className="mt-1 whitespace-pre-line text-[13px] text-gray-800">{sel.text}</p>
+          {l.law_type === 'recurring' && <p className="mt-1 text-[12px] text-gray-700">🗓 {scheduleText(l as never) || 'Schedule not set yet'} · {l.assignment && l.assignment !== 'all' ? `Done by ${l.assignment}.` : 'Anyone on shift.'}{l.tile_id && l.kept ? ` ${l.kept.of > 0 ? `Kept ${l.kept.done} of the last ${l.kept.of} working days${l.kept.missed_last ? ' (missed yesterday)' : ''}.` : l.kept.last ? `Last done on ${l.kept.last}.` : 'Not done in the last two weeks.'}` : ''}</p>}
+          {l.law_type === 'app' && <p className="mt-1 text-[12px] text-gray-700">⚙ The app enforces it itself.</p>}
+          {l.law_type === 'standing' && <p className="mt-1 text-[12px] text-gray-700">{l.reminder === 'login' ? 'Always. Staff are reminded after login (Got it).' : l.reminder === 'first_sale' ? 'Always. Staff are reminded after the first sale (and from 13:30).' : 'Always. A standing law; no task or tile.'}</p>}
+          {sel.dos && <><p className="mt-2 text-[11px] font-bold uppercase text-green-700">Do</p><p className="whitespace-pre-line text-[13px] text-gray-800">{sel.dos}</p></>}
+          {sel.donts && <><p className="mt-2 text-[11px] font-bold uppercase text-red-700">Do not</p><p className="whitespace-pre-line text-[13px] text-gray-800">{sel.donts}</p></>}
+          <p className="mt-2 text-[11px] font-bold uppercase text-red-700">If it is broken</p>
+          {vs.length === 0 ? <p className="rounded-lg bg-amber-50 p-2 text-[12px] font-semibold text-amber-800">No violation lines yet.{mgr ? ' Edit the law and add what exactly breaks it.' : ''}</p> : (
+            <div className="divide-y divide-gray-100 rounded-xl border border-red-100 bg-red-50/40">{vs.map((v, i) => (
+              <div key={i} className="flex items-start gap-2 px-2.5 py-1.5">
+                <div className="min-w-0 flex-1"><p className="text-[13px] text-gray-900">{v.text}</p><p className="text-[11px] font-semibold text-red-700">{v.dismissal ? 'Dismissal' : v.points === 0 ? 'No penalty' : `⚖ ${v.points} point${v.points === 1 ? '' : 's'}`} · {v.by === 'app' ? 'the app records it' : 'a manager records it'}{v.record ? ` · ${v.record}` : ''}</p>{v.how && <p className="text-[11px] text-gray-600">{v.how}</p>}</div>
+                {mgr && v.by !== 'app' && <button type="button" onClick={() => { setLogFor({ law: l, vi: i }); setSel(null) }} className="shrink-0 rounded-lg bg-red-600 px-2.5 py-1 text-[12px] font-bold text-white">Log</button>}
+              </div>))}</div>)}
+          <p className="mt-1 text-[11px] text-gray-500">{tiersText()}</p>
+          <p className="mt-2 text-[12px] text-gray-500">Last 30 days: {sel.done} done, {sel.missed} not done, {sel.viol} violation{sel.viol === 1 ? '' : 's'}.</p>
+          {l.law_type === 'flag' && l.flag_key && <button type="button" onClick={() => openFlag(l.flag_key!)} className="mt-2 w-full rounded-xl bg-blue-600 py-2.5 text-[14px] font-bold text-white">Open the flagged items →</button>}
+          {l.status !== 'draft' && (l.quiz_n ?? 0) > 0 && (sig?.signer ? <button type="button" onClick={() => { setQuizFor(l); setSel(null) }} className="mt-2 w-full rounded-xl bg-indigo-600 py-2.5 text-[14px] font-bold text-white">📝 Practice quiz (optional)</button> : <p className="mt-2 text-[12px] text-gray-500">{l.quiz_n} practice quiz question{l.quiz_n === 1 ? '' : 's'}.</p>)}
+          {mgr && <LawTraining lawId={l.id} title={sel.title} />}
+        </div>
+      </div>)
+  })()
   return (
     <>
-      <ListEngine<Row> persistKey={`laws-${area}`} rows={rows} rowKey={r => String(r.id)} leftHeader="Law" leftWidth={170} chipsOneLine searchText={r => `${r.title} ${r.text} ${r.sub}`}
-        leftCell={r => <span className="min-w-0 truncate pl-2 pr-1 font-semibold text-gray-900">{r.title}</span>} cols={COLS} pages={PAGES} chips={CHIPS} onRowClick={setSel}
-        edgeClass={r => (r.viol > 0 ? 'border-l-red-400' : r.missed > 0 ? 'border-l-orange-400' : 'border-l-transparent')}
-        titleExtra={<button type="button" onClick={() => setFull(true)} className="chip-sm shrink-0 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#14213D]">Full page</button>}
+      {msg && <p className="fixed inset-x-3 bottom-24 z-[95] rounded-xl bg-gray-900 px-3 py-2 text-center text-[13px] font-semibold text-white shadow-lg">{msg}</p>}
+      <ListEngine<Row> persistKey={`laws-${area}`} rows={rows} rowKey={r => String(r.id)} leftHeader="Law" leftWidth={170} chipsOneLine searchText={r => `${r.title} ${r.text} ${r.sub} ${r.law.code ?? ''}`}
+        leftCell={r => <span className={`min-w-0 truncate pl-2 pr-1 font-semibold ${r.draft ? 'text-amber-700' : 'text-gray-900'}`}>{r.law.code ? <span className="mr-1 text-[10px] font-extrabold text-[#14213D]">{r.law.code}</span> : null}{r.title}</span>} cols={COLS} pages={PAGES} chips={CHIPS} onRowClick={setSel}
+        edgeClass={r => (r.draft ? 'border-l-amber-400' : r.viol > 0 ? 'border-l-red-400' : r.missed > 0 ? 'border-l-orange-400' : 'border-l-transparent')}
+        titleExtra={<span className="flex shrink-0 items-center gap-1">
+          {media && <button type="button" onClick={() => setVideo(true)} className="chip-sm shrink-0 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#14213D]">🎬 Video</button>}
+          {mgr && drafts.length > 0 && <button type="button" onClick={() => { if (confirm(`Approve all ${drafts.length} draft laws here?`)) void approve({ category: drafts[0].law.category ?? undefined }) }} className="chip-sm shrink-0 rounded-full bg-amber-300 px-2.5 py-0.5 text-[11px] font-bold text-amber-950">✓ Approve {drafts.length}</button>}
+          {mgr && <button type="button" onClick={() => { if (lawsMod && a) setDraft({ ...lawsMod.lawBlank(a.match[0]?.cat ?? ''), subcategory: a.addSub ?? a.match[0]?.subs?.[0] ?? '' }) }} className="chip-sm shrink-0 rounded-full bg-green-500 px-2.5 py-0.5 text-[11px] font-bold text-white">＋ Law</button>}
+        </span>}
         emptyText={loading ? 'Loading…' : 'No laws for this page yet.'} />
-      {sel && (
-        <div className="fixed inset-0 z-[90] flex items-end bg-black/40" onClick={() => setSel(null)}>
-          <div className="max-h-[85vh] w-full overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}>
-            <div className="mb-2 flex items-start justify-between gap-2"><p className="text-[15px] font-bold text-gray-900">{sel.title}</p><button type="button" onClick={() => setSel(null)} className="shrink-0 rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button></div>
-            <p className="text-[12px] font-bold uppercase text-gray-500">{sel.typeLabel}{sel.sub ? ` · ${sel.sub}` : ''}{sel.when ? ` · ${sel.when}` : ''}{sel.pts ? ` · ${sel.pts} pt${sel.pts === 1 ? '' : 's'}` : ''}</p>
-            <p className="mt-1 whitespace-pre-line text-[13px] text-gray-800">{sel.text}</p>
-            {sel.dos && <><p className="mt-2 text-[11px] font-bold uppercase text-green-700">Do</p><p className="whitespace-pre-line text-[13px] text-gray-800">{sel.dos}</p></>}
-            {sel.donts && <><p className="mt-2 text-[11px] font-bold uppercase text-red-700">Do not</p><p className="whitespace-pre-line text-[13px] text-gray-800">{sel.donts}</p></>}
-            <p className="mt-2 text-[12px] text-gray-500">Last 30 days: {sel.done} done, {sel.missed} not done, {sel.viol} violation{sel.viol === 1 ? '' : 's'}.</p>
-            {mgrOk && <LawTraining lawId={sel.id} title={sel.title} />}
-            <button type="button" onClick={() => { setSel(null); setFull(true) }} className="mt-3 w-full rounded-xl bg-gray-100 py-2.5 text-[14px] font-semibold text-blue-700">Open the full page: edit it or record a violation</button>
-          </div>
-        </div>
-      )}
-      {full && (
+      {sheet}
+      {draft && <LawEditor d={draft} tasks={(laws ?? []).filter(l => l.law_type === 'recurring' && l.status !== 'draft').map(l => ({ id: l.id, text: l.text }))} subs={Array.from(new Set((laws ?? []).map(l => l.subcategory).filter(Boolean) as string[]))} onClose={() => setDraft(null)} onSaved={m => { flash(m); setDraft(null); refresh() }} />}
+      {logFor && <LawLogViolation target={logFor} targets={tg?.targets ?? []} onClose={() => setLogFor(null)} onDone={m => { flash(m); setLogFor(null); refresh() }} />}
+      {quizFor && <LawQuizSheet law={quizFor} onClose={() => setQuizFor(null)} onDone={() => setQuizFor(null)} />}
+      {video && (
         <div className="fixed inset-0 z-[90] flex flex-col bg-white">
-          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-gray-200 px-3 py-2"><p className="text-[15px] font-bold text-[#14213D]">📜 {a?.label} laws</p><button type="button" onClick={() => setFull(false)} className="rounded-lg bg-gray-100 px-3 py-1.5 text-[13px] font-bold text-gray-700">Close</button></div>
-          <div className="min-h-0 flex-1 overflow-y-auto"><HubLawsInline area={area} /></div>
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-gray-200 px-3 py-2"><p className="text-[15px] font-bold text-[#14213D]">🎬 {a?.label}</p><button type="button" onClick={() => setVideo(false)} className="rounded-lg bg-gray-100 px-3 py-1.5 text-[13px] font-bold text-gray-700">Close</button></div>
+          <div className="min-h-0 flex-1 overflow-y-auto"><AreaMedia areaKey={area} /></div>
         </div>
       )}
     </>
