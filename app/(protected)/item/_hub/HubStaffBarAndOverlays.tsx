@@ -10,6 +10,7 @@ import { TabErrorBoundary, GronyManageContent, StaffContent, MANAGE_VIEW_KEYS, T
 import type { HubCtx } from './useHubState'
 import WaitingForTeam, { type WaitingSection } from '@/components/WaitingForTeam'
 import PersonSummary from '@/components/PersonSummary'
+import HrRecords from './HrRecords'
 import TrainingRecords from './TrainingRecords'
 import HubTrainingList from './HubTrainingList'
 import HubTeamList from './HubTeamList'
@@ -68,6 +69,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
       tab('times', 'Time'),
       ...(cm || isSelf ? [tab('violations', 'Points')] : []),
       { key: 'training', label: 'Training', node: <TrainingRecords key={person + 'tr'} person={person} canRecord={!!cm && !!isOwnerOrJoe} /> },
+      ...((cm && isOwnerOrJoe) || isSelf ? [{ key: 'hr', label: 'HR', node: <HrRecords key={person + 'hr'} person={person} /> }] : []),
       tab('dressCode', 'Dress'), tab('meeting', 'Meeting'),
       ...(isSelf ? [tab('payslips', 'Pay'), tab('profile', 'Profile')] : []),
       ...(cm && !isSelf ? [{ key: 'more', label: 'PIN', node: (
