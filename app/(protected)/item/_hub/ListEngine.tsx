@@ -331,10 +331,17 @@ export default function ListEngine<T>(p: EngineProps<T>) {
       </div>
       {!lawsPage && p.belowChips?.(filter)}
       {lawsPage && p.lawsArea && (
-        <div className="relative" style={{ height: '66dvh' }}>
-          <iframe key={p.lawsArea} src={`/laws?tile=${encodeURIComponent(p.lawsArea)}&embed=1`} title={`${lawsLabel} laws`} className="h-full w-full border-0" />
-          {/* The frame takes the touches inside it, so a slim strip on its right edge lets the normal swipe (left) return to the first page. */}
-          <div className="absolute inset-y-0 right-0 w-5" onTouchStart={ev => { drag.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, done: false } }} onTouchMove={ev => { const d = drag.current; if (!d || d.done) return; if (d.x - ev.touches[0].clientX > 40) { d.done = true; setLawsPage(false) } }} />
+        <div>
+          {/* The frame takes the touches inside it, so the way back is outside the frame: this bar (tap it, or swipe it either way) and a strip down each side. */}
+          <button type="button" onClick={() => setLawsPage(false)} onTouchStart={ev => { drag.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, done: false } }} onTouchMove={ev => { const d = drag.current; if (!d || d.done) return; if (Math.abs(ev.touches[0].clientX - d.x) > 30) { d.done = true; setLawsPage(false) } }} className="flex h-7 w-full items-center justify-between bg-amber-50 px-3 text-[12px] font-bold text-amber-900">
+            <span>‹ {pages[0]?.title ?? 'Back to the page'}</span><span className="text-[11px] font-semibold text-amber-700">swipe or tap to go back</span>
+          </button>
+          <div className="relative" style={{ height: '62dvh' }}>
+            <iframe key={p.lawsArea} src={`/laws?tile=${encodeURIComponent(p.lawsArea)}&embed=1`} title={`${lawsLabel} laws`} className="h-full w-full border-0" />
+            {(['left-0', 'right-0'] as const).map(side => (
+              <div key={side} className={`absolute inset-y-0 ${side} w-8`} onTouchStart={ev => { drag.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, done: false } }} onTouchMove={ev => { const d = drag.current; if (!d || d.done) return; if (Math.abs(ev.touches[0].clientX - d.x) > 30) { d.done = true; setLawsPage(false) } }} />
+            ))}
+          </div>
         </div>
       )}
       {!lawsPage && <div className="flex" onTouchStart={ev => { drag.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, done: false } }} onTouchMove={ev => { const d = drag.current; if (!d || d.done || !p.lawsArea || (wrapEl.current?.scrollLeft ?? 1) > 2) return; const dx = ev.touches[0].clientX - d.x, dy = Math.abs(ev.touches[0].clientY - d.y); if (dx > 40 && dy < 40) { d.done = true; setLawsPage(true) } }} onTouchEnd={() => { drag.current = null }}>
