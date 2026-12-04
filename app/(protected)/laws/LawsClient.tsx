@@ -880,3 +880,51 @@ export function AreaMedia({ areaKey }: { areaKey: string }) {
   </div>)
 }
 export const areaHasMedia = (areaKey: string) => { const a = LAW_AREAS.find(x => x.key === areaKey); return !!a && !!(a.guide || (a.training && hasTraining(a.training))) }
+
+// More pieces for the hub's laws list: the Why box, the question-group picker, and the every-flag guide, so the list's law sheet shows everything this page shows.
+export function LawWhy({ category, subcategory }: { category: string | null; subcategory: string | null }) {
+  const w = whyFor(category, subcategory)
+  return w ? (
+    <div className="mt-2 space-y-1 rounded-lg bg-blue-50 p-2 text-[12px] text-gray-800">
+      <p><b>Why it exists:</b> {w.exists}</p><p><b>What it solves:</b> {w.solves}</p><p><b>How it helps the business:</b> {w.helps}</p><p className="text-red-800"><b>If it is not done:</b> {w.loss}</p>
+    </div>
+  ) : null
+}
+export function LawGroupSelect({ lawId }: { lawId: number }) {
+  const [groups, setGroups] = useState<{ id: number; name: string; items: { law_id: number | null }[] }[]>([])
+  const [msg, setMsg] = useState('')
+  const load = useCallback(() => { void fetch('/api/question-groups?brief=1', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(d => { if (d?.groups) setGroups(d.groups) }).catch(() => {}) }, [])
+  useEffect(() => { load() }, [load])
+  if (groups.length === 0) return null
+  const inG = groups.find(g => g.items.some(i => i.law_id === lawId))
+  return (
+    <div className="mt-2">
+      <select value={inG?.id ?? ''} onChange={async e => {
+        const gid = e.target.value ? Number(e.target.value) : null
+        const r = await fetch('/api/question-groups/law', { method: 'POST', headers: json, body: JSON.stringify({ law_id: lawId, group_id: gid }) }); const d = await r.json().catch(() => ({}))
+        setMsg(r.ok ? (gid ? 'Added to the group. Its own tile is replaced by the question.' : 'Taken out of the group. Its own tile is back.') : d.error ?? 'Could not change the group'); load()
+      }} title="Ask this law as a question inside a group tile" className={`block w-full rounded border px-1 py-1 text-[12px] font-semibold ${inG ? 'border-blue-400 bg-blue-50 text-blue-800' : 'border-gray-300 bg-white text-gray-600'}`}>
+        {!inG && <option value="">Add to a question group…</option>}
+        {groups.map(g => <option key={g.id} value={g.id}>{inG?.id === g.id ? 'In: ' : ''}{g.name}</option>)}
+        {inG && <option value="">Take out of the group</option>}
+      </select>
+      {msg && <p className="mt-0.5 text-[11px] text-gray-600">{msg}</p>}
+    </div>
+  )
+}
+export function LawFlagGuide() {
+  return (
+    <div className="mt-2 space-y-1 rounded-xl border border-red-200 bg-red-50 p-2">
+      <p className="px-1 text-xs font-extrabold uppercase tracking-wide text-red-800">🚩 Every flag and how to fix it</p>
+      {LIVE_SALE_FLAGS.map(f => (
+        <details key={f.key} className="rounded-lg bg-white">
+          <summary className="cursor-pointer px-2 py-1.5 text-sm font-semibold text-gray-900">🚩 {f.label}</summary>
+          <div className="space-y-1 p-2 text-[13px] text-gray-800">
+            <p><b>What it means:</b> {f.means}</p><p><b>Why it matters:</b> {f.why}</p>
+            <p><b>How to fix it:</b></p><ol className="list-decimal pl-5">{f.fix.map((x, i) => <li key={i}>{x}</li>)}</ol>
+          </div>
+        </details>
+      ))}
+    </div>
+  )
+}

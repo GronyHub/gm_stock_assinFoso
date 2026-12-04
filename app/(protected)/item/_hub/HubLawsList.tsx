@@ -13,6 +13,9 @@ import { LawTraining } from './TrainingRecords'
 const LawEditor = dynamic(() => import('../../laws/LawsClient').then(m => ({ default: m.LawEditor })), { ssr: false, loading: () => <p className="p-6 text-center text-sm text-gray-400">Loading…</p> })
 const LawLogViolation = dynamic(() => import('../../laws/LawsClient').then(m => ({ default: m.LawLogViolation })), { ssr: false, loading: () => <p className="p-6 text-center text-sm text-gray-400">Loading…</p> })
 const LawQuizSheet = dynamic(() => import('../../laws/LawsClient').then(m => ({ default: m.LawQuizSheet })), { ssr: false, loading: () => <p className="p-6 text-center text-sm text-gray-400">Loading…</p> })
+const LawWhy = dynamic(() => import('../../laws/LawsClient').then(m => ({ default: m.LawWhy })), { ssr: false, loading: () => null })
+const LawGroupSelect = dynamic(() => import('../../laws/LawsClient').then(m => ({ default: m.LawGroupSelect })), { ssr: false, loading: () => null })
+const LawFlagGuide = dynamic(() => import('../../laws/LawsClient').then(m => ({ default: m.LawFlagGuide })), { ssr: false, loading: () => null })
 const AreaMedia = dynamic(() => import('../../laws/LawsClient').then(m => ({ default: m.AreaMedia })), { ssr: false, loading: () => <p className="p-6 text-center text-sm text-gray-400">Loading…</p> })
 import { LAW_AREAS, lawInArea } from '@/lib/lawAreas'
 import { scheduleText } from '@/lib/lawCategories'
@@ -20,8 +23,11 @@ import { LAW_TYPES } from '@/lib/lawCategories'
 
 // A page's laws as a compact list: a row per law with its type, when, who, the points, and how it went in the last 30 days. Tap a law to read it (its dos and don'ts) or to open the full law page to edit it or record a violation.
 type Law = FullLaw
-type Rec = { done: { law_id: number | null }[]; missed: { law_id?: number | null }[]; points: { law_id: number | null; points: number }[] }
+type Rec = { done: { law_id: number | null; title?: string; day: string; recorded_by: string }[]; missed: { law_id?: number | null; day: string; title?: string; owner: string | null; reason: string | null }[]; points: { law_id: number | null; day: string; staff: string; points: number; reason: string }[] }
 type Row = { id: number; title: string; text: string; type: string; typeLabel: string; when: string; who: string; pts: number; done: number; missed: number; viol: number; dos: string; donts: string; sub: string; draft: boolean; topic: string; trained: number | null; staffN: number; law: Law }
+const fmtDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+const shortReason = (t: string) => t.replace(/\s*\(the law:[^)]*\)/i, '').replace(/ on \d{4}-\d{2}-\d{2}/, '').trim()
 const typeLabel = (k: string) => LAW_TYPES.find(t => t.key === k)?.label ?? k
 const short = (k: string) => ({ recurring: 'Task', standing: 'Rule', app: 'App', flag: 'Flag', target: 'Target' } as Record<string, string>)[k] ?? k
 const firstSentence = (t: string) => { const one = t.replace(/\s+/g, ' ').trim(); const m = one.match(/^(.{15,90}?)[.:!?](\s|$)/); return m ? m[1] : one.slice(0, 80) }
@@ -49,6 +55,7 @@ const pagesFor = (multi: boolean): EnginePage[] => (multi ? BASE_PAGES.map((pg, 
 const fix = (title: string, line: string, keys: string[]): EnginePage => ({ title, line, keys, how: [] })
 const CHIPS: EngineChip<Row>[] = [
   { key: 'draft', kind: 'flag', label: 'Drafts', test: r => r.draft, fix: fix('Draft laws: not in force yet', 'Read each, edit if needed, then approve.', ['type', 'who', 'pts']) },
+  { key: 'done', kind: 'info', label: 'Done', test: r => r.done > 0, sort: { key: 'done', dir: -1 }, fix: fix('Laws done', 'Most done first.', ['done', 'missed', 'viol']) },
   { key: 'missed', kind: 'flag', label: 'Not done', test: r => r.missed > 0, sort: { key: 'missed', dir: -1 }, fix: fix('Laws not done', 'Most missed first.', ['missed', 'done', 'pts']) },
   { key: 'viol', kind: 'flag', label: 'Violations', test: r => r.viol > 0, sort: { key: 'viol', dir: -1 }, fix: fix('Laws with violations', 'Most first.', ['viol', 'pts', 'who']) },
   { key: 'recurring', kind: 'info', label: 'Tasks', test: r => r.type === 'recurring', fix: fix('Recurring tasks', 'Done on a schedule.', ['when', 'who', 'done', 'missed']) },
@@ -82,6 +89,18 @@ export default function HubLawsList({ area, title, onBack }: { area: string; tit
   const { data: tg } = useJson<{ targets?: string[] }>('/api/penalties/log-targets', {})
   const { data: tr } = useJson<{ counts?: Record<string, number>; total?: number }>('/api/trainings?bylaw=1', {})
   const staffN = tr?.total ?? 0
+  const { data: fcRaw } = useJson<Record<string, unknown>>('/api/flag-counts', {})
+  const flagCounts = ((fcRaw as { data?: Record<string, number> })?.data ?? fcRaw) as Record<string, number>
+  const [recSheet, setRecSheet] = useState(false)
+  const recRows = (lawId: number | null) => [
+    ...rec.done.filter(x => lawId == null || x.law_id === lawId).map(x => ({ day: x.day, t: `✅ ${fmtDay(x.day)} · ${cap(x.recorded_by)}${lawId == null && x.title ? ` · ${x.title}` : ''}` })),
+    ...rec.missed.filter(x => lawId == null || x.law_id === lawId).map(x => ({ day: x.day, t: `⚠ ${fmtDay(x.day)} · ${cap(x.owner ?? 'nobody')} · ${x.reason ?? 'not done'}${lawId == null && x.title ? ` · ${x.title}` : ''}` })),
+    ...rec.points.filter(x => lawId == null || x.law_id === lawId).map(x => ({ day: x.day, t: `⚖ ${fmtDay(x.day)} · ${cap(x.staff)} · ${x.points} pt · ${shortReason(x.reason)}` })),
+  ].sort((a, b) => b.day.localeCompare(a.day))
+  const recList = (rows: { day: string; t: string }[]) => {
+    const months = Array.from(new Set(rows.map(r => r.day.slice(0, 7))))
+    return <div className="space-y-1.5 pt-1.5 text-[12px] leading-snug text-gray-800">{months.map(m => (<div key={m}>{months.length > 1 && <p className="text-[11px] font-extrabold uppercase text-gray-500">{new Date(`${m}-01T12:00:00`).toLocaleString('en-GB', { month: 'long', year: 'numeric' })}</p>}<ul className="space-y-0.5">{rows.filter(r => r.day.startsWith(m)).map((r, k) => <li key={k}>{r.t}</li>)}</ul></div>))}</div>
+  }
   const [sel, setSel] = useState<Row | null>(null)
   const [draft, setDraft] = useState<ReturnType<typeof import('../../laws/LawsClient').lawToDraft> | null>(null)
   const [logFor, setLogFor] = useState<{ law: Law; vi: number } | null>(null)
@@ -144,8 +163,32 @@ export default function HubLawsList({ area, title, onBack }: { area: string; tit
                 {mgr && v.by !== 'app' && <button type="button" onClick={() => { setLogFor({ law: l, vi: i }); setSel(null) }} className="shrink-0 rounded-lg bg-red-600 px-2.5 py-1 text-[12px] font-bold text-white">Log</button>}
               </div>))}</div>)}
           <p className="mt-1 text-[11px] text-gray-500">{tiersText()}</p>
-          <p className="mt-2 text-[12px] text-gray-500">Last 30 days: {sel.done} done, {sel.missed} not done, {sel.viol} violation{sel.viol === 1 ? '' : 's'}.</p>
-          {l.law_type === 'flag' && l.flag_key && <button type="button" onClick={() => openFlag(l.flag_key!)} className="mt-2 w-full rounded-xl bg-blue-600 py-2.5 text-[14px] font-bold text-white">Open the flagged items →</button>}
+          {(() => {
+            const rr = recRows(l.id), lastDone = rec.done.filter(x => x.law_id === l.id)[0]
+            return (<>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px]">
+                {lastDone && <span className="rounded-full bg-green-50 px-2 py-0.5 font-semibold text-green-800">✅ Last done {lastDone.day} · {cap(lastDone.recorded_by)}</span>}
+                {sel.missed > 0 && <span className="rounded-full bg-red-50 px-2 py-0.5 font-semibold text-red-700">⚠ Not done {sel.missed}×</span>}
+                {sel.viol > 0 && <span className="rounded-full bg-red-100 px-2 py-0.5 font-semibold text-red-800">⚖ {sel.viol} violation{sel.viol === 1 ? '' : 's'} recorded</span>}
+                {!lastDone && sel.missed === 0 && sel.viol === 0 && <span className="rounded-full bg-gray-100 px-2 py-0.5 font-semibold text-gray-500">{l.law_type === 'recurring' ? 'Nothing recorded in 30 days' : 'No penalties recorded in 30 days'}</span>}
+                {l.law_type === 'flag' && l.flag_key && <span className={`rounded-full px-2 py-0.5 font-semibold ${(flagCounts[l.flag_key] ?? 0) > 0 ? 'bg-red-50 text-red-700' : 'bg-green-50 text-green-700'}`}>{flagCounts[l.flag_key] ?? '…'} open</span>}
+              </div>
+              {rr.length > 0 && <details className="mt-2 rounded-lg border border-gray-200 bg-gray-50 px-2 py-1"><summary className="cursor-pointer text-[13px] font-bold text-gray-800">Record ({rr.length}) <span className="font-normal text-gray-500">· last 30 days</span></summary>{recList(rr)}</details>}
+            </>)
+          })()}
+          {l.law_type === 'target' && l.target_measure === 'counts' && <button type="button" onClick={() => { setSel(null); window.postMessage({ type: 'open-counts' }, window.location.origin) }} className="mt-2 w-full rounded-xl bg-blue-600 py-2.5 text-[14px] font-bold text-white">Items to count now →</button>}
+          {l.law_type === 'flag' && l.flag_key && (flagCounts[l.flag_key] ?? 0) > 0 && <button type="button" onClick={() => openFlag(l.flag_key!)} className="mt-2 w-full rounded-xl bg-blue-600 py-2.5 text-[14px] font-bold text-white">Open the {flagCounts[l.flag_key]} flagged items →</button>}
+          <details className="mt-2 border-t border-gray-100 pt-1">
+            <summary className="cursor-pointer text-[12px] font-semibold text-blue-700">Details: steps, penalty, why</summary>
+            <div className="space-y-1.5 pt-1.5 text-[12px] leading-snug text-gray-800">
+              {l.not_violation && <p className="text-green-800"><b>Not a violation:</b> {l.not_violation}</p>}
+              {vs.some(v => v.how) && <div><b>How to do it:</b>{vs.filter(v => v.how).map((v, k) => <p key={k} className="whitespace-pre-line text-gray-700">{v.how}</p>)}</div>}
+              <LawWhy category={l.category} subcategory={l.subcategory} />
+              {a?.flags && /^(Fix flags|Every working day the manager fixes at least 5 flags|Fix at least 5 flags)/i.test(l.text) && <LawFlagGuide />}
+            </div>
+          </details>
+          {mgr && l.law_type === 'recurring' && <LawGroupSelect lawId={l.id} />}
+          {media && vs.some(v => v.chapter) && <button type="button" onClick={() => { setSel(null); setVideoKey(mediaAreas[0].key); setVideo(true) }} className="mt-2 w-full rounded-xl bg-indigo-50 py-2 text-[13px] font-bold text-indigo-800">🎬 Watch this in the video</button>}
           {l.status !== 'draft' && (l.quiz_n ?? 0) > 0 && (sig?.signer ? <button type="button" onClick={() => { setQuizFor(l); setSel(null) }} className="mt-2 w-full rounded-xl bg-indigo-600 py-2.5 text-[14px] font-bold text-white">📝 Practice quiz (optional)</button> : <p className="mt-2 text-[12px] text-gray-500">{l.quiz_n} practice quiz question{l.quiz_n === 1 ? '' : 's'}.</p>)}
           {mgr && <LawTraining lawId={l.id} title={sel.title} />}
         </div>
@@ -158,12 +201,22 @@ export default function HubLawsList({ area, title, onBack }: { area: string; tit
         leftCell={r => <span className={`min-w-0 truncate pl-2 pr-1 font-semibold ${r.draft ? 'text-amber-700' : 'text-gray-900'}`}>{r.law.code ? <span className="mr-1 text-[10px] font-extrabold text-[#14213D]">{r.law.code}</span> : null}{r.title}</span>} cols={COLS} pages={pagesFor(multi)} chips={chips} onRowClick={setSel}
         edgeClass={r => (r.draft ? 'border-l-amber-400' : r.viol > 0 ? 'border-l-red-400' : r.missed > 0 ? 'border-l-orange-400' : 'border-l-transparent')}
         titleExtra={<span className="flex shrink-0 items-center gap-1">
+          <button type="button" onClick={() => setRecSheet(true)} className="chip-sm shrink-0 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#14213D]">🗒 Records</button>
           {media && <button type="button" onClick={() => { setVideoKey(mediaAreas[0].key); setVideo(true) }} className="chip-sm shrink-0 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#14213D]">🎬 Video</button>}
           {mgr && drafts.length > 0 && <button type="button" onClick={() => { if (confirm(`Approve all ${drafts.length} draft laws here?`)) void approve({ category: drafts[0].law.category ?? undefined }) }} className="chip-sm shrink-0 rounded-full bg-amber-300 px-2.5 py-0.5 text-[11px] font-bold text-amber-950">✓ Approve {drafts.length}</button>}
           {mgr && <button type="button" onClick={() => { if (lawsMod && a) setDraft({ ...lawsMod.lawBlank(a.match[0]?.cat ?? ''), subcategory: a.addSub ?? a.match[0]?.subs?.[0] ?? '' }) }} className="chip-sm shrink-0 rounded-full bg-green-500 px-2.5 py-0.5 text-[11px] font-bold text-white">＋ Law</button>}
         </span>}
         emptyText={loading ? 'Loading…' : 'No laws for this page yet.'} />
       {sheet}
+      {recSheet && (
+        <div className="fixed inset-0 z-[90] flex items-end bg-black/40" onClick={() => setRecSheet(false)}>
+          <div className="max-h-[88vh] w-full overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}>
+            <div className="mb-1 flex items-start justify-between gap-2"><p className="text-[15px] font-bold text-gray-900">🗒 Every record · last 30 days</p><button type="button" onClick={() => setRecSheet(false)} className="shrink-0 rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button></div>
+            <p className="text-[12px] text-gray-500">✅ done · ⚠ not done · ⚖ violation, for every law of this page, including records not tied to one law.</p>
+            {recRows(null).length === 0 ? <p className="py-6 text-center text-[13px] text-gray-400">Nothing recorded in 30 days.</p> : recList(recRows(null))}
+          </div>
+        </div>
+      )}
       {draft && <LawEditor d={draft} tasks={(laws ?? []).filter(l => l.law_type === 'recurring' && l.status !== 'draft').map(l => ({ id: l.id, text: l.text }))} subs={Array.from(new Set((laws ?? []).map(l => l.subcategory).filter(Boolean) as string[]))} onClose={() => setDraft(null)} onSaved={m => { flash(m); setDraft(null); refresh() }} />}
       {logFor && <LawLogViolation target={logFor} targets={tg?.targets ?? []} onClose={() => setLogFor(null)} onDone={m => { flash(m); setLogFor(null); refresh() }} />}
       {quizFor && <LawQuizSheet law={quizFor} onClose={() => setQuizFor(null)} onDone={() => setQuizFor(null)} />}
