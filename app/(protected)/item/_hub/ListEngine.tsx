@@ -65,7 +65,8 @@ export type EngineProps<T> = {
   pageFilter?: (r: T, pageIdx: number) => boolean   // a page that only makes sense for some rows (e.g. orders) shows only those rows
   lawsTitle?: string                               // the name for several areas at once (lawsArea may be a comma list of area keys)
   lawsArea?: string                                // the law area of this page (lib/lawAreas): a drag to the left page, or the 📜 dot, opens its laws
-  onFrozenSwipe?: () => void                       // a swipe to the left on the frozen columns calls this (the laws list uses it to go back to the page)
+  sidePage?: { label: string; render: (back: () => void) => ReactNode }   // a page to the right of the list, reached by a swipe left on the frozen columns (or its blue dot); a swipe right on its own frozen columns comes back
+  onFrozenSwipe?: (dir: 1 | -1) => void                       // a swipe on the frozen columns calls this (+1 right, -1 left) when it is not already a swipe to the laws or the side page
   startFilter?: string                             // the chip that is on when the list opens (the chips stay)
   lockFilter?: string                              // the list is one fixed view (a chip forced on, the chips hidden): a page of its own
   searchText?: (r: T) => string                    // gives the list a search: a 🔍 button on the title strip opens a box that keeps the rows (and, under a parent, the children) whose text contains what was typed
@@ -99,7 +100,10 @@ export default function ListEngine<T>(p: EngineProps<T>) {
   const [lawsPage, setLawsPageState] = useState(false)   // the laws of this page: a page of its own to the left of the first page, reached by the normal swipe
   // While the laws are open the page's own toolbar (filters, search, buttons) is hidden: html[data-laws-open] hides every [data-page-toolbar] (globals.css).
   useEffect(() => { if (!lawsPage) return; document.documentElement.dataset.lawsOpen = '1'; return () => { delete document.documentElement.dataset.lawsOpen } }, [lawsPage])
-  const setLawsPage = (on: boolean) => { setLawsPageState(on); if (!on) setPageIdx(0); try { window.scrollTo({ left: 0, top: window.scrollY }); document.documentElement.scrollLeft = 0; document.body.scrollLeft = 0 } catch { /* ignore */ } }
+  const [sideOn, setSideOn] = useState(false)   // the page to the right of the list (p.sidePage) is showing, in the place of the laws
+  const openSide = () => { setSideOn(true); setLawsPageState(true); try { window.scrollTo({ left: 0, top: window.scrollY }) } catch { /* ignore */ } }
+  useEffect(() => { if (!p.sidePage) return; const f = () => openSide(); window.addEventListener('open-side-page', f); return () => window.removeEventListener('open-side-page', f) }) // eslint-disable-line react-hooks/exhaustive-deps
+  const setLawsPage = (on: boolean) => { setLawsPageState(on); if (!on) { setSideOn(false); setPageIdx(0) }; try { window.scrollTo({ left: 0, top: window.scrollY }); document.documentElement.scrollLeft = 0; document.body.scrollLeft = 0 } catch { /* ignore */ } }
   const lawsLabel = p.lawsArea ? p.lawsTitle ?? LAW_AREAS.find(a => a.key === p.lawsArea)?.label ?? 'Page' : ''
   const drag = useRef<{ x: number; y: number; done: boolean; left?: number } | null>(null)   // left: how far the columns were scrolled when the finger went down
   const [pinned, setPinned] = useState<Set<string>>(new Set()) // with a chip on, only the days the user taps open show their full sales
@@ -313,7 +317,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
                     {p.titleExtra}
           {p.childrenOf && !p.alwaysOpen && <button type="button" onClick={() => { setAllOpen(o => !o); setOpenKeys(new Set()) }} aria-pressed={allOpen} className="chip-sm flex h-6 shrink-0 items-center justify-center rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">{allOpen ? `▾ ${p.expandLabels?.[1] ?? 'Collapse'}` : `▸ ${p.expandLabels?.[0] ?? 'Expand'}`}</button>}
           <button type="button" onClick={() => setHelpOpen(true)} aria-label="How this page works" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/60 text-[13px] font-bold">i</button>
-                    <span className="flex shrink-0 items-center gap-1">{p.lawsArea && <button type="button" onClick={() => setLawsPage(true)} aria-label={`The laws for ${lawsLabel}`} className={`!min-h-0 h-1.5 rounded-full p-0 ${lawsPage ? 'w-4 bg-amber-300' : 'w-1.5 bg-amber-300/60'}`} />}{pages.map((_, i) => <button key={i} type="button" onClick={() => { if (lawsPage) setLawsPage(false) }} aria-label={`Page ${i + 1}`} className={`!min-h-0 h-1.5 rounded-full p-0 ${!lawsPage && i === pageIdx ? 'w-4 bg-white' : 'w-1.5 bg-white/40'}`} />)}</span>
+                    <span className="flex shrink-0 items-center gap-1">{p.lawsArea && <button type="button" onClick={() => setLawsPage(true)} aria-label={`The laws for ${lawsLabel}`} className={`!min-h-0 h-1.5 rounded-full p-0 ${lawsPage ? 'w-4 bg-amber-300' : 'w-1.5 bg-amber-300/60'}`} />}{pages.map((_, i) => <button key={i} type="button" onClick={() => { if (lawsPage) setLawsPage(false) }} aria-label={`Page ${i + 1}`} className={`!min-h-0 h-1.5 rounded-full p-0 ${!lawsPage && i === pageIdx ? 'w-4 bg-white' : 'w-1.5 bg-white/40'}`} />)}{p.sidePage && <button type="button" onClick={openSide} aria-label={p.sidePage.label} className="!min-h-0 h-1.5 w-1.5 rounded-full bg-sky-300/70 p-0" />}</span>
         </div>}
         {p.searchText && !lawsPage && <div className="relative border-b border-gray-200 bg-white px-2 py-0.5"><input value={q} onChange={ev => setQ(ev.target.value)} placeholder="Search this list…" aria-label="Search this list" className="!min-h-0 h-6 w-full rounded-md border border-gray-300 bg-gray-50 px-2 pr-6 text-[12px] focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-400" />{q && <button type="button" onClick={() => setQ('')} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 text-[12px] text-gray-400">✕</button>}</div>}
         {!lawsPage && <div className="flex border-b border-gray-200 bg-gray-50">
@@ -337,20 +341,20 @@ export default function ListEngine<T>(p: EngineProps<T>) {
         </div>}
       </div>
       {!lawsPage && p.belowChips?.(filter)}
-      {lawsPage && p.lawsArea && (
+      {lawsPage && (p.lawsArea || (sideOn && p.sidePage)) && (
         <div>
           {/* The laws are drawn in the page, so a swipe anywhere on them goes back; this bar does it too, by a tap. */}
           <button type="button" onClick={() => setLawsPage(false)} onTouchStart={ev => { drag.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, done: false } }} onTouchMove={ev => { const d = drag.current; if (!d || d.done) return; if (Math.abs(ev.touches[0].clientX - d.x) > 30) { d.done = true; setLawsPage(false) } }} className="flex h-7 w-full items-center justify-between bg-amber-50 px-3 text-[12px] font-bold text-amber-900">
             <span>‹ {pages[0]?.title ?? 'Back to the page'}</span><span className="text-[11px] font-semibold text-amber-700">swipe or tap to go back</span>
           </button>
           <div className="w-full max-w-full overflow-x-auto overscroll-x-contain pb-24">
-            <HubLawsList area={p.lawsArea} title={p.lawsTitle} onBack={() => setLawsPage(false)} />
+            {sideOn && p.sidePage ? p.sidePage.render(() => setLawsPage(false)) : <HubLawsList area={p.lawsArea!} title={p.lawsTitle} onBack={() => setLawsPage(false)} />}
           </div>
         </div>
       )}
       {!lawsPage && <div className="flex">
         {/* The frozen columns never scroll, so a swipe to the right on them is what opens the laws; the scrolling columns only ever scroll. */}
-        <div className="shrink-0" style={{ width: W_ALL }} onTouchStart={ev => { drag.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, done: false } }} onTouchMove={ev => { const d = drag.current; if (!d || d.done || !(p.lawsArea || p.onFrozenSwipe)) return; const dx = ev.touches[0].clientX - d.x, dy = Math.abs(ev.touches[0].clientY - d.y); if (p.lawsArea && dx > 60 && dy < 30) { d.done = true; setLawsPage(true) } else if (p.onFrozenSwipe && dx < -60 && dy < 30) { d.done = true; p.onFrozenSwipe() } }} onTouchEnd={() => { drag.current = null }}>
+        <div className="shrink-0" style={{ width: W_ALL }} onTouchStart={ev => { drag.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, done: false } }} onTouchMove={ev => { const d = drag.current; if (!d || d.done || !(p.lawsArea || p.onFrozenSwipe || p.sidePage)) return; const dx = ev.touches[0].clientX - d.x, dy = Math.abs(ev.touches[0].clientY - d.y); if (dy >= 30) return; if (dx > 60) { d.done = true; if (p.lawsArea) setLawsPage(true); else p.onFrozenSwipe?.(1) } else if (dx < -60) { d.done = true; if (p.sidePage) openSide(); else p.onFrozenSwipe?.(-1) } }} onTouchEnd={() => { drag.current = null }}>
           {visible.slice(0, shown).map(({ row: r, depth }, i) => (
             <div key={p.rowKey(r)} onClick={() => rowTap(r)} {...(p.rowProps?.(r) ?? {})} className={`flex h-6 cursor-pointer select-none items-center border-b border-slate-200 border-l-4 text-[11px] [-webkit-touch-callout:none] active:bg-blue-100 ${p.edgeClass?.(r) ?? 'border-l-transparent'} ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
               {frozenCols.length === 0

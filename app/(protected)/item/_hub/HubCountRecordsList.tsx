@@ -32,7 +32,7 @@ const CHIPS: EngineChip<Row>[] = [
   { key: 'note', kind: 'info', label: 'With note', test: r => !!r.notes, fix: fix('Counts with a note', 'The note is on the second page.', ['qty', 'by', 'note']) },
 ]
 
-export default function HubCountRecordsList({ h }: { h: HubCtx }) {
+export default function HubCountRecordsList({ h, onBack }: { h: HubCtx; onBack?: () => void }) {
   const { data, loading, reload } = useJson<Rec[]>('/api/stock/counts', [])
   const [sel, setSel] = useState<Row | null>(null)
   const [qty, setQty] = useState('')
@@ -64,7 +64,7 @@ export default function HubCountRecordsList({ h }: { h: HubCtx }) {
   const input = 'w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-[14px] text-gray-900 focus:outline-none focus:ring-1 focus:ring-blue-400'
   return (
     <>
-      <ListEngine<Row> lawsArea="counts" persistKey="countrecords" rows={rows} rowKey={r => String(r.id)} leftHeader="Item" leftWidth={140} leftSort={r => r.item.toLowerCase()} chipsOneLine searchText={r => `${r.item} ${r.by} ${r.notes} ${r.group} ${r.src}`}
+      <ListEngine<Row> onFrozenSwipe={d => { if (d > 0) onBack?.() }} persistKey="countrecords" rows={rows} rowKey={r => String(r.id)} leftHeader="Item" leftWidth={140} leftSort={r => r.item.toLowerCase()} chipsOneLine searchText={r => `${r.item} ${r.by} ${r.notes} ${r.group} ${r.src}`}
         leftCell={r => <span className="flex min-w-0 pl-2 pr-1"><ItemLink h={h} name={r.item} id={r.itemId} className="text-[12px] font-semibold text-blue-700" /></span>}
         cols={COLS} pages={PAGES} chips={CHIPS} onRowClick={open} edgeClass={r => (r.kind === 'loss' ? 'border-l-red-400' : r.kind === 'gain' ? 'border-l-green-500' : 'border-l-transparent')}
         emptyText={loading ? 'Loading…' : 'No count records.'} />

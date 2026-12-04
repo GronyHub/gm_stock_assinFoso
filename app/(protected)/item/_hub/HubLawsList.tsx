@@ -154,7 +154,7 @@ export default function HubLawsList({ area, title, onBack }: { area: string; tit
   return (
     <>
       {msg && <p className="fixed inset-x-3 bottom-24 z-[95] rounded-xl bg-gray-900 px-3 py-2 text-center text-[13px] font-semibold text-white shadow-lg">{msg}</p>}
-      <ListEngine<Row> onFrozenSwipe={onBack} persistKey={`laws-${area}`} rows={rows} rowKey={r => String(r.id)} leftHeader="Law" leftWidth={170} chipsOneLine searchText={r => `${r.title} ${r.text} ${r.sub} ${r.law.code ?? ''}`}
+      <ListEngine<Row> onFrozenSwipe={d => { if (d < 0) onBack?.() }} persistKey={`laws-${area}`} rows={rows} rowKey={r => String(r.id)} leftHeader="Law" leftWidth={170} chipsOneLine searchText={r => `${r.title} ${r.text} ${r.sub} ${r.law.code ?? ''}`}
         leftCell={r => <span className={`min-w-0 truncate pl-2 pr-1 font-semibold ${r.draft ? 'text-amber-700' : 'text-gray-900'}`}>{r.law.code ? <span className="mr-1 text-[10px] font-extrabold text-[#14213D]">{r.law.code}</span> : null}{r.title}</span>} cols={COLS} pages={pagesFor(multi)} chips={chips} onRowClick={setSel}
         edgeClass={r => (r.draft ? 'border-l-amber-400' : r.viol > 0 ? 'border-l-red-400' : r.missed > 0 ? 'border-l-orange-400' : 'border-l-transparent')}
         titleExtra={<span className="flex shrink-0 items-center gap-1">

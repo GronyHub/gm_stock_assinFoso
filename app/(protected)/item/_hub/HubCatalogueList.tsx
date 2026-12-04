@@ -465,13 +465,13 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const belowChips = (f: string): ReactNode => countMode || f === 'due' ? (
     <div className="flex items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[12px] text-amber-900">
       <span className="min-w-0 truncate font-semibold">{today.find(t => /count/i.test(t.title))?.title ?? 'Counts this week'}</span>
-      <button type="button" onClick={() => { setRecMode('list'); setRecordsOpen(true) }} className="chip-sm shrink-0 rounded-full border border-amber-500 bg-white px-2.5 py-0.5 text-[11px] font-bold">Count records ▸</button>
+      <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('open-side-page'))} className="chip-sm shrink-0 rounded-full border border-amber-500 bg-white px-2.5 py-0.5 text-[11px] font-bold">Count records ▸</button>
     </div>
   ) : null
 
   return (
     <div className="col-span-2 sm:col-span-3 md:col-span-6">
-      <ListEngine<Row> lawsArea={countMode ? "counts" : "items"} rows={rows} persistKey="live" rowKey={r => String(r.item.id)} leftHeader="Item" leftWidth={W_NAME} leftSort={r => r.item.name.toLowerCase()}
+      <ListEngine<Row> lawsArea={countMode ? "counts" : "items"} sidePage={countMode ? { label: 'Count records', render: back => <HubCountRecordsList h={h} onBack={back} /> } : undefined} rows={rows} persistKey="live" rowKey={r => String(r.item.id)} leftHeader="Item" leftWidth={W_NAME} leftSort={r => r.item.name.toLowerCase()}
         leftCell={leftCell} cols={cols} pages={pages} chips={chips} levelLabels={{ items: 'ITEMS' }} extrasLabel="ELSEWHERE" extras={EXTRAS} chipsOneLine
         customHeader={customHeader} customCell={customCell}
         rowProps={r => pressProps(r.item.id)} rowFill={r => (liveSelectedIds.includes(r.item.id) ? 'bg-green-100' : undefined)}
