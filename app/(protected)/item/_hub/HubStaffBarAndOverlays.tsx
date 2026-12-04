@@ -17,6 +17,8 @@ import HubTeamList from './HubTeamList'
 import HubAdvertsList from './HubAdvertsList'
 import HubRulesList from './HubRulesList'
 import ShopRota from '../_components/ShopRota'
+import PromptJoe from '@/components/PromptJoe'
+import ActivityDurationsPanel from '../_components/ActivityDurationsPanel'
 import HubFilterBar from './HubFilterBar'
 import { PartyOpener } from './HubPartyLink'
 import HubGridItemEditor from './HubGridItemEditor'
@@ -30,7 +32,7 @@ const MANAGE_SECTIONS: { heading: string; test: (k: string, label: string) => bo
   { heading: 'Staff', test: k => ['team', 'times', 'rota', 'penalties', 'm:staff_rules', 'm:prompt_joe', 'm:opener', 'm:closer'].includes(k) },
   { heading: 'Team', test: (_k, label) => /\bTeam\b/.test(label) },
   { heading: 'Shop checks', test: k => ['m:cleanliness', 'm:arrangement', 'm:customer_display', 'm:repair_works', 'm:security_chk', 'm:unfortunate_events', 'm:quality_assurance', 'm:customer_service', 'm:grony_checks', 'm:properties', 'm:future'].includes(k) },
-  { heading: 'Adverts', test: k => ['m:advert', 'm:audio', 'm:audio_status', 'm:equipment', 'm:photoshop', 'm:facebook', 'm:tiktok', 'm:whatsapp', 'm:youtube', 'm:video', 'm:item_photos', 'm:advert_log'].includes(k) },
+  { heading: 'Adverts', test: k => ['m:advert', 'm:cuttings', 'm:audio', 'm:audio_status', 'm:equipment', 'm:photoshop', 'm:facebook', 'm:tiktok', 'm:whatsapp', 'm:youtube', 'm:video', 'm:item_photos', 'm:advert_log'].includes(k) },
   { heading: 'Money and laws', test: k => ['m:cuttings', 'm:question_groups', 'm:drafts', 'm:law_search', 'm:activity_times'].includes(k) },
   { heading: 'Information', test: k => ['tasks', 'guide', 'm:app_info'].includes(k) },
   { heading: 'Other', test: () => true },
@@ -43,7 +45,7 @@ const TEAM_TILES = ['team', 'times', 'rota', 'penalties']   // now in Waiting
 const GROUP_SECTIONS: Record<string, { heading: string; test: (k: string, label: string) => boolean }[]> = {
   shop: [{ heading: 'Opening and closing', test: k => ['m:opener', 'm:closer'].includes(k) }, { heading: 'Shop checks', test: k => SHOP_TILES.includes(k) }],
   adverts: [{ heading: 'Adverts', test: k => ADVERT_TILES.includes(k) }],
-  rules: [{ heading: 'Rules and laws', test: k => ['m:staff_rules', 'm:question_groups', 'm:drafts', 'm:law_search', 'm:prompt_joe', 'm:cuttings', 'm:activity_times'].includes(k) }, { heading: 'Information', test: k => ['tasks', 'guide', 'm:app_info'].includes(k) }, { heading: 'Other', test: k => !SHOP_TILES.includes(k) && !ADVERT_TILES.includes(k) && !TEAM_TILES.includes(k) }],
+  rules: [{ heading: 'Laws desk', test: k => ['m:question_groups', 'm:drafts', 'm:law_search'].includes(k) }, { heading: 'Information', test: k => ['tasks', 'guide', 'm:app_info'].includes(k) }, { heading: 'Other', test: k => !SHOP_TILES.includes(k) && !ADVERT_TILES.includes(k) && !TEAM_TILES.includes(k) && !['m:staff_rules', 'm:prompt_joe', 'm:activity_times'].includes(k) }],
 }
 
 export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
@@ -60,6 +62,8 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
       { key: 'team', label: 'Team', node: <HubTeamList /> },
       ...(canSeeTeam ? [{ key: 'pay', label: 'Pay', node: staff('team_payments') }, { key: 'display', label: 'Display', node: staff('staff_display') }] : []),
       { key: 'rota', label: 'Rota', node: <div className="p-2"><ShopRota canManage /></div> },
+      { key: 'prompt', label: 'Prompt Joe', node: <div className="p-2"><PromptJoe /></div> },
+      { key: 'tasktimes', label: 'Task times', node: <div className="max-w-md p-2"><ActivityDurationsPanel group="manage" /></div> },
       ...(canSeeTeam ? [{ key: 'logs', label: 'Logs', node: staff('logs') }] : []),
       { key: 'penalties', label: 'Penalties', node: <iframe key="pen" src="/penalties" title="Penalty Points" className="h-[75vh] w-full border-0" /> },
     ] : []
@@ -169,7 +173,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
                     const taken = new Set<string>()
                     const groups = (isDesktop ? [{ heading: '', test: () => true }] : h.manageGroup ? GROUP_SECTIONS[h.manageGroup] : MANAGE_SECTIONS).map(s => ({ heading: s.heading, items: rowItems.filter(([k, label]) => { const key = String(k); if (taken.has(key) || !s.test(key, String(label))) return false; taken.add(key); return true }) })).filter(g => g.items.length > 0)
                     const listed = (h.manageGroup === 'adverts' || h.manageGroup === 'shop' || h.manageGroup === 'rules') && !isDesktop   // the Adverts and Shop checks buttons show their pages as one list; the tiles that are not in it stay below
-                    const LISTED = h.manageGroup === 'rules' ? ['m:staff_rules', 'm:question_groups', 'm:drafts', 'm:law_search', 'm:prompt_joe', 'm:cuttings', 'm:activity_times', 'tasks', 'guide', 'm:app_info'] : h.manageGroup === 'shop' ? ['m:opener', 'm:closer', 'm:cleanliness', 'm:arrangement', 'm:customer_display', 'm:repair_works', 'm:security_chk', 'm:unfortunate_events', 'm:quality_assurance', 'm:customer_service', 'm:equipment'] : ['m:audio', 'm:audio_status', 'm:photoshop', 'm:facebook', 'm:tiktok', 'm:whatsapp', 'm:youtube', 'm:video', 'm:item_photos']
+                    const LISTED = h.manageGroup === 'rules' ? ['m:question_groups', 'm:drafts', 'm:law_search', 'tasks', 'guide', 'm:app_info'] : h.manageGroup === 'shop' ? ['m:opener', 'm:closer', 'm:cleanliness', 'm:arrangement', 'm:customer_display', 'm:repair_works', 'm:security_chk', 'm:unfortunate_events', 'm:quality_assurance', 'm:customer_service', 'm:equipment'] : ['m:audio', 'm:audio_status', 'm:photoshop', 'm:facebook', 'm:tiktok', 'm:whatsapp', 'm:youtube', 'm:video', 'm:item_photos']
                     return (
                       <div className="space-y-3 px-3 pb-28 pt-3">
                         {listed && <div className="-mx-3">{h.manageGroup === 'rules' ? <HubRulesList h={h} /> : <HubAdvertsList h={h} group={h.manageGroup === 'shop' ? 'shop' : 'adverts'} />}</div>}

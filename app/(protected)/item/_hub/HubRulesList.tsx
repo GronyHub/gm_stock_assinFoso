@@ -22,13 +22,9 @@ const CHIPS: EngineChip<R>[] = [
 export default function HubRulesList({ h }: { h: HubCtx }) {
   const { data } = useJson<{ staffLaws?: number; allLaws?: number; drafts?: number; groups?: number }>('/api/rules-list', {})
   const rows: R[] = useMemo(() => [
-    { key: 'staff_rules', label: 'Staff rules', icon: '👥', about: 'The rules for staff conduct, dress, attendance and meetings', n: data?.staffLaws ?? null, unit: 'live laws', tab: 'm:staff_rules' },
     { key: 'question_groups', label: 'Question groups', icon: '🧩', about: 'The questions staff answer at opening, closing and during the day', n: data?.groups ?? null, unit: 'groups', tab: 'm:question_groups' },
     { key: 'drafts', label: 'Drafts to approve', icon: '📜', about: 'Laws written and waiting for approval', n: data?.drafts ?? null, unit: 'drafts', tab: 'm:drafts' },
     { key: 'law_search', label: 'Search laws', icon: '🔎', about: 'Find any law by a word or its code', n: data?.allLaws ?? null, unit: 'live laws', tab: 'm:law_search' },
-    { key: 'prompt_joe', label: 'Prompt Joe', icon: '🔔', about: 'Send Joe a reminder of something to do', n: null, unit: '', tab: 'm:prompt_joe' },
-    { key: 'cuttings', label: 'Cuttings', icon: '✂️', about: 'Cuttings and mobile money rules and records', n: null, unit: '', tab: 'm:cuttings' },
-    { key: 'activity_times', label: 'Activity times', icon: '⏱️', about: 'How long each kind of task is counted as taking', n: null, unit: '', tab: 'm:activity_times' },
     { key: 'tasks', label: 'Tasks and notices', icon: '📣', about: 'Notices and tasks sent to staff', n: null, unit: '', tab: 'tasks' },
     { key: 'guide', label: 'Owner guide', icon: '🧭', about: 'How the app works, for the owner', n: null, unit: '', tab: 'guide' },
     { key: 'app_info', label: 'App info', icon: 'ℹ️', about: 'Version and facts about the app', n: null, unit: '', tab: 'm:app_info' },
