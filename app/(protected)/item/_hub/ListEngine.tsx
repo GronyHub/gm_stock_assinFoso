@@ -68,7 +68,7 @@ export type EngineProps<T> = {
   sidePage?: { label: string; render: (back: () => void) => ReactNode }   // a page to the right of the list, reached by a swipe left on the frozen columns (or its blue dot); a swipe right on its own frozen columns comes back
   onFrozenSwipe?: (dir: 1 | -1) => void                       // a swipe on the frozen columns calls this (+1 right, -1 left) when it is not already a swipe to the laws or the side page
   rejectFilters?: string[]                         // chips that must not be on here (a chip left on by another view of the same list is switched off)
-  rowHeight?: (r: T) => number                     // rows taller than one line, the same in the frozen and the scrolling columns (the laws list shows a whole law)
+  rowHeight?: (r: T, pageKeys: string[], pageW: number) => number                     // rows taller than one line, the same in the frozen and the scrolling columns (the laws list shows a whole law)
   hideAllChip?: boolean                            // no All chip: the list is only ever the rows it was given, narrowed by the other chips
   startFilter?: string                             // the chip that is on when the list opens (the chips stay)
   lockFilter?: string                              // the list is one fixed view (a chip forced on, the chips hidden): a page of its own
@@ -351,7 +351,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
           <button type="button" onClick={() => setLawsPage(false)} onTouchStart={ev => { drag.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, done: false } }} onTouchMove={ev => { const d = drag.current; if (!d || d.done) return; if (Math.abs(ev.touches[0].clientX - d.x) > 30) { d.done = true; setLawsPage(false) } }} className="flex h-7 w-full items-center justify-between bg-amber-50 px-3 text-[12px] font-bold text-amber-900">
             <span>‹ {pages[0]?.title ?? 'Back to the page'}</span><span className="text-[11px] font-semibold text-amber-700">swipe or tap to go back</span>
           </button>
-          <div className="w-full max-w-full overflow-x-auto overscroll-x-contain pb-24">
+          <div className="w-full max-w-full overflow-x-clip pb-24">
             {sideOn && p.sidePage ? p.sidePage.render(() => setLawsPage(false)) : <HubLawsList area={p.lawsArea!} title={p.lawsTitle} onBack={() => setLawsPage(false)} />}
           </div>
         </div>
@@ -360,7 +360,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
         {/* The frozen columns never scroll, so a swipe to the right on them is what opens the laws; the scrolling columns only ever scroll. */}
         <div className="shrink-0" style={{ width: W_ALL }} onTouchStart={ev => { drag.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, done: false } }} onTouchMove={ev => { const d = drag.current; if (!d || d.done || !(p.lawsArea || p.onFrozenSwipe || p.sidePage)) return; const dx = ev.touches[0].clientX - d.x, dy = Math.abs(ev.touches[0].clientY - d.y); if (dy >= 30) return; if (dx > 60) { d.done = true; if (p.lawsArea) setLawsPage(true); else p.onFrozenSwipe?.(1) } else if (dx < -60) { d.done = true; if (p.sidePage) openSide(); else p.onFrozenSwipe?.(-1) } }} onTouchEnd={() => { drag.current = null }}>
           {visible.slice(0, shown).map(({ row: r, depth }, i) => (
-            <div key={p.rowKey(r)} onClick={() => rowTap(r)} {...(p.rowProps?.(r) ?? {})} style={p.rowHeight ? { height: p.rowHeight(r) } : undefined} className={`flex ${p.rowHeight ? '' : 'h-6'} cursor-pointer select-none items-center border-b border-slate-200 border-l-4 text-[11px] [-webkit-touch-callout:none] active:bg-blue-100 ${p.edgeClass?.(r) ?? 'border-l-transparent'} ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
+            <div key={p.rowKey(r)} onClick={() => rowTap(r)} {...(p.rowProps?.(r) ?? {})} style={p.rowHeight ? { height: p.rowHeight(r, pages[pageIdx]?.keys ?? [], pageW) } : undefined} className={`flex ${p.rowHeight ? '' : 'h-6'} cursor-pointer select-none items-center border-b border-slate-200 border-l-4 text-[11px] [-webkit-touch-callout:none] active:bg-blue-100 ${p.edgeClass?.(r) ?? 'border-l-transparent'} ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
               {frozenCols.length === 0
                 ? p.leftCell(r, i, { depth, hasChildren: kids(r).length > 0, expanded: isOpen(r), toggle: () => toggleKey(p.rowKey(r)) })
                 : <>
@@ -373,7 +373,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
         <div ref={wrapEl} onScroll={e => { const sl = e.currentTarget.scrollLeft; if (hdrInner.current) hdrInner.current.style.transform = `translateX(${-sl}px)`; const i = Math.max(0, Math.min(pages.length - 1, Math.round(sl / pageW))); setPageIdx(q => (q === i ? q : i)) }} className="min-w-0 flex-1 snap-x snap-mandatory overflow-x-auto">
           <div style={{ width: laid.length * pageW }}>
             {visible.slice(0, shown).map(({ row: r }, i) => (
-              <div key={p.rowKey(r)} onClick={() => rowTap(r)} {...(p.rowProps?.(r) ?? {})} style={p.rowHeight ? { height: p.rowHeight(r) } : undefined} className={`flex ${p.rowHeight ? '' : 'h-6'} cursor-pointer select-none items-center border-b border-slate-200 text-[11px] tabular-nums [-webkit-touch-callout:none] [&_input]:select-text ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
+              <div key={p.rowKey(r)} onClick={() => rowTap(r)} {...(p.rowProps?.(r) ?? {})} style={p.rowHeight ? { height: p.rowHeight(r, pages[pageIdx]?.keys ?? [], pageW) } : undefined} className={`flex ${p.rowHeight ? '' : 'h-6'} cursor-pointer select-none items-center border-b border-slate-200 text-[11px] tabular-nums [-webkit-touch-callout:none] [&_input]:select-text ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
                 {laid.map((pg, pi) => (
                   <div key={pi} className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>
                     {pages[pi]?.custom ? p.customCell?.(r) : pg.map(({ key, col, w }) => <span key={key} className={`shrink-0 px-0.5 ${col.align === 'left' ? 'text-left' : 'text-right'}`} style={{ width: w }}>{cell(col, r)}</span>)}

@@ -6,6 +6,7 @@ import dynamic from 'next/dynamic'
 import { useSession } from 'next-auth/react'
 import { isOwnerLevel } from '@/lib/roles'
 import { parseViolations } from '@/lib/lawViolations'
+import { whyFor } from '@/lib/lawWhy'
 import { tiersText } from '@/lib/penaltyRules'
 import { hasTraining } from '../../laws/CategoryTraining'
 import type { FullLaw } from '../../laws/LawsClient'
@@ -24,10 +25,16 @@ import { LAW_TYPES } from '@/lib/lawCategories'
 // A page's laws as a compact list: a row per law with its type, when, who, the points, and how it went in the last 30 days. Tap a law to read it (its dos and don'ts) or to open the full law page to edit it or record a violation.
 type Law = FullLaw
 type Rec = { done: { law_id: number | null; title?: string; day: string; recorded_by: string }[]; missed: { law_id?: number | null; day: string; title?: string; owner: string | null; reason: string | null }[]; points: { law_id: number | null; day: string; staff: string; points: number; reason: string }[] }
-type Row = { id: number; title: string; text: string; type: string; typeLabel: string; when: string; who: string; pts: number; done: number; missed: number; viol: number; dos: string; donts: string; sub: string; draft: boolean; last: string; other?: boolean; topic: string; trained: number | null; staffN: number; law: Law }
+type Row = { id: number; title: string; text: string; type: string; typeLabel: string; when: string; who: string; pts: number; done: number; missed: number; viol: number; dos: string; donts: string; sub: string; draft: boolean; last: string; broken: string; why: string; records: string; trainedWho: string; open: number | null; flagKey: string; other?: boolean; topic: string; trained: number | null; staffN: number; law: Law }
 const LEFT_W = 215
 // A law is shown whole on its row, so the row is as tall as its text needs (the same height in the frozen and the scrolling columns).
-const lawRowH = (r: { text: string; law: { code?: string | null } }) => Math.min(240, Math.max(26, Math.ceil(((r.law?.code ? 7 : 0) + r.text.length) * 5.7 / (LEFT_W - 18)) * 13 + 9))
+const textLines = (t: string, w: number) => t.split('\n').reduce((n, ln) => n + Math.max(1, Math.ceil(ln.length * 5.6 / Math.max(60, w - 14))), 0)
+const TEXT_COLS: Record<string, (r: Row) => string> = { broken: r => r.broken, why: r => r.why, records: r => r.records, trainedWho: r => r.trainedWho }
+const lawRowH = (r: Row, pageKeys: string[], pageW: number) => {
+  const own = Math.ceil(((r.law?.code ? 7 : 0) + r.text.length) * 5.7 / (LEFT_W - 18))
+  const page = Math.max(1, ...pageKeys.filter(k => TEXT_COLS[k]).map(k => textLines(TEXT_COLS[k](r), pageW || 145)))
+  return Math.min(520, Math.max(26, Math.max(own, page) * 13 + 9))
+}
 const fmtDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 const shortReason = (t: string) => t.replace(/\s*\(the law:[^)]*\)/i, '').replace(/ on \d{4}-\d{2}-\d{2}/, '').trim()
@@ -43,6 +50,11 @@ const COLS: Record<string, EngineCol<Row>> = {
   done: { label: 'Done', w: 40, tip: 'Times done in the last 30 days', render: r => (r.done ? <span className="font-semibold text-green-700">{r.done}</span> : dash), sort: r => r.done },
   missed: { label: 'Not done', w: 46, tip: 'Times missed in the last 30 days', render: r => (r.missed ? <span className="font-bold text-orange-600">{r.missed}</span> : dash), sort: r => r.missed },
   trained: { label: 'Trained', w: 52, tip: 'How many staff have been trained on this law (a recorded training, or a quiz passed)', render: r => (r.trained == null ? dash : <span className={r.trained === 0 ? 'font-bold text-red-600' : r.trained < r.staffN ? 'font-semibold text-orange-600' : 'font-semibold text-green-700'}>{r.trained}/{r.staffN}</span>), sort: r => r.trained },
+  broken: { align: 'left', label: 'If it is broken', w: 300, tip: 'What breaks this law, the points, and who records it', render: r => <span className="block self-start whitespace-pre-line pt-[3px] text-[11px] leading-[13px] text-red-800">{r.broken || '—'}</span> },
+  why: { align: 'left', label: 'Why it exists', w: 300, tip: 'Why the law exists, what it solves and what happens if it is not done', render: r => <span className="block self-start whitespace-pre-line pt-[3px] text-[11px] leading-[13px] text-gray-800">{r.why || '—'}</span> },
+  records: { align: 'left', label: 'Every record (30 days)', w: 300, tip: 'Every done, not done and violation record of this law in the last 30 days', render: r => <span className="block self-start whitespace-pre-line pt-[3px] text-[11px] leading-[13px] text-gray-800">{r.records || '—'}</span> },
+  trainedWho: { align: 'left', label: 'Trained', w: 300, tip: 'Who has been trained on this law. Tap the law to record a training', render: r => <span className="block self-start whitespace-pre-line pt-[3px] text-[11px] leading-[13px] text-gray-800">{r.trainedWho || '—'}</span> },
+  open: { label: 'Open', w: 44, tip: 'Items flagged by this flag law right now. Tap to open them', render: r => (r.open == null ? dash : r.open > 0 ? <button type="button" onClick={e => { e.stopPropagation(); window.postMessage({ type: 'open-flag', key: r.flagKey }, window.location.origin) }} className="font-bold text-red-600 underline">{r.open}</button> : <span className="font-semibold text-green-700">0</span>), sort: r => r.open },
   last: { align: 'left', label: 'Latest record', w: 260, tip: 'The latest record of this law in the last 30 days: done, not done or a violation. Tap the law for all of them', render: r => (r.last ? <span className="block truncate text-gray-800">{r.last}</span> : dash) },
   viol: { label: 'Viol.', w: 38, tip: 'Violations recorded in the last 30 days', render: r => (r.viol ? <span className="font-bold text-red-600">{r.viol}</span> : dash), sort: r => r.viol },
   dos: { align: 'left', label: 'Do', w: 200, tip: 'What to do', render: r => <span className="block truncate text-gray-700">{r.dos.replace(/\n+/g, ' · ') || '—'}</span> },
@@ -52,8 +64,12 @@ const COLS: Record<string, EngineCol<Row>> = {
 }
 const BASE_PAGES: EnginePage[] = [
   { title: 'The laws', line: 'The whole law is on the left. Tap it to read it, record a violation or edit it.', keys: ['type', 'who', 'pts'], how: [how('Type', 'Task (done on a schedule), Rule (always applies), App (the app checks it), Flag, Target (a weekly number).'), how('Who', 'All staff, the managers, or one person.'), how('Pts', 'Penalty points if it is broken.')] },
-  { title: 'How it went', line: 'The last 30 days.', keys: ['done', 'missed', 'viol', 'trained'], how: [how('Done', 'Times it was done.'), how('Not done', 'Times it was missed.'), how('Viol.', 'Violations recorded.'), how('Trained', 'Staff trained on this law: a recorded training, or a quiz passed.')] },
-  { title: 'The record', line: 'The latest done, not done or violation of each law. Tap a law for every one.', keys: ['last'], how: [] },
+  { title: 'How it went', line: 'The last 30 days.', keys: ['done', 'missed', 'viol', 'open', 'trained'], how: [how('Open', 'Items a flag law has flagged right now. Tap the number to open them.'), how('Done', 'Times it was done.'), how('Not done', 'Times it was missed.'), how('Viol.', 'Violations recorded.'), how('Trained', 'Staff trained on this law: a recorded training, or a quiz passed.')] },
+  { title: 'If it is broken', line: 'What breaks each law, the points, and who records it.', keys: ['broken'], how: [] },
+  { title: 'The record', line: 'Every done, not done and violation of each law in the last 30 days.', keys: ['records'], how: [] },
+  { title: 'Why it exists', line: 'Why the law exists, what it solves, and what happens if it is not done.', keys: ['why'], how: [] },
+  { title: 'Training', line: 'Who is trained on each law. Tap a law to record a training.', keys: ['trainedWho'], how: [] },
+  { title: 'Latest record', line: 'The latest record of each law.', keys: ['last'], how: [] },
   { title: 'When, and the topic', line: 'The days and time it applies.', keys: ['when', 'sub'], how: [how('When', 'The days and time it applies.')] },
   { title: 'Do', line: 'What to do.', keys: ['dos'], how: [] },
   { title: "Don't", line: 'What not to do.', keys: ['donts'], how: [] },
@@ -94,7 +110,7 @@ export default function HubLawsList({ area, title, onBack }: { area: string; tit
   }, [area, recTick]) // eslint-disable-line react-hooks/exhaustive-deps
   const { data: sig } = useJson<{ signer?: boolean }>('/api/law-signatures', {})
   const { data: tg } = useJson<{ targets?: string[] }>('/api/penalties/log-targets', {})
-  const { data: tr } = useJson<{ counts?: Record<string, number>; total?: number }>('/api/trainings?bylaw=1', {})
+  const { data: tr } = useJson<{ counts?: Record<string, number>; who?: Record<string, string[]>; total?: number }>('/api/trainings?bylaw=1', {})
   const staffN = tr?.total ?? 0
   const { data: fcRaw } = useJson<Record<string, unknown>>('/api/flag-counts', {})
   const flagCounts = ((fcRaw as { data?: Record<string, number> })?.data ?? fcRaw) as Record<string, number>
@@ -128,14 +144,21 @@ export default function HubLawsList({ area, title, onBack }: { area: string; tit
     const hit = (Array.isArray(laws) ? laws : []).find(l => { const lt = l.text.toLowerCase().replace(/\s+/g, ' ').trim(), ti = (l.title ?? '').toLowerCase().trim(); return lt.startsWith(t.slice(0, 40)) || t.startsWith(lt.slice(0, 40)) || (ti.length > 8 && t.includes(ti)) })
     return hit?.id ?? null
   }
+  const brokenOf = (l: Law) => {
+    const vs = parseViolations(l.violations)
+    const lines = vs.map(v => `• ${v.text} — ${v.dismissal ? 'Dismissal' : v.points === 0 ? 'no penalty' : `${v.points} pt${v.points === 1 ? '' : 's'}`} · ${v.by === 'app' ? 'the app records it' : 'a manager records it'}${v.record ? ` · ${v.record}` : ''}`)
+    if (l.not_violation) lines.push(`Not a violation: ${l.not_violation}`)
+    return lines.join('\n')
+  }
+  const whyOf = (l: Law) => { const w = whyFor(l.category ?? null, l.subcategory ?? null); return w ? `Why it exists: ${w.exists}\nWhat it solves: ${w.solves}\nHow it helps: ${w.helps}\nIf it is not done: ${w.loss}` : '' }
   const latestOf = (lawId: number) => recRows(lawId)[0]?.t ?? ''
   const rows: Row[] = useMemo(() => (Array.isArray(laws) ? laws : []).filter(l => areas.some(x => lawInArea(x, l)) && l.status !== 'retired' && (l.status !== 'draft' || mgr)).map(l => {
     const cnt = (xs: { law_id?: number | null; title?: string }[] | undefined) => (xs ?? []).filter(x => lawOfRec(x) === l.id).length
     const when = [l.days ? l.days.split(',').map(d => d.trim().slice(0, 3)).join(' ') : '', l.law_time ?? '', l.frequency && l.frequency !== 'daily' ? l.frequency : ''].filter(Boolean).join(' · ')
-    return { id: l.id, title: l.title || firstSentence(l.text), text: l.text, type: l.law_type, typeLabel: typeLabel(l.law_type), when, who: whoOf(l.assignment), pts: Number(l.points ?? 0), done: cnt(rec?.done), missed: cnt(rec?.missed), viol: (rec?.points ?? []).filter(x => x.law_id === l.id).length, dos: l.dos ?? '', donts: l.donts ?? '', sub: l.subcategory ?? '', draft: l.status === 'draft', last: latestOf(l.id), topic: areas.find(x => lawInArea(x, l))?.label ?? '', trained: mgr && staffN > 0 && l.status !== 'draft' ? (tr?.counts?.[String(l.id)] ?? 0) : null, staffN, law: l }
+    return { id: l.id, title: l.title || firstSentence(l.text), text: l.text, type: l.law_type, typeLabel: typeLabel(l.law_type), when, who: whoOf(l.assignment), pts: Number(l.points ?? 0), done: cnt(rec?.done), missed: cnt(rec?.missed), viol: (rec?.points ?? []).filter(x => x.law_id === l.id).length, dos: l.dos ?? '', donts: l.donts ?? '', sub: l.subcategory ?? '', draft: l.status === 'draft', last: latestOf(l.id), broken: brokenOf(l), why: whyOf(l), records: recRows(l.id).map(x => x.t).join('\n'), trainedWho: (tr?.who?.[String(l.id)] ?? []).map(cap).join(', '), open: l.law_type === 'flag' && l.flag_key ? (flagCounts[l.flag_key] ?? null) : null, flagKey: l.flag_key ?? '', topic: areas.find(x => lawInArea(x, l))?.label ?? '', trained: mgr && staffN > 0 && l.status !== 'draft' ? (tr?.counts?.[String(l.id)] ?? 0) : null, staffN, law: l }
   }), [laws, rec, area, mgr, tr]) // eslint-disable-line react-hooks/exhaustive-deps
   const otherRecs = recRows(null)
-  const shownRows: Row[] = otherRecs.length ? [...rows, { id: -1, title: `Other records (${otherRecs.length}): not tied to a law`, text: `Other records (${otherRecs.length}): not tied to a law`, type: '', typeLabel: '', when: '', who: '', pts: 0, done: 0, missed: 0, viol: 0, dos: '', donts: '', sub: '', draft: false, last: otherRecs[0].t, other: true, topic: '', trained: null, staffN: 0, law: {} as Law }] : rows
+  const shownRows: Row[] = otherRecs.length ? [...rows, { id: -1, title: `Other records (${otherRecs.length}): not tied to a law`, text: `Other records (${otherRecs.length}): not tied to a law`, type: '', typeLabel: '', when: '', who: '', pts: 0, done: 0, missed: 0, viol: 0, dos: '', donts: '', sub: '', draft: false, last: otherRecs[0].t, broken: '', why: '', records: otherRecs.map(x => x.t).join('\n'), trainedWho: '', open: null, flagKey: '', other: true, topic: '', trained: null, staffN: 0, law: {} as Law }] : rows
   const trainChips: EngineChip<Row>[] = mgr && staffN > 0 ? [
     { key: 'untrained', kind: 'flag', label: 'Not trained', test: r => r.trained === 0, fix: fix('Laws nobody is trained on', 'Train staff on these first.', ['trained', 'who', 'pts']) },
     { key: 'parttrained', kind: 'flag', label: 'Partly trained', test: r => r.trained != null && r.trained > 0 && r.trained < r.staffN, sort: { key: 'trained', dir: 1 }, fix: fix('Laws some staff lack training on', 'Fewest trained first.', ['trained', 'who', 'pts']) },
