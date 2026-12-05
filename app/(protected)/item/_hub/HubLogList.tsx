@@ -319,15 +319,9 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
       <span className="shrink-0 text-[10px] text-gray-500">Confirm the cash at bank for the latest week</span>
     </div>
   ) : null
-  const waNow = waBy(WA.open)
-  const waStrip = lens === 'sales' && waNow.length > 0 ? (
-    <div className="flex items-center gap-x-3 gap-y-0.5 overflow-x-auto border-b border-amber-200 bg-amber-50 px-3 py-1 text-[12px] text-amber-900" title="The weekly WhatsApp law: each person sends at least half of their own goods sales (Monday to Sunday)">
-      <span className="shrink-0 font-bold">WhatsApp, this week</span>
-      {waNow.map(x => { const pct = Math.round((x.sent / x.total) * 100), ok = pct >= 50; return <span key={x.who} className={`shrink-0 font-semibold ${ok ? 'text-green-700' : 'text-amber-800'}`}>{initialOf(x.who)} {x.sent}/{x.total} {pct}%{ok ? ' ✓' : ` · send ${waLeft(x.total, x.sent)} more`}</span> })}
-    </div>) : null
   return (
     <>
-      <ListEngine<Row> lawsArea={lens === 'cash' ? 'cash' : 'log'} searchText={r => (r.kind === 'day' ? `${r.date} ${dayLabel(r.date)} ${r.label ?? ''}` : `${r.item ?? ''} ${r.customer ?? ''} ${r.staff ?? ''}`)} key={lens} rows={shownRows} persistKey={`log2-${lens}`} rowKey={r => r.key} leftHeader={money_ ? 'Day' : 'Day / time'} leftNames={money_ ? undefined : ['Day', 'Time']} startOpen={!money_} toggleOnRowClick={!money_} expandLabels={money_ ? undefined : ['Show sales', 'Days only']} slots chipsOneLine={!money_} frozen={money_ ? undefined : ['item']} tight={!money_} topSlot={topStrip} sidePage={{ label: 'Analytics and change history', render: back => <LogSidePage h={h} back={back} lens={lens} /> }} belowChips={() => waStrip} views={views} viewsLabel="SUMMARY" leftWidth={money_ ? 120 : 72}
+      <ListEngine<Row> lawsArea={lens === 'cash' ? 'cash' : 'log'} searchText={r => (r.kind === 'day' ? `${r.date} ${dayLabel(r.date)} ${r.label ?? ''}` : `${r.item ?? ''} ${r.customer ?? ''} ${r.staff ?? ''}`)} key={lens} rows={shownRows} persistKey={`log2-${lens}`} rowKey={r => r.key} leftHeader={money_ ? 'Day' : 'Day / time'} leftNames={money_ ? undefined : ['Day', 'Time']} startOpen={!money_} toggleOnRowClick={!money_} expandLabels={money_ ? undefined : ['Show sales', 'Days only']} slots chipsOneLine={!money_} frozen={money_ ? undefined : ['item']} tight={!money_} topSlot={topStrip} sidePage={{ label: 'Analytics and change history', render: back => <LogSidePage h={h} back={back} lens={lens} /> }} views={views} viewsLabel="SUMMARY" leftWidth={money_ ? 120 : 72}
         leftCell={leftCell} cols={cols} pages={lens === 'profit' ? PAGES_PROFIT : cash_ ? PAGES_CASH : PAGES_SALES} chips={CHIPS} levelLabels={money_ ? undefined : { day: 'DAYS', sale: 'SALES' }} childrenOf={money_ ? undefined : r => r.kids ?? []}
         onRowClick={r => (r.isTotal || r.isPeriod ? undefined : r.missing ? h.setLiveNewEntryOpen(true) : r.kind === "day" ? onOpenDay(r.date) : setSel(r))} totalOf={cash_ ? totalOf : undefined} extras={extras}
         rowFill={r => (r.isTotal || (r.isPeriod && r.key === 'all') ? 'bg-amber-50 font-bold' : r.kind === 'sale' ? 'bg-sky-50' : undefined)}
