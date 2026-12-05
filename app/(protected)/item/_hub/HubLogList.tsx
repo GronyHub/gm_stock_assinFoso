@@ -1,4 +1,5 @@
 'use client'
+import PageAnalytics from '@/components/PageAnalytics'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { fmtTime } from '@/lib/fmtDate'
 import { usePersisted } from '@/lib/usePersisted'
@@ -141,14 +142,14 @@ export type LogLens = 'sales' | 'profit' | 'cash'
 const PROFIT_CHIPS = new Set(['pl', 'loss', 'losing'])
 const CASH_CHIPS = new Set(['bank', 'confirmed', 'cashshort'])
 // The Sales Log's second page, to the right of the list: the analytics, and the change history of the log.
-function LogSidePage({ h, back }: { h: HubCtx; back: () => void }) {
-  const [tab, setTab] = useState<'analytics' | 'history'>('analytics')
+function LogSidePage({ h, back, lens }: { h: HubCtx; back: () => void; lens: LogLens }) {
+  const [tab, setTab] = useState<'trends' | 'analytics' | 'history'>('trends')
   return (
     <div>
       <div className="flex gap-1 border-b border-gray-200 bg-white px-2 py-1.5">
-        {([['analytics', 'Analytics'], ['history', 'Change history']] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setTab(k)} className={`chip-sm rounded-full px-3 py-1 text-[12px] font-bold ${tab === k ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{l}</button>)}
+        {([['trends', 'Trends'], ['analytics', 'Charts'], ['history', 'Change history']] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setTab(k)} className={`chip-sm rounded-full px-3 py-1 text-[12px] font-bold ${tab === k ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{l}</button>)}
       </div>
-      {tab === 'analytics'
+      {tab === 'trends' ? <PageAnalytics page={lens === 'cash' ? 'cash' : lens === 'profit' ? 'profit' : 'sales'} /> : tab === 'analytics'
         ? <div className="px-3 pb-24 pt-3"><MoneySummary /><BiggestLosses onPick={id => { back(); h.goItemsMode('sale'); h.setLiveGridEditStartTab('stock'); setTimeout(() => void h.openEditGridItem(id), 300) }} /><SalesDaysSection /><LiveSaleAnalyticsSection /></div>
         : <div className="pb-24"><LogFlagLists view="history" flags={(h.logFlagsData ?? {}) as never} onClose={back} onFixedMissing={() => {}} onPickDate={d => { h.setLogPeriod({ y: Number(d.slice(0, 4)), m: Number(d.slice(5, 7)) }); back() }} /></div>}
     </div>
@@ -326,7 +327,7 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
     </div>) : null
   return (
     <>
-      <ListEngine<Row> lawsArea={lens === 'cash' ? 'cash' : 'log'} searchText={r => (r.kind === 'day' ? `${r.date} ${dayLabel(r.date)} ${r.label ?? ''}` : `${r.item ?? ''} ${r.customer ?? ''} ${r.staff ?? ''}`)} key={lens} rows={shownRows} persistKey={`log2-${lens}`} rowKey={r => r.key} leftHeader={money_ ? 'Day' : 'Day / time'} leftNames={money_ ? undefined : ['Day', 'Time']} startOpen={!money_} toggleOnRowClick={!money_} expandLabels={money_ ? undefined : ['Show sales', 'Days only']} slots chipsOneLine={!money_} frozen={money_ ? undefined : ['item']} tight={!money_} topSlot={topStrip} sidePage={{ label: 'Analytics and change history', render: back => <LogSidePage h={h} back={back} /> }} belowChips={() => waStrip} views={views} viewsLabel="SUMMARY" leftWidth={money_ ? 120 : 72}
+      <ListEngine<Row> lawsArea={lens === 'cash' ? 'cash' : 'log'} searchText={r => (r.kind === 'day' ? `${r.date} ${dayLabel(r.date)} ${r.label ?? ''}` : `${r.item ?? ''} ${r.customer ?? ''} ${r.staff ?? ''}`)} key={lens} rows={shownRows} persistKey={`log2-${lens}`} rowKey={r => r.key} leftHeader={money_ ? 'Day' : 'Day / time'} leftNames={money_ ? undefined : ['Day', 'Time']} startOpen={!money_} toggleOnRowClick={!money_} expandLabels={money_ ? undefined : ['Show sales', 'Days only']} slots chipsOneLine={!money_} frozen={money_ ? undefined : ['item']} tight={!money_} topSlot={topStrip} sidePage={{ label: 'Analytics and change history', render: back => <LogSidePage h={h} back={back} lens={lens} /> }} belowChips={() => waStrip} views={views} viewsLabel="SUMMARY" leftWidth={money_ ? 120 : 72}
         leftCell={leftCell} cols={cols} pages={lens === 'profit' ? PAGES_PROFIT : cash_ ? PAGES_CASH : PAGES_SALES} chips={CHIPS} levelLabels={money_ ? undefined : { day: 'DAYS', sale: 'SALES' }} childrenOf={money_ ? undefined : r => r.kids ?? []}
         onRowClick={r => (r.isTotal || r.isPeriod ? undefined : r.missing ? h.setLiveNewEntryOpen(true) : r.kind === "day" ? onOpenDay(r.date) : setSel(r))} totalOf={cash_ ? totalOf : undefined} extras={extras}
         rowFill={r => (r.isTotal || (r.isPeriod && r.key === 'all') ? 'bg-amber-50 font-bold' : r.kind === 'sale' ? 'bg-sky-50' : undefined)}

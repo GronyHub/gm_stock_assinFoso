@@ -1,4 +1,5 @@
 'use client'
+import PageAnalytics from '@/components/PageAnalytics'
 import { useMemo } from 'react'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
 import { c0, dash, how, useJson } from './HubListKit'
@@ -42,7 +43,7 @@ export default function HubTeamList() {
   const { data, loading } = useJson<{ people: P[] }>('/api/team-list', { people: [] })
   const rows = useMemo(() => (data?.people ?? []).slice().sort((a, b) => a.name.localeCompare(b.name)), [data])
   return (
-    <ListEngine<P> lawsArea="staff" persistKey="team" rows={rows} rowKey={r => r.name} leftHeader="Person" leftWidth={110} leftSort={r => r.name}
+    <ListEngine<P> sidePage={{ label: 'Analytics', render: () => <PageAnalytics page="team" /> }} lawsArea="staff" persistKey="team" rows={rows} rowKey={r => r.name} leftHeader="Person" leftWidth={110} leftSort={r => r.name}
       leftCell={r => <span className="min-w-0 truncate pl-2 pr-1 font-semibold text-blue-700">{nm(r.name)}</span>} cols={COLS} pages={PAGES} chips={CHIPS} chipsOneLine searchText={r => r.name}
       onRowClick={r => window.dispatchEvent(new CustomEvent('wft-pick', { detail: r.name }))}
       edgeClass={r => (!r.in ? 'border-l-red-400' : r.onBreak ? 'border-l-blue-400' : r.points > 0 ? 'border-l-orange-400' : 'border-l-transparent')}

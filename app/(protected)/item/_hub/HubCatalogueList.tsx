@@ -1,4 +1,5 @@
 'use client'
+import PageAnalytics from '@/components/PageAnalytics'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import PageGuide from '@/components/PageGuide'
 import HubCountRecordsList from './HubCountRecordsList'
@@ -123,6 +124,18 @@ const WHY_PATTERN: Record<string, string> = { review: 'NEEDS REVIEW', dup: 'DUPL
 // A flag law's key to the list's filter chip, so a "Today" chip lands on the right rows.
 const FLAG_TO_FILTER: Record<string, string> = { needs_review: 'review', cost_gte_sp: 'cost', neg_soh: 'due', vcp_jump: 'vcp', no_sp: 'nosp', no_cp: 'nocp', no_group: 'nogrp', to_count: 'due', net_loss: 'loss', empty_row: 'empty', net_gain: 'gain', service_violation: 'svc', duplicates: 'dup', unlinked_named: 'unlinked', low_confidence_alias: 'alias', prezoho_notes: 'notes', gmc_overage: 'pack' }
 
+// The Count page's second page: the count records, and the count analytics.
+function CountSide({ h, back }: { h: HubCtx; back: () => void }) {
+  const [tab, setTab] = useState<'records' | 'analytics'>('records')
+  return (
+    <div>
+      <div className="flex gap-1 border-b border-gray-200 bg-white px-2 py-1.5">
+        {([['records', 'Count records'], ['analytics', 'Analytics']] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setTab(k)} className={`chip-sm rounded-full px-3 py-1 text-[12px] font-bold ${tab === k ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{l}</button>)}
+      </div>
+      {tab === 'records' ? <HubCountRecordsList h={h} onBack={back} /> : <PageAnalytics page="count" />}
+    </div>
+  )
+}
 export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const { liveSortedCatalogueItems, liveCountStatus, liveLossByItemId, liveDuplicateItemIds, liveUnlinkedNamedIds, liveServiceViolationIdSet, liveNetGainByItemId, liveEmptyRowCountByItemId,
     liveSoldBelowCostDatesByItemId, liveVcpJumpDatesByItemId, liveGmcTargetStock, liveGmcOpenOverage, liveLowConfidenceAliasIds, livePrezohoNotesIds, openEditGridItem, setLiveGridEditStartTab,
@@ -467,7 +480,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
 
   return (
     <div className="col-span-2 sm:col-span-3 md:col-span-6">
-      <ListEngine<Row> lawsArea={countMode ? "counts" : "items"} sidePage={countMode ? { label: 'Count records', render: back => <HubCountRecordsList h={h} onBack={back} /> } : undefined} rows={rows} persistKey="live" rowKey={r => String(r.item.id)} leftHeader="Item" leftWidth={W_NAME} leftSort={r => r.item.name.toLowerCase()}
+      <ListEngine<Row> lawsArea={countMode ? "counts" : "items"} sidePage={countMode ? { label: 'Count records and analytics', render: back => <CountSide h={h} back={back} /> } : { label: 'Analytics', render: () => <PageAnalytics page="sales" /> }} rows={rows} persistKey="live" rowKey={r => String(r.item.id)} leftHeader="Item" leftWidth={W_NAME} leftSort={r => r.item.name.toLowerCase()}
         leftCell={leftCell} cols={cols} pages={pages} chips={chips} levelLabels={{ items: 'ITEMS' }} extrasLabel="ELSEWHERE" extras={EXTRAS} chipsOneLine
         customHeader={customHeader} customCell={customCell}
         rowProps={r => pressProps(r.item.id)} rowFill={r => (liveSelectedIds.includes(r.item.id) ? 'bg-green-100' : undefined)}

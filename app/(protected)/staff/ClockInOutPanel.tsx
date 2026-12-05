@@ -323,7 +323,7 @@ export default function ClockInOutPanel({
           </p>
           {confirmCountErr && <p className="text-xs text-red-600">{confirmCountErr}</p>}
           <div className="flex gap-2">
-            <Link href="/item?tab=errors&violation=daily"
+            <Link href="/item?view=counts"
               className="flex-1 text-center bg-white border border-amber-300 text-amber-800 text-xs font-semibold rounded-lg py-2 hover:bg-amber-100 transition">
               Go to Counts →
             </Link>

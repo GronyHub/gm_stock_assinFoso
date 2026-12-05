@@ -2,16 +2,18 @@
 import { useState } from 'react'
 import dynamic from 'next/dynamic'
 import { ItemsAnalyticsSection, ViolationsAnalyticsSection, ExpensesAnalyticsSection, SalesDaysSection, BillsAnalyticsSection, LiveSaleAnalyticsSection, TabErrorBoundary } from './hubShared'
+import PageAnalytics from '@/components/PageAnalytics'
 import type { HubCtx } from './useHubState'
 
 const CountsAnalyticsSection = dynamic(() => import('../_components/CountsAnalyticsSection'), { ssr: false })
 
-type Key = 'sales' | 'items' | 'sellers' | 'losses' | 'counts' | 'bills' | 'expenses'
+type Key = 'trends' | 'sales' | 'items' | 'sellers' | 'losses' | 'counts' | 'bills' | 'expenses'
 
 // Every analytics view in the app on one page, one tab each. The reports that live inside another page (least sales, losses) are listed as tiles that open them.
 export default function HubAnalytics({ h }: { h: HubCtx }) {
   const owner = !!h.isOwnerOrJoe
   const tabs: { key: Key; icon: string; label: string; show: boolean }[] = [
+    { key: 'trends', icon: '📊', label: 'Trends', show: owner },
     { key: 'sales', icon: '📈', label: 'Sales', show: true },
     { key: 'items', icon: '📦', label: 'Items', show: true },
     { key: 'sellers', icon: '🏷️', label: 'Least sold', show: true },
@@ -21,7 +23,8 @@ export default function HubAnalytics({ h }: { h: HubCtx }) {
     { key: 'expenses', icon: '💸', label: 'Expenses', show: owner },
   ]
   const visible = tabs.filter(t => t.show)
-  const [tab, setTab] = useState<Key>('sales')
+  const [tab, setTab] = useState<Key>(owner ? 'trends' : 'sales')
+  const [tpage, setTpage] = useState('sales')
   const leave = (fn: () => void) => () => { h.setShop(null); fn() }
   const Tile = ({ icon, label, note, onClick }: { icon: string; label: string; note?: string; onClick: () => void }) => (
     <button type="button" onClick={onClick} className="flex w-full items-center gap-3 rounded-xl border border-gray-200 bg-white px-3 py-3 text-left active:opacity-80">
@@ -40,6 +43,14 @@ export default function HubAnalytics({ h }: { h: HubCtx }) {
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-28 pt-3">
         <TabErrorBoundary>
+          {tab === 'trends' && owner && (
+            <div>
+              <div className="flex gap-1.5 overflow-x-auto pb-2">
+                {([['sales', 'Sales'], ['cash', 'Cash'], ['count', 'Counts'], ['bills', 'Bills'], ['orders', 'Orders'], ['expenses', 'Expenses'], ['customers', 'Customers'], ['vendors', 'Vendors'], ['team', 'Team']] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setTpage(k)} className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-[12px] font-bold ${tpage === k ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{l}</button>)}
+              </div>
+              <div className="-mx-3"><PageAnalytics page={tpage} /></div>
+            </div>
+          )}
           {tab === 'sales' && <div className="space-y-4"><LiveSaleAnalyticsSection /><SalesDaysSection /></div>}
           {tab === 'items' && <div className="space-y-4"><ItemsAnalyticsSection /><ViolationsAnalyticsSection /></div>}
           {tab === 'sellers' && (
