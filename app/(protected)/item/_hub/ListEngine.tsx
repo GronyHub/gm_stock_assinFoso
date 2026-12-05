@@ -12,7 +12,7 @@ export type EngineCol<T> = { label: string; w: number; tip?: string; names?: [st
     // names: a column with two meanings: the day name on a white band, the sale name on a pale blue band
   render: (r: T) => ReactNode; sort?: (r: T) => number | string | null
   from?: { page: string; go: (r: T) => void } }   // from: this figure is made on another page; the header shows ↗ and a tap on a figure opens that page
-export type EnginePage = { title: string; line: string; keys: string[]; how: { what: string; text: string }[]; custom?: boolean }   // custom: the list draws this page itself (e.g. Live's sale boxes)
+export type EnginePage = { title: string; line: string; keys: string[]; how: { what: string; text: string }[]; custom?: boolean; wide?: boolean }   // custom: the list draws this page itself (e.g. Live's sale boxes)
 export type EngineChip<T> = { key: string; label: string; level?: string; kind: 'flag' | 'info'; test: (r: T) => boolean; fix?: EnginePage; sort?: { key: string; dir: 1 | -1 } }
 
 // Text of a rendered cell, to measure how wide a column's content really is.
@@ -156,9 +156,12 @@ export default function ListEngine<T>(p: EngineProps<T>) {
     const NAT = 1
     const wOf = (k: string) => fit[k]?.w ?? p.cols[k]?.w ?? 50
     const sum = (keys.reduce((a, k) => a + wOf(k), 0) || 1) * NAT
-    const sc = Math.min(1, pageW / sum) * NAT
+    const sc = pg.wide ? 1 : Math.min(1, pageW / sum) * NAT   // a wide page keeps every column at its natural width and scrolls on past the screen
     return keys.map(k => ({ key: k, col: p.cols[k] ? { ...p.cols[k], label: fit[k]?.label ?? p.cols[k].label } : p.cols[k], w: wOf(k) * sc })).filter(x => x.col)
   }), [pages, pageW, p.cols, p.frozen, p.tight, fit])
+  const pageWs = pages.map((pg, i) => (pg.wide ? Math.max(pageW, Math.ceil(laid[i]?.reduce((a, x) => a + x.w, 0) ?? 0) + 8) : pageW))   // each page's width: the screen, or more for a wide page
+  const pageXs = pageWs.map((_, i) => pageWs.slice(0, i).reduce((a, b) => a + b, 0))
+  const totalW = pageWs.reduce((a, b) => a + b, 0)
   if (p.controlRef) p.controlRef.current = setFilter
   useEffect(() => { if (p.rejectFilters?.includes(filter)) setFilter('all') }) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -229,7 +232,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
   }, [])
   useEffect(() => {
     if (pendingPage.current == null || !wrapW || laid.length === 0) return
-    wrapEl.current?.scrollTo({ left: pageW * pendingPage.current })
+    wrapEl.current?.scrollTo({ left: pageXs[pendingPage.current] ?? pageW * pendingPage.current })
     pendingPage.current = null
   }, [wrapW, laid.length, pageW])
   useEffect(() => {
@@ -334,9 +337,9 @@ export default function ListEngine<T>(p: EngineProps<T>) {
           {frozenCols.map(({ key, col }) => head(key, col, col.w))}
           </div>
           <div className="min-w-0 flex-1 overflow-hidden">
-            <div ref={hdrInner} className={`flex ${hh} items-stretch will-change-transform`} style={{ width: laid.length * pageW }}>
+            <div ref={hdrInner} className={`flex ${hh} items-stretch will-change-transform`} style={{ width: totalW }}>
               {laid.map((pg, i) => (
-                <div key={i} className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>
+                <div key={i} className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageWs[i] }}>
                   {pages[i]?.custom ? p.customHeader : pg.map(({ key, col, w }) => head(key, col, w))}
                 </div>
               ))}
@@ -370,12 +373,12 @@ export default function ListEngine<T>(p: EngineProps<T>) {
             </div>
           ))}
         </div>
-        <div ref={wrapEl} onScroll={e => { const sl = e.currentTarget.scrollLeft; if (hdrInner.current) hdrInner.current.style.transform = `translateX(${-sl}px)`; const i = Math.max(0, Math.min(pages.length - 1, Math.round(sl / pageW))); setPageIdx(q => (q === i ? q : i)) }} className="min-w-0 flex-1 snap-x snap-mandatory overflow-x-auto">
-          <div style={{ width: laid.length * pageW }}>
+        <div ref={wrapEl} onScroll={e => { const sl = e.currentTarget.scrollLeft; if (hdrInner.current) hdrInner.current.style.transform = `translateX(${-sl}px)`; const i = Math.max(0, Math.min(pages.length - 1, Math.max(0, pageXs.reduce((acc, x, k) => (sl + pageW / 3 >= x ? k : acc), 0)))); setPageIdx(q => (q === i ? q : i)) }} className="min-w-0 flex-1 snap-x snap-mandatory overflow-x-auto">
+          <div style={{ width: totalW }}>
             {visible.slice(0, shown).map(({ row: r }, i) => (
               <div key={p.rowKey(r)} onClick={() => rowTap(r)} {...(p.rowProps?.(r) ?? {})} style={p.rowHeight ? { height: p.rowHeight(r, pages[pageIdx]?.keys ?? [], pageW) } : undefined} className={`flex ${p.rowHeight ? '' : 'h-6'} cursor-pointer select-none items-center border-b border-slate-200 text-[11px] tabular-nums [-webkit-touch-callout:none] [&_input]:select-text ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
                 {laid.map((pg, pi) => (
-                  <div key={pi} className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageW }}>
+                  <div key={pi} className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageWs[pi] }}>
                     {pages[pi]?.custom ? p.customCell?.(r) : pg.map(({ key, col, w }) => <span key={key} className={`shrink-0 px-0.5 ${col.align === 'left' ? 'text-left' : 'text-right'}`} style={{ width: w }}>{cell(col, r)}</span>)}
                   </div>
                 ))}
