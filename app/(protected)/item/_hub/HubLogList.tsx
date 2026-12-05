@@ -1,8 +1,12 @@
 'use client'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { fmtTime } from '@/lib/fmtDate'
 import { usePersisted } from '@/lib/usePersisted'
-import { useDayMoney } from '../_components/DayMoney'
+import { useDayMoney, openBankConfirm } from '../_components/DayMoney'
+import dynamic from 'next/dynamic'
+import { LogFlagLists, SalesDaysSection, LiveSaleAnalyticsSection } from './hubShared'
+const MoneySummary = dynamic(() => import('../_components/MoneySummary'), { ssr: false })
+const BiggestLosses = dynamic(() => import('../_components/BiggestLosses'), { ssr: false })
 import { PartyLink } from './HubPartyLink'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
 import { InfoSheet, ItemLink } from './HubListKit'
@@ -136,8 +140,25 @@ export type LogLens = 'sales' | 'profit' | 'cash'
 // The Money lens: cash counted, bank, bills, expenses, goods loss, profit and net. Everything about the sales themselves, including WNW, stays in the Sales Log.
 const PROFIT_CHIPS = new Set(['pl', 'loss', 'losing'])
 const CASH_CHIPS = new Set(['bank', 'confirmed', 'cashshort'])
+// The Sales Log's second page, to the right of the list: the analytics, and the change history of the log.
+function LogSidePage({ h, back }: { h: HubCtx; back: () => void }) {
+  const [tab, setTab] = useState<'analytics' | 'history'>('analytics')
+  return (
+    <div>
+      <div className="flex gap-1 border-b border-gray-200 bg-white px-2 py-1.5">
+        {([['analytics', 'Analytics'], ['history', 'Change history']] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setTab(k)} className={`chip-sm rounded-full px-3 py-1 text-[12px] font-bold ${tab === k ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{l}</button>)}
+      </div>
+      {tab === 'analytics'
+        ? <div className="px-3 pb-24 pt-3"><MoneySummary /><BiggestLosses onPick={id => { back(); h.goItemsMode('sale'); h.setLiveGridEditStartTab('stock'); setTimeout(() => void h.openEditGridItem(id), 300) }} /><SalesDaysSection /><LiveSaleAnalyticsSection /></div>
+        : <div className="pb-24"><LogFlagLists view="history" flags={(h.logFlagsData ?? {}) as never} onClose={back} onFixedMissing={() => {}} onPickDate={d => { h.setLogPeriod({ y: Number(d.slice(0, 4)), m: Number(d.slice(5, 7)) }); back() }} /></div>}
+    </div>
+  )
+}
 export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx; onOpenDay: (date: string) => void; lens?: LogLens }) {
-  const { days: money } = useDayMoney()
+  const dm = useDayMoney()
+  const money = dm.days
+  const [actDate, setActDate] = useState<string | null>(null)   // the day whose ✎ sheet is open
+  useEffect(() => { const f = (e: Event) => setActDate(String((e as CustomEvent).detail?.date ?? '') || null); window.addEventListener('log-day-actions', f); return () => window.removeEventListener('log-day-actions', f) }, [])
   WA.services = new Set(h.liveSortedCatalogueItems.filter(i => i.product_type === 'service').map(i => i.id))
   WA.open = mondayOfIso(new Date().toLocaleDateString('en-CA'))
   const [sel, setSel] = useState<Row | null>(null)
@@ -224,7 +245,7 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
     item: {
       align: 'left', label: 'Item', w: 112, tip: 'What was sold. Purple: taken for use in the shop (GMC). The name opens the item.',
       render: r => (r.isTotal ? null : r.isPeriod ? <span className="block truncate text-[11px] font-semibold text-gray-600">{r.sub}</span> : r.kind === 'day'
-        ? (r.missing ? <span className="block truncate text-[11px] font-bold text-red-600">{new Date(`${r.date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })} · no sales recorded</span> : <span className="block truncate text-[11px] text-gray-500">{new Date(`${r.date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })} · {r.kids?.length ?? 0} sale{(r.kids?.length ?? 0) === 1 ? '' : 's'}</span>)
+        ? <span className="flex min-w-0 items-center gap-1">{r.missing ? <span className="block truncate text-[11px] font-bold text-red-600">{new Date(`${r.date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })} · no sales recorded</span> : <span className="block truncate text-[11px] text-gray-500">{new Date(`${r.date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })} · {r.kids?.length ?? 0} sale{(r.kids?.length ?? 0) === 1 ? '' : 's'}</span>}{!r.missing && <button type="button" onClick={e => { e.stopPropagation(); window.dispatchEvent(new CustomEvent('log-day-actions', { detail: { date: r.date } })) }} aria-label="Edit or add to this day" title="Edit or add to this day" className="chip-sm !min-h-0 shrink-0 rounded px-1 text-[12px] leading-none text-green-700">✎</button>}</span>
         : <span className="flex min-w-0 items-center gap-1">
             <ItemLink h={h} name={r.item ?? ''} id={r.itemId} className={`text-[12px] ${r.undone ? 'text-red-600 line-through' : r.gmc ? 'font-semibold text-purple-700' : 'text-gray-800'}`} />
           </span>),
@@ -281,6 +302,22 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
       { key: 'total', label: 'Total', rows: [{ ...mk(rows, 'all', 'Total', 'All'), isTotal: false }] },
     ]
   }, [rows, cash_, waWeeks]) // eslint-disable-line react-hooks/exhaustive-deps
+  const actRow = actDate ? rows.find(r => r.date === actDate && r.kind === 'day') ?? null : null
+  const yesterday = () => new Date(Date.now() - 86400000).toISOString().slice(0, 10)
+  const stripBtn = 'chip-sm shrink-0 whitespace-nowrap rounded-full border border-green-600 bg-white px-2.5 py-0.5 text-[11px] font-bold text-green-800'
+  const topStrip = lens === 'sales' ? (
+    <div className="flex items-center gap-1.5 overflow-x-auto border-b border-green-100 bg-green-50 px-2 py-1">
+      <button type="button" onClick={() => h.setLiveNewEntryOpen(true)} className={stripBtn}>＋ Entry for another day</button>
+      <button type="button" onClick={() => { h.setMiDate(yesterday()); h.setMiOn(true) }} className={stripBtn}>＋ Sale for a past day</button>
+      {h.rcptSelect && <button type="button" onClick={() => { h.setRcptSelect(false); h.setRcptSel(new Set()) }} className="chip-sm shrink-0 whitespace-nowrap rounded-full border border-red-400 bg-white px-2.5 py-0.5 text-[11px] font-bold text-red-700">Cancel receipt selection</button>}
+      <span className="shrink-0 text-[10px] text-gray-500">Edit a day: tap its ✎</span>
+    </div>
+  ) : lens === 'cash' && dm.newestBankDay ? (
+    <div className="flex items-center gap-1.5 overflow-x-auto border-b border-green-100 bg-green-50 px-2 py-1">
+      <button type="button" onClick={() => openBankConfirm()} className={stripBtn}>🏦 Confirm bank</button>
+      <span className="shrink-0 text-[10px] text-gray-500">Confirm the cash at bank for the latest week</span>
+    </div>
+  ) : null
   const waNow = waBy(WA.open)
   const waStrip = lens === 'sales' && waNow.length > 0 ? (
     <div className="flex items-center gap-x-3 gap-y-0.5 overflow-x-auto border-b border-amber-200 bg-amber-50 px-3 py-1 text-[12px] text-amber-900" title="The weekly WhatsApp law: each person sends at least half of their own goods sales (Monday to Sunday)">
@@ -289,7 +326,7 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
     </div>) : null
   return (
     <>
-      <ListEngine<Row> lawsArea={lens === 'cash' ? 'cash' : 'log'} searchText={r => (r.kind === 'day' ? `${r.date} ${dayLabel(r.date)} ${r.label ?? ''}` : `${r.item ?? ''} ${r.customer ?? ''} ${r.staff ?? ''}`)} key={lens} rows={shownRows} persistKey={`log2-${lens}`} rowKey={r => r.key} leftHeader={money_ ? 'Day' : 'Day / time'} leftNames={money_ ? undefined : ['Day', 'Time']} startOpen={!money_} toggleOnRowClick={!money_} expandLabels={money_ ? undefined : ['Show sales', 'Days only']} slots chipsOneLine={!money_} frozen={money_ ? undefined : ['item']} tight={!money_} belowChips={() => waStrip} views={views} viewsLabel="SUMMARY" leftWidth={money_ ? 120 : 72}
+      <ListEngine<Row> lawsArea={lens === 'cash' ? 'cash' : 'log'} searchText={r => (r.kind === 'day' ? `${r.date} ${dayLabel(r.date)} ${r.label ?? ''}` : `${r.item ?? ''} ${r.customer ?? ''} ${r.staff ?? ''}`)} key={lens} rows={shownRows} persistKey={`log2-${lens}`} rowKey={r => r.key} leftHeader={money_ ? 'Day' : 'Day / time'} leftNames={money_ ? undefined : ['Day', 'Time']} startOpen={!money_} toggleOnRowClick={!money_} expandLabels={money_ ? undefined : ['Show sales', 'Days only']} slots chipsOneLine={!money_} frozen={money_ ? undefined : ['item']} tight={!money_} topSlot={topStrip} sidePage={{ label: 'Analytics and change history', render: back => <LogSidePage h={h} back={back} /> }} belowChips={() => waStrip} views={views} viewsLabel="SUMMARY" leftWidth={money_ ? 120 : 72}
         leftCell={leftCell} cols={cols} pages={lens === 'profit' ? PAGES_PROFIT : cash_ ? PAGES_CASH : PAGES_SALES} chips={CHIPS} levelLabels={money_ ? undefined : { day: 'DAYS', sale: 'SALES' }} childrenOf={money_ ? undefined : r => r.kids ?? []}
         onRowClick={r => (r.isTotal || r.isPeriod ? undefined : r.missing ? h.setLiveNewEntryOpen(true) : r.kind === "day" ? onOpenDay(r.date) : setSel(r))} totalOf={cash_ ? totalOf : undefined} extras={extras}
         rowFill={r => (r.isTotal || (r.isPeriod && r.key === 'all') ? 'bg-amber-50 font-bold' : r.kind === 'sale' ? 'bg-sky-50' : undefined)}
@@ -305,6 +342,19 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
         <InfoSheet title="Weeks with no cash-at-bank check" subtitle={`${cabWeeks.length} week${cabWeeks.length === 1 ? '' : 's'} where the bank was never confirmed`} onClose={() => setPageList(null)}
           facts={[['Newest', cabWeeks[0] ? `${dayShort(cabWeeks[0].week_start)} to ${dayShort(cabWeeks[0].week_end)}` : 'none']]}
           extra={cabWeeks.length ? <ul className="max-h-56 overflow-y-auto rounded-lg bg-gray-50 p-2 text-[13px]">{cabWeeks.map(w => <li key={w.week_start}><button type="button" onClick={() => { setPageList(null); onOpenDay(w.week_end) }} className="w-full border-b border-gray-100 py-1.5 text-left font-semibold text-blue-700">{dayShort(w.week_start)} to {dayShort(w.week_end)} · open the last day</button></li>)}</ul> : undefined} />
+      )}
+      {actRow && (
+        <div className="fixed inset-0 z-[90] flex items-end bg-black/40" onClick={() => setActDate(null)}>
+          <div className="w-full rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}>
+            <div className="mb-2 flex items-start justify-between gap-2"><p className="text-[15px] font-bold text-gray-900">✎ {dayLabel(actRow.date)}</p><button type="button" onClick={() => setActDate(null)} className="shrink-0 rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button></div>
+            <div className="grid gap-1.5">
+              <button type="button" onClick={() => { const d = actRow.date; setActDate(null); h.setLiveEditingFullTapId(-1); h.setLiveEditingCurrentDate(d) }} className="rounded-xl bg-gray-100 px-3 py-2.5 text-left text-[14px] font-semibold text-gray-800">✎ Edit this day: change, add or take away entries</button>
+              <button type="button" onClick={() => { const d = actRow.date; setActDate(null); h.setMiDate(d); h.setMiOn(true) }} className="rounded-xl bg-gray-100 px-3 py-2.5 text-left text-[14px] font-semibold text-gray-800">＋ Add a sale to this day</button>
+              <button type="button" disabled={(actRow.okIds?.length ?? 0) === 0} onClick={() => { const ids = actRow.okIds ?? []; setActDate(null); h.setRcptSelect(true); h.setRcptSel(new Set(ids)) }} className="rounded-xl bg-gray-100 px-3 py-2.5 text-left text-[14px] font-semibold text-gray-800 disabled:opacity-40">🧾 Receipt from this day&apos;s sales{(actRow.okIds?.length ?? 0) === 0 ? ' (all have one)' : ` (${actRow.okIds?.length})`}</button>
+              <button type="button" onClick={() => { const d = actRow.date; setActDate(null); onOpenDay(d) }} className="rounded-xl bg-gray-100 px-3 py-2.5 text-left text-[14px] font-semibold text-gray-800">📅 Cash counted, photos and the day sheet</button>
+            </div>
+          </div>
+        </div>
       )}
       {sel && (
         <div className="fixed inset-0 z-[85] flex items-end bg-black/40" onClick={() => setSel(null)}>
