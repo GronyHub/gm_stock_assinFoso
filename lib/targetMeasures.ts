@@ -3,6 +3,7 @@
 export const TARGET_MEASURES: { key: string; label: string; unit: string; href?: string; manager?: boolean; needsTask?: boolean }[] = [
   { key: 'counts', label: 'Different items counted (Counts)', unit: 'items', href: '/item?view=counts' },
   { key: 'sales_count', label: 'Sales recorded (Live)', unit: 'sales' },
+  { key: 'whatsapp_pct', label: 'Share of the person\'s own goods sales (Monday to Friday) sent to the customer on WhatsApp (%)', unit: '%', href: '/item?mode=log' },
   { key: 'sales_value', label: 'Sales value recorded (₵)', unit: '₵' },
   { key: 'tasks_done', label: 'Checklist tasks done', unit: 'tasks', href: '/todo' },
   { key: 'customers_added', label: 'Customers registered', unit: 'customers', href: '/customers' },
