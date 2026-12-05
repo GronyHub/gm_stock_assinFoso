@@ -1,5 +1,6 @@
 'use client'
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { setSlotEl } from '@/lib/engineSlots'
 import { LAW_AREAS } from '@/lib/lawAreas'
 import HubLawsList from './HubLawsList'
@@ -85,6 +86,7 @@ const CHIP = 'chip-xs shrink-0 whitespace-nowrap rounded-full border px-1.5 text
 export default function ListEngine<T>(p: EngineProps<T>) {
   const W_LEFT = p.leftWidth ?? 150
   const phone = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches   // the slots are for the phone; a wide screen keeps its own toolbar
+  const [menu, setMenu] = useState<{ key: 'flag' | 'info' | 'views' | 'extras'; top: number } | null>(null)   // the open filter dropdown and where it hangs
   const leadRef = useCallback((el: HTMLDivElement | null) => setSlotEl('lead', el && phone() ? el : null), [])
   const titleRef = useCallback((el: HTMLDivElement | null) => setSlotEl('title', el && phone() ? el : null), [])
   const frozenCols = (p.frozen ?? []).map(k => ({ key: k, col: p.cols[k] })).filter(x => x.col)
@@ -272,48 +274,53 @@ export default function ListEngine<T>(p: EngineProps<T>) {
         {p.topSlot}
         {!p.lockFilter && !lawsPage && <div className="border-b border-gray-200 px-2 py-1">
           {(() => {
-            const levels = Array.from(new Set(p.chips.map(c => c.level ?? '_')))
+            // The chips are four dropdowns: Flags, Info, Views (switch the whole list) and Elsewhere (open another page). The biggest flag stays beside them as a chip.
+            const flags = chipsOf('flag'), infos = chipsOf('info')
             const shownExtras = (p.extras ?? []).filter(x => x.n > 0)
-            const groups = levels.map(lv => ({ lv, flag: chipsOf('flag').filter(c => (c.level ?? '_') === lv), info: chipsOf('info').filter(c => (c.level ?? '_') === lv) })).filter(g => g.flag.length + g.info.length > 0)
-            const stacked = !p.chipsOneLine && groups.length + (shownExtras.length > 0 ? 1 : 0) > 1
-            const chipBtn = (c: EngineChip<T>) => {
-              const n = everyRow.filter(c.test).length, on = filter === c.key
-              const cls = on ? (c.kind === 'flag' ? 'border-amber-600 bg-amber-600 text-white' : 'border-sky-700 bg-sky-700 text-white') : c.kind === 'flag' ? 'border-amber-400 bg-amber-50 text-amber-900' : 'border-sky-300 bg-sky-50 text-sky-900'
-              return <button key={c.key} type="button" onClick={() => setFilter(on ? 'all' : c.key)} className={`${CHIP} ${cls}`}>{c.kind === 'flag' && <span className="mr-px text-[9px]" aria-hidden="true">🚩</span>}{c.label} {n}</button>
-            }
+            const count = (c: EngineChip<T>) => everyRow.filter(c.test).length
+            const flagTotal = flags.reduce((a, c) => a + count(c), 0)
+            const activeFlag = flags.find(c => c.key === filter), activeInfo = infos.find(c => c.key === filter)
+            const pinned = activeFlag ? null : flags.length > 1 ? flags.slice().sort((a, b) => count(b) - count(a))[0] : null
             const allBtn = p.hideAllChip ? null : <button type="button" onClick={() => { setView(null); setFilter('all') }} className={`${CHIP} ${filter === 'all' && !view ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>All {p.rows.length}</button>
-            const viewBtns = (p.views ?? []).map(v => <button key={v.key} type="button" onClick={() => { setFilter('all'); setView(view === v.key ? null : v.key) }} aria-pressed={view === v.key} className={`${CHIP} ${view === v.key ? 'border-slate-700 bg-slate-700 text-white' : 'border-slate-300 bg-white text-slate-700'}`}>{v.label}</button>)
-            const sep = <span className="mx-0.5 h-4 w-px shrink-0 bg-gray-300" aria-hidden="true" />
-            const tiny = (txt: string) => <span className="shrink-0 text-[9px] font-bold uppercase leading-none tracking-wide text-slate-500">{txt}</span>
-            const extraBtns = shownExtras.map(x => (
-              <button key={x.key} type="button" onClick={x.go} title="Opens the page where this is fixed" className={`${CHIP} border-red-300 bg-red-50 text-red-900`}>
-                <span className="mr-px text-[9px]" aria-hidden="true">🚩</span>{x.label} {x.n > 999 ? '999+' : x.n}
+            const chipBtn = (c: EngineChip<T>) => {
+              const n = count(c), on = filter === c.key
+              return <button key={c.key} type="button" onClick={() => setFilter(on ? 'all' : c.key)} className={`${CHIP} ${on ? 'border-amber-600 bg-amber-600 text-white' : 'border-amber-400 bg-amber-50 text-amber-900'}`}><span className="mr-px text-[9px]" aria-hidden="true">🚩</span>{c.label} {n}</button>
+            }
+            const openBtn = (key: 'flag' | 'info' | 'views' | 'extras', label: ReactNode, active: boolean, tone: 'amber' | 'sky' | 'slate' | 'red', title: string) => (
+              <button type="button" aria-haspopup="listbox" aria-expanded={menu?.key === key} title={title} onClick={ev => { const r = ev.currentTarget.getBoundingClientRect(); setMenu(m => (m?.key === key ? null : { key, top: r.bottom + 4 })) }}
+                className={`${CHIP} ${active ? (tone === 'amber' ? 'border-amber-600 bg-amber-600 text-white' : tone === 'sky' ? 'border-sky-700 bg-sky-700 text-white' : tone === 'red' ? 'border-red-600 bg-red-600 text-white' : 'border-slate-700 bg-slate-700 text-white') : tone === 'amber' ? 'border-amber-400 bg-amber-50 text-amber-900' : tone === 'sky' ? 'border-sky-300 bg-sky-50 text-sky-900' : tone === 'red' ? 'border-red-300 bg-red-50 text-red-900' : 'border-slate-300 bg-white text-slate-700'}`}>{label} ▾</button>
+            )
+            const levels = Array.from(new Set(p.chips.map(c => c.level ?? '_')))
+            const row = (key: string, text: ReactNode, n: number | null, on: boolean, go: () => void, red?: boolean) => (
+              <button key={key} type="button" role="option" aria-selected={on} onClick={() => { go(); setMenu(null) }} className={`flex min-h-[34px] w-full items-center justify-between gap-2 border-b border-gray-100 px-3 py-1 text-left text-[13px] ${on ? 'bg-blue-50 font-bold text-blue-800' : 'text-gray-900'}`}>
+                <span className="min-w-0 truncate">{text}</span>{n != null && <span className={`shrink-0 rounded-full px-2 text-[12px] font-bold ${red ? 'bg-red-50 text-red-700' : 'bg-gray-100 text-gray-700'}`}>{n > 999 ? '999+' : n}</span>}
               </button>
-            ))
-            const lab = (t: string) => <span className="w-14 shrink-0 text-[9px] font-bold uppercase leading-none tracking-wide text-slate-500">{t}</span>
-            const groupChips = (g: { flag: EngineChip<T>[]; info: EngineChip<T>[] }) => (<>{g.flag.map(chipBtn)}{g.flag.length > 0 && g.info.length > 0 && <span className="mx-px h-3 w-px shrink-0 bg-gray-300" aria-hidden="true" />}{g.info.map(chipBtn)}</>)
-            if (!stacked) return (
+            )
+            const chipRows = (list: EngineChip<T>[]) => levels.map(lv => {
+              const inLv = list.filter(c => (c.level ?? '_') === lv)
+              if (!inLv.length) return null
+              return <div key={lv}>{levels.length > 1 && p.levelLabels?.[lv] && <p className="bg-gray-50 px-3 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500">{p.levelLabels[lv]}</p>}{inLv.map(c => row(c.key, c.label, count(c), filter === c.key, () => setFilter(filter === c.key ? 'all' : c.key), c.kind === 'flag'))}</div>
+            })
+            const panel = menu && typeof document !== 'undefined' ? createPortal(
+              <div className="fixed inset-0 z-[80]" onClick={() => setMenu(null)}>
+                <div className="absolute inset-x-2 max-h-[60vh] overflow-y-auto rounded-xl border border-gray-300 bg-white shadow-xl sm:inset-x-auto sm:left-4 sm:w-80" style={{ top: menu.top }} onClick={ev => ev.stopPropagation()} role="listbox">
+                  {menu.key === 'flag' && <>{(activeFlag) && row('clear', 'Clear: show all', null, false, () => setFilter('all'))}{chipRows(flags)}</>}
+                  {menu.key === 'info' && <>{(activeInfo) && row('clear', 'Clear: show all', null, false, () => setFilter('all'))}{chipRows(infos)}</>}
+                  {menu.key === 'views' && <>{view && row('clear', 'Back to the list', null, false, () => setView(null))}{(p.views ?? []).map(v => row(v.key, v.label, null, view === v.key, () => { setFilter('all'); setView(view === v.key ? null : v.key) }))}</>}
+                  {menu.key === 'extras' && shownExtras.map(x => row(x.key, <><span className="mr-1 text-[10px]" aria-hidden="true">🚩</span>{x.label}</>, x.n, false, x.go, true))}
+                </div>
+              </div>, document.body) : null
+            return (
               <div className="flex items-center gap-1 overflow-x-auto" role="group" aria-label="Filter rows">
                 {p.slots && <div ref={leadRef} className="flex shrink-0 items-center gap-1" />}
                 {allBtn}
-                {groups.map(g => <div key={g.lv} className="flex shrink-0 items-center gap-1">{p.chipsOneLine && sep}{p.chipsOneLine && p.levelLabels?.[g.lv] && tiny(p.levelLabels[g.lv])}{groupChips(g)}</div>)}
-                {viewBtns.length > 0 && <div className="flex shrink-0 items-center gap-1">{sep}{p.viewsLabel && tiny(p.viewsLabel)}{viewBtns}</div>}
-                {extraBtns.length > 0 && (p.chipsOneLine ? <div className="flex shrink-0 items-center gap-1">{sep}{p.extrasLabel && tiny(p.extrasLabel)}{extraBtns}</div> : extraBtns)}
-              </div>
-            )
-            // Two or more levels (for example days and sales): each level is its own band, stacked, scrolling together. The same white / pale blue bands as the column headers.
-            const BANDS = ['bg-white', 'bg-sky-100', 'bg-gray-100', 'bg-sky-50', 'bg-slate-100']
-            return (
-              <div className="flex items-stretch gap-1" role="group" aria-label="Filter rows">
-                <div className="flex shrink-0 items-center">{allBtn}</div>
-                <div className="min-w-0 flex-1 overflow-x-auto">
-                  <div className="w-max min-w-full">
-                    {groups.map((g, gi) => (
-                      <div key={g.lv} className={`flex items-center gap-1 px-1 py-0.5 ${BANDS[Math.min(gi, BANDS.length - 1)]}`}>{lab(p.levelLabels?.[g.lv] ?? '')}{groupChips(g)}</div>
-                    ))}
-                    {shownExtras.length > 0 && <div className={`flex items-center gap-1 px-1 py-0.5 ${BANDS[Math.min(groups.length, BANDS.length - 1)]}`}>{lab(p.extrasLabel ?? '')}{extraBtns}</div>}
-                  </div>
-                </div>
+                {flags.length > 0 && openBtn('flag', activeFlag ? <>🚩 {activeFlag.label} {count(activeFlag)}</> : <>🚩 Flags {flagTotal > 999 ? '999+' : flagTotal}</>, !!activeFlag, 'amber', 'Every flag on this page, with how many rows each has')}
+                {pinned && count(pinned) > 0 && chipBtn(pinned)}
+                {infos.length > 0 && openBtn('info', activeInfo ? <>{activeInfo.label} {count(activeInfo)}</> : <>ℹ Info</>, !!activeInfo, 'sky', 'The information filters')}
+                {(p.views ?? []).length > 0 && !view && openBtn('views', <>{p.viewsLabel ?? 'Views'}</>, false, 'slate', 'Switch the whole list to another view')}
+                {(p.views ?? []).length > 0 && view && openBtn('views', <>{(p.views ?? []).find(v => v.key === view)?.label ?? 'View'}</>, true, 'slate', 'Switch or leave this view')}
+                {shownExtras.length > 0 && openBtn('extras', <>{p.extrasLabel ? p.extrasLabel.charAt(0) + p.extrasLabel.slice(1).toLowerCase() : 'Elsewhere'} {shownExtras.length}</>, false, 'red', 'Flags that are fixed on other pages: tap one to open that page')}
+                {panel}
               </div>
             )
           })()}
