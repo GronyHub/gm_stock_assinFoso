@@ -12,7 +12,7 @@ import type { HubCtx } from './useHubState'
 // The Sales Log as one list on the shared engine: a row per day, and each day expands in place to show its sales.
 // A day row shows the day's money; a sale row shows the sale. Both read down the same five pages.
 type Row = {
-  kind: 'day' | 'sale'; key: string; date: string; isTotal?: boolean; noAtt?: boolean; files?: { url: string; name: string; type?: string }[]; nDays?: number; isPeriod?: boolean; label?: string; sub?: string
+  kind: 'day' | 'sale'; key: string; date: string; isTotal?: boolean; noAtt?: boolean; files?: { url: string; name: string; type?: string }[]; waSent?: number; waTotal?: number; waWeekStart?: string; nDays?: number; isPeriod?: boolean; label?: string; sub?: string
   // day
   wic?: number; gmcAmt?: number; sales?: number; gprofit?: number; margin?: number | null; cash?: number | null; gap?: number | null; rcpt?: number; bills?: number | null; exp?: number | null; loss?: number | null; net?: number | null
   bankConfirmed?: boolean; bankPending?: boolean; bankEst?: number | null; noCash?: boolean; wnw?: boolean; dup?: boolean
@@ -38,6 +38,12 @@ const trueProfit = (r: Row): number | null => (r.gprofit == null ? null : r.gpro
 const cashLeft = (r: Row): number | null => (r.cash == null ? null : r.cash - (r.bills ?? 0) - (r.exp ?? 0))
 const belowCost = (r: Row) => r.kind === 'sale' && !r.rec && !r.undone && r.profit != null && r.profit <= 0
 
+// The WhatsApp law is a weekly one: at least half of the goods sales of a week (Monday to Friday) are sent to the customer on WhatsApp. So only the OPEN week can still be fixed; older weeks are a result, not a flag.
+const WA = { services: new Set<number>(), open: '' }
+const mondayOfIso = (iso: string) => { const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10) }
+const isWeekday = (iso: string) => { const g = new Date(`${iso.slice(0, 10)}T12:00:00Z`).getUTCDay(); return g >= 1 && g <= 5 }
+const waGoods = (r: Row) => r.kind === 'sale' && !r.rec && !r.undone && !!r.tap && !r.gmc && !(r.itemId != null && WA.services.has(r.itemId)) && isWeekday(r.date)
+const waLeft = (total: number, sent: number) => Math.max(0, Math.ceil(total / 2) - sent)
 const COLS: Record<string, EngineCol<Row>> = {
   type: { label: 'Type', w: 50, tip: 'WIC: sold to a customer. GMC: taken for use in the shop. REC: a line from the day receipt.', render: r => (r.kind !== 'sale' ? null : <span className={`rounded px-1 text-[10px] font-bold ${r.gmc ? 'bg-purple-100 text-purple-700' : r.rec ? 'bg-gray-200 text-gray-600' : 'bg-blue-100 text-blue-700'}`}>{r.gmc ? 'GMC' : r.rec ? 'REC' : 'WIC'}</span>), sort: r => (r.kind === 'sale' ? (r.gmc ? 'GMC' : r.rec ? 'REC' : 'WIC') : null) },
   total: { label: 'Total WIC', w: 58, tip: 'A day: what was sold to customers (WIC), not counting GMC use in the shop. A sale: price times quantity.', render: r => (isDay(r) ? <span className="font-semibold text-blue-700">{c0(r.wic ?? 0)}</span> : r.gmc ? dash : <span className={`${r.undone ? 'text-red-600 line-through' : 'text-blue-700'}`}>{c2(r.total ?? 0)}</span>), sort: r => (isDay(r) ? r.wic ?? 0 : r.gmc ? null : r.total ?? 0) },
@@ -73,6 +79,7 @@ const dual = (label: string, w: number, tip: string, dayKey: string, saleKey: st
 const COLS_ALL: Record<string, EngineCol<Row>> = {
   ...COLS,
   rcpt: { label: 'Receipt', w: 70, tip: 'The receipt given to the customer for this sale. Tap it to view or print.', render: r => (r.kind === 'sale' && r.tap?.invoice_id ? <a href={`/receipts/${r.tap.invoice_id}/print`} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} className="block truncate font-semibold text-blue-700 underline">{r.tap.invoice_number || 'Receipt'}</a> : r.kind === 'sale' && !r.rec && !r.undone && r.customer ? <span className="text-gray-300">none</span> : null), sort: r => (r.kind === 'sale' ? r.tap?.invoice_number ?? null : null) },
+  wapct: { align: 'left', label: 'WhatsApp week', w: 92, tip: 'The weekly WhatsApp law: at least half of the week\'s goods sales (Monday to Friday) are sent to the customer. A finished week shows its result; the open week shows how many more are needed', render: r => (!r.isPeriod || !r.waWeekStart || !r.waTotal ? null : (() => { const pct = Math.round(((r.waSent ?? 0) / r.waTotal) * 100), open = r.waWeekStart === WA.open, ok = pct >= 50; return <span className={`font-semibold ${ok ? 'text-green-700' : open ? 'text-amber-600' : 'text-red-600'}`}>{r.waSent}/{r.waTotal} · {pct}% {ok ? '✓' : open ? `need ${waLeft(r.waTotal, r.waSent ?? 0)}` : '✗'}</span> })()), sort: r => (r.isPeriod && r.waTotal ? (r.waSent ?? 0) / r.waTotal : null) },
   files: { align: 'left', label: 'Photos', w: 84, tip: 'The photos or forms attached to the day\'s receipts. Tap one to open it. Red none: nothing is attached', render: r => (!isDay(r) || r.isTotal || r.isPeriod ? null : (r.files ?? []).length === 0 ? (r.noAtt ? <span className="font-bold text-red-600">none</span> : dash) : <span className="flex items-center gap-0.5" onClick={e => e.stopPropagation()}>{(r.files ?? []).slice(0, 3).map((a, i) => <a key={i} href={a.url} target="_blank" rel="noopener noreferrer" title={a.name} className="block h-5 w-5 shrink-0 overflow-hidden rounded border border-gray-300 bg-gray-100">{a.type?.startsWith('image/') ? <img src={a.url} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-[8px] font-bold text-gray-600">PDF</span>}</a>)}{(r.files ?? []).length > 3 && <span className="text-[10px] font-bold text-blue-700">+{(r.files ?? []).length - 3}</span>}</span>), sort: r => (isDay(r) ? (r.files ?? []).length : null) },
   wa: { label: 'WhatsApp', w: 52, tip: 'Whether the customer was sent a WhatsApp message with their receipt: ✓ when sent, "no" when the sale names a customer or has a receipt but no message was sent', render: r => (r.kind !== 'sale' || r.rec || r.undone || !r.tap ? null : r.tap.wa_sent_at ? <span className="font-bold text-green-700" title={`Sent ${String(r.tap.wa_sent_at).slice(0, 16).replace('T', ' ')}`}>✓</span> : r.tap.invoice_id || r.customer ? <span className="text-orange-600">no</span> : null), sort: r => (r.kind === 'sale' && r.tap ? (r.tap.wa_sent_at ? 1 : 0) : null) },
   trueprofit: { label: 'True profit', w: 76, tip: 'Profit minus expenses minus goods lost. Stock bought but not sold is not counted.', render: r => { const v = trueProfit(r); return !isDay(r) || v == null ? dash : <span className={`font-semibold ${v < 0 ? 'text-red-600' : 'text-emerald-700'}`}>{sgn(v)}</span> }, sort: r => (isDay(r) ? trueProfit(r) : null) },
@@ -85,7 +92,7 @@ const COLS_ALL: Record<string, EngineCol<Row>> = {
   expcost: dual('Expenses / Cost', 72, 'A day: expenses paid. A sale: what the item costs us.', 'exp', 'cost'),
 }
 const PAGES_SALES: EnginePage[] = [
-  { title: 'The day, and who bought', line: 'Tap a day to unfold its sales. Tap its date for the day sheet. Swipe on for the photos, receipt, WhatsApp and customer.', keys: ['total', 'gmctotal', 'cash', 'gapstaff', 'files', 'rcpt', 'wa', 'customer'], wide: true, how: [how('Photos', 'The photos or forms attached to that day\'s receipts, small. Tap one to open it. Red none: nothing is attached yet.'), how('WhatsApp', '✓ means the customer was sent a WhatsApp message with their receipt. "no" means the sale names a customer or has a receipt but no message was sent.'), how('Receipt', 'The receipt given to the customer for that sale: tap its number to view or print it. "none" means the sale names a customer but no receipt was issued.'), how('Customer', 'Who bought, in full, in the last column. "＋ walk-in" means nobody is named: tap the sale.'), how('Time, Item', 'Always in view. A day shows its date (tap it for cash, bank and photos) and how many sales it has: tap the rest of the row to unfold or fold just that day. A sale shows its time and the item: the name opens the item, the rest of the row opens the sale. A purple name with a purple edge is stock taken for use in the shop (GMC).'), how('Total WIC', 'A day: what was sold to customers (WIC), not counting GMC use in the shop. A sale: price times quantity.'), how('Total GMC', 'A day: what was taken for use in the shop (GMC). A GMC sale shows its amount here instead of under Total WIC.'), how('CC / Customer', 'Day: the cash counted (CC), red "none" when nobody entered it. Sale: the customer ("＋ walk-in" means nobody is named: tap the sale and add them).'), how('WNW / Staff', 'Day: cash counted (CC) minus Total WIC (WNW), red when short. Sale: who tapped it.')] },
+  { title: 'The day, and who bought', line: 'Tap a day to unfold its sales. Tap its date for the day sheet. Swipe on for the photos, receipt, WhatsApp and customer.', keys: ['total', 'gmctotal', 'cash', 'gapstaff', 'wapct', 'files', 'rcpt', 'wa', 'customer'], wide: true, how: [how('Photos', 'The photos or forms attached to that day\'s receipts, small. Tap one to open it. Red none: nothing is attached yet.'), how('WhatsApp', '✓ means the customer was sent a WhatsApp message with their receipt. "no" means the sale names a customer or has a receipt but no message was sent.'), how('Receipt', 'The receipt given to the customer for that sale: tap its number to view or print it. "none" means the sale names a customer but no receipt was issued.'), how('Customer', 'Who bought, in full, in the last column. "＋ walk-in" means nobody is named: tap the sale.'), how('Time, Item', 'Always in view. A day shows its date (tap it for cash, bank and photos) and how many sales it has: tap the rest of the row to unfold or fold just that day. A sale shows its time and the item: the name opens the item, the rest of the row opens the sale. A purple name with a purple edge is stock taken for use in the shop (GMC).'), how('Total WIC', 'A day: what was sold to customers (WIC), not counting GMC use in the shop. A sale: price times quantity.'), how('Total GMC', 'A day: what was taken for use in the shop (GMC). A GMC sale shows its amount here instead of under Total WIC.'), how('CC / Customer', 'Day: the cash counted (CC), red "none" when nobody entered it. Sale: the customer ("＋ walk-in" means nobody is named: tap the sale and add them).'), how('WNW / Staff', 'Day: cash counted (CC) minus Total WIC (WNW), red when short. Sale: who tapped it.')] },
   { title: 'Each sale in detail', line: 'Sales only: quantity, stock, price, cost, profit.', keys: ['count', 'stock', 'price', 'cost', 'profit'], how: [how('Qty', 'A sale: the quantity.'), how('Stock', 'What was left after the sale.'), how('Price, Cost', 'What it sold for and what it cost.'), how('Profit', 'Customer sales (WIC) minus the cost of what was sold. On a day, the day\'s profit. GMC use in the shop is not counted.')] },
   { title: "Margin and what's wrong?", line: 'Tap a ⚠ to open it and fix it.', keys: ['margin', 'wnw', 'dup', 'sale'], how: [how('Margin', 'Profit as a share of Total WIC. Amber under 20%.'), how('Walk-in', 'Too many sales went to the walk-in customer, not a named one.'), how('Dupes', 'A receipt was recorded twice.'), how('Sale', 'A sale at or under cost, for nothing, or cancelled.')] },
 ]
@@ -117,7 +124,8 @@ const ALL_CHIPS: EngineChip<Row>[] = [
   { key: 'nocust', level: 'sale', kind: 'info', label: 'No cust.', test: r => r.kind === 'sale' && !r.rec && !r.undone && !r.customer, fix: fix('Sales with no customer', 'Tap a sale and name who bought.', ['customer', 'total', 'staff']) },
   { key: 'cust', level: 'sale', kind: 'info', label: 'Customer', test: r => r.kind === 'sale' && !r.rec && !r.undone && !!r.customer, sort: { key: 'total', dir: -1 }, fix: fix('Sales to named customers', 'Who bought, and how much, under their day. Biggest first.', ['customer', 'total', 'count']) },
   { key: 'rcpt', level: 'sale', kind: 'info', label: 'Receipt', test: r => r.kind === 'sale' && !!r.tap?.invoice_id, sort: { key: 'total', dir: -1 }, fix: fix('Sales with a receipt', 'Only the sales that were given a receipt, under their day. Tap the number to view or print it.', ['rcpt', 'customer', 'total']) },
-  { key: 'nowa', level: 'sale', kind: 'flag', label: 'No WhatsApp', test: r => r.kind === 'sale' && !r.rec && !r.undone && !!r.tap && !r.tap.wa_sent_at && !!(r.tap.invoice_id || r.customer), sort: { key: 'total', dir: -1 }, fix: fix('Customers not sent a message', 'The sale names a customer or has a receipt, but no WhatsApp message was sent. Open the receipt to send it.', ['wa', 'rcpt', 'customer', 'total']) },
+  { key: 'nowa', level: 'sale', kind: 'flag', label: 'No WhatsApp', test: r => waGoods(r) && !r.tap!.wa_sent_at && mondayOfIso(r.date) === WA.open, sort: { key: 'total', dir: -1 }, fix: fix('Goods sales this week not sent on WhatsApp', 'The law: at least half of the week\'s goods sales (Monday to Friday) are sent. Only this week can still be fixed: send these receipts.', ['wa', 'rcpt', 'customer', 'total']) },
+  { key: 'oldwa', level: 'sale', kind: 'info', label: 'WhatsApp, past weeks', test: r => waGoods(r) && !r.tap!.wa_sent_at && mondayOfIso(r.date) < WA.open, sort: { key: 'total', dir: -1 }, fix: fix('Goods sales of finished weeks not sent', 'These weeks are closed: the weekly result is in the Weeks view. You can still send a receipt late, but it no longer counts as an open flag.', ['wa', 'rcpt', 'customer', 'total']) },
   { key: 'gmc', level: 'sale', kind: 'info', label: 'GMC', test: r => r.kind === 'sale' && !!r.gmc, fix: fix('Taken for use in the shop', 'GMC sales, under their day.', ['gmctotal', 'count', 'customer']) },
   { key: 'big', level: 'sale', kind: 'info', label: 'Big', test: r => r.kind === 'sale' && !r.undone && (r.total ?? 0) >= 100, sort: { key: 'total', dir: -1 }, fix: fix('Big sales', 'Sales of ₵100 or more, under their day.', ['total', 'customer', 'count']) },
 ]
@@ -128,6 +136,8 @@ const PROFIT_CHIPS = new Set(['pl', 'loss', 'losing'])
 const CASH_CHIPS = new Set(['bank', 'confirmed', 'cashshort'])
 export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx; onOpenDay: (date: string) => void; lens?: LogLens }) {
   const { days: money } = useDayMoney()
+  WA.services = new Set(h.liveSortedCatalogueItems.filter(i => i.product_type === 'service').map(i => i.id))
+  WA.open = mondayOfIso(new Date().toLocaleDateString('en-CA'))
   const [sel, setSel] = useState<Row | null>(null)
   const flags = h.globalFlags as Record<string, { receipt_date?: string }[] | undefined> | null
   const rows: Row[] = useMemo(() => {
@@ -236,23 +246,42 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
       kids: [], okIds: [],
     }
   }
+  // The weekly WhatsApp result: goods sales of Monday to Friday, and how many were sent.
+  const waWeeks = useMemo(() => {
+    const m = new Map<string, { total: number; sent: number }>()
+    for (const [date, logDay] of h.logDays) {
+      if (!isWeekday(date)) continue
+      for (const t of (logDay.taps || [])) {
+        if (!t || t.undone || t.is_gmc || WA.services.has(t.item_id)) continue
+        const k = mondayOfIso(date), v = m.get(k) ?? { total: 0, sent: 0 }
+        v.total++; if (t.wa_sent_at) v.sent++
+        m.set(k, v)
+      }
+    }
+    return m
+  }, [h.logDays, h.liveSortedCatalogueItems]) // eslint-disable-line react-hooks/exhaustive-deps
   // Periodic summaries (Weeks, Months, Total): the days showing, added up. Reached by their own chips; they replace the pinned total bar.
   const views = useMemo(() => {
     if (cash_ || rows.length === 0) return []
     const mondayOf = (iso: string) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10) }
     const group = (keyOf: (d: Row) => string) => { const m = new Map<string, Row[]>(); for (const d of rows) { const k = keyOf(d); const a = m.get(k) ?? []; a.push(d); m.set(k, a) } return Array.from(m.entries()).sort((a, b) => b[0].localeCompare(a[0])) }
     const mk = (days: Row[], key: string, label: string, kind: string): Row => ({ ...totalOf(days), key, isTotal: false, isPeriod: true, label, sub: `${kind} · ${days.length} day${days.length === 1 ? '' : 's'}` })
-    const weeks = group(d => mondayOf(d.date)).map(([k, days]) => mk(days, 'w:' + k, dayShort(k), 'Week'))
+    const weeks = group(d => mondayOf(d.date)).map(([k, days]) => ({ ...mk(days, 'w:' + k, dayShort(k), 'Week'), waWeekStart: k, waSent: waWeeks.get(k)?.sent ?? 0, waTotal: waWeeks.get(k)?.total ?? 0 }))
     const months = group(d => d.date.slice(0, 7)).map(([k, days]) => mk(days, 'm:' + k, `${MON_SHORT[Number(k.slice(5)) - 1]} '${k.slice(2, 4)}`, 'Month'))
     return [
       { key: 'weeks', label: 'Weeks', rows: weeks },
       { key: 'months', label: 'Months', rows: months },
       { key: 'total', label: 'Total', rows: [{ ...mk(rows, 'all', 'Total', 'All'), isTotal: false }] },
     ]
-  }, [rows, cash_]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rows, cash_, waWeeks]) // eslint-disable-line react-hooks/exhaustive-deps
+  const waNow = waWeeks.get(WA.open)
+  const waStrip = lens === 'sales' && waNow && waNow.total > 0 ? (() => { const pct = Math.round((waNow.sent / waNow.total) * 100), ok = pct >= 50, left = waLeft(waNow.total, waNow.sent); return (
+    <div className={`flex items-center justify-between gap-2 border-b px-3 py-1 text-[12px] ${ok ? 'border-green-200 bg-green-50 text-green-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
+      <span className="min-w-0 truncate font-semibold">WhatsApp this week: {waNow.sent} of {waNow.total} goods sales ({pct}%){ok ? ' ✓ the law is met' : ` · send ${left} more by Friday`}</span>
+    </div>) })() : null
   return (
     <>
-      <ListEngine<Row> lawsArea="log" searchText={r => (r.kind === 'day' ? `${r.date} ${dayLabel(r.date)} ${r.label ?? ''}` : `${r.item ?? ''} ${r.customer ?? ''} ${r.staff ?? ''}`)} key={lens} rows={shownRows} persistKey={`log2-${lens}`} rowKey={r => r.key} leftHeader={money_ ? 'Day' : 'Day / time'} leftNames={money_ ? undefined : ['Day', 'Time']} startOpen={!money_} toggleOnRowClick={!money_} expandLabels={money_ ? undefined : ['Show sales', 'Days only']} slots chipsOneLine={!money_} frozen={money_ ? undefined : ['item']} tight={!money_} views={views} viewsLabel="SUMMARY" leftWidth={money_ ? 120 : 72}
+      <ListEngine<Row> lawsArea="log" searchText={r => (r.kind === 'day' ? `${r.date} ${dayLabel(r.date)} ${r.label ?? ''}` : `${r.item ?? ''} ${r.customer ?? ''} ${r.staff ?? ''}`)} key={lens} rows={shownRows} persistKey={`log2-${lens}`} rowKey={r => r.key} leftHeader={money_ ? 'Day' : 'Day / time'} leftNames={money_ ? undefined : ['Day', 'Time']} startOpen={!money_} toggleOnRowClick={!money_} expandLabels={money_ ? undefined : ['Show sales', 'Days only']} slots chipsOneLine={!money_} frozen={money_ ? undefined : ['item']} tight={!money_} belowChips={() => waStrip} views={views} viewsLabel="SUMMARY" leftWidth={money_ ? 120 : 72}
         leftCell={leftCell} cols={cols} pages={lens === 'profit' ? PAGES_PROFIT : cash_ ? PAGES_CASH : PAGES_SALES} chips={CHIPS} levelLabels={money_ ? undefined : { day: 'DAYS', sale: 'SALES' }} childrenOf={money_ ? undefined : r => r.kids ?? []}
         onRowClick={r => (r.isTotal || r.isPeriod ? undefined : r.kind === 'day' ? onOpenDay(r.date) : setSel(r))} totalOf={cash_ ? totalOf : undefined} extras={extras}
         rowFill={r => (r.isTotal || (r.isPeriod && r.key === 'all') ? 'bg-amber-50 font-bold' : r.kind === 'sale' ? 'bg-sky-50' : undefined)}
