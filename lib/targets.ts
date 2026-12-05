@@ -21,11 +21,11 @@ export async function measured(measure: string, who: string, ws: string, ref?: n
       case 'counts': return n0(await sql`SELECT COUNT(DISTINCT item_id)::int AS n FROM stock_counts WHERE LOWER(counted_by) = ${who} AND count_date >= ${ws}::date AND count_date <= ${we}::date`)
       case 'sales_count': return n0(await sql`SELECT COUNT(*)::int AS n FROM live_sale_taps WHERE LOWER(staff_name) = ${who} AND NOT COALESCE(undone, false) AND tapped_at >= ${ws}::date AND tapped_at < (${we}::date + 1)`)
       case 'whatsapp_pct': {
-        // Their own goods sales of Monday to Friday (not GMC use, not services, not undone) and the share sent on WhatsApp. No goods sales in the week: nothing to fail, so 100.
+        // Their own goods sales of Monday to Sunday (not GMC use, not services, not undone) and the share sent on WhatsApp. No goods sales in the week: nothing to fail, so 100.
         const [r] = await sql`SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE COALESCE(inv.wa_sent_at, b.wa_sent_at) IS NOT NULL)::int AS sent
           FROM live_sale_taps t LEFT JOIN sales_receipts rc ON rc.id = t.receipt_id LEFT JOIN items i ON i.id = t.item_id LEFT JOIN sale_buyers b ON b.tap_id = t.id LEFT JOIN invoices inv ON inv.id = t.invoice_id
           WHERE LOWER(t.staff_name) = ${who} AND NOT COALESCE(t.undone, false) AND COALESCE(rc.customer_name, '') <> 'Grony Multimedia as Customer' AND COALESCE(i.product_type, '') <> 'service'
-            AND t.tapped_at >= ${ws}::date AND t.tapped_at < (${ws}::date + 5) AND EXTRACT(ISODOW FROM t.tapped_at) BETWEEN 1 AND 5`
+            AND t.tapped_at >= ${ws}::date AND t.tapped_at < (${we}::date + 1)`
         const total = Number(r?.total ?? 0), sent = Number(r?.sent ?? 0)
         return total === 0 ? 100 : Math.round((sent * 1000) / total) / 10
       }
