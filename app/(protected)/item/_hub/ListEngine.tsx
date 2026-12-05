@@ -70,6 +70,7 @@ export type EngineProps<T> = {
   onFrozenSwipe?: (dir: 1 | -1) => void                       // a swipe on the frozen columns calls this (+1 right, -1 left) when it is not already a swipe to the laws or the side page
   rejectFilters?: string[]                         // chips that must not be on here (a chip left on by another view of the same list is switched off)
   rowHeight?: (r: T, pageKeys: string[], pageW: number) => number                     // rows taller than one line, the same in the frozen and the scrolling columns (the laws list shows a whole law)
+  noFlagsColumn?: boolean                          // no Flags page at the end (a list whose flags are not about its rows)
   hideAllChip?: boolean                            // no All chip: the list is only ever the rows it was given, narrowed by the other chips
   startFilter?: string                             // the chip that is on when the list opens (the chips stay)
   lockFilter?: string                              // the list is one fixed view (a chip forced on, the chips hidden): a page of its own
@@ -83,7 +84,17 @@ export type EngineProps<T> = {
 
 const CHIP = 'chip-xs shrink-0 whitespace-nowrap rounded-full border px-1.5 text-[10px] font-semibold leading-[18px]'
 
-export default function ListEngine<T>(p: EngineProps<T>) {
+export default function ListEngine<T>(props0: EngineProps<T>) {
+  // Every flag of a row, together: the last page of every list that has flags is a Flags column with a small chip for each flag the row has. A tap on one shows only those rows.
+  const flagSetter = useRef<(k: string) => void>(() => {})
+  const p = useMemo(() => {
+    const flagChips = props0.chips.filter(c => c.kind === 'flag')
+    if (!flagChips.length || props0.lockFilter || props0.noFlagsColumn) return props0
+    const flagsOf = (r: T) => flagChips.filter(c => { try { return c.test(r) } catch { return false } })
+    const col: EngineCol<T> = { align: 'left', label: 'Flags', w: 300, tip: 'Every flag this row has. Tap one to see only the rows with that flag', sort: r => flagsOf(r).length,
+      render: r => { const on = flagsOf(r); return on.length === 0 ? <span className="text-gray-300">—</span> : <span className="flex flex-nowrap items-center gap-1">{on.map(c => <button key={c.key} type="button" onClick={e => { e.stopPropagation(); flagSetter.current(c.key) }} className="chip-xs shrink-0 whitespace-nowrap rounded-full border border-amber-400 bg-amber-50 px-1.5 text-[10px] font-semibold leading-[18px] text-amber-900">🚩 {c.label}</button>)}</span> } }
+    return { ...props0, cols: { ...props0.cols, __flags: col }, pages: [...props0.pages, { title: 'Flags', line: 'Every flag each row has. Tap one to see only those rows.', keys: ['__flags'], how: [], wide: true }] }
+  }, [props0])
   const W_LEFT = p.leftWidth ?? 150
   const phone = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches   // the slots are for the phone; a wide screen keeps its own toolbar
   const [menu, setMenu] = useState<{ key: 'flag' | 'info' | 'views' | 'extras'; top: number } | null>(null)   // the open filter dropdown and where it hangs
@@ -165,6 +176,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
   const pageXs = pageWs.map((_, i) => pageWs.slice(0, i).reduce((a, b) => a + b, 0))
   const totalW = pageWs.reduce((a, b) => a + b, 0)
   if (p.controlRef) p.controlRef.current = setFilter
+  flagSetter.current = setFilter
   useEffect(() => { if (p.rejectFilters?.includes(filter)) setFilter('all') }) // eslint-disable-line react-hooks/exhaustive-deps
 
   const kids = (r: T): T[] => p.childrenOf?.(r) ?? []
@@ -249,7 +261,7 @@ export default function ListEngine<T>(p: EngineProps<T>) {
     <button key={key} type="button" title={col.from ? `${col.tip ?? ''} (From the ${col.from.page} page: tap a figure to open it.)` : col.tip} disabled={!col.sort}
       onClick={() => setSort(s => s?.key === key ? (s.dir === -1 ? { key, dir: 1 } : null) : { key, dir: -1 })}
       style={{ width: w }}
-      className={`flex shrink-0 flex-col whitespace-nowrap ${col.align === 'left' ? 'text-left' : 'text-right'} font-bold uppercase tracking-tight ${dualHdr ? 'h-10' : 'h-8'} ${sort?.key === key ? 'text-blue-700' : 'text-gray-500'}`}>
+      className={`flex shrink-0 flex-col whitespace-nowrap ${col.align === 'left' ? 'text-left' : 'text-right'} font-bold uppercase tracking-tight ${dualHdr ? 'h-10' : 'h-8'} ${sort?.key === key ? 'text-blue-700' : 'text-gray-500'} ${fixPage && !p.lockFilter && fixPage.keys.find(k => !(p.frozen ?? []).includes(k)) === key ? 'rounded bg-amber-100 !text-amber-900' : ''}`}>
       {col.names
         ? <>
             <span className={`flex h-5 items-center ${col.align === 'left' ? 'justify-start' : 'justify-end'} border-b border-white px-0.5 text-[9px] leading-none ${sort?.key === key ? 'bg-white' : 'bg-white text-slate-700'}`}>{col.names[0]}{ind(key)}</span>

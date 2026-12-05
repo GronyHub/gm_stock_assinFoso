@@ -12,7 +12,7 @@ import type { HubCtx } from './useHubState'
 // The Sales Log as one list on the shared engine: a row per day, and each day expands in place to show its sales.
 // A day row shows the day's money; a sale row shows the sale. Both read down the same five pages.
 type Row = {
-  kind: 'day' | 'sale'; key: string; date: string; isTotal?: boolean; noAtt?: boolean; files?: { url: string; name: string; type?: string }[]; waBy?: { who: string; sent: number; total: number }[]; waWeekStart?: string; nDays?: number; isPeriod?: boolean; label?: string; sub?: string
+  kind: 'day' | 'sale'; key: string; date: string; isTotal?: boolean; noAtt?: boolean; files?: { url: string; name: string; type?: string }[]; missing?: boolean; waBy?: { who: string; sent: number; total: number }[]; waWeekStart?: string; nDays?: number; isPeriod?: boolean; label?: string; sub?: string
   // day
   wic?: number; gmcAmt?: number; sales?: number; gprofit?: number; margin?: number | null; cash?: number | null; gap?: number | null; rcpt?: number; bills?: number | null; exp?: number | null; loss?: number | null; net?: number | null
   bankConfirmed?: boolean; bankPending?: boolean; bankEst?: number | null; noCash?: boolean; wnw?: boolean; dup?: boolean
@@ -112,6 +112,7 @@ const ALL_CHIPS: EngineChip<Row>[] = [
   { key: 'wnwneg', level: 'day', kind: 'flag', label: 'WNW short', test: r => isDay(r) && r.gap != null && r.gap < -0.5, sort: { key: 'gap', dir: 1 }, fix: fix('Days with WNW below zero', 'Cash counted was less than the walk-in receipt. Worst first. Tap a day to check the cash.', ['total', 'cash', 'gap']) },
   { key: 'nocash', level: 'day', kind: 'flag', label: 'No CC', test: r => isDay(r) && !!r.noCash, sort: { key: 'total', dir: -1 }, fix: fix('Days with no cash counted', 'Tap a day and enter the cash counted. The biggest days first.', ['total', 'files', 'cash']) },
   { key: 'bank', level: 'day', kind: 'flag', label: 'CAB conf', test: r => isDay(r) && !!r.bankPending, fix: fix('Bank to confirm', 'Tap a day and confirm the bank for it.', ['total', 'cash', 'bank']) },
+  { key: 'missingday', level: 'day', kind: 'flag', label: 'Missing day', test: r => isDay(r) && !!r.missing, fix: fix('Working days with no sale recorded', 'Someone was in and no sale was recorded. Tap the day to record it.', ['total', 'cash']) },
   { key: 'noatt', level: 'day', kind: 'flag', label: 'No photo', test: r => isDay(r) && !!r.noAtt, sort: { key: 'total', dir: -1 }, fix: fix('Days with no receipt photo', 'The day has no photo or attachment on its receipt. Tap the day to add it. The biggest days first.', ['total', 'cash']) },
   { key: 'wnw', level: 'day', kind: 'flag', label: 'Walk-in', test: r => isDay(r) && !!r.wnw, sort: { key: 'total', dir: -1 }, fix: fix('Too many walk-in sales', 'Tap the day and name the customers who bought.', ['total', 'count']) },
   { key: 'dup', level: 'day', kind: 'flag', label: 'Dupes', test: r => isDay(r) && !!r.dup, fix: fix('Duplicate receipts', 'Tap the day and remove the receipt that was recorded twice.', ['total', 'count']) },
@@ -144,7 +145,10 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
   const rows: Row[] = useMemo(() => {
     const dates = (k: string) => new Set((flags?.[k] ?? []).map(x => String(x.receipt_date ?? '').slice(0, 10)))
     const noCash = dates('noCash'), wnw = dates('highWnw'), dup = dates('dupReceipts'), noAtt = dates('noAttachment')
-    return h.logDays.map(([date, logDay]) => {
+    const have = new Set(h.logDays.map(([d]) => d))
+    const gone = ((h.globalFlags as { missingDays?: { missing_date: string }[] } | null)?.missingDays ?? []).map(x => String(x.missing_date).slice(0, 10)).filter(d => !have.has(d))
+    const missingRows: Row[] = gone.map(date => ({ kind: 'day' as const, key: date, date, missing: true, sales: 0, wic: 0, gmcAmt: 0, gprofit: 0, margin: null, cash: null, gap: null, rcpt: 0, bills: null, exp: null, loss: null, net: null, kids: [], okIds: [] }))
+    const real = h.logDays.map(([date, logDay]) => {
       const dateTaps = (logDay.taps || []).filter((t): t is Tap => t != null)
       const recTotal = logDay.lines.reduce((s, l) => s + Number(l.item_total ?? 0), 0)
       const recProfit = logDay.lines.filter(l => !l.is_gmc).reduce((s, l) => { const cp = l.item_id ? h.liveCostPriceByItemId.get(l.item_id) : undefined; return s + (cp !== undefined && l.quantity != null ? Number(l.item_total ?? 0) - cp * Number(l.quantity) : 0) }, 0)
@@ -177,7 +181,8 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
         okIds: dateTaps.filter(t => !t.undone && !t.invoice_id).map(t => t.id),
       }
     })
-  }, [h.logDays, h.liveCostPriceByItemId, h.jobMoneyOn, money, flags])
+    return [...real, ...missingRows].sort((a, b) => b.date.localeCompare(a.date))
+  }, [h.logDays, h.liveCostPriceByItemId, h.jobMoneyOn, money, flags, h.globalFlags])
 
   const itemOf = (r: Row) => (r.itemId != null ? h.liveAllItems.find(i => i.id === r.itemId) : h.liveAllItems.find(i => i.name.toLowerCase() === (r.item ?? '').toLowerCase())) ?? null
   const leftCell = (r: Row, _i: number, ctx: { depth: number; hasChildren: boolean; expanded: boolean; toggle: () => void }): ReactNode => {
@@ -219,7 +224,7 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
     item: {
       align: 'left', label: 'Item', w: 112, tip: 'What was sold. Purple: taken for use in the shop (GMC). The name opens the item.',
       render: r => (r.isTotal ? null : r.isPeriod ? <span className="block truncate text-[11px] font-semibold text-gray-600">{r.sub}</span> : r.kind === 'day'
-        ? <span className="block truncate text-[11px] text-gray-500">{new Date(`${r.date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })} · {r.kids?.length ?? 0} sale{(r.kids?.length ?? 0) === 1 ? '' : 's'}</span>
+        ? (r.missing ? <span className="block truncate text-[11px] font-bold text-red-600">{new Date(`${r.date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })} · no sales recorded</span> : <span className="block truncate text-[11px] text-gray-500">{new Date(`${r.date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })} · {r.kids?.length ?? 0} sale{(r.kids?.length ?? 0) === 1 ? '' : 's'}</span>)
         : <span className="flex min-w-0 items-center gap-1">
             <ItemLink h={h} name={r.item ?? ''} id={r.itemId} className={`text-[12px] ${r.undone ? 'text-red-600 line-through' : r.gmc ? 'font-semibold text-purple-700' : 'text-gray-800'}`} />
           </span>),
@@ -286,7 +291,7 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
     <>
       <ListEngine<Row> lawsArea="log" searchText={r => (r.kind === 'day' ? `${r.date} ${dayLabel(r.date)} ${r.label ?? ''}` : `${r.item ?? ''} ${r.customer ?? ''} ${r.staff ?? ''}`)} key={lens} rows={shownRows} persistKey={`log2-${lens}`} rowKey={r => r.key} leftHeader={money_ ? 'Day' : 'Day / time'} leftNames={money_ ? undefined : ['Day', 'Time']} startOpen={!money_} toggleOnRowClick={!money_} expandLabels={money_ ? undefined : ['Show sales', 'Days only']} slots chipsOneLine={!money_} frozen={money_ ? undefined : ['item']} tight={!money_} belowChips={() => waStrip} views={views} viewsLabel="SUMMARY" leftWidth={money_ ? 120 : 72}
         leftCell={leftCell} cols={cols} pages={lens === 'profit' ? PAGES_PROFIT : cash_ ? PAGES_CASH : PAGES_SALES} chips={CHIPS} levelLabels={money_ ? undefined : { day: 'DAYS', sale: 'SALES' }} childrenOf={money_ ? undefined : r => r.kids ?? []}
-        onRowClick={r => (r.isTotal || r.isPeriod ? undefined : r.kind === 'day' ? onOpenDay(r.date) : setSel(r))} totalOf={cash_ ? totalOf : undefined} extras={extras}
+        onRowClick={r => (r.isTotal || r.isPeriod ? undefined : r.missing ? h.setLiveNewEntryOpen(true) : r.kind === "day" ? onOpenDay(r.date) : setSel(r))} totalOf={cash_ ? totalOf : undefined} extras={extras}
         rowFill={r => (r.isTotal || (r.isPeriod && r.key === 'all') ? 'bg-amber-50 font-bold' : r.kind === 'sale' ? 'bg-sky-50' : undefined)}
         edgeClass={r => (r.kind === 'sale' ? (r.undone ? 'border-l-red-400' : r.gmc ? 'border-l-purple-500' : belowCost(r) ? 'border-l-orange-500' : 'border-l-sky-200') : r.noCash ? 'border-l-red-500' : r.dup || r.wnw ? 'border-l-orange-400' : r.bankPending ? 'border-l-amber-400' : 'border-l-transparent')}
         emptyText="No days match." />
