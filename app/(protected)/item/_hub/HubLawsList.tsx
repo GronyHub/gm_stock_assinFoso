@@ -83,15 +83,9 @@ Object.assign(COLS, {
   audio: { label: 'Audio', w: 58, tip: 'Does the item have an audio advert', render: (r: Row) => (r.kind === 'item' ? (r.audio ? <span className="font-semibold text-green-700">Audio</span> : <span className="font-bold text-red-600">None</span>) : null), sort: (r: Row) => (r.kind === 'item' ? (r.audio ? 1 : 0) : null) },
 } as Record<string, EngineCol<Row>>)
 const GROUP_PAGES: EnginePage[] = [
-  { title: 'The laws', line: 'The whole law is on the left. The buttons are on the Actions page.', keys: ['when', 'sub', 'type', 'who'], how: [how('When', 'The days and time it applies.'), how('Topic', 'The topic the law belongs to.'), how('Type', 'Task (done on a schedule), Rule (always applies), App (the app checks it), Flag, Target (a weekly number).'), how('Who', 'All staff, the managers, or one person.')] },
+  { title: 'The laws', line: 'The whole law is on the left. Tap a law for its page: edit, record, why, training, quiz.', keys: ['when', 'sub', 'type', 'who'], how: [how('When', 'The days and time it applies.'), how('Topic', 'The topic the law belongs to.'), how('Type', 'Task (done on a schedule), Rule (always applies), App (the app checks it), Flag, Target (a weekly number).'), how('Who', 'All staff, the managers, or one person.')] },
   { title: 'How is each channel doing?', line: 'The last 30 days. Under a law: how often it was done or missed.', keys: ['tiles', 'done', 'missed', 'lastDone', 'lastBy', 'lawsN', 'pts'], how: [how('Tasks', 'Daily and weekly tasks set for the channel. Red 0 means nothing is set.'), how('Done, Not done', 'Times in the last 30 days.'), how('Last done, By', 'The latest task of the channel and who did it.'), how('Laws', 'Live laws of the channel.'), how('Pts', 'Penalty points if a law is broken.')] },
-  { title: 'Actions', line: 'Edit, approve, record a violation, delete, practice quiz, train, video.', keys: ['act'], how: [how('✎', 'Edit the law.'), how('✓', 'Approve a draft law.'), how('⚖', 'Record a violation of the law.'), how('📝', 'Practice quiz.'), how('🎓', 'Record who was trained.'), how('🎬', 'Watch the video.'), how('🗑', 'Delete the law.')] },
   { title: 'How it went', line: 'Violations, flags and training.', keys: ['viol', 'open', 'trained'], how: [how('Open', 'Items a flag law has flagged right now.'), how('Viol.', 'Violations recorded in 30 days.'), how('Trained', 'Staff trained on this law.')] },
-  { title: 'If it is broken', line: 'What breaks each law, the points, and who records it.', keys: ['broken'], how: [] },
-  { title: 'The record', line: 'Every done, not done and violation of each law in the last 30 days.', keys: ['records'], how: [] },
-  { title: 'Why it exists', line: 'Why the law exists, what it solves, and what happens if it is not done.', keys: ['why'], how: [] },
-  { title: 'Training', line: 'Who is trained on each law.', keys: ['trainedWho'], how: [] },
-  { title: 'Latest record', line: 'The latest record of each law.', keys: ['last'], how: [] },
   { title: 'Do', line: 'What to do.', keys: ['dos'], how: [] },
   { title: "Don't", line: 'What not to do.', keys: ['donts'], how: [] },
 ]
@@ -244,24 +238,8 @@ export default function HubLawsList({ area, title, onBack, sheetFor, onSheetClos
   useEffect(() => { if (sheetFor != null) { const r = rows.find(x => x.id === sheetFor); if (r) setSel(r) } }, [sheetFor, rows]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (sheetFor != null && !sel && !draft && !logFor && !quizFor && rows.some(x => x.id === sheetFor) && sheetSeen.current) onSheetClose?.() ; if (sel) sheetSeen.current = true }, [sel, draft, logFor, quizFor]) // eslint-disable-line react-hooks/exhaustive-deps
   const refresh = () => { reload(); setRecTick(t => t + 1) }
-  const firstManual = (l: Law) => parseViolations(l.violations).findIndex(v => v.by !== 'app')
-  const ib = 'h-6 w-6 shrink-0 rounded text-[14px] leading-none'
-  const actCol: EngineCol<Row> = { align: 'left', label: 'Actions', w: 200, tip: 'Edit, approve, record a violation, practice quiz, training, video, delete', render: r => {
-    if (r.kind === 'channel' || r.kind === 'coverage') return r.ckey && r.ckey !== 'other' && r.kind === 'channel' && onOpenChannel ? <button type="button" onClick={e => { e.stopPropagation(); onOpenChannel(r.ckey!) }} className="rounded bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700">Open tasks ›</button> : null
-    if (r.kind === 'item' || r.other) return null
-    const l = r.law, fm = mgr ? firstManual(l) : -1
-    const go = (f: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); f() }
-    return <span className="flex items-center gap-0.5">
-      {mgr && r.draft && <button type="button" title="Approve" onClick={go(() => void approve({ id: l.id }))} className={`${ib} bg-green-100 text-green-800`}>✓</button>}
-      {mgr && <button type="button" title="Edit" onClick={go(() => { if (lawsMod) setDraft(lawsMod.lawToDraft(l)) })} className={`${ib} bg-blue-50`}>✎</button>}
-      {fm >= 0 && <button type="button" title="Record a violation" onClick={go(() => setLogFor({ law: l, vi: fm }))} className={`${ib} bg-red-50`}>⚖</button>}
-      {l.status !== 'draft' && (l.quiz_n ?? 0) > 0 && sig?.signer && <button type="button" title="Practice quiz" onClick={go(() => setQuizFor(l))} className={`${ib} bg-indigo-50`}>📝</button>}
-      {mgr && <button type="button" title="Training" onClick={go(() => setTrainFor({ id: l.id, title: r.title }))} className={`${ib} bg-amber-50`}>🎓</button>}
-      {media && parseViolations(l.violations).some(v => v.chapter) && <button type="button" title="Watch the video" onClick={go(() => { setVideoKey(mediaAreas[0].key); setVideo(true) })} className={`${ib} bg-indigo-50`}>🎬</button>}
-      {mgr && <button type="button" title="Delete" onClick={go(() => void remove(l))} className={`${ib} bg-red-50`}>🗑</button>}
-    </span> } }
-  const engineCols = group ? { ...COLS, act: actCol } : COLS
-  const enginePages = group ? [...GROUP_PAGES.slice(0, 3), ...(group === 'adverts' ? [COVER_PAGE] : []), ...GROUP_PAGES.slice(3)] : pagesFor(multi)
+  const engineCols = COLS
+  const enginePages = group ? [...GROUP_PAGES.slice(0, 2), ...(group === 'adverts' ? [COVER_PAGE] : []), ...GROUP_PAGES.slice(2)] : pagesFor(multi)
   const json = { 'Content-Type': 'application/json' }
   const remove = async (l: Law) => {
     if (!confirm('Delete this law? It disappears from Company Laws and the page it was written on.')) return
@@ -315,7 +293,7 @@ export default function HubLawsList({ area, title, onBack, sheetFor, onSheetClos
           })()}
           {l.law_type === 'target' && l.target_measure === 'counts' && <button type="button" onClick={() => { setSel(null); window.postMessage({ type: 'open-counts' }, window.location.origin) }} className="mt-2 w-full rounded-xl bg-blue-600 py-2.5 text-[14px] font-bold text-white">Items to count now →</button>}
           {l.law_type === 'flag' && l.flag_key && (flagCounts[l.flag_key] ?? 0) > 0 && <button type="button" onClick={() => openFlag(l.flag_key!)} className="mt-2 w-full rounded-xl bg-blue-600 py-2.5 text-[14px] font-bold text-white">Open the {flagCounts[l.flag_key]} flagged items →</button>}
-          <details className="mt-2 border-t border-gray-100 pt-1">
+          <details open className="mt-2 border-t border-gray-100 pt-1">
             <summary className="cursor-pointer text-[12px] font-semibold text-blue-700">Details: steps, penalty, why</summary>
             <div className="space-y-1.5 pt-1.5 text-[12px] leading-snug text-gray-800">
               {l.not_violation && <p className="text-green-800"><b>Not a violation:</b> {l.not_violation}</p>}
@@ -335,7 +313,7 @@ export default function HubLawsList({ area, title, onBack, sheetFor, onSheetClos
     <>
       {msg && <p className="fixed inset-x-3 bottom-24 z-[95] rounded-xl bg-gray-900 px-3 py-2 text-center text-[13px] font-semibold text-white shadow-lg">{msg}</p>}
       {sheetFor == null && <ListEngine<Row> onFrozenSwipe={d => { if (d < 0) onBack?.() }} persistKey={group ? `grp-${group}` : `laws-${area}`} rows={shownRows} rowHeight={(r, k, w) => (isLaw(r) ? lawRowH(r, k, w) : r.kind === 'item' ? 26 : 28)} rowKey={r => r.rid ?? String(r.id)} childrenOf={group ? (r => groupTree?.kids.get(r.rid ?? '') ?? []) : undefined} openAlways={group ? (r => r.kind === 'channel') : undefined} leftHeader={group ? (group === 'shop' ? 'Check / law' : 'Channel / law') : 'Law'} leftWidth={LEFT_W} chipsOneLine searchText={r => `${r.title} ${r.text} ${r.sub} ${r.law.code ?? ''}`}
-        leftCell={(r, _i, c) => r.kind === 'channel' || r.kind === 'coverage' ? <span className="flex min-w-0 items-center pl-1 pr-1 font-semibold text-blue-700">{r.kind === 'coverage' && c.hasChildren ? <button type="button" aria-label={c.expanded ? 'Fold' : 'Unfold'} onClick={e => { e.stopPropagation(); c.toggle() }} className="mr-0.5 w-5 shrink-0 text-gray-500">{c.expanded ? '▾' : '▸'}</button> : <span className="w-1 shrink-0" />}<span aria-hidden="true" className="mr-1">{r.icon}</span><span className="truncate">{r.text}</span></span> : r.kind === 'item' ? <span className="min-w-0 truncate pl-6 pr-1 text-[11px] text-gray-800">{r.fileUrl && <img src={r.fileUrl} alt="" className="mr-1 inline h-4 w-4 rounded object-cover align-middle" />}{r.text}</span> : <span className={`min-w-0 whitespace-normal break-words ${group ? 'pl-6' : 'pl-2'} pr-1 text-[11px] font-semibold leading-[13px] ${r.other ? 'italic text-gray-600' : r.draft ? 'text-amber-700' : 'text-gray-900'}`}>{r.law.code ? <span className="mr-1 text-[10px] font-extrabold text-[#14213D]">{r.law.code}</span> : null}{r.text}</span>} cols={engineCols} pages={enginePages} chips={chips} onRowClick={r => (r.other ? setRecSheet(true) : r.kind === 'coverage' ? undefined : r.kind && r.kind !== 'law' ? undefined : group ? undefined : setSel(r))}
+        leftCell={(r, _i, c) => r.kind === 'channel' || r.kind === 'coverage' ? <span className="flex min-w-0 items-center pl-1 pr-1 font-semibold text-blue-700">{r.kind === 'coverage' && c.hasChildren ? <button type="button" aria-label={c.expanded ? 'Fold' : 'Unfold'} onClick={e => { e.stopPropagation(); c.toggle() }} className="mr-0.5 w-5 shrink-0 text-gray-500">{c.expanded ? '▾' : '▸'}</button> : <span className="w-1 shrink-0" />}<span aria-hidden="true" className="mr-1">{r.icon}</span><span className="truncate">{r.text}</span></span> : r.kind === 'item' ? <span className="min-w-0 truncate pl-6 pr-1 text-[11px] text-gray-800">{r.fileUrl && <img src={r.fileUrl} alt="" className="mr-1 inline h-4 w-4 rounded object-cover align-middle" />}{r.text}</span> : <span className={`min-w-0 whitespace-normal break-words ${group ? 'pl-6' : 'pl-2'} pr-1 text-[11px] font-semibold leading-[13px] ${r.other ? 'italic text-gray-600' : r.draft ? 'text-amber-700' : 'text-gray-900'}`}>{r.law.code ? <span className="mr-1 text-[10px] font-extrabold text-[#14213D]">{r.law.code}</span> : null}{r.text}</span>} cols={engineCols} pages={enginePages} chips={chips} onRowClick={r => (r.other ? setRecSheet(true) : r.kind === 'channel' ? (r.ckey && r.ckey !== 'other' ? onOpenChannel?.(r.ckey) : undefined) : r.kind && r.kind !== 'law' ? undefined : setSel(r))}
         edgeClass={r => (r.draft ? 'border-l-amber-400' : r.viol > 0 ? 'border-l-red-400' : r.missed > 0 ? 'border-l-orange-400' : 'border-l-transparent')}
         titleExtra={<span className="flex shrink-0 items-center gap-1">
           {media && <button type="button" onClick={() => { setVideoKey(mediaAreas[0].key); setVideo(true) }} className="chip-sm shrink-0 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#14213D]">🎬 Video</button>}
