@@ -99,7 +99,7 @@ export default function HubPropertiesList() {
   )
   return (
     <>
-      <ListEngine<Row> searchText={r => `${r.name} ${r.type} ${r.location} ${r.status} ${r.avail} ${r.working} ${r.reason}`} persistKey="properties" rows={rows} rowKey={r => r.key} leftHeader="Date bought" leftWidth={104} frozen={["name"]} leftSort={r => (r.isTotal ? '' : r.date)}
+      <ListEngine<Row> lawsArea="properties" searchText={r => `${r.name} ${r.type} ${r.location} ${r.status} ${r.avail} ${r.working} ${r.reason}`} persistKey="properties" rows={rows} rowKey={r => r.key} leftHeader="Date bought" leftWidth={104} frozen={["name"]} leftSort={r => (r.isTotal ? '' : r.date)}
         leftCell={leftCell} cols={COLS} pages={PAGES} chips={chips} levelLabels={{ flag: 'FLAGS', state: 'STATE', origin: 'ORIGIN', type: 'TYPE' }} totalOf={totalOf} titleExtra={pill}
         onRowClick={r => { if (!r.isTotal && r.raw) setSel(r.raw) }}
         rowFill={r => (r.isTotal ? 'bg-amber-50 font-bold' : r.stockUse ? 'bg-gray-50' : undefined)}
