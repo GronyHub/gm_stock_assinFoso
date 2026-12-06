@@ -245,7 +245,7 @@ export const CH_VIEW_KEYS = new Set<LossView>(CH_ITEMS.map(i => i.key))
 // area's own former default view, since both folded into this same tab.
 export const OLD_TAB_TO_VIEW: Partial<Record<string, LossView>> = {
   pl: 'pl', cab: 'cab', dailySummary: 'dailySummary', data: 'items',
-  manage: 'audio', staff: 'home',
+  manage: 'audio', staff: 'home', flags: 'items',
 }
 
 

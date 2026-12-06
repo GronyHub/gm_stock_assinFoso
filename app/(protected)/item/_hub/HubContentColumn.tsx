@@ -72,44 +72,6 @@ export default function HubContentColumn({ h }: { h: HubCtx }) {
             </div>
           </TabErrorBoundary>
         )}
-        {outerTab === 'loss' && lossView === 'flags' && showFlags && (
-          <TabErrorBoundary>
-            <div className="h-full overflow-y-auto px-3 pb-24 pt-3">
-              <p className="mb-1 text-lg font-bold text-[#14213D]">🚩 Flags</p>
-              <FlagQuotaLine />
-              <p className="mb-3 rounded-lg bg-amber-50 p-2 text-xs font-semibold text-amber-900">👔 Managers fix flags; staff may be asked to help. Company law: the manager fixes at least 5 flags a day, starting with the negative stock. Tap a flag to open it where it is fixed.</p>
-              {(() => {
-                type Row = { label: string; n: number; go: () => void }
-                const groups: { title: string; rows: Row[] }[] = [
-                  { title: 'Live / Items', rows: [...liveSaleFlagList].sort((x, y) => (x.key === 'neg_soh' ? -1 : y.key === 'neg_soh' ? 1 : 0)).map(f => ({ label: f.key === 'neg_soh' ? '🔻 Negative Stock (start here)' : f.label, n: f.n, go: () => { pickLossView('items'); pickLiveFlag(f.value) } })) },
-                  { title: 'Sales Log and receipts', rows: [
-                    { label: 'No cash recorded', n: violationCounts['no_cash'] ?? 0, go: () => goItemsMode('log') }, { label: 'Missing days', n: violationCounts['missing_days'] ?? 0, go: () => goItemsMode('log') },
-                    { label: 'Duplicate receipts', n: violationCounts['dup_receipts'] ?? 0, go: () => goItemsMode('log') }, { label: 'High walk-in share', n: violationCounts['high_wnw'] ?? 0, go: () => goItemsMode('log') } ] },
-                  { title: 'Bills', rows: [
-                    { label: 'No vendor', n: violationCounts['no_vendor'] ?? 0, go: () => goItemsMode('bills') }, { label: 'No items', n: violationCounts['no_items_bills'] ?? 0, go: () => goItemsMode('bills') },
-                    { label: 'Total mismatch', n: violationCounts['bill_total_mismatch'] ?? 0, go: () => goItemsMode('bills') }, { label: 'No attachment', n: violationCounts['bill_no_attachment'] ?? 0, go: () => goItemsMode('bills') },
-                    { label: 'No expense', n: violationCounts['bill_no_expense'] ?? 0, go: () => goItemsMode('bills') } ] },
-                  { title: 'Cash at bank', rows: [{ label: 'CAB not checked', n: cabFlagsCount, go: () => pickLossView('cab') }] },
-                  { title: 'Losses', rows: [{ label: 'Gains and cost above selling price', n: lossByDateFlagsCount, go: () => goLossSubView('loss_by_date') }] },
-                  { title: 'Team', rows: [{ label: 'Missing staff times', n: staffTimesFlagsCount, go: () => pickLossView('teamTimes') }, { label: 'Dress code (shirt)', n: dressFlagsCount, go: () => pickLossView('staff_dress' as LossView) }] },
-                  { title: 'Expenses, Customers and Vendors', rows: [{ label: 'Expenses', n: expensesFlagsCount, go: () => goItemsMode('expenses') }, { label: 'Customers (missing details)', n: customersFlagsCount, go: () => jumpToCustomersTab() }, { label: 'Vendors (missing details)', n: vendorsFlagsCount, go: () => pickLossView('vendors') }] },
-                ]
-                return <div className="space-y-3">{groups.map(g => {
-                  const total = g.rows.reduce((a, r) => a + r.n, 0)
-                  return (
-                    <div key={g.title} className="rounded-2xl border border-gray-200 bg-white p-2">
-                      <p className="mb-1 flex items-center gap-2 px-1 text-xs font-extrabold uppercase tracking-wide text-[#14213D]">{g.title}<span className={`rounded-full px-2 py-0.5 text-[12px] ${total > 0 ? 'bg-red-600 text-white' : 'bg-green-100 text-green-800'}`}>{total > 0 ? total : 'clear'}</span></p>
-                      <div className="space-y-1">{g.rows.map(r => (
-                        <button key={r.label} type="button" disabled={r.n === 0} onClick={r.go} className={`flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-sm ${r.n > 0 ? 'bg-red-50 font-semibold text-gray-900' : 'bg-gray-50 text-gray-400'}`}>
-                          <span>{r.label}</span><span className={`rounded-full px-2 py-0.5 text-[12px] font-extrabold ${r.n > 0 ? 'bg-red-600 text-white' : 'bg-gray-200 text-gray-500'}`}>{r.n}</span>
-                        </button>))}</div>
-                    </div>
-                  )
-                })}</div>
-              })()}
-            </div>
-          </TabErrorBoundary>
-        )}
         {outerTab === 'loss' && lossView === 'home' && (
           <TabErrorBoundary>
             <div className="px-4 pt-2"><TodayContent /></div>

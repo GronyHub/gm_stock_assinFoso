@@ -1024,7 +1024,6 @@ export function useHubState() {
     { label: 'Customers', names: ['customers'], run: () => jumpToCustomersTab() },
     { label: 'Counts', names: ['counts', 'counting'], run: () => goCountMode() },
     { label: 'Times', names: ['times', 'staff times'], run: () => openShop('times') },
-    { label: 'Flags', names: ['flags'], run: () => pickLossView('flags') },
     { label: 'Bills', names: ['bills'], run: () => goItemsMode('bills') },
     { label: 'Expenses', names: ['expenses'], run: () => goItemsMode('expenses') },
     { label: 'Purchase Orders', names: ['purchase orders', 'orders'], run: () => pickLossView('purchaseOrders') },

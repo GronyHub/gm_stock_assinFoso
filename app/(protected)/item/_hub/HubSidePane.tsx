@@ -142,8 +142,6 @@ export default function HubSidePane({ h }: { h: HubCtx }) {
             {show('cashGroup') && (
             <div>
               <p className="px-2 pt-2 pb-0.5 text-[11px] font-semibold uppercase tracking-wide text-white/60">Reports</p>
-              {show('flags') && <SidePaneButton icon="🚩" label="Flags" mode={cashDisplayMode} divider badge={liveSaleFlagTotal + salesFlagsCount + billsFlagsCount + cabFlagsCount + lossByDateFlagsCount + staffTimesFlagsCount + dressFlagsCount + expensesFlagsCount + customersFlagsCount + vendorsFlagsCount || undefined}
-                active={paneActive(lossView === 'flags')} onClick={() => pickLossView('flags')} />}
               {isDesktop && <SidePaneButton icon="📊" label={analyticsOpen ? 'Analytics ▾' : 'Analytics ▸'} mode={cashDisplayMode} divider shared={isOwnerOrJoe}
                 active={paneActive(itemsPageMode === 'sale' && ['leastSalesServices', 'leastSalesGoods', 'leastSalesGroups', 'leastPurchased'].includes(liveSaleViolationFilter))}
                 noNewTab onClick={() => setAnalyticsOpen(o => !o)} />}
