@@ -24,13 +24,13 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
     ...(canSeeCash ? [
       { key: 'live', icon: '🛒', label: 'Live', active: here(paneActive(modeActive('sale')) && !h.countPage), go: goLive, line: true },
       { key: 'count', icon: '🔢', label: 'Count', active: here(paneActive((lossView === 'counts' || h.inCountTab || h.countPage))), go: page(() => h.openCountList()) },
-      { key: 'log', icon: '📈', label: 'Sales Log', active: here(paneActive(modeActive('log') && h.logLens === 'sales')), go: page(() => { h.setLogLens('sales'); goItemsMode('log') }) },
+      { key: 'log', icon: '📈', label: 'Sales Log', active: here(paneActive((modeActive('log') && h.logLens === 'sales') || lossView === 'dailySummary')), go: page(() => { h.setLogLens('sales'); goItemsMode('log') }) },
       { key: 'customers', icon: '👥', label: 'Customers', active: here(paneActive(lossView === 'customers')), go: page(() => jumpToCustomersTab()) },
       ...(isOwnerOrJoe ? [
         { key: 'vendors', icon: '🏭', label: 'Vendors', active: here(paneActive(lossView === 'vendors')), go: page(() => pickLossView('vendors')), line: true },
         { key: 'orders', icon: '📦', label: 'Orders', active: here(paneActive(modeActive('bills') && h.liveBillsShowPurchaseOrders) || paneActive(lossView === 'purchaseOrders')), go: page(() => { goItemsMode('bills'); h.selectLiveBillsRadio('purchase_orders') }) },
         { key: 'bills', icon: '📥', label: 'Bills', active: here(paneActive(modeActive('bills')) && !h.liveBillsShowPurchaseOrders), go: page(() => { goItemsMode('bills'); h.selectLiveBillsRadio('all') }) },
-        { key: 'expenses', icon: '💸', label: 'Expenses', active: here(paneActive(modeActive('expenses'))), go: page(() => goItemsMode('expenses')) },
+        { key: 'expenses', icon: '💸', label: 'Expenses', active: here(paneActive(modeActive('expenses') || lossView === 'expenseOrders')), go: page(() => goItemsMode('expenses')) },
       ] : []),
       { key: 'cash', icon: '🏦', label: 'Cash left', active: here(paneActive((modeActive('log') && h.logLens === 'cash') || lossView === 'cab')), go: page(() => { h.setLogLens('cash'); goItemsMode('log') }), line: true },
       { key: 'profit', icon: '📊', label: 'Profit', active: here(paneActive(modeActive('log') && h.logLens === 'profit')), go: page(() => { h.setLogLens('profit'); goItemsMode('log') }) },
