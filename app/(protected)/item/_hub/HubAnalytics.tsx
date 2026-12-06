@@ -17,8 +17,8 @@ export default function HubAnalytics({ h }: { h: HubCtx }) {
     { key: 'sales', icon: '📈', label: 'Sales', show: true },
     { key: 'items', icon: '📦', label: 'Items', show: true },
     { key: 'sellers', icon: '🏷️', label: 'Least sold', show: true },
-    { key: 'losses', icon: '📉', label: 'Losses', show: true },
-    { key: 'counts', icon: '🔢', label: 'Counts', show: true },
+    { key: 'losses', icon: '📉', label: 'GDS LOSS', show: true },
+    { key: 'counts', icon: '🔢', label: 'Count', show: true },
     { key: 'bills', icon: '📥', label: 'Bills', show: owner },
     { key: 'expenses', icon: '💸', label: 'Expenses', show: owner },
   ]

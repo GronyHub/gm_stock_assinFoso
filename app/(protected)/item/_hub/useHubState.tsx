@@ -1009,9 +1009,8 @@ export function useHubState() {
   // else.
   // Where "open ..." can take you by voice (see lib/voiceCommands.ts). The same actions as the sidebar buttons.
   const voiceDests: Dest[] = [
-    { label: 'Shop', names: ['shop', 'the shop', 'total'], run: () => openShop('home') },
-    { label: 'Company Laws', names: ['company laws', 'laws'], run: () => setLiveMode('manage') },
-    { label: 'Waiting for team', names: ['waiting for team', 'team', 'daily checklist', 'checklist'], run: () => openShop('todo') },
+    { label: 'Laws desk', names: ['laws desk', 'company laws', 'laws'], run: () => { setManageGroup('rules'); openShop('manage') } },
+    { label: 'Waiting', names: ['waiting', 'waiting for team', 'team', 'daily checklist', 'checklist'], run: () => openShop('todo') },
     { label: 'How To', names: ['how to', 'help'], run: () => openEmbed('/how-to') },
     { label: 'Owner Guide', names: ['owner guide'], run: () => openEmbed('/owner-guide') },
     { label: 'Announcements', names: ['announcements'], run: () => openEmbed('/handbook-announcements') },
@@ -1022,13 +1021,20 @@ export function useHubState() {
     { label: 'Live', names: ['live', 'live sale', 'items'], run: () => jumpToLiveSaleTab('sale') },
     { label: 'Sales Log', names: ['sales log', 'sales'], run: () => goItemsMode('log') },
     { label: 'Customers', names: ['customers'], run: () => jumpToCustomersTab() },
-    { label: 'Counts', names: ['counts', 'counting'], run: () => goCountMode() },
+    { label: 'Count', names: ['count', 'counts', 'counting'], run: () => openCountList() },
     { label: 'Times', names: ['times', 'staff times'], run: () => openShop('times') },
     { label: 'Bills', names: ['bills'], run: () => goItemsMode('bills') },
     { label: 'Expenses', names: ['expenses'], run: () => goItemsMode('expenses') },
-    { label: 'Purchase Orders', names: ['purchase orders', 'orders'], run: () => pickLossView('purchaseOrders') },
+    { label: 'Orders', names: ['orders', 'purchase orders'], run: () => { goItemsMode('bills'); selectLiveBillsRadio('purchase_orders') } },
+    { label: 'Cash left', names: ['cash left', 'cash at bank', 'cab'], run: () => { setLogLens('cash'); goItemsMode('log') } },
+    { label: 'Profit', names: ['profit', 'profit and loss'], run: () => { setLogLens('profit'); goItemsMode('log') } },
+    { label: 'GDS LOSS', names: ['gds loss', 'goods loss', 'losses'], run: () => goLossSubView('loss_by_date') },
+    { label: 'Properties', names: ['properties'], run: () => pickLossView('properties') },
+    { label: 'Shop checks', names: ['shop checks'], run: () => { setManageGroup('shop'); openShop('manage') } },
+    { label: 'Adverts', names: ['adverts'], run: () => { setManageGroup('adverts'); openShop('manage') } },
+    { label: 'Analytics', names: ['analytics'], run: () => openShop('analytics') },
     { label: 'Vendors', names: ['vendors', 'suppliers'], run: () => pickLossView('vendors') },
-    { label: 'Done', names: ['done', 'home', 'today'], run: () => openShop('home') },
+    { label: 'Done', names: ['done', 'home', 'today', 'shop', 'the shop', 'total'], run: () => openShop('home') },
     { label: 'my page', names: ['my profile', 'profile', 'my times'], run: () => openPersonal(username, 'times') },
     { label: 'my payslips', names: ['payslips', 'my payslips', 'payslip'], run: () => openPersonal(username, 'payslips') },
   ]
@@ -1656,10 +1662,17 @@ export function useHubState() {
   // means anything added there is searchable with zero extra upkeep here.
   const navDestinations: { label: string; action: () => void }[] = [
     { label: 'Done', action: () => openShop('home') },
+    { label: 'Waiting', action: () => openShop('todo') },
+    ...(isOwnerOrJoe ? [
+      { label: 'Shop checks', action: () => { setManageGroup('shop'); openShop('manage') } },
+      { label: 'Adverts', action: () => { setManageGroup('adverts'); openShop('manage') } },
+      { label: 'Laws desk', action: () => { setManageGroup('rules'); openShop('manage') } },
+    ] : []),
     ...(canSeeCash ? [
+      { label: 'Analytics', action: () => openShop('analytics') },
       // Items is listed as "Live" by hand below (one entry for the sale screen).
       ...CASH_ITEMS.filter(v => v.key !== 'items').map(v => ({ label: v.label, action: () => pickLossView(v.key) })),
-      { label: 'Daily', action: () => pickLossView('dailySummary') },
+      { label: 'Daily summary', action: () => pickLossView('dailySummary') },
       { label: 'Alias Wide Table', action: () => { pickLossView('items'); setItemsExtraView('aliasWide') } },
       { label: 'Service Matches', action: () => { pickLossView('items'); setItemsExtraView('serviceMatches') } },
       { label: 'GMC Packs', action: () => { pickLossView('items'); setItemsExtraView('gmcPacks') } },
@@ -1679,12 +1692,18 @@ export function useHubState() {
       // new radio button, same as Expense Orders below already did.
       { label: 'Vendors', action: () => pickLossView('vendors') },
       { label: 'Customers', action: () => jumpToCustomersTab() },
-      { label: 'Purchase Orders', action: () => pickLossView('purchaseOrders') },
+      { label: 'Orders', action: () => { goItemsMode('bills'); selectLiveBillsRadio('purchase_orders') } },
+      { label: 'Bills', action: () => { goItemsMode('bills'); selectLiveBillsRadio('all') } },
+      { label: 'Expenses', action: () => goItemsMode('expenses') },
+      { label: 'Count', action: () => openCountList() },
+      { label: 'Properties', action: () => pickLossView('properties') },
+      { label: 'GDS LOSS', action: () => goLossSubView('loss_by_date') },
       ...(canSeePL ? [
-        { label: 'P&L (in the Sales Log)', action: () => goItemsMode('log') },
-        { label: 'CAB (in the Sales Log)', action: () => { goItemsMode('log'); setTimeout(() => openBankConfirm(), 600) } },
+        { label: 'Cash left', action: () => { setLogLens('cash'); goItemsMode('log') } },
+        { label: 'Profit', action: () => { setLogLens('profit'); goItemsMode('log') } },
+        { label: 'Confirm bank', action: () => { setLogLens('cash'); goItemsMode('log'); setTimeout(() => openBankConfirm(), 600) } },
       ] : []),
-      { label: 'Expense Orders', action: () => pickLossView('expenseOrders') },
+      { label: 'Expense orders', action: () => pickLossView('expenseOrders') },
       { label: 'Properties at Shop', action: () => { pickLossView('properties'); setPropertiesInitialTab('available') } },
       { label: 'Properties not at Shop', action: () => { pickLossView('properties'); setPropertiesInitialTab('away') } },
       ...serviceGroups.map(g => ({ label: `Services — ${g}`, action: () => { pickLossView('items'); setItemsInlineExtra({ kind: 'serviceGroup', group: g }) } })),

@@ -73,7 +73,7 @@ export default function HubPOList({ h, onClassic }: { h: HubCtx; onClassic: (sea
             ? [['Value', c2(sel.value)], ['Status', sel.status || '—'], ['Expected', sel.expected ? dShort(sel.expected) : '—'], ['Created by', sel.by || '—'], ['Ordered', String(sel.qo)], ['Received', String(sel.qr)], ['Notes', sel.notes || '—']]
             : [['Ordered', String(sel.qo)], ['Received', String(sel.qr)], ['Value', c2(sel.value)]]}
           extra={isPo(sel) && sel.kids && sel.kids.length > 0 ? <ul className="max-h-48 overflow-y-auto rounded-lg bg-gray-50 p-2 text-[12px]">{sel.kids.map(k => <li key={k.key} className="flex justify-between gap-2 border-b border-gray-100 py-0.5"><span className="min-w-0 truncate">{k.name}</span><span className="shrink-0 tabular-nums">{k.qr}/{k.qo}</span></li>)}</ul> : undefined}
-          actions={isPo(sel) ? [{ label: 'Open in the classic Purchase Orders page (edit, receive)', onClick: () => { setSel(null); onClassic(sel.number || sel.name) } }] : undefined} />
+          actions={isPo(sel) ? [{ label: 'Open the full order (edit, receive)', onClick: () => { setSel(null); onClassic(sel.number || sel.name) } }] : undefined} />
       )}
     </>
   )
