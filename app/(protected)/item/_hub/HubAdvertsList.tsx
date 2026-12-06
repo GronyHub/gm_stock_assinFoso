@@ -1,7 +1,7 @@
 'use client'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import HubLawsList from './HubLawsList'
 import { AREA_CONFIG } from '@/lib/areaPages'
-import { setPendingLaw } from '@/lib/pendingLaw'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
 import { dShort, dash, how, useJson } from './HubListKit'
 import type { HubCtx } from './useHubState'
@@ -39,6 +39,7 @@ const TYPE: Record<string, string> = { recurring: 'Task', standing: 'Rule', app:
 export default function HubAdvertsList({ h, group = 'adverts' }: { h: HubCtx; group?: 'adverts' | 'shop' }) {
   const { data, loading } = useJson<{ rows: R[]; files?: { id: number; name: string; photo: boolean; audio: boolean; url: string | null }[] }>(`/api/adverts-list?group=${group}`, { rows: [] })
   const rows = useMemo(() => data?.rows ?? [], [data])
+  const [lawOpen, setLawOpen] = useState<number | null>(null)
   const keys = useMemo(() => rows.filter(r => r.kind === 'channel').map(r => r.key), [rows])
   const cats = useMemo(() => Array.from(new Set(keys.flatMap(k => AREA_CONFIG[k]?.categories ?? []))), [keys])
   const { data: laws } = useJson<LawLite[]>(cats.length ? `/api/page-laws?cats=${encodeURIComponent(cats.join('|'))}` : '/api/page-laws?cats=none', [])
@@ -54,10 +55,13 @@ export default function HubAdvertsList({ h, group = 'adverts' }: { h: HubCtx; gr
     return m
   }, [keys, laws, data])
   return (
-    <ListEngine<R> childrenOf={r => kids.get(r.key) ?? []} expandLabels={['Laws', 'Fold']} lawsArea={group === 'shop' ? 'clean,display,equipment,service,security' : 'adverts'} lawsTitle={group === 'shop' ? 'Shop checks' : undefined} persistKey={group} rows={rows} rowKey={r => r.key} leftHeader={group === 'shop' ? 'Check' : 'Channel'} leftWidth={128} chipsOneLine searchText={r => r.label}
+    <>
+    {lawOpen != null && <HubLawsList area={group === 'shop' ? 'clean,display,equipment,service,security' : 'adverts'} sheetFor={lawOpen} onSheetClose={() => setLawOpen(null)} />}
+    <ListEngine<R> childrenOf={r => kids.get(r.key) ?? []} expandLabels={['Laws', 'Fold']} persistKey={group} rows={rows} rowKey={r => r.key} leftHeader={group === 'shop' ? 'Check' : 'Channel'} leftWidth={128} chipsOneLine searchText={r => r.label}
       leftCell={(r, _i, c) => r.kind === 'law' || r.kind === 'item' ? <span className="min-w-0 whitespace-normal break-words pl-5 pr-1 text-[11px] leading-[13px] text-gray-800">{r.url && <img src={r.url} alt="" className="mr-1 inline h-4 w-4 rounded object-cover align-middle" />}{r.label}</span> : <span className="flex min-w-0 items-center truncate pl-1 pr-1 font-semibold text-blue-700">{c.hasChildren ? <button type="button" aria-label={c.expanded ? 'Fold' : 'Unfold'} onClick={e => { e.stopPropagation(); c.toggle() }} className="mr-0.5 w-5 shrink-0 text-gray-500">{c.expanded ? '▾' : '▸'}</button> : <span className="w-5 shrink-0" />}<span aria-hidden="true" className="mr-1">{r.icon}</span><span className="truncate">{r.label}</span></span>} cols={COLS} pages={group === 'shop' ? PAGES.slice(0, 2) : PAGES} chips={group === 'shop' ? CHIPS.filter(c => c.key !== 'missing') : CHIPS}
-      onRowClick={r => { if (r.kind === 'law') setPendingLaw({ lawId: r.lawId ?? null, area: group === 'shop' ? 'clean' : 'adverts' }); else if (r.kind === 'channel') h.setShop({ tab: `m:${r.key}` as never }) }}
+      onRowClick={r => { if (r.kind === 'law') setLawOpen(r.lawId ?? null); else if (r.kind === 'channel') h.setShop({ tab: `m:${r.key}` as never }) }}
       edgeClass={r => (r.kind === 'channel' ? (r.tiles > 0 && r.done === 0 ? 'border-l-red-400' : r.notDone > 0 ? 'border-l-orange-400' : 'border-l-transparent') : pct(r) > 50 ? 'border-l-red-400' : 'border-l-transparent')}
       emptyText={loading ? 'Loading…' : 'Nothing to show.'} />
+    </>
   )
 }

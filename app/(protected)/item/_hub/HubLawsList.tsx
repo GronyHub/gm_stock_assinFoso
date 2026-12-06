@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
 import { dash, how, useJson } from './HubListKit'
 import dynamic from 'next/dynamic'
@@ -88,7 +88,7 @@ const CHIPS: EngineChip<Row>[] = [
   { key: 'target', kind: 'info', label: 'Weekly', test: r => r.type === 'target', fix: fix('Weekly targets', 'A number each week.', ['who', 'pts', 'viol']) },
 ]
 
-export default function HubLawsList({ area, title, onBack }: { area: string; title?: string; onBack?: () => void }) {
+export default function HubLawsList({ area, title, onBack, sheetFor, onSheetClose }: { area: string; title?: string; onBack?: () => void; sheetFor?: number | null; onSheetClose?: () => void }) {
   const { data: session } = useSession()
   const mgr = isOwnerLevel(session?.user as never)
   const areaKeys = area.split(',').filter(Boolean)
@@ -125,6 +125,7 @@ export default function HubLawsList({ area, title, onBack }: { area: string; tit
     const months = Array.from(new Set(rows.map(r => r.day.slice(0, 7))))
     return <div className="space-y-1.5 pt-1.5 text-[12px] leading-snug text-gray-800">{months.map(m => (<div key={m}>{months.length > 1 && <p className="text-[11px] font-extrabold uppercase text-gray-500">{new Date(`${m}-01T12:00:00`).toLocaleString('en-GB', { month: 'long', year: 'numeric' })}</p>}<ul className="space-y-0.5">{rows.filter(r => r.day.startsWith(m)).map((r, k) => <li key={k}>{r.t}</li>)}</ul></div>))}</div>
   }
+  const sheetSeen = useRef(false)
   const [sel, setSel] = useState<Row | null>(null)
   const [draft, setDraft] = useState<ReturnType<typeof import('../../laws/LawsClient').lawToDraft> | null>(null)
   const [logFor, setLogFor] = useState<{ law: Law; vi: number } | null>(null)
@@ -172,6 +173,9 @@ export default function HubLawsList({ area, title, onBack }: { area: string; tit
     const r = rows.find(x => x.id === pl.lawId)
     if (r) { setSel(r); clearPendingLaw() } else if (!loading) clearPendingLaw()
   }, [rows, loading]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Sheet-only mode: a page that lists the laws itself (Adverts, Shop checks) opens a law's full sheet here, inside the page.
+  useEffect(() => { if (sheetFor != null) { const r = rows.find(x => x.id === sheetFor); if (r) setSel(r) } }, [sheetFor, rows]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (sheetFor != null && !sel && !draft && !logFor && !quizFor && rows.some(x => x.id === sheetFor) && sheetSeen.current) onSheetClose?.() ; if (sel) sheetSeen.current = true }, [sel, draft, logFor, quizFor]) // eslint-disable-line react-hooks/exhaustive-deps
   const refresh = () => { reload(); setRecTick(t => t + 1) }
   const json = { 'Content-Type': 'application/json' }
   const remove = async (l: Law) => {
@@ -245,7 +249,7 @@ export default function HubLawsList({ area, title, onBack }: { area: string; tit
   return (
     <>
       {msg && <p className="fixed inset-x-3 bottom-24 z-[95] rounded-xl bg-gray-900 px-3 py-2 text-center text-[13px] font-semibold text-white shadow-lg">{msg}</p>}
-      <ListEngine<Row> onFrozenSwipe={d => { if (d < 0) onBack?.() }} persistKey={`laws-${area}`} rows={shownRows} rowHeight={lawRowH} rowKey={r => String(r.id)} leftHeader="Law" leftWidth={LEFT_W} chipsOneLine searchText={r => `${r.title} ${r.text} ${r.sub} ${r.law.code ?? ''}`}
+      {sheetFor == null && <ListEngine<Row> onFrozenSwipe={d => { if (d < 0) onBack?.() }} persistKey={`laws-${area}`} rows={shownRows} rowHeight={lawRowH} rowKey={r => String(r.id)} leftHeader="Law" leftWidth={LEFT_W} chipsOneLine searchText={r => `${r.title} ${r.text} ${r.sub} ${r.law.code ?? ''}`}
         leftCell={r => <span className={`min-w-0 whitespace-normal break-words pl-2 pr-1 text-[11px] font-semibold leading-[13px] ${r.other ? 'italic text-gray-600' : r.draft ? 'text-amber-700' : 'text-gray-900'}`}>{r.law.code ? <span className="mr-1 text-[10px] font-extrabold text-[#14213D]">{r.law.code}</span> : null}{r.text}</span>} cols={COLS} pages={pagesFor(multi)} chips={chips} onRowClick={r => (r.other ? setRecSheet(true) : setSel(r))}
         edgeClass={r => (r.draft ? 'border-l-amber-400' : r.viol > 0 ? 'border-l-red-400' : r.missed > 0 ? 'border-l-orange-400' : 'border-l-transparent')}
         titleExtra={<span className="flex shrink-0 items-center gap-1">
@@ -253,7 +257,7 @@ export default function HubLawsList({ area, title, onBack }: { area: string; tit
           {mgr && drafts.length > 0 && <button type="button" onClick={() => { if (confirm(`Approve all ${drafts.length} draft laws here?`)) void approve({ category: drafts[0].law.category ?? undefined }) }} className="chip-sm shrink-0 rounded-full bg-amber-300 px-2.5 py-0.5 text-[11px] font-bold text-amber-950">✓ Approve {drafts.length}</button>}
           {mgr && <button type="button" onClick={() => { if (lawsMod && a) setDraft({ ...lawsMod.lawBlank(a.match[0]?.cat ?? ''), subcategory: a.addSub ?? a.match[0]?.subs?.[0] ?? '' }) }} className="chip-sm shrink-0 rounded-full bg-green-500 px-2.5 py-0.5 text-[11px] font-bold text-white">＋ Law</button>}
         </span>}
-        emptyText={loading ? 'Loading…' : 'No laws for this page yet.'} />
+        emptyText={loading ? 'Loading…' : 'No laws for this page yet.'} />}
       {sheet}
       {recSheet && (
         <div className="fixed inset-0 z-[90] flex items-end bg-black/40" onClick={() => setRecSheet(false)}>
