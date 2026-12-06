@@ -5,6 +5,10 @@ import { setSlotEl } from '@/lib/engineSlots'
 import { peekPendingLaw } from '@/lib/pendingLaw'
 import { LAW_AREAS } from '@/lib/lawAreas'
 import HubLawsList from './HubLawsList'
+import { useSession } from 'next-auth/react'
+import { isOwnerLevel } from '@/lib/roles'
+import { dropJson, useJson } from './HubListKit'
+type Layout = { order?: string[]; hiddenPages?: string[]; hiddenCols?: string[] }
 
 // The shared list engine: one machine that draws any list the same way, so every page behaves alike and a fix is made once.
 //   Rows under fixed column headers (the first column stays put; the rest swipe page by page), a title strip that says what each page is,
@@ -150,7 +154,20 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const active = p.chips.find(c => c.key === filter) ?? null
   const fixPage = active?.fix ?? null
   useEffect(() => { setPinned(new Set()) }, [filter])
-  const pages = useMemo(() => (fixPage ? [fixPage] : p.pages), [fixPage, p.pages])
+  // Customise this page: the owner's choice of which swipe pages and columns show, and in what order (shop-wide, /api/list-layouts).
+  const { data: session } = useSession()
+  const owner = isOwnerLevel(session?.user as never)
+  const { data: layRaw } = useJson<{ layouts?: Record<string, Layout>; data?: { layouts?: Record<string, Layout> } }>('/api/list-layouts', {})
+  const layout: Layout | undefined = p.persistKey ? (layRaw?.layouts ?? layRaw?.data?.layouts)?.[p.persistKey] : undefined
+  const [custom, setCustom] = useState(false)
+  const pages = useMemo(() => {
+    if (fixPage) return [fixPage]
+    if (!layout) return p.pages
+    const hp = new Set(layout.hiddenPages ?? []), hc = new Set(layout.hiddenCols ?? []), ord = layout.order ?? []
+    const rank = (t: string) => { const i = ord.indexOf(t); return i < 0 ? 999 : i }
+    const out = p.pages.filter(pg => !hp.has(pg.title)).map(pg => (pg.keys.some(k => hc.has(k)) ? { ...pg, keys: pg.keys.filter(k => !hc.has(k)) } : pg)).filter(pg => pg.keys.length > 0 || pg.custom)
+    return out.length ? [...out].sort((a, b) => rank(a.title) - rank(b.title)) : p.pages
+  }, [fixPage, p.pages, layout])
   // Each column is as wide as its longest figure needs (and its header, shortened when that helps), never wider than its designed width.
   const fit = useMemo(() => {
     const sample: T[] = []
@@ -349,6 +366,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
           {p.slots && <div ref={titleRef} className="flex shrink-0 items-center gap-1" />}
                     {p.titleExtra}
           {p.childrenOf && !p.alwaysOpen && <button type="button" onClick={() => { setAllOpen(o => !o); setOpenKeys(new Set()) }} aria-pressed={allOpen} className="chip-sm flex h-6 shrink-0 items-center justify-center rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">{allOpen ? `▾ ${p.expandLabels?.[1] ?? 'Collapse'}` : `▸ ${p.expandLabels?.[0] ?? 'Expand'}`}</button>}
+          {owner && p.persistKey && <button type="button" onClick={() => setCustom(true)} aria-label="Customise this page" title="Customise this page" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/60 text-[12px]">⚙</button>}
           <button type="button" onClick={() => setHelpOpen(true)} aria-label="How this page works" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/60 text-[13px] font-bold">i</button>
                     <span className="flex shrink-0 items-center gap-1">{p.lawsArea && <button type="button" onClick={() => setLawsPage(true)} aria-label={`The laws for ${lawsLabel}`} className={`!min-h-0 h-1.5 rounded-full p-0 ${lawsPage ? 'w-4 bg-amber-300' : 'w-1.5 bg-amber-300/60'}`} />}{pages.map((_, i) => <button key={i} type="button" onClick={() => { if (lawsPage) setLawsPage(false) }} aria-label={`Page ${i + 1}`} className={`!min-h-0 h-1.5 rounded-full p-0 ${!lawsPage && i === pageIdx ? 'w-4 bg-white' : 'w-1.5 bg-white/40'}`} />)}{p.sidePage && <button type="button" onClick={openSide} aria-label={p.sidePage.label} className="!min-h-0 h-1.5 w-1.5 rounded-full bg-sky-300/70 p-0" />}</span>
         </div>}
@@ -415,6 +433,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
       </div>}
       {!lawsPage && visible.length === 0 && <p className="py-6 text-center text-sm text-gray-400">{p.emptyText ?? 'Nothing matches this filter.'}</p>}
       {!lawsPage && shown < visible.length && <button type="button" onClick={() => setShown(n => n + 80)} className="w-full py-3 text-sm font-semibold text-blue-600">Show more ({visible.length - shown} left)</button>}
+      {custom && p.persistKey && <CustomiseSheet pages={p.pages} cols={p.cols as Record<string, EngineCol<unknown>>} layout={layout} onClose={() => setCustom(false)} onSaved={() => { dropJson('/api/list-layouts'); setCustom(false); window.location.reload() }} listKey={p.persistKey} />}
       {helpOpen && (
         <div className="fixed inset-0 z-[80] flex items-end bg-black/40" onClick={() => setHelpOpen(false)}>
           <div className="max-h-[75vh] w-full overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}>
@@ -428,6 +447,53 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+// Customise this page: show or hide each swipe page and each column, and move the pages up or down. Saved for the whole shop (owner only); "Back to default" clears it.
+function CustomiseSheet({ pages, cols, layout, listKey, onClose, onSaved }: { pages: EnginePage[]; cols: Record<string, EngineCol<unknown>>; layout?: Layout; listKey: string; onClose: () => void; onSaved: () => void }) {
+  const titles = pages.map(pg => pg.title)
+  const ord0 = [...(layout?.order ?? [])].filter(t => titles.includes(t)), rest = titles.filter(t => !ord0.includes(t))
+  const [order, setOrder] = useState<string[]>([...ord0, ...rest])
+  const [hp, setHp] = useState<Set<string>>(new Set(layout?.hiddenPages ?? []))
+  const [hc, setHc] = useState<Set<string>>(new Set(layout?.hiddenCols ?? []))
+  const [openT, setOpenT] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const toggle = (set: Set<string>, setter: (s: Set<string>) => void, k: string) => { const n = new Set(set); if (n.has(k)) n.delete(k); else n.add(k); setter(n) }
+  const move = (t: string, d: number) => setOrder(o => { const i = o.indexOf(t), j = i + d; if (j < 0 || j >= o.length) return o; const n = [...o]; n[i] = n[j]; n[j] = t; return n })
+  const save = async (layoutBody: Layout | null) => {
+    if (layoutBody && order.every(t => hp.has(t))) { setErr('Keep at least one page showing.'); return }
+    setBusy(true)
+    const r = await fetch('/api/list-layouts', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: listKey, layout: layoutBody }) })
+    setBusy(false)
+    if (r.ok) onSaved(); else setErr('Could not save.')
+  }
+  const byTitle = (t: string) => pages.find(pg => pg.title === t)!
+  return (
+    <div className="fixed inset-0 z-[90] flex items-end bg-black/40" onClick={onClose}>
+      <div className="max-h-[88vh] w-full overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}>
+        <div className="mb-1 flex items-start justify-between gap-2"><p className="text-[15px] font-bold text-gray-900">⚙ Customise this page</p><button type="button" onClick={onClose} className="shrink-0 rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button></div>
+        <p className="mb-2 text-[12px] text-gray-500">Choose which swipe pages and columns show, and their order. Everyone in the shop sees the same.</p>
+        <ul className="space-y-1.5">
+          {order.map((t, i) => { const pg = byTitle(t), off = hp.has(t); return (
+            <li key={t} className="rounded-xl border border-gray-200">
+              <div className="flex items-center gap-1 px-2 py-1.5">
+                <button type="button" aria-label={off ? 'Show this page' : 'Hide this page'} onClick={() => toggle(hp, setHp, t)} className={`h-7 w-7 shrink-0 rounded-lg text-[14px] ${off ? 'bg-gray-100 text-gray-400' : 'bg-green-100 text-green-800'}`}>{off ? '—' : '✓'}</button>
+                <button type="button" onClick={() => setOpenT(openT === t ? null : t)} className={`min-w-0 flex-1 truncate text-left text-[13px] font-semibold ${off ? 'text-gray-400 line-through' : 'text-gray-900'}`}>{t} <span className="font-normal text-gray-500">· {pg.keys.length} column{pg.keys.length === 1 ? '' : 's'} {openT === t ? '▾' : '▸'}</span></button>
+                <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => move(t, -1)} className="h-7 w-7 shrink-0 rounded-lg bg-gray-100 text-[13px] disabled:opacity-30">▲</button>
+                <button type="button" aria-label="Move down" disabled={i === order.length - 1} onClick={() => move(t, 1)} className="h-7 w-7 shrink-0 rounded-lg bg-gray-100 text-[13px] disabled:opacity-30">▼</button>
+              </div>
+              {openT === t && <div className="flex flex-wrap gap-1 border-t border-gray-100 px-2 py-1.5">{pg.keys.map(k => { const c = cols[k], off2 = hc.has(k); return <button key={k} type="button" onClick={() => toggle(hc, setHc, k)} className={`rounded-full px-2.5 py-1 text-[12px] font-semibold ${off2 ? 'bg-gray-100 text-gray-400 line-through' : 'bg-blue-50 text-blue-800'}`}>{off2 ? '' : '✓ '}{c?.label || k}</button> })}</div>}
+            </li>) })}
+        </ul>
+        {err && <p className="mt-2 text-[12px] font-semibold text-red-600">{err}</p>}
+        <div className="mt-3 flex gap-2">
+          <button type="button" disabled={busy} onClick={() => void save({ order, hiddenPages: Array.from(hp), hiddenCols: Array.from(hc) })} className="flex-1 rounded-xl bg-blue-600 py-2.5 text-[14px] font-bold text-white disabled:opacity-50">Save for everyone</button>
+          <button type="button" disabled={busy} onClick={() => void save(null)} className="rounded-xl bg-gray-100 px-3 py-2.5 text-[13px] font-bold text-gray-700 disabled:opacity-50">Back to default</button>
+        </div>
+      </div>
     </div>
   )
 }
