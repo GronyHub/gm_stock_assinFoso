@@ -184,7 +184,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
                     return (
                       <div className="space-y-3 px-3 pb-28 pt-3">
                         {listed && <div className="-mx-3">{h.manageGroup === 'rules' ? <HubRulesList h={h} /> : <HubAdvertsList h={h} group={h.manageGroup === 'shop' ? 'shop' : 'adverts'} />}</div>}
-                        {groups.map(g => (
+                        {groups.filter(g => g.items.some(([k]) => !(listed && LISTED.includes(String(k))))).map(g => (
                           <section key={g.heading}>
                             {g.heading && <p className="mb-1 text-[12px] font-extrabold uppercase tracking-wide text-gray-500">{g.heading}</p>}
                             <div className="grid grid-cols-5 gap-1.5">

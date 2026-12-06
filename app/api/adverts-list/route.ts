@@ -45,6 +45,13 @@ export async function GET(req: NextRequest) {
       rows.push({ key: 'audio_status', label: 'Item audio adverts', icon: '📋', kind: 'coverage', laws: 0, tiles: 0, done: 0, notDone: 0, lastDone: null, lastBy: null, have: c.audio, total: c.items })
       rows.push({ key: 'item_photos', label: 'Item photos', icon: '📷', kind: 'coverage', laws: 0, tiles: 0, done: 0, notDone: 0, lastDone: null, lastBy: null, have: c.photos, total: c.goods })
     }
-    return success({ rows })
+    // The files behind the two coverage rows: items with a photo / audio advert, and the items still without one.
+    let files: { id: number; name: string; photo: boolean; audio: boolean; url: string | null }[] = []
+    if (group === 'adverts') {
+      files = await sql`SELECT i.id, i.name, (i.image_url IS NOT NULL AND i.image_url <> '') AS photo, COALESCE(s.has_advert, false) AS audio, NULLIF(i.image_url, '') AS url
+        FROM active_items i LEFT JOIN item_audio_advert_status s ON s.item_id = i.id WHERE COALESCE(i.product_type, 'goods') <> 'service'
+        ORDER BY (i.image_url IS NOT NULL AND i.image_url <> '') DESC, COALESCE(s.has_advert, false) DESC, i.name LIMIT 300`.catch(() => []) as typeof files
+    }
+    return success({ rows, files })
   } catch (e) { return handleError('adverts-list GET', e) }
 }
