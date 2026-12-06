@@ -18,8 +18,8 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
   const here = (on: unknown) => !moreOpen && !!on
   type Tab = { key: string; badge?: number; urgent?: boolean; icon: string; label: string; active: boolean; go: () => void; line?: boolean }
   const tabs: Tab[] = [
-    { key: 'waiting', badge: myDayUrgent > 0 ? myDayUrgent : myDayBadge, urgent: myDayUrgent > 0, icon: '⏳', label: 'Waiting', active: !moreOpen && !!shop && shop.tab === 'todo', go: () => openShop('todo') },
-    { key: 'done', icon: '✔', label: 'Done', active: !moreOpen && !!shop && shop.tab === 'home', go: () => openShop('home') },
+    { key: 'waiting', badge: myDayUrgent > 0 ? myDayUrgent : myDayBadge, urgent: myDayUrgent > 0, icon: '⏳', label: 'Waiting', active: !moreOpen && ((!!shop && shop.tab === 'todo') || paneActive(lossView === 'teamTimes')), go: () => openShop('todo') },
+    { key: 'done', icon: '✔', label: 'Done', active: !moreOpen && ((!!shop && shop.tab === 'home') || paneActive(lossView === 'home')), go: () => openShop('home') },
     ...(!canSeeCash ? [{ key: 'count', icon: '🔢', label: 'Count', active: here(paneActive(lossView === 'counts' || h.inCountTab)), go: page(() => pickLossView('counts')), line: true }] : []),
     ...(canSeeCash ? [
       { key: 'live', icon: '🛒', label: 'Live', active: here(paneActive(modeActive('sale')) && !h.countPage), go: goLive, line: true },
@@ -28,11 +28,11 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
       { key: 'customers', icon: '👥', label: 'Customers', active: here(paneActive(lossView === 'customers')), go: page(() => jumpToCustomersTab()) },
       ...(isOwnerOrJoe ? [
         { key: 'vendors', icon: '🏭', label: 'Vendors', active: here(paneActive(lossView === 'vendors')), go: page(() => pickLossView('vendors')), line: true },
-        { key: 'orders', icon: '📦', label: 'Orders', active: here(paneActive(modeActive('bills')) && h.liveBillsShowPurchaseOrders), go: page(() => { goItemsMode('bills'); h.selectLiveBillsRadio('purchase_orders') }) },
+        { key: 'orders', icon: '📦', label: 'Orders', active: here(paneActive(modeActive('bills') && h.liveBillsShowPurchaseOrders) || paneActive(lossView === 'purchaseOrders')), go: page(() => { goItemsMode('bills'); h.selectLiveBillsRadio('purchase_orders') }) },
         { key: 'bills', icon: '📥', label: 'Bills', active: here(paneActive(modeActive('bills')) && !h.liveBillsShowPurchaseOrders), go: page(() => { goItemsMode('bills'); h.selectLiveBillsRadio('all') }) },
         { key: 'expenses', icon: '💸', label: 'Expenses', active: here(paneActive(modeActive('expenses'))), go: page(() => goItemsMode('expenses')) },
       ] : []),
-      { key: 'cash', icon: '🏦', label: 'Cash left', active: here(paneActive(modeActive('log') && h.logLens === 'cash')), go: page(() => { h.setLogLens('cash'); goItemsMode('log') }), line: true },
+      { key: 'cash', icon: '🏦', label: 'Cash left', active: here(paneActive((modeActive('log') && h.logLens === 'cash') || lossView === 'cab')), go: page(() => { h.setLogLens('cash'); goItemsMode('log') }), line: true },
       { key: 'profit', icon: '📊', label: 'Profit', active: here(paneActive(modeActive('log') && h.logLens === 'profit')), go: page(() => { h.setLogLens('profit'); goItemsMode('log') }) },
       { key: 'lossdate', icon: '📉', label: 'GDS LOSS', active: here(paneActive(lossView === 'pl' && h.plSubView === 'loss_by_date')), go: page(() => h.goLossSubView('loss_by_date')) },
       { key: 'properties', icon: '🏠', label: 'Properties', active: here(paneActive(lossView === 'properties')), go: page(() => pickLossView('properties')), line: true },
