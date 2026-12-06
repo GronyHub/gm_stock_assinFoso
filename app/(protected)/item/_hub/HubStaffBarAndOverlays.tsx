@@ -18,6 +18,7 @@ import HubAdvertsList from './HubAdvertsList'
 import HubRulesList from './HubRulesList'
 import ShopRota from '../_components/ShopRota'
 import PromptJoe from '@/components/PromptJoe'
+import LawSearch from '@/components/LawSearch'
 import ActivityDurationsPanel from '../_components/ActivityDurationsPanel'
 import HubFilterBar from './HubFilterBar'
 import { PartyOpener } from './HubPartyLink'
@@ -63,6 +64,11 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
       ...(canSeeTeam ? [{ key: 'pay', label: 'Pay', node: staff('team_payments') }, { key: 'display', label: 'Display', node: staff('staff_display') }] : []),
       { key: 'training', label: 'Training', node: <HubTrainingList mgr={!!isOwnerOrJoe} me={String(username ?? '').toLowerCase()} /> },
       { key: 'rota', label: 'Rota', node: <div className="p-2"><ShopRota canManage /></div> },
+      { key: 'notices', label: 'Notices', node: <iframe key="not" src="/handbook-announcements" title="Tasks and notices" className="h-[75vh] w-full border-0" /> },
+      { key: 'questions', label: 'Questions', node: <iframe key="qg" src="/laws/groups" title="Question groups" className="h-[75vh] w-full border-0" /> },
+      { key: 'laws', label: 'Search laws', node: <div className="p-2"><LawSearch /></div> },
+      { key: 'guide', label: 'Guide', node: <iframe key="og" src="/owner-guide" title="Owner Guide" className="h-[75vh] w-full border-0" /> },
+      { key: 'appinfo', label: 'App info', node: <div className="p-2"><GronyManageContent view={'app_info' as ManageView} canManage={canManage} categoryIds={fixedCategoryIds} openerViolations={openerViolations} assignments={assignments} deadlines={deadlines} assignedBy={assignedBy} assignedOn={assignedOn} vSettings={vSettings} onGoToViolation={goToViolation} missingClosingReportsCount={0} onOpenStaff={() => openShop('times')} propertiesInitialTab={propertiesInitialTab} /></div> },
       { key: 'prompt', label: 'Prompt Joe', node: <div className="p-2"><PromptJoe /></div> },
       { key: 'tasktimes', label: 'Task times', node: <div className="max-w-md p-2"><ActivityDurationsPanel group="manage" /></div> },
       ...(canSeeTeam ? [{ key: 'logs', label: 'Logs', node: staff('logs') }] : []),

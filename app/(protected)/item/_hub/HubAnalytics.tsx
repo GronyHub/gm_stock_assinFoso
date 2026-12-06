@@ -46,7 +46,7 @@ export default function HubAnalytics({ h }: { h: HubCtx }) {
           {tab === 'trends' && owner && (
             <div>
               <div className="flex gap-1.5 overflow-x-auto pb-2">
-                {([['sales', 'Sales'], ['cash', 'Cash'], ['count', 'Counts'], ['bills', 'Bills'], ['orders', 'Orders'], ['expenses', 'Expenses'], ['customers', 'Customers'], ['vendors', 'Vendors'], ['team', 'Team']] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setTpage(k)} className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-[12px] font-bold ${tpage === k ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{l}</button>)}
+                {([['sales', 'Sales'], ['stock', 'Stock'], ['cash', 'Cash'], ['count', 'Counts'], ['bills', 'Bills'], ['orders', 'Orders'], ['expenses', 'Expenses'], ['customers', 'Customers'], ['vendors', 'Vendors'], ['team', 'Team']] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setTpage(k)} className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-[12px] font-bold ${tpage === k ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{l}</button>)}
               </div>
               <div className="-mx-3"><PageAnalytics page={tpage} /></div>
             </div>

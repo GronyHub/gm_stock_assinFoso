@@ -910,9 +910,8 @@ export function useHubState() {
       area = a.key
     }
     const into = (go: () => void) => { setEmbedUrl(null); setPersonal(null); setPendingLaw({ lawId, area }); go() }
-    const rules = () => { setManageGroup('rules'); openShop('manage') }
     switch (area) {
-      case 'items': return into(() => { setCountPage(false); setShop(null); pickLossView('items') })
+      case 'item360': case 'items': return into(() => { setCountPage(false); setShop(null); pickLossView('items') })
       case 'counts': return into(() => openCountList())
       case 'log': return into(() => { setShop(null); setLogLens('sales'); goItemsMode('log') })
       case 'cash': return into(() => { setShop(null); setLogLens('cash'); goItemsMode('log') })
@@ -923,7 +922,8 @@ export function useHubState() {
       case 'expenses': return into(() => { setShop(null); goItemsMode('expenses') })
       case 'adverts': return into(() => { setManageGroup('adverts'); openShop('manage') })
       case 'clean': case 'display': case 'equipment': case 'service': case 'security': return into(() => { setManageGroup('shop'); openShop('manage') })
-      default: return into(rules)
+      case 'staff': return into(() => { openShop('todo'); setTimeout(() => window.dispatchEvent(new CustomEvent('wft-pick', { detail: '' })), 60) })
+      default: setShop(null); setEmbedUrl(path); return
     }
   }
   const openEmbed = (path: string) => { setPersonal(null); if (path.split('?')[0] === '/laws' && /[?&](law|tile)=/.test(path)) { void openLawLink(path); return } if (path.split('?')[0] === '/item') { setEmbedUrl(null); setShop(null); if (/[?&]view=counts\b/.test(path)) countsGoRef.current(); return } const mine = MINE_PATHS[path.split('?')[0]]; if (mine) { openMine(mine); return } if (path.split('?')[0] === '/laws' && !/[?&](embed|tile|law)=/.test(path)) { setEmbedUrl(null); setShop(null); setLiveMode('manage'); return } const r = shopRoute(path); if (r) { setEmbedUrl(null); setShop(r) } else { setShop(null); setEmbedUrl(path) } }
@@ -1009,7 +1009,6 @@ export function useHubState() {
   // else.
   // Where "open ..." can take you by voice (see lib/voiceCommands.ts). The same actions as the sidebar buttons.
   const voiceDests: Dest[] = [
-    { label: 'Laws desk', names: ['laws desk', 'company laws', 'laws'], run: () => { setManageGroup('rules'); openShop('manage') } },
     { label: 'Waiting', names: ['waiting', 'waiting for team', 'team', 'daily checklist', 'checklist'], run: () => openShop('todo') },
     { label: 'How To', names: ['how to', 'help'], run: () => openEmbed('/how-to') },
     { label: 'Owner Guide', names: ['owner guide'], run: () => openEmbed('/owner-guide') },
@@ -1032,7 +1031,6 @@ export function useHubState() {
     { label: 'Properties', names: ['properties'], run: () => pickLossView('properties') },
     { label: 'Shop checks', names: ['shop checks'], run: () => { setManageGroup('shop'); openShop('manage') } },
     { label: 'Adverts', names: ['adverts'], run: () => { setManageGroup('adverts'); openShop('manage') } },
-    { label: 'Analytics', names: ['analytics'], run: () => openShop('analytics') },
     { label: 'Vendors', names: ['vendors', 'suppliers'], run: () => pickLossView('vendors') },
     { label: 'Done', names: ['done', 'home', 'today', 'shop', 'the shop', 'total'], run: () => openShop('home') },
     { label: 'my page', names: ['my profile', 'profile', 'my times'], run: () => openPersonal(username, 'times') },
@@ -1666,10 +1664,8 @@ export function useHubState() {
     ...(isOwnerOrJoe ? [
       { label: 'Shop checks', action: () => { setManageGroup('shop'); openShop('manage') } },
       { label: 'Adverts', action: () => { setManageGroup('adverts'); openShop('manage') } },
-      { label: 'Laws desk', action: () => { setManageGroup('rules'); openShop('manage') } },
     ] : []),
     ...(canSeeCash ? [
-      { label: 'Analytics', action: () => openShop('analytics') },
       // Items is listed as "Live" by hand below (one entry for the sale screen).
       ...CASH_ITEMS.filter(v => v.key !== 'items').map(v => ({ label: v.label, action: () => pickLossView(v.key) })),
       { label: 'Daily summary', action: () => pickLossView('dailySummary') },

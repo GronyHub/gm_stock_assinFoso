@@ -38,10 +38,9 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
       { key: 'properties', icon: '🏠', label: 'Properties', active: here(paneActive(lossView === 'properties')), go: page(() => pickLossView('properties')), line: true },
     ] : []),
     // Manage is three buttons: the shop's checks, the adverts, and the rules. (The team is in Waiting.)
-    ...(manage ? ([['shop', '🧹', 'Shop checks'], ['adverts', '📢', 'Adverts'], ['rules', '📜', 'Laws desk']] as const).map(([g, icon, label], i) => (
+    ...(manage ? ([['shop', '🧹', 'Shop checks'], ['adverts', '📢', 'Adverts']] as const).map(([g, icon, label], i) => (
       { key: 'manage-' + g, icon, label, active: !moreOpen && !!shop && shop.tab === 'manage' && h.manageGroup === g, go: () => { h.setManageGroup(g); openShop('manage') }, line: i === 0 }
     )) : []),
-    ...(canSeeCash ? [{ key: 'analytics', icon: '📈', label: 'Analytics', active: !moreOpen && !!shop && shop.tab === 'analytics', go: () => openShop('analytics') }] : []),
     { key: 'search', icon: '🔍', label: 'Search', active: false, go: () => h.setGlobalSearchOpen(true), line: true },
   ]
   // Keep the page you are on in view when the row first shows and when you move between pages.

@@ -105,6 +105,10 @@ async function sales(): Promise<Analytics> {
   const waWeek = (() => { const g = wic.filter(x => dayOf(x.ts) >= thisMon && x.ptype !== 'service'); return g.length ? Math.round((g.filter(x => x.wa).length / g.length) * 100) : null })()
   const avgDay = d90 / 90, bestDay = [...rec].sort((a, b) => b.wic - a.wic)[0], bestMonth = [...monthly].sort((a, b) => b.y - a.y)[0]
   const recCount = rec.filter(r => r.d >= addDays(t, -90) && r.wic > 0).length
+  const tapsDay = bucket(wic, days(30), x => dayOf(x.ts), () => 1)
+  const tapCount = new Map<string, number>(); for (const x of t90) tapCount.set(x.item_name, (tapCount.get(x.item_name) ?? 0) + 1)
+  const tapPrev = new Map<string, number>(); for (const x of prev) tapPrev.set(x.item_name, (tapPrev.get(x.item_name) ?? 0) + 1)
+  const mostTapped = Array.from(tapCount.entries()).sort((a, b) => b[1] - a[1]).slice(0, 15).map(([k, n]) => [k, num(n), sgn(pct(n, tapPrev.get(k) ?? 0))])
   const notes = [
     trendWord(last4(weekly), 'Customer sales over the last 4 weeks'), slopeNote(weekly, 'Weekly sales', 'week'),
     trendWord(pct(soFar, soFarPrev), `The month so far (${soFar ? money(soFar) : '₵0'}) against the same days last month`),
@@ -128,6 +132,7 @@ async function sales(): Promise<Analytics> {
       { key: 'wk', title: 'Customer sales by week (last 26)', unit: '₵', kind: 'bar', points: weekly.map(p => ({ x: wkLabel(p.x), y: p.y })), note: slopeNote(weekly, 'Weekly sales', 'week') },
       { key: 'mo', title: 'Customer sales by month (last 24)', unit: '₵', kind: 'bar', points: monthly.map(p => ({ x: monLabel(p.x), y: p.y })), note: slopeNote(monthly, 'Monthly sales', 'month') },
       { key: 'd30', title: 'Customer sales by day (last 30)', unit: '₵', kind: 'line', points: daily30.map(p => ({ x: p.x.slice(5), y: p.y })) },
+      { key: 'tapd', title: 'Sales tapped by day (how many, last 30)', unit: '#', kind: 'line', points: tapsDay.map(p => ({ x: p.x.slice(5), y: p.y })) },
       { key: 'gmc', title: 'Shop use (GMC) by month', unit: '₵', kind: 'bar', points: gmcMonthly.map(p => ({ x: monLabel(p.x), y: p.y })) },
       { key: 'wd', title: 'Sales by weekday (90 days)', unit: '₵', kind: 'bar', points: byWd },
       { key: 'hr', title: 'Sales by hour of day (90 days)', unit: '₵', kind: 'bar', points: byHour },
@@ -135,6 +140,7 @@ async function sales(): Promise<Analytics> {
     tables: [
       topTable('Top items by sales', x => x.item_name, 20, true),
       topTable('Groups by sales', x => x.grp ?? '', 15),
+      { title: 'Most tapped items (by number of sales, 90 days)', columns: ['Item', 'Sales', 'vs prior 90d'], rows: mostTapped },
       { title: 'Staff', columns: ['Person', '₵ 90d', 'Sales', 'Avg sale', 'WhatsApp (goods)', 'vs prior 90d'], rows: staffRows },
       { title: 'Customers by spend (named sales)', columns: ['Customer', '₵ 90d', 'vs prior 90d'], rows: custRows, note: 'Only sales that name a customer.' },
     ],
@@ -164,6 +170,7 @@ async function counts(): Promise<Analytics> {
   const itemCnt = new Map<string, { n: number; loss: number; gain: number }>(); for (const r of c.filter(r => r.d >= addDays(t, -90))) { const v = itemCnt.get(r.name) ?? { n: 0, loss: 0, gain: 0 }; v.n++; v.loss += lossQty(r.notes); v.gain += gainQty(r.notes); itemCnt.set(r.name, v) }
   const lossItems = Array.from(itemCnt.entries()).filter(([, v]) => v.loss > 0).sort((a, b) => b[1].loss - a[1].loss).slice(0, 15).map(([k, v]) => [k, num(v.loss, 1), num(v.n)])
   const gainItems = Array.from(itemCnt.entries()).filter(([, v]) => v.gain > 0).sort((a, b) => b[1].gain - a[1].gain).slice(0, 15).map(([k, v]) => [k, num(v.gain, 1), num(v.n)])
+  const mostCounted = Array.from(itemCnt.entries()).sort((a, b) => b[1].n - a[1].n).slice(0, 15).map(([k, v]) => [k, num(v.n)])
   const wkNow = distinctWeek[distinctWeek.length - 1].y, wkPrev = distinctWeek[distinctWeek.length - 2].y
   return {
     page: 'count', updated: new Date().toISOString(),
@@ -191,6 +198,7 @@ async function counts(): Promise<Analytics> {
     ],
     tables: [
       { title: 'Different items counted by person, last 8 weeks', columns: ['Person', ...recent.map(wkLabel), 'Total'], rows: staffTrend.sort((a, b) => sum(b.pts) - sum(a.pts)).map(s => [cap(s.p), ...s.pts.map(String), String(sum(s.pts))]) },
+      { title: 'Most frequently counted items (90 days)', columns: ['Item', 'Counts'], rows: mostCounted },
       { title: 'Most loss found (units, 90 days)', columns: ['Item', 'Units lost', 'Counts'], rows: lossItems },
       { title: 'Most gain found (units, 90 days)', columns: ['Item', 'Units gained', 'Counts'], rows: gainItems },
     ],
@@ -199,6 +207,7 @@ async function counts(): Promise<Analytics> {
 
 // ---------- Bills ----------
 async function bills(): Promise<Analytics> {
+  const lines = await rowsOf<{ name: string | null; d: string; amt: number; q: number }>(sql`SELECT COALESCE(l.resolved_name, l.raw_item_name) AS name, b.bill_date::text AS d, l.item_total::float8 AS amt, COALESCE(l.quantity,0)::float8 AS q FROM bill_lines l JOIN bills b ON b.id = l.bill_id WHERE b.bill_date >= (now() - interval '200 days')::date`)
   const [b, po] = await Promise.all([
     rowsOf<{ d: string; vendor: string | null; total: number; balance: number | null; status: string | null }>(sql`SELECT bill_date::text AS d, vendor_name AS vendor, total::float8 AS total, balance::float8 AS balance, status FROM bills WHERE bill_date >= (now() - interval '1100 days')::date`),
     rowsOf<{ d: string; vendor: string | null; status: string | null; exp: string | null }>(sql`SELECT order_date::text AS d, vendor_name AS vendor, status, expected_date::text AS exp FROM purchase_orders WHERE order_date >= (now() - interval '1100 days')::date`),
@@ -213,6 +222,9 @@ async function bills(): Promise<Analytics> {
   const owed = b.filter(r => (r.balance ?? 0) > 0.5)
   const owedBy = new Map<string, number>(); for (const r of owed) owedBy.set(r.vendor ?? '(no vendor)', (owedBy.get(r.vendor ?? '(no vendor)') ?? 0) + (r.balance ?? 0))
   const statusCount = new Map<string, number>(); for (const r of cur) { const k = cap((r.status ?? '—').toLowerCase()); statusCount.set(k, (statusCount.get(k) ?? 0) + 1) }
+  const itemAgg = (a: typeof lines) => { const m = new Map<string, { amt: number; q: number }>(); for (const l of a) { const k = l.name ?? '(unnamed)'; const v = m.get(k) ?? { amt: 0, q: 0 }; v.amt += l.amt; v.q += l.q; m.set(k, v) } return m }
+  const li = itemAgg(lines.filter(l => l.d >= addDays(t, -90))), lp = itemAgg(lines.filter(l => l.d < addDays(t, -90) && l.d >= addDays(t, -180)))
+  const itemRows = Array.from(li.entries()).sort((a, b2) => b2[1].amt - a[1].amt).slice(0, 15).map(([k, v]) => [k, money(v.amt), num(v.q), sgn(pct(v.amt, lp.get(k)?.amt ?? 0))])
   const poMonth = bucket(po, mo, r => monthOf(r.d), () => 1)
   const poStatus = new Map<string, number>(); for (const r of po.filter(r => r.d >= addDays(t, -180))) poStatus.set(r.status ?? '—', (poStatus.get(r.status ?? '—') ?? 0) + 1)
   const d90 = sum(cur.map(r => r.total)), d90p = sum(prev.map(r => r.total))
@@ -238,6 +250,7 @@ async function bills(): Promise<Analytics> {
     ],
     tables: [
       { title: 'Vendors by spend (90 days)', columns: ['Vendor', '₵ 90d', 'Share', 'Bills', 'Avg bill', 'vs prior 90d'], rows: vendorRows },
+      { title: 'Top items by bill spend (90 days)', columns: ['Item', '₵ 90d', 'Qty', 'vs prior 90d'], rows: itemRows },
       { title: 'Balances still owed, by vendor', columns: ['Vendor', 'Owed'], rows: Array.from(owedBy.entries()).sort((a, b2) => b2[1] - a[1]).slice(0, 15).map(([k, v]) => [k, money(v)]) },
       { title: 'Bill statuses (90 days)', columns: ['Status', 'Bills'], rows: Array.from(statusCount.entries()).sort((a, b2) => b2[1] - a[1]).map(([k, v]) => [k, String(v)]) },
       { title: 'Order statuses (180 days)', columns: ['Status', 'Orders'], rows: Array.from(poStatus.entries()).sort((a, b2) => b2[1] - a[1]).map(([k, v]) => [k, String(v)]) },
@@ -449,7 +462,62 @@ async function team(): Promise<Analytics> {
   }
 }
 
-const builders: Record<string, () => Promise<Analytics>> = { sales, count: counts, bills, orders: bills, expenses, cash, profit: cash, customers, vendors, team }
+
+// ---------- Stock (Live) ----------
+async function stock(): Promise<Analytics> {
+  const [items, sold, bought, sales90] = await Promise.all([
+    rowsOf<{ id: number; name: string; grp: string | null; ptype: string | null; soh: number | null; cp: number | null }>(sql`SELECT id, canonical_name AS name, cf_group AS grp, product_type AS ptype, stock_on_hand::float8 AS soh, adjusted_cost_price::float8 AS cp FROM items WHERE LOWER(COALESCE(status,'')) <> 'inactive'`),
+    rowsOf<{ item_id: number; last: string }>(sql`SELECT item_id, MAX(d)::text AS last FROM (SELECT item_id, tapped_at::date AS d FROM live_sale_taps WHERE NOT COALESCE(undone,false) UNION ALL SELECT l.item_id, r.receipt_date FROM sales_receipt_lines l JOIN sales_receipts r ON r.id = l.receipt_id) x WHERE item_id IS NOT NULL GROUP BY 1`),
+    rowsOf<{ item_id: number; last: string }>(sql`SELECT l.item_id, MAX(b.bill_date)::text AS last FROM bill_lines l JOIN bills b ON b.id = l.bill_id WHERE l.item_id IS NOT NULL GROUP BY 1`),
+    rowsOf<{ item_id: number; amt: number }>(sql`SELECT item_id, SUM(amt)::float8 AS amt FROM (SELECT item_id, price*COALESCE(quantity,1) AS amt FROM live_sale_taps WHERE NOT COALESCE(undone,false) AND tapped_at >= now() - interval '90 days' UNION ALL SELECT l.item_id, l.item_total FROM sales_receipt_lines l JOIN sales_receipts r ON r.id = l.receipt_id WHERE r.receipt_date >= (now() - interval '90 days')::date) x WHERE item_id IS NOT NULL GROUP BY 1`),
+  ])
+  const t = today()
+  const lastSold = new Map(sold.map(r => [r.item_id, r.last])), lastBought = new Map(bought.map(r => [r.item_id, r.last])), rev = new Map(sales90.map(r => [r.item_id, r.amt]))
+  const goods = items.filter(i => i.ptype !== 'service'), services = items.filter(i => i.ptype === 'service')
+  const daysSince = (d: string | undefined) => (d ? Math.floor((new Date(`${t}T00:00:00Z`).getTime() - new Date(`${d}T00:00:00Z`).getTime()) / DAY) : null)
+  const tied = (i: typeof items[number]) => Math.max(0, i.soh ?? 0) * (i.cp ?? 0)
+  const inStock = goods.filter(i => (i.soh ?? 0) > 0)
+  const slow = inStock.filter(i => { const d = daysSince(lastSold.get(i.id)); return d == null || d >= 60 }).sort((a, b) => tied(b) - tied(a))
+  const neg = goods.filter(i => (i.soh ?? 0) <= 0 && lastSold.has(i.id)).sort((a, b) => (a.soh ?? 0) - (b.soh ?? 0))
+  const byGroup = new Map<string, { n: number; units: number; val: number }>(); for (const i of inStock) { const k = i.grp ?? '(no group)'; const v = byGroup.get(k) ?? { n: 0, units: 0, val: 0 }; v.n++; v.units += i.soh ?? 0; v.val += tied(i); byGroup.set(k, v) }
+  const totalVal = sum(Array.from(byGroup.values()).map(v => v.val))
+  const groups = Array.from(byGroup.entries()).sort((a, b) => b[1].val - a[1].val)
+  const leastOf = (list: typeof items, n = 15) => list.map(i => ({ i, r: rev.get(i.id) ?? 0 })).sort((a, b) => a.r - b.r).slice(0, n).map(x => [x.i.name, money(x.r), x.i.ptype === 'service' ? '—' : num(x.i.soh ?? 0), lastSold.get(x.i.id) ?? 'never'])
+  const grpRev = new Map<string, number>(); for (const i of items) { const k = i.grp ?? '(no group)'; grpRev.set(k, (grpRev.get(k) ?? 0) + (rev.get(i.id) ?? 0)) }
+  const unbought = goods.filter(i => lastSold.has(i.id) && (daysSince(lastSold.get(i.id)) ?? 999) <= 365).map(i => ({ i, d: daysSince(lastBought.get(i.id)) })).sort((a, b) => (b.d ?? 9999) - (a.d ?? 9999)).slice(0, 15).map(x => [x.i.name, lastBought.get(x.i.id) ?? 'never', x.d == null ? '—' : num(x.d), num(x.i.soh ?? 0)])
+  const slowVal = sum(slow.map(tied))
+  return {
+    page: 'stock', updated: new Date().toISOString(),
+    notes: [
+      `Stock on the shelf is worth ${money(totalVal)} at cost across ${inStock.length} goods items. ${money(slowVal)} (${totalVal ? Math.round((slowVal / totalVal) * 100) : 0}%) of it has not sold in 60 days or more: ${slow.length} items.`,
+      groups[0] ? `The largest holding is ${groups[0][0]} at ${money(groups[0][1].val)} (${totalVal ? Math.round((groups[0][1].val / totalVal) * 100) : 0}% of stock value).` : '',
+      `${neg.length} goods items that have sold are at or below zero stock: count them and find the cause.`,
+      'Stock value has no history kept, so this page shows today as it stands: trends for what sells are on the Sales Analytics page.',
+    ].filter(Boolean),
+    kpis: [
+      { label: 'Stock value (at cost)', value: money(totalVal), sub: `${inStock.length} items in stock` },
+      { label: 'Not sold in 60 days', value: money(slowVal), sub: `${slow.length} items`, good: 'down' },
+      { label: 'At or below zero', value: num(neg.length), good: 'down' },
+      { label: 'Goods items', value: num(goods.length), sub: `${num(services.length)} services` },
+      { label: 'Goods sales, 90 days', value: money(sum(goods.map(i => rev.get(i.id) ?? 0))), sub: `services ${money(sum(services.map(i => rev.get(i.id) ?? 0)))}` },
+    ],
+    series: [
+      { key: 'sv', title: 'Stock value by group (₵ at cost, top 14)', unit: '₵', kind: 'bar', points: groups.slice(0, 14).map(([k, v]) => ({ x: k.slice(0, 9), y: Math.round(v.val) })) },
+      { key: 'gr', title: 'Sales by group, last 90 days (₵, top 14)', unit: '₵', kind: 'bar', points: Array.from(grpRev.entries()).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => ({ x: k.slice(0, 9), y: Math.round(v) })) },
+    ],
+    tables: [
+      { title: 'Slow-moving stock (in stock, not sold for 60+ days)', columns: ['Item', 'Stock', 'Tied ₵', 'Last sold', 'Days'], rows: slow.slice(0, 25).map(i => [i.name, num(i.soh ?? 0), money(tied(i)), lastSold.get(i.id) ?? 'never', (daysSince(lastSold.get(i.id)) ?? '—').toString()]) },
+      { title: 'Stock value by group', columns: ['Group', 'Items', 'Units', 'Value ₵', 'Share'], rows: groups.map(([k, v]) => [k, num(v.n), num(v.units), money(v.val), `${totalVal ? Math.round((v.val / totalVal) * 1000) / 10 : 0}%`]) },
+      { title: 'At or below zero stock (goods that have sold)', columns: ['Item', 'Stock', 'Group'], rows: neg.slice(0, 40).map(i => [i.name, num(i.soh ?? 0, 1), i.grp ?? '—']) },
+      { title: 'Services with the least sales (90 days)', columns: ['Service', '₵ 90d', 'Stock', 'Last sold'], rows: leastOf(services) },
+      { title: 'Goods with the least sales (90 days)', columns: ['Item', '₵ 90d', 'Stock', 'Last sold'], rows: leastOf(inStock) },
+      { title: 'Groups with the least sales (90 days)', columns: ['Group', '₵ 90d'], rows: Array.from(grpRev.entries()).sort((a, b) => a[1] - b[1]).slice(0, 12).map(([k, v]) => [k, money(v)]) },
+      { title: 'Goods longest unbought (that sold in the last year)', columns: ['Item', 'Last bought', 'Days', 'Stock'], rows: unbought },
+    ],
+  }
+}
+
+const builders: Record<string, () => Promise<Analytics>> = { stock, sales, count: counts, bills, orders: bills, expenses, cash, profit: cash, customers, vendors, team }
 const cache = new Map<string, { at: number; data: Analytics }>()
 export async function analyticsFor(page: string): Promise<Analytics | null> {
   const fn = builders[page]; if (!fn) return null

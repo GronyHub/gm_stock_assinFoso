@@ -22,7 +22,7 @@ export const AREA_CONFIG: Record<string, AreaCfg> = {
   tiktok: { areaKey: 'adverts', label: 'TikTok', icon: '🎵', categories: [AD], subs: ['TikTok'] },
   whatsapp: { areaKey: 'adverts', label: 'WhatsApp', icon: '💬', categories: [AD], subs: ['WhatsApp adverts', 'WhatsApp'] },
   youtube: { areaKey: 'adverts', label: 'YouTube', icon: '▶️', categories: [AD], subs: ['YouTube'] },
-  cuttings: { areaKey: 'finance', label: 'Cuttings', icon: '✂️', categories: ['Finance'], subs: ['Cuttings', 'Mobile Money'] },
+  cuttings: { areaKey: 'adverts', label: 'Cuttings', icon: '✂️', categories: ['Finance'], subs: ['Cuttings'] },
   video: { areaKey: 'adverts', label: 'Video', icon: '🎬', categories: [AD], subs: ['Video adverts', 'Ideas'] },
   item_photos: { areaKey: 'adverts', label: 'Item Photos', icon: '📷', categories: [AD], subs: NONE },
   opener: { areaKey: 'staff', label: 'Opener', icon: '🌅', categories: [ST], subs: ['Opening and closing'], assign: 'opener' },
