@@ -14,7 +14,7 @@ export function useJson<T>(url: string, fallback: T): { data: T; loading: boolea
   useEffect(() => {
     let live = true
     const c = cache.get(url)
-    if (tick === 0 && c && Date.now() - c.at < 5 * 60 * 1000) { setLoading(false); return }
+    if (tick === 0 && c && Date.now() - c.at < 5 * 60 * 1000) { setData(c.data as T); setLoading(false); return }
     setLoading(true)
     fetch(url, { cache: 'no-store' }).then(r => (r.ok ? r.json() : fallback)).then(d => { cache.set(url, { at: Date.now(), data: d }); if (live) { setData(d as T); setLoading(false) } }).catch(() => { if (live) setLoading(false) })
     return () => { live = false }

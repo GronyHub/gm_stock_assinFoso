@@ -20,13 +20,15 @@ const LawGroupSelect = dynamic(() => import('../../laws/LawsClient').then(m => (
 const LawFlagGuide = dynamic(() => import('../../laws/LawsClient').then(m => ({ default: m.LawFlagGuide })), { ssr: false, loading: () => null })
 const AreaMedia = dynamic(() => import('../../laws/LawsClient').then(m => ({ default: m.AreaMedia })), { ssr: false, loading: () => <p className="p-6 text-center text-sm text-gray-400">Loading…</p> })
 import { LAW_AREAS, lawInArea } from '@/lib/lawAreas'
+import { AREA_CONFIG } from '@/lib/areaPages'
+import { dShort } from './HubListKit'
 import { scheduleText } from '@/lib/lawCategories'
 import { LAW_TYPES } from '@/lib/lawCategories'
 
 // A page's laws as a compact list: a row per law with its type, when, who, the points, and how it went in the last 30 days. Tap a law to read it (its dos and don'ts) or to open the full law page to edit it or record a violation.
 type Law = FullLaw
 type Rec = { done: { law_id: number | null; title?: string; day: string; recorded_by: string }[]; missed: { law_id?: number | null; day: string; title?: string; owner: string | null; reason: string | null }[]; points: { law_id: number | null; day: string; staff: string; points: number; reason: string }[] }
-type Row = { id: number; title: string; text: string; type: string; typeLabel: string; when: string; who: string; pts: number; done: number; missed: number; viol: number; dos: string; donts: string; sub: string; draft: boolean; last: string; broken: string; why: string; records: string; trainedWho: string; open: number | null; flagKey: string; other?: boolean; topic: string; trained: number | null; staffN: number; law: Law }
+type Row = { id: number; title: string; text: string; type: string; typeLabel: string; when: string; who: string; pts: number; done: number; missed: number; viol: number; dos: string; donts: string; sub: string; draft: boolean; last: string; broken: string; why: string; records: string; trainedWho: string; open: number | null; flagKey: string; other?: boolean; kind?: 'law' | 'channel' | 'coverage' | 'item'; rid?: string; ckey?: string; icon?: string; tiles?: number; lastDone?: string | null; lastBy?: string | null; lawsN?: number; have?: number | null; total?: number | null; fileUrl?: string | null; photo?: boolean; audio?: boolean; topic: string; trained: number | null; staffN: number; law: Law }
 const LEFT_W = 215
 // A law is shown whole on its row, so the row is as tall as its text needs (the same height in the frozen and the scrolling columns).
 const textLines = (t: string, w: number) => t.split('\n').reduce((n, ln) => n + Math.max(1, Math.ceil(ln.length * 5.6 / Math.max(60, w - 14))), 0)
@@ -63,6 +65,38 @@ const COLS: Record<string, EngineCol<Row>> = {
   topic: { align: 'left', label: 'Topic', w: 96, tip: 'The topic (page) the law belongs to', render: r => <span className="block truncate font-semibold text-indigo-700">{r.topic}</span>, sort: r => r.topic },
   sub: { align: 'left', label: 'Topic', w: 110, tip: 'The topic the law belongs to', render: r => <span className="block truncate text-gray-600">{r.sub || '—'}</span> },
 }
+// The law columns are blank on a channel's own row, and the channel columns are blank on a law's row.
+const isLaw = (r: Row) => !r.kind || r.kind === 'law'
+const LAW_ONLY = ['type', 'when', 'who', 'pts', 'trained', 'broken', 'why', 'records', 'trainedWho', 'open', 'last', 'viol', 'dos', 'donts', 'topic', 'sub']
+for (const k of LAW_ONLY) { const c = COLS[k], rd = c.render, so = c.sort; COLS[k] = { ...c, render: r => (isLaw(r) ? rd(r) : null), sort: so ? (r => (isLaw(r) ? so(r) : null)) : undefined } }
+const pctMiss = (r: Row) => (r.total ? Math.round(((r.total - (r.have ?? 0)) / r.total) * 100) : 0)
+const nmCap = (t: string | null | undefined) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : '')
+Object.assign(COLS, {
+  tiles: { label: 'Tasks', w: 46, tip: 'Daily and weekly tasks set for this channel', render: (r: Row) => (r.kind === 'channel' ? (r.tiles ? <span className="text-gray-800">{r.tiles}</span> : <span className="font-bold text-red-600">0</span>) : null), sort: (r: Row) => (r.kind === 'channel' ? r.tiles ?? 0 : null) },
+  lastDone: { label: 'Last done', w: 62, tip: 'The latest time a task of this channel was done', render: (r: Row) => (r.kind === 'channel' ? (r.lastDone ? <span className="text-gray-800">{dShort(r.lastDone)}</span> : dash) : null), sort: (r: Row) => (r.kind === 'channel' ? r.lastDone : null) },
+  lastBy: { align: 'left', label: 'By', w: 62, tip: 'Who did it last', render: (r: Row) => (r.kind === 'channel' ? (r.lastBy ? <span className="text-gray-700">{nmCap(r.lastBy)}</span> : dash) : null) },
+  lawsN: { label: 'Laws', w: 46, tip: 'Live laws of this channel. Red 0 means it has no law yet', render: (r: Row) => (r.kind === 'channel' ? (r.lawsN ? <span className="text-gray-800">{r.lawsN}</span> : <span className="font-bold text-red-600">0</span>) : null), sort: (r: Row) => (r.kind === 'channel' ? r.lawsN ?? 0 : null) },
+  have: { label: 'Have', w: 50, tip: 'Items that have it', render: (r: Row) => (r.kind === 'coverage' ? <span className="font-semibold text-green-700">{r.have}</span> : null), sort: (r: Row) => (r.kind === 'coverage' ? r.have : null) },
+  total: { label: 'Of', w: 50, tip: 'Items that should have it', render: (r: Row) => (r.kind === 'coverage' ? <span className="text-gray-800">{r.total}</span> : null), sort: (r: Row) => (r.kind === 'coverage' ? r.total : null) },
+  missing: { label: 'Missing', w: 58, tip: 'Share of items without it', render: (r: Row) => (r.kind === 'coverage' && r.total ? <span className={`font-bold ${pctMiss(r) > 50 ? 'text-red-600' : pctMiss(r) > 0 ? 'text-orange-600' : 'text-green-700'}`}>{pctMiss(r)}%</span> : null), sort: (r: Row) => (r.kind === 'coverage' ? pctMiss(r) : null) },
+  photo: { label: 'Photo', w: 58, tip: 'Does the item have a photo', render: (r: Row) => (r.kind === 'item' ? (r.photo ? <span className="font-semibold text-green-700">Photo</span> : <span className="font-bold text-red-600">None</span>) : null), sort: (r: Row) => (r.kind === 'item' ? (r.photo ? 1 : 0) : null) },
+  audio: { label: 'Audio', w: 58, tip: 'Does the item have an audio advert', render: (r: Row) => (r.kind === 'item' ? (r.audio ? <span className="font-semibold text-green-700">Audio</span> : <span className="font-bold text-red-600">None</span>) : null), sort: (r: Row) => (r.kind === 'item' ? (r.audio ? 1 : 0) : null) },
+} as Record<string, EngineCol<Row>>)
+const GROUP_PAGES: EnginePage[] = [
+  { title: 'How is each channel doing?', line: 'The last 30 days. Tap ▸ to unfold its laws.', keys: ['tiles', 'done', 'missed', 'lastDone'], how: [how('Tasks', 'Daily and weekly tasks set for the channel. Red 0 means nothing is set.'), how('Done, Not done', 'Times in the last 30 days. On a law: times that law was done or missed.'), how('Last done', 'The latest time a task of the channel was done.')] },
+  { title: 'The laws', line: 'The whole law is on the left. The buttons are on the Actions page.', keys: ['lastBy', 'lawsN', 'type', 'who', 'pts'], how: [how('Laws', 'Live laws of the channel.'), how('Type', 'Task (done on a schedule), Rule (always applies), App (the app checks it), Flag, Target (a weekly number).'), how('Pts', 'Penalty points if it is broken.')] },
+  { title: 'Actions', line: 'Edit, approve, record a violation, delete, practice quiz, train, video.', keys: ['act'], how: [how('✎', 'Edit the law.'), how('✓', 'Approve a draft law.'), how('⚖', 'Record a violation of the law.'), how('📝', 'Practice quiz.'), how('🎓', 'Record who was trained.'), how('🎬', 'Watch the video.'), how('🗑', 'Delete the law.')] },
+  { title: 'How it went', line: 'Violations, flags and training.', keys: ['viol', 'open', 'trained'], how: [how('Open', 'Items a flag law has flagged right now.'), how('Viol.', 'Violations recorded in 30 days.'), how('Trained', 'Staff trained on this law.')] },
+  { title: 'If it is broken', line: 'What breaks each law, the points, and who records it.', keys: ['broken'], how: [] },
+  { title: 'The record', line: 'Every done, not done and violation of each law in the last 30 days.', keys: ['records'], how: [] },
+  { title: 'Why it exists', line: 'Why the law exists, what it solves, and what happens if it is not done.', keys: ['why'], how: [] },
+  { title: 'Training', line: 'Who is trained on each law.', keys: ['trainedWho'], how: [] },
+  { title: 'Latest record', line: 'The latest record of each law.', keys: ['last'], how: [] },
+  { title: 'When', line: 'The days and time it applies.', keys: ['when', 'sub'], how: [] },
+  { title: 'Do', line: 'What to do.', keys: ['dos'], how: [] },
+  { title: "Don't", line: 'What not to do.', keys: ['donts'], how: [] },
+]
+const COVER_PAGE: EnginePage = { title: 'Items: what is missing?', line: 'Items with an audio advert and items with a photo.', keys: ['have', 'total', 'missing', 'photo', 'audio'], how: [how('Have, Of', 'Items that have it, out of those that should.'), how('Missing', 'Share without it. Red over half.')] }
 const BASE_PAGES: EnginePage[] = [
   { title: 'The laws', line: 'The whole law is on the left. Tap it to read it, record a violation or edit it.', keys: ['type', 'who', 'pts'], how: [how('Type', 'Task (done on a schedule), Rule (always applies), App (the app checks it), Flag, Target (a weekly number).'), how('Who', 'All staff, the managers, or one person.'), how('Pts', 'Penalty points if it is broken.')] },
   { title: 'How it went', line: 'The last 30 days.', keys: ['done', 'missed', 'viol', 'open', 'trained'], how: [how('Open', 'Items a flag law has flagged right now. Tap the number to open them.'), how('Done', 'Times it was done.'), how('Not done', 'Times it was missed.'), how('Viol.', 'Violations recorded.'), how('Trained', 'Staff trained on this law: a recorded training, or a quiz passed.')] },
@@ -88,7 +122,7 @@ const CHIPS: EngineChip<Row>[] = [
   { key: 'target', kind: 'info', label: 'Weekly', test: r => r.type === 'target', fix: fix('Weekly targets', 'A number each week.', ['who', 'pts', 'viol']) },
 ]
 
-export default function HubLawsList({ area, title, onBack, sheetFor, onSheetClose }: { area: string; title?: string; onBack?: () => void; sheetFor?: number | null; onSheetClose?: () => void }) {
+export default function HubLawsList({ area, title, onBack, sheetFor, onSheetClose, group, onOpenChannel }: { area: string; title?: string; onBack?: () => void; sheetFor?: number | null; onSheetClose?: () => void; group?: 'adverts' | 'shop'; onOpenChannel?: (key: string) => void }) {
   const { data: session } = useSession()
   const mgr = isOwnerLevel(session?.user as never)
   const areaKeys = area.split(',').filter(Boolean)
@@ -115,6 +149,16 @@ export default function HubLawsList({ area, title, onBack, sheetFor, onSheetClos
   const staffN = tr?.total ?? 0
   const { data: fcRaw } = useJson<Record<string, unknown>>('/api/flag-counts', {})
   const flagCounts = ((fcRaw as { data?: Record<string, number> })?.data ?? fcRaw) as Record<string, number>
+  // Adverts / Shop checks: the page is this list. A row per channel (check) with its task figures, its laws unfold under it, and the items behind the coverage rows.
+  type Chan = { key: string; label: string; icon: string; kind: 'channel' | 'coverage'; laws: number; tiles: number; done: number; notDone: number; lastDone: string | null; lastBy: string | null; have: number | null; total: number | null }
+  const [gd, setGd] = useState<{ rows: Chan[]; files: { id: number; name: string; photo: boolean; audio: boolean; url: string | null }[] }>({ rows: [], files: [] })
+  useEffect(() => {
+    if (!group) return
+    let live = true
+    void fetch(`/api/adverts-list?group=${group}`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(d => { if (live && d) setGd({ rows: d.rows ?? [], files: d.files ?? [] }) }).catch(() => {})
+    return () => { live = false }
+  }, [group, recTick])
+  const [trainFor, setTrainFor] = useState<{ id: number; title: string } | null>(null)
   const [recSheet, setRecSheet] = useState(false)
   const recRows = (lawId: number | null) => [
     ...rec.done.filter(x => lawId == null ? lawOfRec(x) == null : lawOfRec(x) === lawId).map(x => ({ day: x.day, t: `✅ ${fmtDay(x.day)} · ${cap(x.recorded_by)}${lawId == null && x.title ? ` · ${x.title}` : ''}` })),
@@ -160,13 +204,37 @@ export default function HubLawsList({ area, title, onBack, sheetFor, onSheetClos
     return { id: l.id, title: l.title || firstSentence(l.text), text: l.text, type: l.law_type, typeLabel: typeLabel(l.law_type), when, who: whoOf(l.assignment), pts: Number(l.points ?? 0), done: cnt(rec?.done), missed: cnt(rec?.missed), viol: (rec?.points ?? []).filter(x => x.law_id === l.id).length, dos: l.dos ?? '', donts: l.donts ?? '', sub: l.subcategory ?? '', draft: l.status === 'draft', last: latestOf(l.id), broken: brokenOf(l), why: whyOf(l), records: recRows(l.id).map(x => x.t).join('\n'), trainedWho: (tr?.who?.[String(l.id)] ?? []).map(cap).join(', '), open: l.law_type === 'flag' && l.flag_key ? (flagCounts[l.flag_key] ?? null) : null, flagKey: l.flag_key ?? '', topic: areas.find(x => lawInArea(x, l))?.label ?? '', trained: mgr && staffN > 0 && l.status !== 'draft' ? (tr?.counts?.[String(l.id)] ?? 0) : null, staffN, law: l }
   }), [laws, rec, area, mgr, tr]) // eslint-disable-line react-hooks/exhaustive-deps
   const otherRecs = recRows(null)
-  const shownRows: Row[] = otherRecs.length ? [...rows, { id: -1, title: `Other records (${otherRecs.length}): not tied to a law`, text: `Other records (${otherRecs.length}): not tied to a law`, type: '', typeLabel: '', when: '', who: '', pts: 0, done: 0, missed: 0, viol: 0, dos: '', donts: '', sub: '', draft: false, last: otherRecs[0].t, broken: '', why: '', records: otherRecs.map(x => x.t).join('\n'), trainedWho: '', open: null, flagKey: '', other: true, topic: '', trained: null, staffN: 0, law: {} as Law }] : rows
+  const blankRow = (o: Partial<Row>): Row => ({ id: 0, title: '', text: '', type: '', typeLabel: '', when: '', who: '', pts: 0, done: 0, missed: 0, viol: 0, dos: '', donts: '', sub: '', draft: false, last: '', broken: '', why: '', records: '', trainedWho: '', open: null, flagKey: '', topic: '', trained: null, staffN: 0, law: {} as Law, ...o })
+  // The group's rows: each channel with its laws under it, the coverage rows with their items, and any law that fits no channel under "Other laws".
+  const groupTree = useMemo(() => {
+    if (!group) return null
+    const claimed = new Set<number>(), kids = new Map<string, Row[]>(), tops: Row[] = []
+    for (const c of gd.rows) {
+      const cfg = AREA_CONFIG[c.key]
+      const mine = c.kind === 'channel' && cfg ? rows.filter(r => r.law.category != null && cfg.categories.includes(r.law.category) && r.law.subcategory != null && cfg.subs.includes(r.law.subcategory) && !claimed.has(r.id)) : []
+      mine.forEach(r => claimed.add(r.id))
+      kids.set('c:' + c.key, mine.map(r => ({ ...r, rid: 'l:' + r.id })))
+      if (c.key === 'item_photos') kids.set('c:' + c.key, gd.files.filter(f => f.photo).map(f => blankRow({ id: -f.id, rid: 'ph:' + f.id, kind: 'item', text: f.name, fileUrl: f.url, photo: true, audio: f.audio })))
+      if (c.key === 'audio_status') kids.set('c:' + c.key, gd.files.filter(f => !f.audio).slice(0, 80).map(f => blankRow({ id: -f.id, rid: 'au:' + f.id, kind: 'item', text: f.name, fileUrl: f.url, photo: f.photo, audio: false })))
+      tops.push(blankRow({ id: 0, rid: 'c:' + c.key, kind: c.kind, ckey: c.key, icon: c.icon, text: c.label, title: c.label, tiles: c.tiles, done: c.done, missed: c.notDone, lastDone: c.lastDone, lastBy: c.lastBy, lawsN: mine.length, have: c.have, total: c.total }))
+    }
+    const rest = rows.filter(r => !claimed.has(r.id))
+    if (rest.length) { kids.set('c:other', rest.map(r => ({ ...r, rid: 'l:' + r.id }))); tops.push(blankRow({ id: 0, rid: 'c:other', kind: 'channel', ckey: 'other', icon: '📂', text: 'Other laws', title: 'Other laws', lawsN: rest.length })) }
+    return { tops, kids }
+  }, [group, gd, rows]) // eslint-disable-line react-hooks/exhaustive-deps
+  const shownRows0: Row[] = otherRecs.length ? [...rows, { id: -1, title: `Other records (${otherRecs.length}): not tied to a law`, text: `Other records (${otherRecs.length}): not tied to a law`, type: '', typeLabel: '', when: '', who: '', pts: 0, done: 0, missed: 0, viol: 0, dos: '', donts: '', sub: '', draft: false, last: otherRecs[0].t, broken: '', why: '', records: otherRecs.map(x => x.t).join('\n'), trainedWho: '', open: null, flagKey: '', other: true, topic: '', trained: null, staffN: 0, law: {} as Law }] : rows
+  const shownRows: Row[] = groupTree ? [...groupTree.tops, ...(otherRecs.length ? [shownRows0[shownRows0.length - 1]] : [])] : shownRows0
   const trainChips: EngineChip<Row>[] = mgr && staffN > 0 ? [
     { key: 'untrained', kind: 'flag', label: 'Not trained', test: r => r.trained === 0, fix: fix('Laws nobody is trained on', 'Train staff on these first.', ['trained', 'who', 'pts']) },
     { key: 'parttrained', kind: 'flag', label: 'Partly trained', test: r => r.trained != null && r.trained > 0 && r.trained < r.staffN, sort: { key: 'trained', dir: 1 }, fix: fix('Laws some staff lack training on', 'Fewest trained first.', ['trained', 'who', 'pts']) },
   ] : []
   const areaChips: EngineChip<Row>[] = multi ? areas.map(x => ({ key: 'a:' + x.key, kind: 'info' as const, label: x.label.split(/[ &/,]/)[0], test: (r: Row) => r.topic === x.label, fix: fix(x.label, 'The laws of this topic.', ['who', 'pts', 'done', 'missed']) })) : []
-  const chips = [...CHIPS, ...trainChips, ...areaChips]
+  const groupChips: EngineChip<Row>[] = group ? [
+    { key: 'idle', kind: 'flag', label: 'Nothing done', test: r => r.kind === 'channel' && (r.tiles ?? 0) > 0 && r.done === 0, fix: fix('Nothing done in 30 days', 'These have tasks but none was done.', ['tiles', 'done', 'lastDone']) },
+    { key: 'nolaw', kind: 'flag', label: 'No laws', test: r => r.kind === 'channel' && r.ckey !== 'other' && !r.lawsN, fix: fix('With no law', 'Add a law (＋ Law) so it has a rule.', ['lawsN', 'tiles']) },
+    ...(group === 'adverts' ? [{ key: 'missing', kind: 'flag' as const, label: 'Missing', test: (r: Row) => r.kind === 'coverage' && pctMiss(r) > 0, sort: { key: 'missing', dir: -1 as const }, fix: fix('Items still without', 'Most missing first.', ['have', 'total', 'missing']) }] : []),
+  ] : []
+  const chips = group ? [...groupChips, ...CHIPS, ...trainChips] : [...CHIPS, ...trainChips, ...areaChips]
   // Opened from a link to one law: show that law's sheet.
   useEffect(() => {
     const pl = peekPendingLaw(); if (!pl?.lawId || rows.length === 0) return
@@ -177,6 +245,24 @@ export default function HubLawsList({ area, title, onBack, sheetFor, onSheetClos
   useEffect(() => { if (sheetFor != null) { const r = rows.find(x => x.id === sheetFor); if (r) setSel(r) } }, [sheetFor, rows]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (sheetFor != null && !sel && !draft && !logFor && !quizFor && rows.some(x => x.id === sheetFor) && sheetSeen.current) onSheetClose?.() ; if (sel) sheetSeen.current = true }, [sel, draft, logFor, quizFor]) // eslint-disable-line react-hooks/exhaustive-deps
   const refresh = () => { reload(); setRecTick(t => t + 1) }
+  const firstManual = (l: Law) => parseViolations(l.violations).findIndex(v => v.by !== 'app')
+  const ib = 'h-6 w-6 shrink-0 rounded text-[14px] leading-none'
+  const actCol: EngineCol<Row> = { align: 'left', label: 'Actions', w: 200, tip: 'Edit, approve, record a violation, practice quiz, training, video, delete', render: r => {
+    if (r.kind === 'channel' || r.kind === 'coverage') return r.ckey && r.ckey !== 'other' && r.kind === 'channel' && onOpenChannel ? <button type="button" onClick={e => { e.stopPropagation(); onOpenChannel(r.ckey!) }} className="rounded bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700">Open tasks ›</button> : null
+    if (r.kind === 'item' || r.other) return null
+    const l = r.law, fm = mgr ? firstManual(l) : -1
+    const go = (f: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); f() }
+    return <span className="flex items-center gap-0.5">
+      {mgr && r.draft && <button type="button" title="Approve" onClick={go(() => void approve({ id: l.id }))} className={`${ib} bg-green-100 text-green-800`}>✓</button>}
+      {mgr && <button type="button" title="Edit" onClick={go(() => { if (lawsMod) setDraft(lawsMod.lawToDraft(l)) })} className={`${ib} bg-blue-50`}>✎</button>}
+      {fm >= 0 && <button type="button" title="Record a violation" onClick={go(() => setLogFor({ law: l, vi: fm }))} className={`${ib} bg-red-50`}>⚖</button>}
+      {l.status !== 'draft' && (l.quiz_n ?? 0) > 0 && sig?.signer && <button type="button" title="Practice quiz" onClick={go(() => setQuizFor(l))} className={`${ib} bg-indigo-50`}>📝</button>}
+      {mgr && <button type="button" title="Training" onClick={go(() => setTrainFor({ id: l.id, title: r.title }))} className={`${ib} bg-amber-50`}>🎓</button>}
+      {media && parseViolations(l.violations).some(v => v.chapter) && <button type="button" title="Watch the video" onClick={go(() => { setVideoKey(mediaAreas[0].key); setVideo(true) })} className={`${ib} bg-indigo-50`}>🎬</button>}
+      {mgr && <button type="button" title="Delete" onClick={go(() => void remove(l))} className={`${ib} bg-red-50`}>🗑</button>}
+    </span> } }
+  const engineCols = group ? { ...COLS, act: actCol } : COLS
+  const enginePages = group ? [...GROUP_PAGES.slice(0, 3), ...(group === 'adverts' ? [COVER_PAGE] : []), ...GROUP_PAGES.slice(3)] : pagesFor(multi)
   const json = { 'Content-Type': 'application/json' }
   const remove = async (l: Law) => {
     if (!confirm('Delete this law? It disappears from Company Laws and the page it was written on.')) return
@@ -249,8 +335,8 @@ export default function HubLawsList({ area, title, onBack, sheetFor, onSheetClos
   return (
     <>
       {msg && <p className="fixed inset-x-3 bottom-24 z-[95] rounded-xl bg-gray-900 px-3 py-2 text-center text-[13px] font-semibold text-white shadow-lg">{msg}</p>}
-      {sheetFor == null && <ListEngine<Row> onFrozenSwipe={d => { if (d < 0) onBack?.() }} persistKey={`laws-${area}`} rows={shownRows} rowHeight={lawRowH} rowKey={r => String(r.id)} leftHeader="Law" leftWidth={LEFT_W} chipsOneLine searchText={r => `${r.title} ${r.text} ${r.sub} ${r.law.code ?? ''}`}
-        leftCell={r => <span className={`min-w-0 whitespace-normal break-words pl-2 pr-1 text-[11px] font-semibold leading-[13px] ${r.other ? 'italic text-gray-600' : r.draft ? 'text-amber-700' : 'text-gray-900'}`}>{r.law.code ? <span className="mr-1 text-[10px] font-extrabold text-[#14213D]">{r.law.code}</span> : null}{r.text}</span>} cols={COLS} pages={pagesFor(multi)} chips={chips} onRowClick={r => (r.other ? setRecSheet(true) : setSel(r))}
+      {sheetFor == null && <ListEngine<Row> onFrozenSwipe={d => { if (d < 0) onBack?.() }} persistKey={group ? `grp-${group}` : `laws-${area}`} rows={shownRows} rowHeight={(r, k, w) => (isLaw(r) ? lawRowH(r, k, w) : r.kind === 'item' ? 26 : 28)} rowKey={r => r.rid ?? String(r.id)} childrenOf={group ? (r => groupTree?.kids.get(r.rid ?? '') ?? []) : undefined} expandLabels={['Laws', 'Fold']} toggleOnRowClick={!!group} leftHeader={group ? (group === 'shop' ? 'Check / law' : 'Channel / law') : 'Law'} leftWidth={LEFT_W} chipsOneLine searchText={r => `${r.title} ${r.text} ${r.sub} ${r.law.code ?? ''}`}
+        leftCell={(r, _i, c) => r.kind === 'channel' || r.kind === 'coverage' ? <span className="flex min-w-0 items-center pl-1 pr-1 font-semibold text-blue-700">{c.hasChildren ? <button type="button" aria-label={c.expanded ? 'Fold' : 'Unfold'} onClick={e => { e.stopPropagation(); c.toggle() }} className="mr-0.5 w-5 shrink-0 text-gray-500">{c.expanded ? '▾' : '▸'}</button> : <span className="w-5 shrink-0" />}<span aria-hidden="true" className="mr-1">{r.icon}</span><span className="truncate">{r.text}</span></span> : r.kind === 'item' ? <span className="min-w-0 truncate pl-6 pr-1 text-[11px] text-gray-800">{r.fileUrl && <img src={r.fileUrl} alt="" className="mr-1 inline h-4 w-4 rounded object-cover align-middle" />}{r.text}</span> : <span className={`min-w-0 whitespace-normal break-words ${group ? 'pl-6' : 'pl-2'} pr-1 text-[11px] font-semibold leading-[13px] ${r.other ? 'italic text-gray-600' : r.draft ? 'text-amber-700' : 'text-gray-900'}`}>{r.law.code ? <span className="mr-1 text-[10px] font-extrabold text-[#14213D]">{r.law.code}</span> : null}{r.text}</span>} cols={engineCols} pages={enginePages} chips={chips} onRowClick={r => (r.other ? setRecSheet(true) : r.kind && r.kind !== 'law' ? undefined : group ? undefined : setSel(r))}
         edgeClass={r => (r.draft ? 'border-l-amber-400' : r.viol > 0 ? 'border-l-red-400' : r.missed > 0 ? 'border-l-orange-400' : 'border-l-transparent')}
         titleExtra={<span className="flex shrink-0 items-center gap-1">
           {media && <button type="button" onClick={() => { setVideoKey(mediaAreas[0].key); setVideo(true) }} className="chip-sm shrink-0 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#14213D]">🎬 Video</button>}
@@ -259,6 +345,7 @@ export default function HubLawsList({ area, title, onBack, sheetFor, onSheetClos
         </span>}
         emptyText={loading ? 'Loading…' : 'No laws for this page yet.'} />}
       {sheet}
+      {trainFor && <div className="fixed inset-0 z-[90] flex items-end bg-black/40" onClick={() => setTrainFor(null)}><div className="max-h-[88vh] w-full overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}><div className="mb-2 flex items-start justify-between gap-2"><p className="text-[15px] font-bold text-gray-900">🎓 Training: {trainFor.title}</p><button type="button" onClick={() => setTrainFor(null)} className="shrink-0 rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button></div><LawTraining lawId={trainFor.id} title={trainFor.title} /></div></div>}
       {recSheet && (
         <div className="fixed inset-0 z-[90] flex items-end bg-black/40" onClick={() => setRecSheet(false)}>
           <div className="max-h-[88vh] w-full overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}>
