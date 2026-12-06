@@ -306,14 +306,15 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
   const actRow = actDate ? rows.find(r => r.date === actDate && r.kind === 'day') ?? null : null
   const yesterday = () => new Date(Date.now() - 86400000).toISOString().slice(0, 10)
   const stripBtn = 'chip-sm shrink-0 whitespace-nowrap rounded-full border border-green-600 bg-white px-2.5 py-0.5 text-[11px] font-bold text-green-800'
-  const topStrip = lens === 'sales' ? (
-    <div className="flex items-center gap-1.5 overflow-x-auto border-b border-green-100 bg-green-50 px-2 py-1">
-      <button type="button" onClick={() => h.setLiveNewEntryOpen(true)} className={stripBtn}>＋ Entry for another day</button>
-      <button type="button" onClick={() => { h.setMiDate(yesterday()); h.setMiOn(true) }} className={stripBtn}>＋ Sale for a past day</button>
-      {h.rcptSelect && <button type="button" onClick={() => { h.setRcptSelect(false); h.setRcptSel(new Set()) }} className="chip-sm shrink-0 whitespace-nowrap rounded-full border border-red-400 bg-white px-2.5 py-0.5 text-[11px] font-bold text-red-700">Cancel receipt selection</button>}
-      <span className="shrink-0 text-[10px] text-gray-500">Edit a day: tap its ✎</span>
-    </div>
-  ) : lens === 'cash' && dm.newestBankDay ? (
+  const iconBtn = 'chip-sm !min-h-0 flex h-[22px] shrink-0 items-center justify-center rounded-full border border-green-600 bg-white px-1.5 text-[12px] font-bold leading-none text-green-800'
+  const salesTools = lens === 'sales' ? (
+    <span className="flex shrink-0 items-center gap-1">
+      <button type="button" onClick={() => h.setLiveNewEntryOpen(true)} aria-label="New entry for another day" title="New entry for another day" className={iconBtn}>＋📅</button>
+      <button type="button" onClick={() => { h.setMiDate(yesterday()); h.setMiOn(true) }} aria-label="Sale for a past day" title="Sale for a past day" className={iconBtn}>＋🛒</button>
+      {h.rcptSelect && <button type="button" onClick={() => { h.setRcptSelect(false); h.setRcptSel(new Set()) }} aria-label="Cancel receipt selection" title="Cancel receipt selection" className="chip-sm !min-h-0 flex h-[22px] shrink-0 items-center justify-center rounded-full border border-red-400 bg-white px-1.5 text-[12px] font-bold leading-none text-red-700">🧾✕</button>}
+    </span>
+  ) : null
+  const topStrip = lens === 'cash' && dm.newestBankDay ? (
     <div className="flex items-center gap-1.5 overflow-x-auto border-b border-green-100 bg-green-50 px-2 py-1">
       <button type="button" onClick={() => openBankConfirm()} className={stripBtn}>🏦 Confirm bank</button>
       <span className="shrink-0 text-[10px] text-gray-500">Confirm the cash at bank for the latest week</span>
@@ -321,7 +322,7 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
   ) : null
   return (
     <>
-      <ListEngine<Row> lawsArea={lens === 'cash' ? 'cash' : 'log'} searchText={r => (r.kind === 'day' ? `${r.date} ${dayLabel(r.date)} ${r.label ?? ''}` : `${r.item ?? ''} ${r.customer ?? ''} ${r.staff ?? ''}`)} key={lens} rows={shownRows} persistKey={`log2-${lens}`} rowKey={r => r.key} leftHeader={money_ ? 'Day' : 'Day / time'} leftNames={money_ ? undefined : ['Day', 'Time']} startOpen={!money_} toggleOnRowClick={!money_} expandLabels={money_ ? undefined : ['Show sales', 'Days only']} slots chipsOneLine={!money_} frozen={money_ ? undefined : ['item']} tight={!money_} topSlot={topStrip} sidePage={{ label: 'Analytics and change history', render: back => <LogSidePage h={h} back={back} lens={lens} /> }} views={views} viewsLabel="SUMMARY" leftWidth={money_ ? 120 : 72}
+      <ListEngine<Row> lawsArea={lens === 'cash' ? 'cash' : 'log'} searchText={r => (r.kind === 'day' ? `${r.date} ${dayLabel(r.date)} ${r.label ?? ''}` : `${r.item ?? ''} ${r.customer ?? ''} ${r.staff ?? ''}`)} key={lens} rows={shownRows} persistKey={`log2-${lens}`} rowKey={r => r.key} leftHeader={money_ ? 'Day' : 'Day / time'} leftNames={money_ ? undefined : ['Day', 'Time']} startOpen={!money_} toggleOnRowClick={!money_} expandLabels={money_ ? undefined : ['Show sales', 'Days only']} slots chipsOneLine={!money_} frozen={money_ ? undefined : ['item']} tight={!money_} topSlot={topStrip} chipTools={salesTools} sidePage={{ label: 'Analytics and change history', render: back => <LogSidePage h={h} back={back} lens={lens} /> }} views={views} viewsLabel="SUMMARY" leftWidth={money_ ? 120 : 72}
         leftCell={leftCell} cols={cols} pages={lens === 'profit' ? PAGES_PROFIT : cash_ ? PAGES_CASH : PAGES_SALES} chips={CHIPS} levelLabels={money_ ? undefined : { day: 'DAYS', sale: 'SALES' }} childrenOf={money_ ? undefined : r => r.kids ?? []}
         onRowClick={r => (r.isTotal || r.isPeriod ? undefined : r.missing ? h.setLiveNewEntryOpen(true) : r.kind === "day" ? onOpenDay(r.date) : setSel(r))} totalOf={cash_ ? totalOf : undefined} extras={extras}
         rowFill={r => (r.isTotal || (r.isPeriod && r.key === 'all') ? 'bg-amber-50 font-bold' : r.kind === 'sale' ? 'bg-sky-50' : undefined)}

@@ -71,6 +71,7 @@ export type EngineProps<T> = {
   onFrozenSwipe?: (dir: 1 | -1) => void                       // a swipe on the frozen columns calls this (+1 right, -1 left) when it is not already a swipe to the laws or the side page
   rejectFilters?: string[]                         // chips that must not be on here (a chip left on by another view of the same list is switched off)
   rowHeight?: (r: T, pageKeys: string[], pageW: number) => number                     // rows taller than one line, the same in the frozen and the scrolling columns (the laws list shows a whole law)
+  chipTools?: ReactNode                            // small tools at the end of the chip row (icon buttons)
   noFlagsColumn?: boolean                          // no Flags page at the end (a list whose flags are not about its rows)
   hideAllChip?: boolean                            // no All chip: the list is only ever the rows it was given, narrowed by the other chips
   startFilter?: string                             // the chip that is on when the list opens (the chips stay)
@@ -298,7 +299,6 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
             const count = (c: EngineChip<T>) => everyRow.filter(c.test).length
             const flagTotal = flags.reduce((a, c) => a + count(c), 0)
             const activeFlag = flags.find(c => c.key === filter), activeInfo = infos.find(c => c.key === filter)
-            const pinned = activeFlag ? null : flags.length > 1 ? flags.slice().sort((a, b) => count(b) - count(a))[0] : null
             const allBtn = p.hideAllChip ? null : <button type="button" onClick={() => { setView(null); setFilter('all') }} className={`${CHIP} ${filter === 'all' && !view ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>All {p.rows.length}</button>
             const chipBtn = (c: EngineChip<T>) => {
               const n = count(c), on = filter === c.key
@@ -333,11 +333,11 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
                 {p.slots && <div ref={leadRef} className="flex shrink-0 items-center gap-1" />}
                 {allBtn}
                 {flags.length > 0 && openBtn('flag', activeFlag ? <>🚩 {activeFlag.label} {count(activeFlag)}</> : <>🚩 Flags {flagTotal > 999 ? '999+' : flagTotal}</>, !!activeFlag, 'amber', 'Every flag on this page, with how many rows each has')}
-                {pinned && count(pinned) > 0 && chipBtn(pinned)}
                 {infos.length > 0 && openBtn('info', activeInfo ? <>{activeInfo.label} {count(activeInfo)}</> : <>ℹ Info</>, !!activeInfo, 'sky', 'The information filters')}
                 {(p.views ?? []).length > 0 && !view && openBtn('views', <>{p.viewsLabel ?? 'Views'}</>, false, 'slate', 'Switch the whole list to another view')}
                 {(p.views ?? []).length > 0 && view && openBtn('views', <>{(p.views ?? []).find(v => v.key === view)?.label ?? 'View'}</>, true, 'slate', 'Switch or leave this view')}
                 {shownExtras.length > 0 && openBtn('extras', <>{p.extrasLabel ? p.extrasLabel.charAt(0) + p.extrasLabel.slice(1).toLowerCase() : 'Elsewhere'} {shownExtras.length}</>, false, 'red', 'Flags that are fixed on other pages: tap one to open that page')}
+                {p.chipTools}
                 {panel}
               </div>
             )
