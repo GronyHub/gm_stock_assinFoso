@@ -83,8 +83,8 @@ Object.assign(COLS, {
   audio: { label: 'Audio', w: 58, tip: 'Does the item have an audio advert', render: (r: Row) => (r.kind === 'item' ? (r.audio ? <span className="font-semibold text-green-700">Audio</span> : <span className="font-bold text-red-600">None</span>) : null), sort: (r: Row) => (r.kind === 'item' ? (r.audio ? 1 : 0) : null) },
 } as Record<string, EngineCol<Row>>)
 const GROUP_PAGES: EnginePage[] = [
-  { title: 'How is each channel doing?', line: 'The last 30 days. Tap ▸ to unfold its laws.', keys: ['tiles', 'done', 'missed', 'lastDone'], how: [how('Tasks', 'Daily and weekly tasks set for the channel. Red 0 means nothing is set.'), how('Done, Not done', 'Times in the last 30 days. On a law: times that law was done or missed.'), how('Last done', 'The latest time a task of the channel was done.')] },
-  { title: 'The laws', line: 'The whole law is on the left. The buttons are on the Actions page.', keys: ['lastBy', 'lawsN', 'type', 'who', 'pts'], how: [how('Laws', 'Live laws of the channel.'), how('Type', 'Task (done on a schedule), Rule (always applies), App (the app checks it), Flag, Target (a weekly number).'), how('Pts', 'Penalty points if it is broken.')] },
+  { title: 'The laws', line: 'The whole law is on the left. The buttons are on the Actions page.', keys: ['when', 'sub', 'type', 'who'], how: [how('When', 'The days and time it applies.'), how('Topic', 'The topic the law belongs to.'), how('Type', 'Task (done on a schedule), Rule (always applies), App (the app checks it), Flag, Target (a weekly number).'), how('Who', 'All staff, the managers, or one person.')] },
+  { title: 'How is each channel doing?', line: 'The last 30 days. Under a law: how often it was done or missed.', keys: ['tiles', 'done', 'missed', 'lastDone', 'lastBy', 'lawsN', 'pts'], how: [how('Tasks', 'Daily and weekly tasks set for the channel. Red 0 means nothing is set.'), how('Done, Not done', 'Times in the last 30 days.'), how('Last done, By', 'The latest task of the channel and who did it.'), how('Laws', 'Live laws of the channel.'), how('Pts', 'Penalty points if a law is broken.')] },
   { title: 'Actions', line: 'Edit, approve, record a violation, delete, practice quiz, train, video.', keys: ['act'], how: [how('✎', 'Edit the law.'), how('✓', 'Approve a draft law.'), how('⚖', 'Record a violation of the law.'), how('📝', 'Practice quiz.'), how('🎓', 'Record who was trained.'), how('🎬', 'Watch the video.'), how('🗑', 'Delete the law.')] },
   { title: 'How it went', line: 'Violations, flags and training.', keys: ['viol', 'open', 'trained'], how: [how('Open', 'Items a flag law has flagged right now.'), how('Viol.', 'Violations recorded in 30 days.'), how('Trained', 'Staff trained on this law.')] },
   { title: 'If it is broken', line: 'What breaks each law, the points, and who records it.', keys: ['broken'], how: [] },
@@ -92,7 +92,6 @@ const GROUP_PAGES: EnginePage[] = [
   { title: 'Why it exists', line: 'Why the law exists, what it solves, and what happens if it is not done.', keys: ['why'], how: [] },
   { title: 'Training', line: 'Who is trained on each law.', keys: ['trainedWho'], how: [] },
   { title: 'Latest record', line: 'The latest record of each law.', keys: ['last'], how: [] },
-  { title: 'When', line: 'The days and time it applies.', keys: ['when', 'sub'], how: [] },
   { title: 'Do', line: 'What to do.', keys: ['dos'], how: [] },
   { title: "Don't", line: 'What not to do.', keys: ['donts'], how: [] },
 ]
