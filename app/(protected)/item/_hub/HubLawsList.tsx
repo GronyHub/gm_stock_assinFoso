@@ -11,6 +11,7 @@ import { tiersText } from '@/lib/penaltyRules'
 import { hasTraining } from '../../laws/CategoryTraining'
 import type { FullLaw } from '../../laws/LawsClient'
 import { LawTraining } from './TrainingRecords'
+import { peekPendingLaw, clearPendingLaw } from '@/lib/pendingLaw'
 const LawEditor = dynamic(() => import('../../laws/LawsClient').then(m => ({ default: m.LawEditor })), { ssr: false, loading: () => <p className="p-6 text-center text-sm text-gray-400">Loading…</p> })
 const LawLogViolation = dynamic(() => import('../../laws/LawsClient').then(m => ({ default: m.LawLogViolation })), { ssr: false, loading: () => <p className="p-6 text-center text-sm text-gray-400">Loading…</p> })
 const LawQuizSheet = dynamic(() => import('../../laws/LawsClient').then(m => ({ default: m.LawQuizSheet })), { ssr: false, loading: () => <p className="p-6 text-center text-sm text-gray-400">Loading…</p> })
@@ -165,6 +166,12 @@ export default function HubLawsList({ area, title, onBack }: { area: string; tit
   ] : []
   const areaChips: EngineChip<Row>[] = multi ? areas.map(x => ({ key: 'a:' + x.key, kind: 'info' as const, label: x.label.split(/[ &/,]/)[0], test: (r: Row) => r.topic === x.label, fix: fix(x.label, 'The laws of this topic.', ['who', 'pts', 'done', 'missed']) })) : []
   const chips = [...CHIPS, ...trainChips, ...areaChips]
+  // Opened from a link to one law: show that law's sheet.
+  useEffect(() => {
+    const pl = peekPendingLaw(); if (!pl?.lawId || rows.length === 0) return
+    const r = rows.find(x => x.id === pl.lawId)
+    if (r) { setSel(r); clearPendingLaw() } else if (!loading) clearPendingLaw()
+  }, [rows, loading]) // eslint-disable-line react-hooks/exhaustive-deps
   const refresh = () => { reload(); setRecTick(t => t + 1) }
   const json = { 'Content-Type': 'application/json' }
   const remove = async (l: Law) => {

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { setSlotEl } from '@/lib/engineSlots'
+import { peekPendingLaw } from '@/lib/pendingLaw'
 import { LAW_AREAS } from '@/lib/lawAreas'
 import HubLawsList from './HubLawsList'
 
@@ -116,6 +117,11 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const [lawsPage, setLawsPageState] = useState(false)   // the laws of this page: a page of its own to the left of the first page, reached by the normal swipe
   // While the laws are open the page's own toolbar (filters, search, buttons) is hidden: html[data-laws-open] hides every [data-page-toolbar] (globals.css).
   useEffect(() => { if (!lawsPage) return; document.documentElement.dataset.lawsOpen = '1'; return () => { delete document.documentElement.dataset.lawsOpen } }, [lawsPage])
+  // A link to one of this page's laws: open the laws page as soon as the list is here.
+  useEffect(() => {
+    const check = () => { const pl = peekPendingLaw(); if (pl && p.lawsArea && p.lawsArea.split(',').includes(pl.area)) { setLawsPageState(true); try { window.scrollTo({ left: 0, top: window.scrollY }) } catch { /* ignore */ } } }
+    check(); window.addEventListener('pending-law', check); return () => window.removeEventListener('pending-law', check)
+  }, [p.lawsArea])
   const [sideOn, setSideOn] = useState(false)   // the page to the right of the list (p.sidePage) is showing, in the place of the laws
   const openSide = () => { setSideOn(true); setLawsPageState(true); try { window.scrollTo({ left: 0, top: window.scrollY }) } catch { /* ignore */ } }
   useEffect(() => { if (!p.sidePage) return; const f = () => openSide(); window.addEventListener('open-side-page', f); return () => window.removeEventListener('open-side-page', f) }) // eslint-disable-line react-hooks/exhaustive-deps

@@ -1,4 +1,6 @@
 'use client'
+import { LAW_AREAS, lawInArea } from '@/lib/lawAreas'
+import { setPendingLaw } from '@/lib/pendingLaw'
 import { openBankConfirm } from '../_components/DayMoney'
 import { usePersisted } from '@/lib/usePersisted'
 import { useState, useEffect, useRef, useMemo } from 'react'
@@ -896,7 +898,35 @@ export function useHubState() {
   // Opens my own page on a tab; before the signed-in name is known it waits (see the [username] effect below).
   const openMine = (tab: string) => { setEmbedUrl(null); setShop(null); if (usernameRef.current) setPersonal({ name: usernameRef.current, tab }); else wantMine.current = tab }
   // The hub itself is never opened inside the hub (it showed a second set of bottom tabs): a link to /item goes to that place in this hub.
-  const openEmbed = (path: string) => { setPersonal(null); if (path.split('?')[0] === '/item') { setEmbedUrl(null); setShop(null); if (/[?&]view=counts\b/.test(path)) countsGoRef.current(); return } const mine = MINE_PATHS[path.split('?')[0]]; if (mine) { openMine(mine); return } if (path.split('?')[0] === '/laws' && !/[?&](embed|tile|law)=/.test(path)) { setEmbedUrl(null); setShop(null); setLiveMode('manage'); return } const r = shopRoute(path); if (r) { setEmbedUrl(null); setShop(r) } else { setShop(null); setEmbedUrl(path) } }
+  // A link to a law (or to a page's laws): go to that page and open its laws there, instead of showing the old Laws page in a frame.
+  async function openLawLink(path: string) {
+    const q = new URLSearchParams(path.split('?')[1] ?? '')
+    let area = q.get('tile') ?? '', lawId: number | null = Number(q.get('law')) || null
+    if (lawId) {
+      const all = await fetch('/api/page-laws', { cache: 'no-store' }).then(r => (r.ok ? r.json() : [])).catch(() => []) as { id: number; category: string | null; subcategory: string | null }[]
+      const law = Array.isArray(all) ? all.find(l => l.id === lawId) : undefined
+      const a = law ? LAW_AREAS.find(x => lawInArea(x, law as never)) : undefined
+      if (!a) { setShop(null); setEmbedUrl(path); return }
+      area = a.key
+    }
+    const into = (go: () => void) => { setEmbedUrl(null); setPersonal(null); setPendingLaw({ lawId, area }); go() }
+    const rules = () => { setManageGroup('rules'); openShop('manage') }
+    switch (area) {
+      case 'items': return into(() => { setCountPage(false); setShop(null); pickLossView('items') })
+      case 'counts': return into(() => openCountList())
+      case 'log': return into(() => { setShop(null); setLogLens('sales'); goItemsMode('log') })
+      case 'cash': return into(() => { setShop(null); setLogLens('cash'); goItemsMode('log') })
+      case 'customers': return into(() => { setShop(null); jumpToCustomersTab() })
+      case 'vendors': return into(() => { setShop(null); pickLossView('vendors') })
+      case 'bills': return into(() => { setShop(null); goItemsMode('bills'); selectLiveBillsRadio('all') })
+      case 'po': return into(() => { setShop(null); goItemsMode('bills'); selectLiveBillsRadio('purchase_orders') })
+      case 'expenses': return into(() => { setShop(null); goItemsMode('expenses') })
+      case 'adverts': return into(() => { setManageGroup('adverts'); openShop('manage') })
+      case 'clean': case 'display': case 'equipment': case 'service': case 'security': return into(() => { setManageGroup('shop'); openShop('manage') })
+      default: return into(rules)
+    }
+  }
+  const openEmbed = (path: string) => { setPersonal(null); if (path.split('?')[0] === '/laws' && /[?&](law|tile)=/.test(path)) { void openLawLink(path); return } if (path.split('?')[0] === '/item') { setEmbedUrl(null); setShop(null); if (/[?&]view=counts\b/.test(path)) countsGoRef.current(); return } const mine = MINE_PATHS[path.split('?')[0]]; if (mine) { openMine(mine); return } if (path.split('?')[0] === '/laws' && !/[?&](embed|tile|law)=/.test(path)) { setEmbedUrl(null); setShop(null); setLiveMode('manage'); return } const r = shopRoute(path); if (r) { setEmbedUrl(null); setShop(r) } else { setShop(null); setEmbedUrl(path) } }
   // Home and Waiting for team are one page now ('todo'): the day's cards on top, the waiting list below.
   const openShop = (tab: ShopTab = 'todo') => { setEmbedUrl(null); setPersonal(null); setShop({ tab: tab === 'dashboard' ? 'todo' : tab }) }
   const [countPage, setCountPage] = useState(false)   // the Count button's page: the Live list with only the items to count
