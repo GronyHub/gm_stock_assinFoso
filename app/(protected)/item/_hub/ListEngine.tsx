@@ -53,6 +53,7 @@ export type EngineProps<T> = {
   startOpen?: boolean                 // every parent row starts open (the master button then folds them all); a tap on one parent folds or unfolds just that one
   toggleOnRowClick?: boolean          // tapping a parent row that has children folds or unfolds it (instead of calling onRowClick)
   hideChildren?: boolean              // with alwaysOpen: show only the parent rows (for example, days without their sales); a chip about the children still shows the matching ones
+  openAlways?: (r: T) => boolean      // parents that always show their children (the others fold)
   alwaysOpen?: boolean                // parent rows are always open (a day heading with its sales under it): no expand or collapse
   expandLabels?: [string, string]     // names for the expand / collapse button, for example ['Sales', 'Days']
   topSlot?: ReactNode                 // e.g. the Today strip
@@ -188,7 +189,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
 
   const kids = (r: T): T[] => p.childrenOf?.(r) ?? []
   // Open = the master setting, flipped for the parents that were tapped on their own.
-  const isOpen = (r: T) => !!p.alwaysOpen || (active ? pinned.has(p.rowKey(r)) : (allOpen ? !openKeys.has(p.rowKey(r)) : openKeys.has(p.rowKey(r))))
+  const isOpen = (r: T) => !!p.alwaysOpen || !!p.openAlways?.(r) || (active ? pinned.has(p.rowKey(r)) : (allOpen ? !openKeys.has(p.rowKey(r)) : openKeys.has(p.rowKey(r))))
   const rowTap = (r: T) => { if (p.toggleOnRowClick && kids(r).length > 0) toggleKey(p.rowKey(r)); else p.onRowClick?.(r) }
   const toggleKey = (k: string) => active ? setPinned(prev => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n }) : setOpenKeys(prev => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n })
   // Every row the chips can count: the parents and their children.
