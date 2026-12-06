@@ -13,3 +13,7 @@
 - No emoji, tick marks, or box symbols (Helvetica constraint); use words.
 - Preserve marker strings in `build_checklist.py` and `build_station_sheet.py`: `check("A. OPENING /`, `check("I. SHOP WORKS /`, `check("C. STATION CHECK /`, `check("RED MARKERS - FIX FIRST" /`, `svc("BEFORE EVERY JOB /`, `# ================= PAGE 4 /`, `Q=" (qty ___)`, `# ================= PAGE 5 /`, `STRIP="Keep on power`.
 - No duplicates across checks.
+
+## Product rule: settings first (the app is being prepared for commercial sale)
+
+For every request, first show the owner how to do it with an existing setting in the app (say where it is). If no setting covers it, build the setting (owner-editable, with a sensible default) instead of hard-coding the change, so the same request is never needed again.
