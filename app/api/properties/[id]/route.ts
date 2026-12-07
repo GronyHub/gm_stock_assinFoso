@@ -30,6 +30,8 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     notWorkingReason?: string | null
     notAvailableReason?: string | null
     stock_use?: boolean
+    acquired_date?: string | null     // only for a property with no expense (owned before the app): its date can be corrected
+    date_precision?: 'exact' | 'month' | 'year' | 'unknown'
     confirm?: 'availability' | 'working' | 'both'   // the Thursday check: stamps when someone confirmed it
   }
 
@@ -62,6 +64,13 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
       RETURNING id, name, acquired_date, property_status, property_type, availability, working, location, not_working_reason, not_available_reason
     `
     if (!row) return notFound()
+    if (body.date_precision !== undefined || body.acquired_date !== undefined) {
+      const prec = ['exact', 'month', 'year', 'unknown'].includes(String(body.date_precision)) ? String(body.date_precision) : 'exact'
+      const raw = String(body.acquired_date ?? '')
+      const date = prec === 'unknown' ? null : prec === 'month' ? raw.slice(0, 7) + '-01' : prec === 'year' ? raw.slice(0, 4) + '-01-01' : raw
+      if (prec !== 'unknown' && !/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) return badRequest('Enter the date.')
+      await sql`UPDATE properties SET acquired_date = ${date}, date_precision = ${prec}, updated_at = NOW() WHERE id = ${Number(id)} AND expense_id IS NULL`
+    }
 
     const parts: string[] = []
     if (body.property_status !== undefined) parts.push(`status → ${body.property_status}`)

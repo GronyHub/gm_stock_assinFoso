@@ -39,6 +39,8 @@ export default function ExpenseForm({ expense, template, onSaved, onCancel, onRe
   const [vendor, setVendor] = useState(base?.vendor_name ?? '')
   const [date, setDate] = useState(expense ? String(expense.expense_date).slice(0, 10) : new Date().toISOString().slice(0, 10))
   const [isProp, setIsProp] = useState(!!expense?.is_property)
+  const { data: shopSet } = useJson<{ propertiesSeparate?: boolean; data?: { propertiesSeparate?: boolean } }>('/api/shop-settings', {})
+  const separate = (shopSet?.propertiesSeparate ?? shopSet?.data?.propertiesSeparate ?? true) && !expense?.is_property   // properties are entered on the Properties page
   const [related, setRelated] = useState(!!expense?.is_related_expense)
   const [relProp, setRelProp] = useState(expense?.related_to_property_id != null ? String(expense.related_to_property_id) : '')
   const [relWhy, setRelWhy] = useState(expense?.related_expense_reasons ?? '')
@@ -147,10 +149,10 @@ export default function ExpenseForm({ expense, template, onSaved, onCancel, onRe
           <datalist id="ef-types">{types.slice(0, 40).map(t => <option key={t} value={t} />)}</datalist>
         </div>
       </div>
-      <label className="flex items-center gap-3 rounded-xl bg-gray-50 p-3 text-base font-semibold text-gray-800">
+      {!separate && <label className="flex items-center gap-3 rounded-xl bg-gray-50 p-3 text-base font-semibold text-gray-800">
         <input type="checkbox" checked={isProp} onChange={e => setIsProp(e.target.checked)} className="h-5 w-5" />
         <span>Property: this bought equipment the shop keeps<span className="block text-[12px] font-normal text-gray-500">Its kind, state and place are set on the Properties page.</span></span>
-      </label>
+      </label>}
       <div className="space-y-2 rounded-xl bg-gray-50 p-3">
         <label className="flex items-center gap-3 text-base font-semibold text-gray-800">
           <input type="checkbox" checked={related} onChange={e => setRelated(e.target.checked)} className="h-5 w-5" />

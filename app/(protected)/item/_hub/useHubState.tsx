@@ -934,6 +934,7 @@ export function useHubState() {
   const openPersonal = (name: string, tab = 'waiting') => { setEmbedUrl(null); setShop(null); setPersonal({ name, tab }) }
   const countsGoRef = useRef<() => void>(() => {})
   const openFlagRef = useRef<(k: string) => void>(() => {})
+  const pickLossRef = useRef<(v: LossView) => void>(() => {})
   useEffect(() => { setEmbedUrl(null); setPersonal(null); setShop(null) }, [lossView, outerTab])
   useEffect(() => { if (lossView !== 'items' || liveMode !== 'sale' || shop) setCountPage(false) }, [lossView, liveMode, shop])
   useEffect(() => {
@@ -945,7 +946,7 @@ export function useHubState() {
     else if (open && MINE_PATHS[open]) wantMine.current = MINE_PATHS[open]
     else if (open && open.startsWith('/') && !open.startsWith('//')) { const r = shopRoute(open); if (r) setShop(r); else setEmbedUrl(open) }
     ;(window as unknown as { __gmHub?: boolean }).__gmHub = true
-    const msg = (e: MessageEvent) => { if (e.origin !== window.location.origin) return; if (e.data?.type === 'close-embed') { setEmbedUrl(null); setShop(null) }; if (e.data?.type === 'open-counts') { setEmbedUrl(null); setShop(null); setPersonal(null); countsGoRef.current(); }; if (e.data?.type === 'open-flag' && typeof e.data.key === 'string') { setEmbedUrl(null); setShop(null); setPersonal(null); openFlagRef.current(e.data.key); }; if (e.data?.type === 'open-path' && typeof e.data.path === 'string' && e.data.path.startsWith('/') && !e.data.path.startsWith('//')) openEmbed(e.data.path); if (e.data?.type === 'open-personal') { setEmbedUrl(null); setShop(null); setPersonal({ name: typeof e.data.name === 'string' && e.data.name ? e.data.name : usernameRef.current, tab: String(e.data.tab ?? 'times') }) } }
+    const msg = (e: MessageEvent) => { if (e.origin !== window.location.origin) return; if (e.data?.type === 'close-embed') { setEmbedUrl(null); setShop(null) }; if (e.data?.type === 'open-properties') { setEmbedUrl(null); setShop(null); setPersonal(null); pickLossRef.current('properties') }; if (e.data?.type === 'open-counts') { setEmbedUrl(null); setShop(null); setPersonal(null); countsGoRef.current(); }; if (e.data?.type === 'open-flag' && typeof e.data.key === 'string') { setEmbedUrl(null); setShop(null); setPersonal(null); openFlagRef.current(e.data.key); }; if (e.data?.type === 'open-path' && typeof e.data.path === 'string' && e.data.path.startsWith('/') && !e.data.path.startsWith('//')) openEmbed(e.data.path); if (e.data?.type === 'open-personal') { setEmbedUrl(null); setShop(null); setPersonal({ name: typeof e.data.name === 'string' && e.data.name ? e.data.name : usernameRef.current, tab: String(e.data.tab ?? 'times') }) } }
     const own = (e: Event) => { const d = (e as CustomEvent).detail as { name: string; tab?: string; handled: boolean }; d.handled = true; setEmbedUrl(null); setShop(null); setPersonal({ name: d.name, tab: d.tab ?? 'times' }) }
     const hubOpen = (e: Event) => { const d = (e as CustomEvent).detail as { path: string; handled: boolean }; d.handled = true; openEmbed(d.path) }
     window.addEventListener('message', msg); window.addEventListener('open-staff-member', own); window.addEventListener('hub-open', hubOpen)
@@ -4754,6 +4755,7 @@ async function recordCountFromModal(lossExtra?: LossExtra, gainExtra?: GainExtra
     if (key === 'no_advert') { pickLossView('audio_status' as LossView); return }
   }
   openFlagRef.current = openFlagByKey
+  pickLossRef.current = pickLossView
   function renderCriticalBar(only?: 'counts' | 'items' | 'receipts' | 'bills') {
     const show = (k: 'counts' | 'items' | 'receipts' | 'bills') => !only || only === k
     const violationButton = (label: string, count: number, onClick: () => void, textColor: string = 'text-gray-700') => {

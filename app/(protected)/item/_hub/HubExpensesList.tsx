@@ -67,7 +67,10 @@ export default function HubExpensesList({ search = '', accountsOpen = false, onA
   const propName = useMemo(() => new Map((Array.isArray(props) ? props : []).map(p => [p.id, p.name])), [props])
   const [editing, setEditing] = useState<Exp | null>(null)
   const [creating, setCreating] = useState<{ expense_account: string; description?: string | null; vendor_name?: string | null; amount?: string | number | null; expense_date?: string } | null>(null)   // a new expense, started from an earlier one
-  const list = useMemo(() => (Array.isArray(data) ? data : []).slice().sort((x, y) => String(y.expense_date).localeCompare(String(x.expense_date)) || y.id - x.id), [data])   // newest first
+  const { data: shopSet } = useJson<{ propertiesSeparate?: boolean; data?: { propertiesSeparate?: boolean } }>('/api/shop-settings', {})
+  const separate = shopSet?.propertiesSeparate ?? shopSet?.data?.propertiesSeparate ?? true   // Properties are entered and listed on the Properties page (a shop setting, on by default)
+  const propBought = (Array.isArray(data) ? data : []).filter(e => e.is_property).length
+  const list = useMemo(() => (Array.isArray(data) ? data : []).filter(e => !separate || !e.is_property).slice().sort((x, y) => String(y.expense_date).localeCompare(String(x.expense_date)) || y.id - x.id), [data, separate])   // newest first
   const rows: Row[] = useMemo(() => {
     const needle = search.trim().toLowerCase()
     return list
@@ -117,7 +120,7 @@ export default function HubExpensesList({ search = '', accountsOpen = false, onA
   }
   return (
     <>
-      <ListEngine<Row> sidePage={{ label: 'Analytics', render: () => <PageAnalytics page="expenses" /> }} lawsArea="expenses" slots persistKey="expenses" rows={rows} rowKey={r => r.key} leftHeader="Date" leftWidth={104} leftSort={r => (r.isTotal ? '' : r.date)}
+      <ListEngine<Row> titleExtra={separate && propBought > 0 ? <button type="button" onClick={() => window.postMessage({ type: 'open-properties' }, window.location.origin)} className="chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">🏠 {propBought} property ›</button> : undefined} sidePage={{ label: 'Analytics', render: () => <PageAnalytics page="expenses" /> }} lawsArea="expenses" slots persistKey="expenses" rows={rows} rowKey={r => r.key} leftHeader="Date" leftWidth={104} leftSort={r => (r.isTotal ? '' : r.date)}
         leftCell={leftCell} cols={COLS} pages={PAGES} chips={chips} levelLabels={{ exp: 'EXPENSES', prop: 'PROPERTY', rel: 'RELATED', acct: 'ACCOUNTS' }} totalOf={totalOf} belowChips={accountBar}
         onRowClick={r => { if (!r.isTotal && r.raw) setEditing(r.raw) }}
         rowFill={r => (r.isTotal ? 'bg-amber-50 font-bold' : undefined)}

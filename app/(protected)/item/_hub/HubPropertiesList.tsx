@@ -2,18 +2,21 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
 import { c0, c2, dash, dropJson, how, useJson } from './HubListKit'
+import { useSession } from 'next-auth/react'
+import { isOwnerLevel } from '@/lib/roles'
 
 // Properties: the equipment the shop owns, on the shared list engine. Date bought first, then the property's name. Everyone can see it and keep its state up to date
 // (status, available, working, where, why); what it cost is shown. The money side (the expense that bought it) lives in Expenses, so nothing is repeated here.
 // Stock used up in the shop (envelopes, staple pins...) is kept out of the list: the "Stock use" pill in the title bar shows it.
 type Prop = {
-  id: number; acquired_date: string | null; name: string; acquired_via: 'external_expense' | 'gmc_stock'; expense_id: number | null; amount: string | null
+  id: number; acquired_date: string | null; name: string; acquired_via: 'external_expense' | 'gmc_stock' | 'owned_before'; date_precision?: string | null; expense_id: number | null; amount: string | null
   property_status: string | null; property_type: string | null; availability: string | null; working: string | null; location: string | null
   not_working_reason: string | null; not_available_reason: string | null; stock_use?: boolean; avail_checked_at?: string | null; working_checked_at?: string | null; expense_account?: string | null; expense_description?: string | null
 }
-type Row = { key: string; date: string; name: string; type: string; cost: number | null; via: Prop['acquired_via']; status: string; avail: string; working: string; location: string; reason: string; stockUse: boolean; availDue: boolean; workDue: boolean; availChk: string; workChk: string; isTotal?: boolean; n?: number; raw?: Prop }
+type Row = { key: string; date: string; name: string; type: string; cost: number | null; via: Prop['acquired_via']; prec: string; status: string; avail: string; working: string; location: string; reason: string; stockUse: boolean; availDue: boolean; workDue: boolean; availChk: string; workChk: string; isTotal?: boolean; n?: number; raw?: Prop }
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const dayLabel = (iso: string) => { if (!iso) return '—'; const d = new Date(iso.slice(0, 10) + 'T00:00:00Z'); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]} '${String(d.getUTCFullYear()).slice(2)}` }
+const dateLabel = (iso: string, prec?: string | null) => { if (!iso) return 'Unknown'; const d = new Date(iso.slice(0, 10) + 'T00:00:00Z'); return prec === 'year' ? `about ${d.getUTCFullYear()}` : prec === 'month' ? `about ${MON[d.getUTCMonth()]} '${String(d.getUTCFullYear()).slice(2)}` : dayLabel(iso) }
 const owned = (iso: string) => { if (!iso) return ''; const days = Math.floor((Date.now() - new Date(iso.slice(0, 10) + 'T00:00:00Z').getTime()) / 86400000); return days < 60 ? `${days}d` : days < 730 ? `${Math.round(days / 30.4)}mo` : `${(days / 365).toFixed(1)}y` }
 const STATUS: Record<string, string> = { at_shop: 'At shop', not_at_shop: 'Not at shop', spoilt: 'Spoilt' }
 const PROPERTY_TYPES = ['Printer', 'Computer', 'Banners', 'Seating', 'Tables', 'Lamination']
@@ -30,7 +33,7 @@ const COLS: Record<string, EngineCol<Row>> = {
   working: { label: 'Works', w: 54, tip: 'Whether it works', render: r => (r.isTotal ? null : r.working ? (r.working === 'working' ? <span className="font-semibold text-emerald-700">Yes</span> : <span className="font-semibold text-red-600">No</span>) : dash), sort: r => (r.isTotal ? null : r.working) },
   location: { align: 'left', label: 'Location', w: 84, tip: 'Where it is kept', render: r => (r.isTotal ? null : r.location ? <span className="block truncate text-gray-700">{r.location}</span> : dash), sort: r => (r.isTotal ? null : r.location.toLowerCase()) },
   reason: { align: 'left', label: 'Reason', w: 96, tip: 'Why it is away or not working', render: r => (r.isTotal ? null : r.reason ? <span className="block truncate text-gray-700">{r.reason}</span> : dash) },
-  origin: { align: 'left', label: 'Origin', w: 90, tip: 'Bought with an expense, or taken from GMC stock', render: r => (r.isTotal ? null : r.via === 'gmc_stock' ? <span className="text-purple-700">GMC stock</span> : <span className="text-gray-700">Bought</span>), sort: r => (r.isTotal ? null : r.via) },
+  origin: { align: 'left', label: 'Origin', w: 90, tip: 'Bought with an expense, or taken from GMC stock', render: r => (r.isTotal ? null : r.via === 'gmc_stock' ? <span className="text-purple-700">GMC stock</span> : r.via === 'owned_before' ? <span className="text-gray-600">Owned before</span> : <span className="text-gray-700">Bought</span>), sort: r => (r.isTotal ? null : r.via) },
   owned: { label: 'Owned', w: 60, tip: 'How long we have had it', render: r => (r.isTotal ? null : <span className="text-gray-600">{owned(r.date)}</span>), sort: r => (r.isTotal ? null : r.date) },
   availchk: { label: 'Avail. confirmed', w: 92, tip: 'When someone last confirmed it is available (every Thursday)', render: r => (r.isTotal ? null : chkLabel(r.availChk, r.availDue)), sort: r => (r.isTotal ? null : r.availChk) },
   workchk: { label: 'Working confirmed', w: 98, tip: 'When someone last confirmed whether it works (every Thursday)', render: r => (r.isTotal ? null : chkLabel(r.workChk, r.workDue)), sort: r => (r.isTotal ? null : r.workChk) },
@@ -73,10 +76,11 @@ export default function HubPropertiesList() {
   const { data, loading, reload } = useJson<Prop[]>('/api/properties', [])
   const [showStock, setShowStock] = useState(false)
   const [sel, setSel] = useState<Prop | null>(null)
+  const [adding, setAdding] = useState(false)
   const all = useMemo(() => (Array.isArray(data) ? data : []), [data])
   const stockCount = all.filter(p => p.stock_use).length
   const rows: Row[] = useMemo(() => all.filter(p => showStock || !p.stock_use).map((p): Row => ({
-    key: 'p' + p.id, date: p.acquired_date ? String(p.acquired_date).slice(0, 10) : '', name: p.expense_description?.trim() || p.name, type: p.property_type ?? '', cost: p.amount == null ? null : Number(p.amount), via: p.acquired_via,
+    key: 'p' + p.id, date: p.acquired_date ? String(p.acquired_date).slice(0, 10) : '', name: p.expense_description?.trim() || p.name, type: p.property_type ?? '', cost: p.amount == null ? null : Number(p.amount), via: p.acquired_via, prec: p.date_precision ?? 'exact',
     status: p.property_status ?? 'at_shop', avail: p.availability ?? '', working: p.working ?? '', location: p.location ?? '', reason: p.not_working_reason ?? p.not_available_reason ?? '', stockUse: !!p.stock_use, raw: p,
     availChk: p.avail_checked_at ? String(p.avail_checked_at) : '', workChk: p.working_checked_at ? String(p.working_checked_at) : '',
     availDue: isDue(p.avail_checked_at, p.acquired_date), workDue: isDue(p.working_checked_at, p.acquired_date),
@@ -89,22 +93,24 @@ export default function HubPropertiesList() {
   }, [all, showStock])
   const totalOf = (shown: Row[]): Row => {
     const known = shown.filter(r => r.cost != null)
-    return { key: '__total', date: '', name: '', type: '', status: '', avail: '', working: '', location: '', reason: '', via: 'external_expense', stockUse: false, availDue: false, workDue: false, availChk: '', workChk: '', isTotal: true, n: shown.length, cost: known.length ? known.reduce((s, r) => s + (r.cost ?? 0), 0) : null }
+    return { key: '__total', date: '', name: '', type: '', status: '', avail: '', working: '', location: '', reason: '', via: 'external_expense', prec: 'exact', stockUse: false, availDue: false, workDue: false, availChk: '', workChk: '', isTotal: true, n: shown.length, cost: known.length ? known.reduce((s, r) => s + (r.cost ?? 0), 0) : null }
   }
   const leftCell = (r: Row): ReactNode => r.isTotal
     ? <span className="min-w-0 truncate pl-2 pr-1 text-[12px] font-bold text-gray-900">Total · {r.n}</span>
-    : <span className={`min-w-0 truncate pl-2 pr-1 text-[12px] font-semibold ${r.stockUse ? 'text-gray-400' : 'text-blue-700'}`}>{dayLabel(r.date)}</span>
+    : <span className={`min-w-0 truncate pl-2 pr-1 text-[12px] font-semibold ${r.stockUse ? 'text-gray-400' : 'text-blue-700'}`}>{dateLabel(r.date, r.prec)}</span>
   const pill = (
     <button type="button" onClick={() => setShowStock(v => !v)} aria-pressed={showStock} className={`chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold ${showStock ? 'bg-white text-slate-800' : 'text-white'}`}>Stock use {stockCount}</button>
   )
+  const addBtn = <button type="button" onClick={() => setAdding(true)} className="chip-sm shrink-0 rounded-full bg-green-500 px-2.5 py-0.5 text-[11px] font-bold text-white">＋ Property</button>
   return (
     <>
       <ListEngine<Row> lawsArea="properties" searchText={r => `${r.name} ${r.type} ${r.location} ${r.status} ${r.avail} ${r.working} ${r.reason}`} persistKey="properties" rows={rows} rowKey={r => r.key} leftHeader="Date bought" leftWidth={104} frozen={["name"]} leftSort={r => (r.isTotal ? '' : r.date)}
-        leftCell={leftCell} cols={COLS} pages={PAGES} chips={chips} levelLabels={{ flag: 'FLAGS', state: 'STATE', origin: 'ORIGIN', type: 'TYPE' }} totalOf={totalOf} titleExtra={pill}
+        leftCell={leftCell} cols={COLS} pages={PAGES} chips={chips} levelLabels={{ flag: 'FLAGS', state: 'STATE', origin: 'ORIGIN', type: 'TYPE' }} totalOf={totalOf} titleExtra={<span className="flex shrink-0 items-center gap-1">{addBtn}{pill}</span>}
         onRowClick={r => { if (!r.isTotal && r.raw) setSel(r.raw) }}
         rowFill={r => (r.isTotal ? 'bg-amber-50 font-bold' : r.stockUse ? 'bg-gray-50' : undefined)}
         edgeClass={r => (r.isTotal ? 'border-l-transparent' : !r.type || noReason(r) || r.availDue || r.workDue ? 'border-l-orange-400' : r.status !== 'at_shop' || r.avail === 'not_available' || r.working === 'not_working' ? 'border-l-red-400' : 'border-l-transparent')}
         emptyText={loading ? 'Loading…' : 'No properties match.'} />
+      {adding && <NewPropertySheet onClose={() => setAdding(false)} onSaved={() => { dropJson('/api/properties'); dropJson('/api/expenses'); setAdding(false); reload() }} />}
       {sel && <PropertySheet p={sel} onClose={() => setSel(null)} onSaved={() => { dropJson('/api/properties'); dropJson('/api/expenses'); setSel(null); reload() }} />}
     </>
   )
@@ -129,6 +135,8 @@ function PropertySheet({ p, onClose, onSaved }: { p: Prop; onClose: () => void; 
   const [whyNW, setWhyNW] = useState(p.not_working_reason ?? '')
   const [whyAway, setWhyAway] = useState(p.not_available_reason ?? '')
   const [stock, setStock] = useState(!!p.stock_use)
+  const [dPrec, setDPrec] = useState<'exact' | 'month' | 'year' | 'unknown'>((p.date_precision as 'exact') || 'exact')
+  const [dVal, setDVal] = useState(p.acquired_date ? String(p.acquired_date).slice(0, p.date_precision === 'month' ? 7 : p.date_precision === 'year' ? 4 : 10) : '')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [events, setEvents] = useState<Ev[] | null>(null)
@@ -148,6 +156,7 @@ function PropertySheet({ p, onClose, onSaved }: { p: Prop; onClose: () => void; 
   const allGood = () => patch({ availability: 'available', working: 'working', notWorkingReason: null, confirm: 'both' }, onSaved)
   function save() {
     const body: Record<string, unknown> = { property_type: type || null, property_status: status, stock_use: stock }
+    if (p.expense_id == null && p.acquired_via !== 'gmc_stock') { body.date_precision = dPrec; body.acquired_date = dVal }
     if (avail) {
       body.availability = avail
       body.working = avail === 'available' ? working || null : null
@@ -184,6 +193,11 @@ function PropertySheet({ p, onClose, onSaved }: { p: Prop; onClose: () => void; 
           <button type="button" disabled={busy} onClick={() => void allGood()} className="w-full rounded-xl bg-emerald-600 py-3 text-base font-bold text-white disabled:opacity-40">✓ It is here and it works</button>
           <p className="text-[12px] text-gray-500">Something different? Change it below and press Save: that counts as confirming it.</p>
         </div>
+        {p.expense_id == null && p.acquired_via === 'owned_before' && <div>
+          <label className={lab}>When did we get it?</label>
+          <div className="mb-1.5 flex flex-wrap gap-1.5">{([['exact', 'Exact date'], ['month', 'About a month'], ['year', 'About a year'], ['unknown', "Don't know"]] as ['exact' | 'month' | 'year' | 'unknown', string][]).map(([k, l]) => <button key={k} type="button" onClick={() => { setDPrec(k); setDVal('') }} aria-pressed={dPrec === k} className={`rounded-full px-3 py-1 text-[13px] font-semibold ${dPrec === k ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'}`}>{l}</button>)}</div>
+          {dPrec !== 'unknown' && <input type={dPrec === 'exact' ? 'date' : dPrec === 'month' ? 'month' : 'number'} value={dVal} onChange={e => setDVal(e.target.value)} className={box} />}
+        </div>}
         <div>
           <label className={lab}>Type</label>
           <select value={type} onChange={e => setType(e.target.value)} className={box}>
@@ -259,6 +273,57 @@ function PropertySheet({ p, onClose, onSaved }: { p: Prop; onClose: () => void; 
             <li className="rounded-lg border border-dashed border-gray-300 p-2 text-[13px] text-gray-600">{p.acquired_via === 'gmc_stock' ? 'Taken from GMC stock' : 'Bought'}{p.acquired_date ? ` on ${dayLabel(String(p.acquired_date))}` : ''}{p.amount != null ? ` for ${c2(Number(p.amount))}` : ''}. The start of its history.</li>
           </ul>
         </div>
+      </div>
+    </div>
+  )
+}
+
+// The one place a property is entered. Bought: the money going out is recorded for it (an expense, kept out of the Expenses list). Owned before the app: no money entry, so no account balance moves.
+// The date can be exact, a month, a year or unknown (unknown only for a property owned before the app).
+function NewPropertySheet({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const { data: session } = useSession()
+  const mgr = isOwnerLevel(session?.user as never)
+  const { data: shopSet, reload: reloadSet } = useJson<{ propertiesSeparate?: boolean; data?: { propertiesSeparate?: boolean } }>('/api/shop-settings', {})
+  const separate = shopSet?.propertiesSeparate ?? shopSet?.data?.propertiesSeparate ?? true
+  const [name, setName] = useState('')
+  const [type, setType] = useState('')
+  const [ownedBefore, setOwnedBefore] = useState(false)
+  const [prec, setPrec] = useState<'exact' | 'month' | 'year' | 'unknown'>('exact')
+  const [date, setDate] = useState('')
+  const [amount, setAmount] = useState('')
+  const [vendor, setVendor] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  async function save() {
+    setBusy(true); setErr('')
+    const r = await fetch('/api/properties', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'new', name, property_type: type || null, owned_before: ownedBefore, date_precision: ownedBefore || prec !== 'unknown' ? prec : 'exact', acquired_date: date, amount: amount === '' ? null : amount, vendor_name: vendor || null }) })
+    const d = await r.json().catch(() => ({}))
+    setBusy(false)
+    if (!r.ok) { setErr(d.error || 'Could not save.'); return }
+    onSaved()
+  }
+  async function setSeparate(v: boolean) { await fetch('/api/shop-settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ propertiesSeparate: v }) }); dropJson('/api/shop-settings'); reloadSet() }
+  const dateType = prec === 'exact' ? 'date' : prec === 'month' ? 'month' : 'number'
+  return (
+    <div className="fixed inset-0 z-[85] flex items-end bg-black/40" onClick={onClose}>
+      <div className="max-h-[92vh] w-full space-y-3 overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}>
+        <div className="flex items-start justify-between gap-2"><p className="text-[17px] font-bold text-gray-900">＋ New property</p><button type="button" onClick={onClose} className="shrink-0 rounded-lg bg-gray-100 px-3 py-1.5 text-sm font-semibold text-gray-700">Close</button></div>
+        <div><label className={lab}>What is it?</label><input value={name} onChange={e => setName(e.target.value)} placeholder="For example: HP LaserJet printer" className={box} /></div>
+        <div><label className={lab}>Type</label><select value={type} onChange={e => setType(e.target.value)} className={box}><option value="">What kind?</option>{PROPERTY_TYPES.map(t => <option key={t} value={t}>{t}</option>)}</select></div>
+        <label className="flex items-start gap-3 rounded-xl bg-gray-50 p-3 text-base font-semibold text-gray-800"><input type="checkbox" checked={ownedBefore} onChange={e => { setOwnedBefore(e.target.checked); if (!e.target.checked && prec === 'unknown') setPrec('exact') }} className="mt-0.5 h-5 w-5" /><span>Owned before the app<span className="block text-[12px] font-normal text-gray-500">Records the property only. No money entry, so no account balance changes.</span></span></label>
+        <div>
+          <label className={lab}>When did we get it?</label>
+          <div className="mb-1.5 flex flex-wrap gap-1.5">
+            {([['exact', 'Exact date'], ['month', 'About a month'], ['year', 'About a year'], ...(ownedBefore ? [['unknown', "Don't know"]] : [])] as [typeof prec, string][]).map(([k, l]) => <button key={k} type="button" onClick={() => { setPrec(k); setDate('') }} aria-pressed={prec === k} className={`rounded-full px-3 py-1 text-[13px] font-semibold ${prec === k ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'}`}>{l}</button>)}
+          </div>
+          {prec !== 'unknown' && <input type={dateType} value={date} onChange={e => setDate(e.target.value)} placeholder={prec === 'year' ? 'For example 2024' : undefined} className={box} />}
+          {prec !== 'exact' && prec !== 'unknown' && <p className="mt-1 text-[12px] text-gray-500">It shows as &quot;about&quot; in the list, and you can correct it later.</p>}
+        </div>
+        <div><label className={lab}>{ownedBefore ? 'What it cost (optional)' : 'What it cost (₵)'}</label><input type="number" inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} className={box} /></div>
+        <div><label className={lab}>Bought from (optional)</label><input value={vendor} onChange={e => setVendor(e.target.value)} className={box} /></div>
+        {err && <p className="text-center text-sm font-medium text-red-600">{err}</p>}
+        <button type="button" disabled={busy} onClick={() => void save()} className="w-full rounded-xl bg-green-600 py-4 text-base font-semibold text-white disabled:opacity-40">{busy ? 'Saving…' : 'Save property'}</button>
+        {mgr && <label className="flex items-start gap-3 border-t border-gray-200 pt-3 text-[13px] text-gray-700"><input type="checkbox" checked={separate} onChange={e => void setSeparate(e.target.checked)} className="mt-0.5 h-5 w-5" /><span><b>Enter properties here, not in Expenses</b><span className="block text-gray-500">On: Expenses lists running costs only and has no property tick. Off: one combined list, as before.</span></span></label>}
       </div>
     </div>
   )

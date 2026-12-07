@@ -10,6 +10,17 @@ import { logActivity } from '@/lib/logger'
 // what stops a GMC stock draw from being double-counted as both a sale and
 // a fresh expense.
 let stockUseReady = false
+// A property can also be one the shop already owned before the app ('owned_before': no expense, no money entry), and its date may be only approximate (date_precision).
+let ownedReady = false
+async function ensureOwned() {
+  if (ownedReady) return
+  await sql`ALTER TABLE properties ADD COLUMN IF NOT EXISTS date_precision text NOT NULL DEFAULT 'exact'`.catch(() => {})
+  await sql`ALTER TABLE properties DROP CONSTRAINT IF EXISTS properties_acquired_via_check`.catch(() => {})
+  await sql`ALTER TABLE properties DROP CONSTRAINT IF EXISTS properties_check`.catch(() => {})
+  await sql`ALTER TABLE properties ADD CONSTRAINT properties_acquired_via_check CHECK (acquired_via = ANY (ARRAY['external_expense','gmc_stock','owned_before']))`.catch(() => {})
+  await sql`ALTER TABLE properties ADD CONSTRAINT properties_check CHECK ((acquired_via = 'external_expense' AND expense_id IS NOT NULL) OR (acquired_via IN ('gmc_stock','owned_before') AND expense_id IS NULL))`.catch(() => {})
+  ownedReady = true
+}
 export async function GET(req: Request) {
   const { error } = await requireAuth()
   if (error) return error
@@ -29,8 +40,9 @@ export async function GET(req: Request) {
   try {
     // stock_use: a property row that is really stock used up in the shop (envelopes, staple pins...). The Properties list hides these unless asked.
     if (!stockUseReady) { await sql`ALTER TABLE properties ADD COLUMN IF NOT EXISTS stock_use boolean NOT NULL DEFAULT false`; await sql`ALTER TABLE properties ADD COLUMN IF NOT EXISTS avail_checked_at timestamptz`; await sql`ALTER TABLE properties ADD COLUMN IF NOT EXISTS working_checked_at timestamptz`; await sql`CREATE TABLE IF NOT EXISTS property_events (id serial PRIMARY KEY, property_id integer NOT NULL REFERENCES properties(id) ON DELETE CASCADE, at timestamptz NOT NULL DEFAULT now(), kind text NOT NULL, note text, by text)`; stockUseReady = true }
+    await ensureOwned()
     const rows = await sql`
-      SELECT p.id, p.item_id, p.name, p.acquired_date, p.acquired_via, p.expense_id, p.amount,
+      SELECT p.id, p.item_id, p.name, p.acquired_date, p.date_precision, p.acquired_via, p.expense_id, p.amount,
              COALESCE(p.vendor_name, e.vendor_name) AS vendor_name,
              p.property_status, p.property_type, p.availability, p.working, p.location,
              p.not_working_reason, p.not_available_reason, p.source, p.entered_by, p.stock_use, p.avail_checked_at, p.working_checked_at,
@@ -53,7 +65,9 @@ export async function POST(req: Request) {
   const { session, error } = await requireAuth()
   if (error) return error
 
-  const { itemId, sourceLiveSaleTapId, name, amount } = await req.json()
+  const body = await req.json()
+  if (body.mode === 'new') return createProperty(body, session)
+  const { itemId, sourceLiveSaleTapId, name, amount } = body
   if (!itemId || !sourceLiveSaleTapId) return badRequest('itemId and sourceLiveSaleTapId are required')
 
   try {
@@ -72,5 +86,45 @@ export async function POST(req: Request) {
     return success(row)
   } catch (e) {
     return handleError('POST /api/properties', e)
+  }
+}
+
+// A property entered on the Properties page (the only place a property is entered). Bought: it also records the money going out as an expense. Owned before the app: no expense, so no account balance moves.
+// The date can be exact, a month, a year, or unknown (only for a property owned before the app).
+async function createProperty(b: { name?: string; property_type?: string | null; acquired_date?: string; date_precision?: string; amount?: number | string | null; vendor_name?: string | null; owned_before?: boolean }, session: { user?: { name?: string | null; username?: string | null } | null }) {
+  const name = String(b.name ?? '').trim()
+  if (!name) return badRequest('What is it? Give the property a name.')
+  const prec = ['exact', 'month', 'year', 'unknown'].includes(String(b.date_precision)) ? String(b.date_precision) : 'exact'
+  const owned = !!b.owned_before
+  let date: string | null = null
+  const raw = String(b.acquired_date ?? '')
+  if (prec === 'exact' && /^\d{4}-\d{2}-\d{2}$/.test(raw)) date = raw
+  else if (prec === 'month' && /^\d{4}-\d{2}$/.test(raw.slice(0, 7))) date = raw.slice(0, 7) + '-01'
+  else if (prec === 'year' && /^\d{4}/.test(raw)) date = raw.slice(0, 4) + '-01-01'
+  if (prec !== 'unknown' && !date) return badRequest('Enter the date, or choose another way of giving it.')
+  if (prec === 'unknown' && !owned) return badRequest('If you do not know the date, mark it "Owned before the app". A purchase needs a date so the money lands on the right day.')
+  const amount = b.amount === '' || b.amount == null ? null : Number(b.amount)
+  if (amount != null && (!isFinite(amount) || amount < 0)) return badRequest('The amount is not a number.')
+  if (!owned && !(amount && amount > 0)) return badRequest('Enter what it cost, or mark it "Owned before the app" (no money entry).')
+  const by = session.user?.name || session.user?.username || null
+  try {
+    await ensureOwned()
+    await sql`ALTER TABLE properties ADD COLUMN IF NOT EXISTS stock_use boolean NOT NULL DEFAULT false`.catch(() => {})
+    let expenseId: number | null = null
+    if (!owned) {
+      const entry = await sql`SELECT COALESCE(MAX(entry_number::int), 0) + 1 AS next FROM expenses WHERE entry_number ~ '^[0-9]+$'`
+      await sql`INSERT INTO accounts (name) VALUES (${name}) ON CONFLICT (name) DO NOTHING`.catch(() => {})
+      const [e] = await sql`INSERT INTO expenses (zoho_expense_id, expense_date, expense_account, description, vendor_name, amount, total, is_property, source, entry_number, entered_by)
+        VALUES (${`APP-${Date.now()}-${entry[0].next}`}, ${date}, ${name}, ${null}, ${b.vendor_name ?? null}, ${amount}, ${amount}, true, 'app', ${String(entry[0].next)}, ${by}) RETURNING id`
+      expenseId = e.id
+      const [existing] = await sql`SELECT 1 FROM cash_at_bank WHERE entry_date = ${date}`.catch(() => [null])
+      if (!existing) await sql`INSERT INTO cash_at_bank (entry_date) VALUES (${date})`.catch(() => {})
+    }
+    const [row] = await sql`INSERT INTO properties (name, acquired_date, date_precision, acquired_via, expense_id, amount, vendor_name, property_type, property_status, source, entered_by)
+      VALUES (${name}, ${date}, ${prec}, ${owned ? 'owned_before' : 'external_expense'}, ${expenseId}, ${amount}, ${b.vendor_name ?? null}, ${b.property_type || null}, 'at_shop', 'app', ${by}) RETURNING id, name, acquired_date, date_precision`
+    await logActivity(by ?? 'Unknown', 'added property', `${name}${owned ? ' (owned before the app)' : ` · ₵${amount}`}`, 600)
+    return success(row)
+  } catch (e) {
+    return handleError('POST /api/properties new', e)
   }
 }
