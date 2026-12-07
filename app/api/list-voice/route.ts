@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
     if (f.size > MAX) return badRequest('That recording is too long (20 MB at most).')
     if (f.size < 500) return badRequest('The recording is empty. Hold on a little longer and try again.')
     const all = await getSetting<Record<string, Note>>('list_voice', {})
-    const pathname = `audio/pagevoice-${key.replace(/[^a-zA-Z0-9_-]/g, '_')}-${Date.now()}.${/mp4|aac/.test(f.type) ? 'm4a' : /ogg/.test(f.type) ? 'ogg' : 'webm'}`.slice(0, 200)
+    const pathname = `audio/pagevoice-${key.replace(/[^a-zA-Z0-9_-]/g, '_')}-${Date.now()}.${/wav/.test(f.type) ? 'wav' : /mp4|aac/.test(f.type) ? 'm4a' : /ogg/.test(f.type) ? 'ogg' : 'webm'}`.slice(0, 200)
     await saveFile(pathname, f, f.type || 'audio/webm', { backup: false })
     if (all[key]) await deleteFile(all[key].pathname).catch(() => {})
     all[key] = { pathname, by: actorKey(session.user as never), at: new Date().toISOString() }

@@ -459,7 +459,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
 }
 
 // Customise this page: show or hide each swipe page and each column, and move the pages up or down. Saved for the whole shop (owner only); "Back to default" clears it.
-function CustomiseSheet({ pages, cols, layout, listKey, onClose, onSaved, onVoiceChanged, hasVoice }: { pages: EnginePage[]; cols: Record<string, EngineCol<unknown>>; layout?: Layout; listKey: string; onClose: () => void; onSaved: () => void; onVoiceChanged: () => void; hasVoice: boolean }) {
+function CustomiseSheet({ pages, cols, layout, listKey, onClose, onSaved, onVoiceChanged, hasVoice, voiceUrl }: { pages: EnginePage[]; cols: Record<string, EngineCol<unknown>>; layout?: Layout; listKey: string; onClose: () => void; onSaved: () => void; onVoiceChanged: () => void; hasVoice: boolean; voiceUrl?: string }) {
   const titles = pages.map(pg => pg.title)
   const ord0 = [...(layout?.order ?? [])].filter(t => titles.includes(t)), rest = titles.filter(t => !ord0.includes(t))
   const [order, setOrder] = useState<string[]>([...ord0, ...rest])
@@ -495,7 +495,7 @@ function CustomiseSheet({ pages, cols, layout, listKey, onClose, onSaved, onVoic
               {openT === t && <div className="flex flex-wrap gap-1 border-t border-gray-100 px-2 py-1.5">{pg.keys.map(k => { const c = cols[k], off2 = hc.has(k); return <button key={k} type="button" onClick={() => toggle(hc, setHc, k)} className={`rounded-full px-2.5 py-1 text-[12px] font-semibold ${off2 ? 'bg-gray-100 text-gray-400 line-through' : 'bg-blue-50 text-blue-800'}`}>{off2 ? '' : '✓ '}{c?.label || k}</button> })}</div>}
             </li>) })}
         </ul>
-        <VoiceRecorder listKey={listKey} hasVoice={hasVoice} onChanged={onVoiceChanged} />
+        <VoiceEditor listKey={listKey} hasVoice={hasVoice} voiceUrl={voiceUrl} onChanged={onVoiceChanged} />
         {err && <p className="mt-2 text-[12px] font-semibold text-red-600">{err}</p>}
         <div className="mt-3 flex gap-2">
           <button type="button" disabled={busy} onClick={() => void save({ order, hiddenPages: Array.from(hp), hiddenCols: Array.from(hc) })} className="flex-1 rounded-xl bg-blue-600 py-2.5 text-[14px] font-bold text-white disabled:opacity-50">Save for everyone</button>
@@ -506,44 +506,134 @@ function CustomiseSheet({ pages, cols, layout, listKey, onClose, onSaved, onVoic
   )
 }
 
-// Record the page's voice instructions on the phone's microphone, listen back, then save. Users hear it with the Play button on the page.
-function VoiceRecorder({ listKey, hasVoice, onChanged }: { listKey: string; hasVoice: boolean; onChanged: () => void }) {
-  const [state, setState] = useState<'idle' | 'recording' | 'ready'>('idle')
-  const [blob, setBlob] = useState<Blob | null>(null)
-  const [url, setUrl] = useState('')
+// The page's voice instructions, edited in the browser: record the whole note once, then add a small piece at any point, or cut a piece out, without recording it all again.
+// The note is held as mono samples; every edit makes a new copy (so Undo works) and Save sends it as a small speech-quality WAV.
+const RATE = 16000
+const toMono = (b: AudioBuffer) => { const n = b.length, out = new Float32Array(n), ch = b.numberOfChannels; for (let c = 0; c < ch; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) out[i] += d[i] / ch } return out }
+const resample = (src: Float32Array, from: number): Float32Array => { if (from === RATE) return src; const ratio = from / RATE, n = Math.floor(src.length / ratio), out = new Float32Array(n); for (let i = 0; i < n; i++) { const a = Math.floor(i * ratio), b = Math.min(src.length, Math.floor((i + 1) * ratio)); let sum = 0; for (let j = a; j < b; j++) sum += src[j]; out[i] = b > a ? sum / (b - a) : src[a] ?? 0 } return out }
+const toWav = (x: Float32Array): Blob => { const buf = new ArrayBuffer(44 + x.length * 2), v = new DataView(buf); const w = (o: number, t: string) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)) }; w(0, 'RIFF'); v.setUint32(4, 36 + x.length * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, RATE, true); v.setUint32(28, RATE * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, x.length * 2, true); for (let i = 0; i < x.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x[i])) * 0x7fff, true); return new Blob([buf], { type: 'audio/wav' }) }
+const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}.${Math.floor((sec % 1) * 10)}`
+function VoiceEditor({ listKey, hasVoice, voiceUrl, onChanged }: { listKey: string; hasVoice: boolean; voiceUrl?: string; onChanged: () => void }) {
+  const [open, setOpen] = useState(false)
+  const [samples, setSamples] = useState<Float32Array>(new Float32Array(0))
+  const [history, setHistory] = useState<Float32Array[]>([])
+  const [dirty, setDirty] = useState(false)
+  const [from, setFrom] = useState(0)   // seconds: where a new piece goes in, or where a cut starts
+  const [to, setTo] = useState(0)       // seconds: where a cut ends
+  const [recording, setRecording] = useState(false)
   const [secs, setSecs] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
   const rec = useRef<MediaRecorder | null>(null)
   const timer = useRef<ReturnType<typeof setInterval> | null>(null)
-  const start = async () => {
+  const ctxRef = useRef<AudioContext | null>(null)
+  const srcRef = useRef<AudioBufferSourceNode | null>(null)
+  const canvas = useRef<HTMLCanvasElement | null>(null)
+  const dur = samples.length / RATE
+  const ctx = () => { if (!ctxRef.current) { const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext; ctxRef.current = new AC() } return ctxRef.current }
+  const decode = async (ab: ArrayBuffer) => { const b = await ctx().decodeAudioData(ab); return resample(toMono(b), b.sampleRate) }
+  const change = (next: Float32Array) => { setHistory(h => [...h.slice(-19), samples]); setSamples(next); setDirty(true) }
+  async function openEditor() {
+    setOpen(true); setMsg('')
+    if (hasVoice && voiceUrl && samples.length === 0) {
+      setLoading(true)
+      try { const ab = await (await fetch(voiceUrl)).arrayBuffer(); const x = await decode(ab); setSamples(x); setTo(x.length / RATE) } catch { setMsg('Could not open the saved note.') }
+      setLoading(false)
+    }
+  }
+  // The waveform: one bar per slice of the note, the stretch that would be cut in red, and the point where a new piece goes in as a blue line.
+  useEffect(() => {
+    const c = canvas.current; if (!c) return
+    const g = c.getContext('2d'); if (!g) return
+    const W = c.width, H = c.height; g.clearRect(0, 0, W, H); g.fillStyle = '#f3f4f6'; g.fillRect(0, 0, W, H)
+    if (samples.length) {
+      const step = Math.max(1, Math.floor(samples.length / W))
+      const x0 = (from / dur) * W, x1 = (to / dur) * W
+      g.fillStyle = 'rgba(220,38,38,0.18)'; g.fillRect(Math.min(x0, x1), 0, Math.abs(x1 - x0), H)
+      g.fillStyle = '#374151'
+      for (let x = 0; x < W; x++) { let m = 0; for (let j = x * step; j < Math.min(samples.length, (x + 1) * step); j += Math.max(1, step >> 4)) m = Math.max(m, Math.abs(samples[j])); const h = Math.max(1, m * H * 0.95); g.fillRect(x, (H - h) / 2, 1, h) }
+      g.fillStyle = '#2563eb'; g.fillRect(Math.min(W - 2, x0), 0, 2, H)
+      g.fillStyle = '#dc2626'; g.fillRect(Math.min(W - 2, x1), 0, 2, H)
+    }
+  }, [samples, from, to, dur])
+  const stopPlay = () => { try { srcRef.current?.stop() } catch { /* already stopped */ } setPlaying(false) }
+  const play = (a: number, b: number) => {
+    stopPlay(); if (!samples.length) return
+    const ac = ctx(), buf = ac.createBuffer(1, samples.length, RATE); buf.getChannelData(0).set(samples)
+    const s = ac.createBufferSource(); s.buffer = buf; s.connect(ac.destination); s.onended = () => setPlaying(false)
+    s.start(0, a, Math.max(0.1, b - a)); srcRef.current = s; setPlaying(true)
+  }
+  async function startRec() {
     setMsg('')
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
       const mr = new MediaRecorder(stream), chunks: Blob[] = []
       mr.ondataavailable = e => { if (e.data.size) chunks.push(e.data) }
-      mr.onstop = () => { stream.getTracks().forEach(t => t.stop()); const b = new Blob(chunks, { type: mr.mimeType || 'audio/webm' }); setBlob(b); setUrl(URL.createObjectURL(b)); setState('ready') }
-      rec.current = mr; mr.start(); setSecs(0); setState('recording')
+      mr.onstop = async () => {
+        stream.getTracks().forEach(t => t.stop())
+        try {
+          const piece = await decode(await new Blob(chunks, { type: mr.mimeType || 'audio/webm' }).arrayBuffer())
+          const at = Math.min(samples.length, Math.round(from * RATE)), next = new Float32Array(samples.length + piece.length)
+          next.set(samples.subarray(0, at), 0); next.set(piece, at); next.set(samples.subarray(at), at + piece.length)
+          change(next); setFrom(at / RATE); setTo((samples.length + piece.length) / RATE)
+        } catch { setMsg('Could not read that recording. Try again.') }
+      }
+      rec.current = mr; mr.start(); setSecs(0); setRecording(true)
       timer.current = setInterval(() => setSecs(x => x + 1), 1000)
     } catch { setMsg('The microphone is not allowed. Allow it in the browser, then try again.') }
   }
-  const stop = () => { if (timer.current) clearInterval(timer.current); rec.current?.stop() }
-  const save = async () => {
-    if (!blob) return
+  const stopRec = () => { if (timer.current) clearInterval(timer.current); rec.current?.stop(); setRecording(false) }
+  const cut = () => {
+    const a = Math.round(Math.min(from, to) * RATE), b = Math.round(Math.max(from, to) * RATE)
+    if (b - a < RATE / 20) { setMsg('Move the red line past the blue line to choose what to cut.'); return }
+    if (!confirm(`Cut out ${mmss((b - a) / RATE)} of the note?`)) return
+    const next = new Float32Array(samples.length - (b - a)); next.set(samples.subarray(0, a), 0); next.set(samples.subarray(b), a)
+    change(next); setFrom(a / RATE); setTo(a / RATE)
+  }
+  const undo = () => { const h = history[history.length - 1]; if (!h) return; setHistory(history.slice(0, -1)); setSamples(h); setDirty(true); setFrom(0); setTo(h.length / RATE) }
+  async function save() {
     setBusy(true); setMsg('')
-    const fd = new FormData(); fd.append('key', listKey); fd.append('file', new File([blob], 'note', { type: blob.type }))
+    const fd = new FormData(); fd.append('key', listKey); fd.append('file', new File([toWav(samples)], 'note.wav', { type: 'audio/wav' }))
     const r = await fetch('/api/list-voice', { method: 'POST', body: fd }); const d = await r.json().catch(() => ({}))
     setBusy(false)
-    if (r.ok) onChanged(); else setMsg(d.error || 'Could not save the recording.')
+    if (r.ok) onChanged(); else setMsg(d.error || 'Could not save the note.')
   }
   const remove = async () => { if (!confirm('Remove the voice instructions for this page?')) return; setBusy(true); await fetch(`/api/list-voice?key=${encodeURIComponent(listKey)}`, { method: 'DELETE' }); setBusy(false); onChanged() }
+  const btn = 'rounded-lg px-3 py-2 text-[13px] font-bold disabled:opacity-40'
   return (
     <div className="mt-3 space-y-2 rounded-xl border border-gray-200 bg-gray-50 p-3">
       <p className="text-[13px] font-bold text-gray-900">🎙 Voice instructions for this page</p>
-      <p className="text-[12px] text-gray-500">Record a short note saying how to use this page. Everyone then sees a ▶ Play button on it.{hasVoice ? ' A note is saved now; saving a new one replaces it.' : ''}</p>
-      {state === 'idle' && <div className="flex gap-2"><button type="button" onClick={() => void start()} className="rounded-lg bg-red-600 px-3 py-2 text-[13px] font-bold text-white">● Record</button>{hasVoice && <button type="button" disabled={busy} onClick={() => void remove()} className="rounded-lg bg-gray-200 px-3 py-2 text-[13px] font-bold text-gray-700">Remove the saved note</button>}</div>}
-      {state === 'recording' && <div className="flex items-center gap-3"><button type="button" onClick={stop} className="rounded-lg bg-gray-800 px-3 py-2 text-[13px] font-bold text-white">■ Stop</button><span className="text-[13px] font-semibold text-red-600">● Recording {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')}</span></div>}
-      {state === 'ready' && <div className="space-y-2"><audio src={url} controls className="w-full" /><div className="flex gap-2"><button type="button" disabled={busy} onClick={() => void save()} className="rounded-lg bg-blue-600 px-3 py-2 text-[13px] font-bold text-white disabled:opacity-50">{busy ? 'Saving…' : 'Save this note'}</button><button type="button" disabled={busy} onClick={() => { setState('idle'); setBlob(null) }} className="rounded-lg bg-gray-200 px-3 py-2 text-[13px] font-bold text-gray-700">Record again</button></div></div>}
+      <p className="text-[12px] text-gray-500">Record a short note saying how to use this page. Everyone then sees a ▶ Play button on it.{hasVoice ? ' A note is saved now. Edit it to add or cut a piece.' : ''}</p>
+      {!open ? (
+        <div className="flex flex-wrap gap-2"><button type="button" onClick={() => void openEditor()} className={`${btn} bg-red-600 text-white`}>{hasVoice ? '✎ Edit the note' : '● Record'}</button>{hasVoice && <button type="button" disabled={busy} onClick={() => void remove()} className={`${btn} bg-gray-200 text-gray-700`}>Remove the note</button>}</div>
+      ) : loading ? <p className="text-[12px] text-gray-500">Opening the note…</p> : (
+        <div className="space-y-2">
+          <canvas ref={canvas} width={320} height={56} className="h-14 w-full rounded-md border border-gray-200" />
+          <p className="text-[12px] text-gray-600">Length {mmss(dur)}{samples.length > 0 && <> · <span className="font-semibold text-blue-700">blue {mmss(from)}</span> · <span className="font-semibold text-red-700">red {mmss(to)}</span></>}</p>
+          {samples.length > 0 && <>
+            <label className="block text-[12px] font-semibold text-blue-700">Blue line: where a new piece goes in, or where a cut starts<input type="range" min={0} max={dur} step={0.1} value={from} onChange={e => setFrom(Number(e.target.value))} className="w-full" /></label>
+            <label className="block text-[12px] font-semibold text-red-700">Red line: where a cut ends<input type="range" min={0} max={dur} step={0.1} value={to} onChange={e => setTo(Number(e.target.value))} className="w-full" /></label>
+          </>}
+          <div className="flex flex-wrap gap-2">
+            {recording
+              ? <><button type="button" onClick={stopRec} className={`${btn} bg-gray-800 text-white`}>■ Stop</button><span className="self-center text-[13px] font-semibold text-red-600">● Recording {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')}</span></>
+              : <button type="button" onClick={() => void startRec()} className={`${btn} bg-red-600 text-white`}>{samples.length ? '● Record and add at the blue line' : '● Record'}</button>}
+            {!recording && samples.length > 0 && <>
+              <button type="button" onClick={() => (playing ? stopPlay() : play(0, dur))} className={`${btn} bg-white text-gray-800 ring-1 ring-gray-300`}>{playing ? '■ Stop' : '▶ Play all'}</button>
+              <button type="button" onClick={() => play(Math.min(from, to), Math.max(from, to) || dur)} className={`${btn} bg-white text-gray-800 ring-1 ring-gray-300`}>▶ Play the red part</button>
+              <button type="button" onClick={cut} className={`${btn} bg-red-50 text-red-700 ring-1 ring-red-200`}>✂ Cut the part between the lines</button>
+              <button type="button" disabled={history.length === 0} onClick={undo} className={`${btn} bg-white text-gray-800 ring-1 ring-gray-300`}>↶ Undo</button>
+            </>}
+          </div>
+          <div className="flex flex-wrap gap-2 border-t border-gray-200 pt-2">
+            <button type="button" disabled={busy || recording || !dirty || samples.length === 0} onClick={() => void save()} className={`${btn} bg-blue-600 text-white`}>{busy ? 'Saving…' : 'Save the note'}</button>
+            <button type="button" disabled={busy || recording} onClick={() => { stopPlay(); setOpen(false); setSamples(new Float32Array(0)); setHistory([]); setDirty(false); setFrom(0); setTo(0) }} className={`${btn} bg-gray-200 text-gray-700`}>Close without saving</button>
+            {hasVoice && <button type="button" disabled={busy || recording} onClick={() => void remove()} className={`${btn} bg-gray-200 text-gray-700`}>Remove the note</button>}
+          </div>
+        </div>
+      )}
       {msg && <p className="text-[12px] font-semibold text-red-600">{msg}</p>}
     </div>
   )
