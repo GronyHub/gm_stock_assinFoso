@@ -30,12 +30,12 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
         { key: 'vendors', icon: '🏭', label: 'Vendors', active: here(paneActive(lossView === 'vendors')), go: page(() => pickLossView('vendors')), line: true },
         { key: 'orders', icon: '📦', label: 'Orders', active: here(paneActive(modeActive('bills') && h.liveBillsShowPurchaseOrders) || paneActive(lossView === 'purchaseOrders')), go: page(() => { goItemsMode('bills'); h.selectLiveBillsRadio('purchase_orders') }) },
         { key: 'bills', icon: '📥', label: 'Bills', active: here(paneActive(modeActive('bills')) && !h.liveBillsShowPurchaseOrders), go: page(() => { goItemsMode('bills'); h.selectLiveBillsRadio('all') }) },
-        { key: 'expenses', icon: '💸', label: 'Expenses', active: here(paneActive(modeActive('expenses') || lossView === 'expenseOrders')), go: page(() => goItemsMode('expenses')) },
+        { key: 'expenses', icon: '💸', label: 'Non property expenses', active: here(paneActive(modeActive('expenses') || lossView === 'expenseOrders')), go: page(() => goItemsMode('expenses')) },
       ] : []),
+      { key: 'properties', icon: '🏠', label: 'Property Expenses', active: here(paneActive(lossView === 'properties')), go: page(() => pickLossView('properties')) },
       { key: 'cash', icon: '🏦', label: 'Cash left', active: here(paneActive((modeActive('log') && h.logLens === 'cash') || lossView === 'cab')), go: page(() => { h.setLogLens('cash'); goItemsMode('log') }), line: true },
       { key: 'profit', icon: '📊', label: 'Profit', active: here(paneActive(modeActive('log') && h.logLens === 'profit')), go: page(() => { h.setLogLens('profit'); goItemsMode('log') }) },
       { key: 'lossdate', icon: '📉', label: 'GDS LOSS', active: here(paneActive(lossView === 'pl' && h.plSubView === 'loss_by_date')), go: page(() => h.goLossSubView('loss_by_date')) },
-      { key: 'properties', icon: '🏠', label: 'Properties', active: here(paneActive(lossView === 'properties')), go: page(() => pickLossView('properties')), line: true },
     ] : []),
     // Manage is three buttons: the shop's checks, the adverts, and the rules. (The team is in Waiting.)
     ...(manage ? ([['shop', '🧹', 'Shop checks'], ['adverts', '📢', 'Adverts']] as const).map(([g, icon, label], i) => (
