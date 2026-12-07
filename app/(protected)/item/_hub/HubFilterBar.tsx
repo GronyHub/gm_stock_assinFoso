@@ -230,12 +230,12 @@ export default function HubFilterBar({ h }: { h: HubCtx }) {
                   repeated here. */}
               {!isDesktop && !h.countPage && showControls && liveMode === 'sale' && (
                 <div className="px-2 py-1 border-b border-green-700">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     {(lossView === 'sales' || lossView === 'items') && (
                       <button type="button" onClick={() => setSheet(true)} aria-label="Filters" className={`relative shrink-0 rounded-md border px-2 py-1 text-[12px] font-semibold ${filterOn ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-gray-300 bg-white text-gray-800'}`}>Filter ▾{filterOn && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-red-500" />}</button>
                     )}
-                    {(lossView === 'sales' || lossView === 'items') && renderLiveSearchControls(true, <HubPhoneCamera h={h} />)}
                     {(lossView === 'sales' || lossView === 'items') && <HubPhoneTools h={h} />}
+                    {(lossView === 'sales' || lossView === 'items') && <div className="order-last flex w-full basis-full items-center">{renderLiveSearchControls(true, <HubPhoneCamera h={h} />)}</div>}
                   </div>
                 </div>
               )}
