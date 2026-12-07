@@ -160,6 +160,12 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const { data: layRaw } = useJson<{ layouts?: Record<string, Layout>; data?: { layouts?: Record<string, Layout> } }>('/api/list-layouts', {})
   const layout: Layout | undefined = p.persistKey ? (layRaw?.layouts ?? layRaw?.data?.layouts)?.[p.persistKey] : undefined
   const [custom, setCustom] = useState(false)
+  // The owner's voice instructions for this page (recorded in Customise this page): a Play button for everyone.
+  const { data: voiceRaw } = useJson<{ notes?: Record<string, { url: string }>; data?: { notes?: Record<string, { url: string }> } }>('/api/list-voice', {})
+  const voice = p.persistKey ? (voiceRaw?.notes ?? voiceRaw?.data?.notes)?.[p.persistKey] : undefined
+  const audioEl = useRef<HTMLAudioElement | null>(null)
+  const [playing, setPlaying] = useState(false)
+  const togglePlay = () => { const a = audioEl.current; if (!a) return; if (playing) { a.pause(); a.currentTime = 0; setPlaying(false) } else { void a.play().then(() => setPlaying(true)).catch(() => setPlaying(false)) } }
   const pages = useMemo(() => {
     if (fixPage) return [fixPage]
     if (!layout) return p.pages
@@ -366,6 +372,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
           {p.slots && <div ref={titleRef} className="flex shrink-0 items-center gap-1" />}
                     {p.titleExtra}
           {p.childrenOf && !p.alwaysOpen && <button type="button" onClick={() => { setAllOpen(o => !o); setOpenKeys(new Set()) }} aria-pressed={allOpen} className="chip-sm flex h-6 shrink-0 items-center justify-center rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">{allOpen ? `▾ ${p.expandLabels?.[1] ?? 'Collapse'}` : `▸ ${p.expandLabels?.[0] ?? 'Expand'}`}</button>}
+          {voice && <><audio ref={audioEl} src={voice.url} preload="none" onEnded={() => setPlaying(false)} /><button type="button" onClick={togglePlay} aria-label={playing ? 'Stop the instructions' : 'Play the instructions'} aria-pressed={playing} className={`flex h-6 shrink-0 items-center justify-center rounded-full border border-white/60 px-2 text-[11px] font-bold ${playing ? 'bg-white text-slate-800' : 'text-white'}`}>{playing ? '■ Stop' : '▶ Play'}</button></>}
           {owner && p.persistKey && <button type="button" onClick={() => setCustom(true)} aria-label="Customise this page" title="Customise this page" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/60 text-[12px]">⚙</button>}
           <button type="button" onClick={() => setHelpOpen(true)} aria-label="How this page works" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/60 text-[13px] font-bold">i</button>
                     <span className="flex shrink-0 items-center gap-1">{p.lawsArea && <button type="button" onClick={() => setLawsPage(true)} aria-label={`The laws for ${lawsLabel}`} className={`!min-h-0 h-1.5 rounded-full p-0 ${lawsPage ? 'w-4 bg-amber-300' : 'w-1.5 bg-amber-300/60'}`} />}{pages.map((_, i) => <button key={i} type="button" onClick={() => { if (lawsPage) setLawsPage(false) }} aria-label={`Page ${i + 1}`} className={`!min-h-0 h-1.5 rounded-full p-0 ${!lawsPage && i === pageIdx ? 'w-4 bg-white' : 'w-1.5 bg-white/40'}`} />)}{p.sidePage && <button type="button" onClick={openSide} aria-label={p.sidePage.label} className="!min-h-0 h-1.5 w-1.5 rounded-full bg-sky-300/70 p-0" />}</span>
@@ -433,7 +440,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
       </div>}
       {!lawsPage && visible.length === 0 && <p className="py-6 text-center text-sm text-gray-400">{p.emptyText ?? 'Nothing matches this filter.'}</p>}
       {!lawsPage && shown < visible.length && <button type="button" onClick={() => setShown(n => n + 80)} className="w-full py-3 text-sm font-semibold text-blue-600">Show more ({visible.length - shown} left)</button>}
-      {custom && p.persistKey && <CustomiseSheet pages={p.pages} cols={p.cols as Record<string, EngineCol<unknown>>} layout={layout} onClose={() => setCustom(false)} onSaved={() => { dropJson('/api/list-layouts'); setCustom(false); window.location.reload() }} listKey={p.persistKey} />}
+      {custom && p.persistKey && <CustomiseSheet pages={p.pages} cols={p.cols as Record<string, EngineCol<unknown>>} layout={layout} onClose={() => setCustom(false)} onSaved={() => { dropJson('/api/list-layouts'); setCustom(false); window.location.reload() }} onVoiceChanged={() => { dropJson('/api/list-voice'); window.location.reload() }} hasVoice={!!voice} listKey={p.persistKey} />}
       {helpOpen && (
         <div className="fixed inset-0 z-[80] flex items-end bg-black/40" onClick={() => setHelpOpen(false)}>
           <div className="max-h-[75vh] w-full overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}>
@@ -452,7 +459,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
 }
 
 // Customise this page: show or hide each swipe page and each column, and move the pages up or down. Saved for the whole shop (owner only); "Back to default" clears it.
-function CustomiseSheet({ pages, cols, layout, listKey, onClose, onSaved }: { pages: EnginePage[]; cols: Record<string, EngineCol<unknown>>; layout?: Layout; listKey: string; onClose: () => void; onSaved: () => void }) {
+function CustomiseSheet({ pages, cols, layout, listKey, onClose, onSaved, onVoiceChanged, hasVoice }: { pages: EnginePage[]; cols: Record<string, EngineCol<unknown>>; layout?: Layout; listKey: string; onClose: () => void; onSaved: () => void; onVoiceChanged: () => void; hasVoice: boolean }) {
   const titles = pages.map(pg => pg.title)
   const ord0 = [...(layout?.order ?? [])].filter(t => titles.includes(t)), rest = titles.filter(t => !ord0.includes(t))
   const [order, setOrder] = useState<string[]>([...ord0, ...rest])
@@ -488,12 +495,56 @@ function CustomiseSheet({ pages, cols, layout, listKey, onClose, onSaved }: { pa
               {openT === t && <div className="flex flex-wrap gap-1 border-t border-gray-100 px-2 py-1.5">{pg.keys.map(k => { const c = cols[k], off2 = hc.has(k); return <button key={k} type="button" onClick={() => toggle(hc, setHc, k)} className={`rounded-full px-2.5 py-1 text-[12px] font-semibold ${off2 ? 'bg-gray-100 text-gray-400 line-through' : 'bg-blue-50 text-blue-800'}`}>{off2 ? '' : '✓ '}{c?.label || k}</button> })}</div>}
             </li>) })}
         </ul>
+        <VoiceRecorder listKey={listKey} hasVoice={hasVoice} onChanged={onVoiceChanged} />
         {err && <p className="mt-2 text-[12px] font-semibold text-red-600">{err}</p>}
         <div className="mt-3 flex gap-2">
           <button type="button" disabled={busy} onClick={() => void save({ order, hiddenPages: Array.from(hp), hiddenCols: Array.from(hc) })} className="flex-1 rounded-xl bg-blue-600 py-2.5 text-[14px] font-bold text-white disabled:opacity-50">Save for everyone</button>
           <button type="button" disabled={busy} onClick={() => void save(null)} className="rounded-xl bg-gray-100 px-3 py-2.5 text-[13px] font-bold text-gray-700 disabled:opacity-50">Back to default</button>
         </div>
       </div>
+    </div>
+  )
+}
+
+// Record the page's voice instructions on the phone's microphone, listen back, then save. Users hear it with the Play button on the page.
+function VoiceRecorder({ listKey, hasVoice, onChanged }: { listKey: string; hasVoice: boolean; onChanged: () => void }) {
+  const [state, setState] = useState<'idle' | 'recording' | 'ready'>('idle')
+  const [blob, setBlob] = useState<Blob | null>(null)
+  const [url, setUrl] = useState('')
+  const [secs, setSecs] = useState(0)
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  const rec = useRef<MediaRecorder | null>(null)
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null)
+  const start = async () => {
+    setMsg('')
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const mr = new MediaRecorder(stream), chunks: Blob[] = []
+      mr.ondataavailable = e => { if (e.data.size) chunks.push(e.data) }
+      mr.onstop = () => { stream.getTracks().forEach(t => t.stop()); const b = new Blob(chunks, { type: mr.mimeType || 'audio/webm' }); setBlob(b); setUrl(URL.createObjectURL(b)); setState('ready') }
+      rec.current = mr; mr.start(); setSecs(0); setState('recording')
+      timer.current = setInterval(() => setSecs(x => x + 1), 1000)
+    } catch { setMsg('The microphone is not allowed. Allow it in the browser, then try again.') }
+  }
+  const stop = () => { if (timer.current) clearInterval(timer.current); rec.current?.stop() }
+  const save = async () => {
+    if (!blob) return
+    setBusy(true); setMsg('')
+    const fd = new FormData(); fd.append('key', listKey); fd.append('file', new File([blob], 'note', { type: blob.type }))
+    const r = await fetch('/api/list-voice', { method: 'POST', body: fd }); const d = await r.json().catch(() => ({}))
+    setBusy(false)
+    if (r.ok) onChanged(); else setMsg(d.error || 'Could not save the recording.')
+  }
+  const remove = async () => { if (!confirm('Remove the voice instructions for this page?')) return; setBusy(true); await fetch(`/api/list-voice?key=${encodeURIComponent(listKey)}`, { method: 'DELETE' }); setBusy(false); onChanged() }
+  return (
+    <div className="mt-3 space-y-2 rounded-xl border border-gray-200 bg-gray-50 p-3">
+      <p className="text-[13px] font-bold text-gray-900">🎙 Voice instructions for this page</p>
+      <p className="text-[12px] text-gray-500">Record a short note saying how to use this page. Everyone then sees a ▶ Play button on it.{hasVoice ? ' A note is saved now; saving a new one replaces it.' : ''}</p>
+      {state === 'idle' && <div className="flex gap-2"><button type="button" onClick={() => void start()} className="rounded-lg bg-red-600 px-3 py-2 text-[13px] font-bold text-white">● Record</button>{hasVoice && <button type="button" disabled={busy} onClick={() => void remove()} className="rounded-lg bg-gray-200 px-3 py-2 text-[13px] font-bold text-gray-700">Remove the saved note</button>}</div>}
+      {state === 'recording' && <div className="flex items-center gap-3"><button type="button" onClick={stop} className="rounded-lg bg-gray-800 px-3 py-2 text-[13px] font-bold text-white">■ Stop</button><span className="text-[13px] font-semibold text-red-600">● Recording {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')}</span></div>}
+      {state === 'ready' && <div className="space-y-2"><audio src={url} controls className="w-full" /><div className="flex gap-2"><button type="button" disabled={busy} onClick={() => void save()} className="rounded-lg bg-blue-600 px-3 py-2 text-[13px] font-bold text-white disabled:opacity-50">{busy ? 'Saving…' : 'Save this note'}</button><button type="button" disabled={busy} onClick={() => { setState('idle'); setBlob(null) }} className="rounded-lg bg-gray-200 px-3 py-2 text-[13px] font-bold text-gray-700">Record again</button></div></div>}
+      {msg && <p className="text-[12px] font-semibold text-red-600">{msg}</p>}
     </div>
   )
 }
