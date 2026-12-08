@@ -9,7 +9,7 @@ import { NextRequest } from 'next/server'
 export async function GET() {
   const { error } = await requireAuth()
   if (error) return error
-  try { return success({ links: await getSetting<Record<string, number>>('flag_law_links', {}) }) } catch (e) { return handleError('flag-law-links GET', e) }
+  try { return success({ links: await getSetting<Record<string, number>>('flag_law_links', {}), seen: await getSetting<number[]>('flag_law_seen', []) }) } catch (e) { return handleError('flag-law-links GET', e) }
 }
 export async function PATCH(req: NextRequest) {
   const { session, error } = await requireAuth()
@@ -17,6 +17,11 @@ export async function PATCH(req: NextRequest) {
   if (!isOwnerLevel(session.user as never)) return badRequest('Only the owner links a law to a flag.')
   try {
     const b = await req.json().catch(() => ({}))
+    if (Array.isArray(b.seen)) {   // laws that a page's flag already shows by itself (same key): kept so the Law book can tell which flag laws are still unlinked
+      const cur = await getSetting<number[]>('flag_law_seen', [])
+      await setSetting('flag_law_seen', Array.from(new Set([...cur, ...b.seen.map(Number).filter((n: number) => Number.isInteger(n))])), actorKey(session.user as never))
+      return success({ ok: true })
+    }
     const k = `${String(b.listKey ?? '').slice(0, 80)}|${String(b.chipKey ?? '').slice(0, 80)}`
     if (k === '|') return badRequest('Missing flag.')
     const all = await getSetting<Record<string, number>>('flag_law_links', {})

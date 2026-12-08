@@ -9,6 +9,8 @@ import { setPendingLaw } from '@/lib/pendingLaw'
 import type { FullLaw } from '../../laws/LawsClient'
 import HubLawsList from './HubLawsList'
 import { useSession } from 'next-auth/react'
+import dynamic from 'next/dynamic'
+const LawEditor = dynamic(() => import('../../laws/LawsClient').then(m => ({ default: m.LawEditor })), { ssr: false, loading: () => <p className="p-6 text-center text-sm text-gray-400">Loading…</p> })
 import { isOwnerLevel } from '@/lib/roles'
 import { dropJson, useJson } from './HubListKit'
 type Layout = { order?: string[]; hiddenPages?: string[]; hiddenCols?: string[] }
@@ -170,7 +172,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   // The page's laws, inside its Flags dropdown: each flag has its law (⚖), and the laws that are tasks or rules, not columns, are listed there too.
   const lawAreaList = (p.lawsArea ?? '').split(',').map(k => LAW_AREAS.find(a => a.key === k)).filter((a): a is NonNullable<typeof a> => !!a)
   const lawCats = Array.from(new Set(lawAreaList.flatMap(a => a.match.map(m => m.cat)))).join('|')
-  const { data: pageLawsRaw } = useJson<FullLaw[]>(lawCats ? `/api/page-laws?cats=${encodeURIComponent(lawCats)}` : '/api/page-laws?cats=none', [])
+  const { data: pageLawsRaw, reload: reloadLaws } = useJson<FullLaw[]>(lawCats ? `/api/page-laws?cats=${encodeURIComponent(lawCats)}` : '/api/page-laws?cats=none', [])
   const pageLaws = useMemo(() => (Array.isArray(pageLawsRaw) && lawCats ? pageLawsRaw : []).filter(l => l.status === 'live' && lawAreaList.some(a => lawInArea(a, l))), [pageLawsRaw, lawCats]) // eslint-disable-line react-hooks/exhaustive-deps
   const { data: linkRaw, reload: reloadLinks } = useJson<{ links?: Record<string, number>; data?: { links?: Record<string, number> } }>('/api/flag-law-links', {})
   const links = linkRaw?.links ?? linkRaw?.data?.links ?? {}
@@ -189,6 +191,15 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const sharePos = (chipKey: string): string[] => own?.shares?.[`${p.persistKey ?? ''}|${chipKey}`] ?? []
   const taskLaws = pageLaws.filter(l => l.law_type === 'recurring' || l.law_type === 'standing' || l.law_type === 'target')
   const [lawCard, setLawCard] = useState<{ law: FullLaw | null; chip?: EngineChip<T> } | null>(null)
+  const [lawDraft, setLawDraft] = useState<ReturnType<typeof import('../../laws/LawsClient').lawToDraft> | null>(null)
+  const [rulesOpen, setRulesOpen] = useState(false)
+  // The owner's pages quietly note which flag laws a flag already shows by itself, so the Law book can list the ones still unlinked.
+  const seenSent = useRef(false)
+  useEffect(() => {
+    if (!owner || seenSent.current || pageLaws.length === 0) return
+    const ids = p.chips.filter(c => c.kind === 'flag').map(c => lawForChip(c.key)?.id).filter((x): x is number => !!x)
+    if (ids.length) { seenSent.current = true; void fetch('/api/flag-law-links', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seen: ids }) }).catch(() => {}) }
+  }, [owner, pageLaws, links]) // eslint-disable-line react-hooks/exhaustive-deps
   // The owner's voice instructions for this page (recorded in Customise this page): a Play button for everyone.
   const { data: voiceRaw } = useJson<{ notes?: Record<string, { url: string }>; data?: { notes?: Record<string, { url: string }> } }>('/api/list-voice', {})
   const voice = p.persistKey ? (voiceRaw?.notes ?? voiceRaw?.data?.notes)?.[p.persistKey] : undefined
@@ -251,7 +262,8 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
     if (!mineOn || !activeBase) return null
     const P = sharePos(activeBase.key), me = own?.me ?? []
     if (P.length < 2 || me.length === 0) return null
-    const ids = everyRow.filter(activeBase.test).map(r => p.rowKey(r)).sort(), mine = new Set<string>()
+    const num = (k: string) => { const m = k.match(/(\d+)(?!.*\d)/); return m ? Number(m[1]) : NaN }
+    const ids = everyRow.filter(activeBase.test).map(r => p.rowKey(r)).sort((x, y) => { const a = num(x), b = num(y); return Number.isNaN(a) || Number.isNaN(b) ? x.localeCompare(y) : a - b }), mine = new Set<string>()
     ids.forEach((id, i) => { if (me.includes(P[i % P.length])) mine.add(id) })
     return mine
   })()
@@ -411,6 +423,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
           {p.slots && <div ref={titleRef} className="flex shrink-0 items-center gap-1" />}
                     {p.titleExtra}
           {p.childrenOf && !p.alwaysOpen && <button type="button" onClick={() => { setAllOpen(o => !o); setOpenKeys(new Set()) }} aria-pressed={allOpen} className="chip-sm flex h-6 shrink-0 items-center justify-center rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">{allOpen ? `▾ ${p.expandLabels?.[1] ?? 'Collapse'}` : `▸ ${p.expandLabels?.[0] ?? 'Expand'}`}</button>}
+          {lawCats && pageLaws.length > 0 && <button type="button" onClick={() => setRulesOpen(true)} aria-label="The rules of this page" title="The rules of this page" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/60 text-[12px]">📖</button>}
           {voice && <><audio ref={audioEl} src={voice.url} preload="none" onEnded={() => setPlaying(false)} /><button type="button" onClick={togglePlay} aria-label={playing ? 'Stop the instructions' : 'Play the instructions'} aria-pressed={playing} className={`flex h-6 shrink-0 items-center justify-center rounded-full border border-white/60 px-2 text-[11px] font-bold ${playing ? 'bg-white text-slate-800' : 'text-white'}`}>{playing ? '■ Stop' : '▶ Play'}</button></>}
           {owner && p.persistKey && <button type="button" onClick={() => setCustom(true)} aria-label="Customise this page" title="Customise this page" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/60 text-[12px]">⚙</button>}
           <button type="button" onClick={() => setHelpOpen(true)} aria-label="How this page works" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/60 text-[13px] font-bold">i</button>
@@ -479,10 +492,12 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
       </div>}
       {!lawsPage && visible.length === 0 && <p className="py-6 text-center text-sm text-gray-400">{p.emptyText ?? 'Nothing matches this filter.'}</p>}
       {!lawsPage && shown < visible.length && <button type="button" onClick={() => setShown(n => n + 80)} className="w-full py-3 text-sm font-semibold text-blue-600">Show more ({visible.length - shown} left)</button>}
-      {lawCard && <FlagLawCard posNow={lawCard.chip ? (own?.owners?.[`${p.persistKey ?? ''}|${lawCard.chip.key}`] ?? '') : ''} shareNow={lawCard.chip ? sharePos(lawCard.chip.key) : []} posText={posText} onPos={lawCard.chip && p.persistKey ? async (pos: string | null) => { await fetch('/api/flag-owners', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ listKey: p.persistKey, chipKey: lawCard.chip!.key, position: pos }) }); dropJson('/api/flag-owners'); reloadOwners() } : undefined} onShare={lawCard.chip && p.persistKey ? async (list: string[]) => { await fetch('/api/flag-owners', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ listKey: p.persistKey, chipKey: lawCard.chip!.key, share: list }) }); dropJson('/api/flag-owners'); reloadOwners() } : undefined} historyKey={lawCard.law?.flag_key || lawCard.chip?.key || ''} onMine={lawCard.chip && sharePos(lawCard.chip.key).length > 1 && (own?.me?.length ?? 0) > 0 ? () => { keepMine.current = true; setFilter(lawCard.chip!.key); setMineOn(true); setLawCard(null) } : undefined} law={lawCard.law} chipLabel={lawCard.chip?.label} openCount={lawCard.chip ? everyRow.filter(lawCard.chip.test).length : null} owner={owner} choices={pageLaws} onClose={() => setLawCard(null)}
+      {lawCard && <FlagLawCard posNow={lawCard.chip ? (own?.owners?.[`${p.persistKey ?? ''}|${lawCard.chip.key}`] ?? '') : ''} shareNow={lawCard.chip ? sharePos(lawCard.chip.key) : []} posText={posText} onPos={lawCard.chip && p.persistKey ? async (pos: string | null) => { await fetch('/api/flag-owners', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ listKey: p.persistKey, chipKey: lawCard.chip!.key, position: pos }) }); dropJson('/api/flag-owners'); reloadOwners() } : undefined} onShare={lawCard.chip && p.persistKey ? async (list: string[]) => { await fetch('/api/flag-owners', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ listKey: p.persistKey, chipKey: lawCard.chip!.key, share: list }) }); dropJson('/api/flag-owners'); reloadOwners() } : undefined} historyKey={lawCard.law?.flag_key || lawCard.chip?.key || ''} onNewLaw={owner && lawCard.chip ? async () => { const m = await import('../../laws/LawsClient'); const a0 = lawAreaList[0]; setLawDraft({ ...m.lawBlank(a0?.match[0]?.cat ?? ''), law_type: 'flag', flag_key: lawCard.chip!.key, assignment: 'managers', title: lawCard.chip!.label, text: `Fix the "${lawCard.chip!.label}" flag.` }); setLawCard(null) } : undefined} onEditLaw={owner && lawCard.law ? async () => { const m = await import('../../laws/LawsClient'); setLawDraft(m.lawToDraft(lawCard.law!)); setLawCard(null) } : undefined} onMine={lawCard.chip && sharePos(lawCard.chip.key).length > 1 && (own?.me?.length ?? 0) > 0 ? () => { keepMine.current = true; setFilter(lawCard.chip!.key); setMineOn(true); setLawCard(null) } : undefined} law={lawCard.law} chipLabel={lawCard.chip?.label} openCount={lawCard.chip ? everyRow.filter(lawCard.chip.test).length : null} owner={owner} choices={pageLaws} onClose={() => setLawCard(null)}
         onShow={lawCard.chip ? () => { setFilter(lawCard.chip!.key); setLawCard(null) } : undefined}
         onFull={lawCard.law ? () => { const a = lawAreaList.find(x => lawInArea(x, lawCard.law!)); if (a) setPendingLaw({ lawId: lawCard.law!.id, area: a.key }); setLawCard(null) } : undefined}
         onLink={lawCard.chip && p.persistKey ? async (id: number | null) => { await fetch('/api/flag-law-links', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ listKey: p.persistKey, chipKey: lawCard.chip!.key, lawId: id }) }); dropJson('/api/flag-law-links'); reloadLinks(); setLawCard({ law: id ? pageLaws.find(l => l.id === id) ?? null : null, chip: lawCard.chip }) } : undefined} />}
+      {lawDraft && <LawEditor d={lawDraft} tasks={[]} subs={Array.from(new Set(pageLaws.map(l => l.subcategory).filter(Boolean) as string[]))} onClose={() => setLawDraft(null)} onSaved={() => { setLawDraft(null); dropJson(`/api/page-laws?cats=${encodeURIComponent(lawCats)}`); reloadLaws(); dropJson('/api/flag-law-links'); reloadLinks() }} />}
+      {rulesOpen && <RulesWindow laws={pageLaws} areaKeys={lawAreaList.map(a => a.key)} who={whoOfLaw} onClose={() => setRulesOpen(false)} onLaw={l => { setRulesOpen(false); setLawCard({ law: l }) }} />}
       {custom && p.persistKey && <CustomiseSheet pages={p.pages} cols={p.cols as Record<string, EngineCol<unknown>>} layout={layout} onClose={() => setCustom(false)} onSaved={() => { dropJson('/api/list-layouts'); setCustom(false); window.location.reload() }} onVoiceChanged={() => { dropJson('/api/list-voice'); window.location.reload() }} holders={own?.holders} managers={own?.managers ?? []} onHolders={async (h: { ceo: string[]; manager: string[] }) => { await fetch('/api/flag-owners', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ holders: h }) }); dropJson('/api/flag-owners'); reloadOwners() }} hasVoice={!!voice} listKey={p.persistKey} />}
       {helpOpen && (
         <div className="fixed inset-0 z-[80] flex items-end bg-black/40" onClick={() => setHelpOpen(false)}>
@@ -688,7 +703,7 @@ function VoiceEditor({ listKey, hasVoice, voiceUrl, onChanged }: { listKey: stri
 }
 
 // A flag's law as a short card over the list: what the law says, what to do, what breaks it and the points, and the state of the flag. The owner can link another law to the flag (a shop setting).
-function FlagLawCard({ posNow, shareNow, posText, onPos, onShare, historyKey, onMine, law, chipLabel, openCount, owner, choices, onClose, onShow, onFull, onLink }: { posNow: string; shareNow: string[]; posText: (pos: string) => string; onPos?: (p: string | null) => void; onShare?: (list: string[]) => void; historyKey: string; onMine?: () => void; law: FullLaw | null; chipLabel?: string; openCount: number | null; owner: boolean; choices: FullLaw[]; onClose: () => void; onShow?: () => void; onFull?: () => void; onLink?: (id: number | null) => void }) {
+function FlagLawCard({ posNow, shareNow, posText, onPos, onShare, historyKey, onMine, onNewLaw, onEditLaw, law, chipLabel, openCount, owner, choices, onClose, onShow, onFull, onLink }: { posNow: string; shareNow: string[]; posText: (pos: string) => string; onPos?: (p: string | null) => void; onShare?: (list: string[]) => void; historyKey: string; onMine?: () => void; onNewLaw?: () => void; onEditLaw?: () => void; law: FullLaw | null; chipLabel?: string; openCount: number | null; owner: boolean; choices: FullLaw[]; onClose: () => void; onShow?: () => void; onFull?: () => void; onLink?: (id: number | null) => void }) {
   const vs = law ? parseViolations(law.violations) : []
   const [pick, setPick] = useState(false)
   const TYPE: Record<string, string> = { recurring: 'Task', standing: 'Rule', app: 'App', flag: 'Flag', target: 'Weekly target' }
@@ -715,6 +730,8 @@ function FlagLawCard({ posNow, shareNow, posText, onPos, onShare, historyKey, on
         </div>}
         <FlagHistory flagKey={historyKey} />
         <div className="flex flex-wrap gap-2 pt-1">
+          {onNewLaw && <button type="button" onClick={onNewLaw} className="rounded-lg bg-green-50 px-3 py-2 text-[13px] font-bold text-green-800 ring-1 ring-green-200">＋ New law for this flag</button>}
+          {onEditLaw && <button type="button" onClick={onEditLaw} className="rounded-lg bg-blue-50 px-3 py-2 text-[13px] font-bold text-blue-800">✎ Change this law</button>}
           {onMine && <button type="button" onClick={onMine} className="rounded-lg bg-green-600 px-3 py-2 text-[13px] font-bold text-white">Show my share</button>}
           {onShow && <button type="button" onClick={onShow} className="rounded-lg bg-blue-600 px-3 py-2 text-[13px] font-bold text-white">Show the flagged rows</button>}
           {onFull && <button type="button" onClick={onFull} className="rounded-lg bg-gray-100 px-3 py-2 text-[13px] font-bold text-gray-800">Full law ›</button>}
@@ -735,6 +752,43 @@ function FlagHistory({ flagKey }: { flagKey: string }) {
     <div className="rounded-xl border border-gray-200 bg-gray-50 p-2">
       <p className="text-[11px] font-bold uppercase text-gray-500">Open each day · fixed</p>
       <ul className="mt-1 space-y-0.5">{[...days].reverse().slice(0, 8).map((d, i, arr) => { const prev = arr[i + 1]; const fixed = prev ? Math.max(0, prev.open_n - d.open_n) : null; const added = prev ? Math.max(0, d.open_n - prev.open_n) : null; return <li key={d.day} className="flex items-center justify-between text-[12px] text-gray-800"><span>{new Date(d.day + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</span><span><b>{d.open_n}</b> open{fixed != null && fixed > 0 ? <span className="ml-2 font-semibold text-green-700">−{fixed} fixed</span> : null}{added != null && added > 0 ? <span className="ml-2 font-semibold text-orange-600">+{added} new</span> : null}</span></li> })}</ul>
+    </div>
+  )
+}
+
+// The page's rules in one window: the rules, the tasks (done or not, and whose), the weekly targets, and the record of the last 30 days. Tap a law for its card.
+function RulesWindow({ laws, areaKeys, who, onClose, onLaw }: { laws: FullLaw[]; areaKeys: string[]; who: (l: FullLaw) => string; onClose: () => void; onLaw: (l: FullLaw) => void }) {
+  const [tab, setTab] = useState<'rules' | 'tasks' | 'targets' | 'record'>('rules')
+  const [rec, setRec] = useState<{ t: string; day: string }[] | null>(null)
+  useEffect(() => {
+    if (tab !== 'record' || rec) return
+    let live = true
+    void Promise.all(areaKeys.map(k => fetch(`/api/area-record?area=${encodeURIComponent(k)}&days=30`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).catch(() => null))).then(all => {
+      if (!live) return
+      const cap = (t?: string | null) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : '')
+      const out: { t: string; day: string }[] = []
+      for (const d of all) if (d) {
+        for (const x of d.done ?? []) out.push({ day: x.day, t: `✅ ${x.day} · ${cap(x.recorded_by)}${x.title ? ` · ${x.title}` : ''}` })
+        for (const x of d.missed ?? []) out.push({ day: x.day, t: `⚠ ${x.day} · ${cap(x.owner) || 'nobody'} · ${x.reason ?? 'not done'}${x.title ? ` · ${x.title}` : ''}` })
+        for (const x of d.points ?? []) out.push({ day: x.day, t: `⚖ ${x.day} · ${cap(x.staff)} · ${x.points} pt · ${String(x.reason ?? '').replace(/\s*\(the law:[^)]*\)/i, '')}` })
+      }
+      setRec(out.sort((a, b) => b.day.localeCompare(a.day)))
+    })
+    return () => { live = false }
+  }, [tab, rec, areaKeys])
+  const list = laws.filter(l => (tab === 'rules' ? l.law_type === 'standing' || l.law_type === 'app' : tab === 'tasks' ? l.law_type === 'recurring' : l.law_type === 'target'))
+  const TABS: [typeof tab, string][] = [['rules', 'Rules'], ['tasks', 'Tasks'], ['targets', 'Targets'], ['record', 'Record']]
+  return (
+    <div className="fixed inset-0 z-[90] flex items-end bg-black/40" onClick={onClose}>
+      <div className="flex max-h-[88vh] w-full flex-col rounded-t-2xl bg-white shadow-xl" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between gap-2 px-4 pt-3"><p className="text-[15px] font-bold text-gray-900">📖 The rules of this page</p><button type="button" onClick={onClose} className="rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button></div>
+        <div className="flex gap-1.5 px-4 py-2">{TABS.map(([k, l]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)} className={`rounded-full px-3 py-1 text-[13px] font-bold ${tab === k ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{l}{k !== 'record' ? ` ${laws.filter(x => (k === 'rules' ? x.law_type === 'standing' || x.law_type === 'app' : k === 'tasks' ? x.law_type === 'recurring' : x.law_type === 'target')).length}` : ''}</button>)}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
+          {tab === 'record' ? (rec === null ? <p className="py-6 text-center text-sm text-gray-400">Loading…</p> : rec.length === 0 ? <p className="py-6 text-center text-sm text-gray-400">Nothing recorded in 30 days.</p> : <ul className="space-y-1 text-[12px] text-gray-800">{rec.map((r, i) => <li key={i}>{r.t}</li>)}</ul>)
+            : list.length === 0 ? <p className="py-6 text-center text-sm text-gray-400">None on this page.</p>
+            : <ul className="divide-y divide-gray-100">{list.map(l => { const k = l.kept; const state = tab === 'tasks' ? (k ? (k.of > 0 ? `${k.done}/${k.of}${k.missed_last ? ' · missed yesterday' : ''}` : k.last ? `last done ${k.last}` : 'not done in 2 weeks') : '') : tab === 'targets' ? 'weekly' : ''; return <li key={l.id}><button type="button" onClick={() => onLaw(l)} className="block w-full py-2 text-left"><span className="text-[13px] text-gray-900">{l.code && <b className="mr-1 text-[11px] text-[#14213D]">{l.code}</b>}{l.text}</span><span className="mt-0.5 block text-[11px] font-semibold text-gray-500">{tab !== 'rules' && <span className="text-indigo-700">{who(l)}</span>}{tab !== 'rules' && ' · '}{Number(l.points) ? `${l.points} pt` : 'no points'}{state && ` · ${state}`}</span></button></li> })}</ul>}
+        </div>
+      </div>
     </div>
   )
 }

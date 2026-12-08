@@ -28,7 +28,7 @@ import { LAW_TYPES } from '@/lib/lawCategories'
 // A page's laws as a compact list: a row per law with its type, when, who, the points, and how it went in the last 30 days. Tap a law to read it (its dos and don'ts) or to open the full law page to edit it or record a violation.
 type Law = FullLaw
 type Rec = { done: { law_id: number | null; title?: string; day: string; recorded_by: string }[]; missed: { law_id?: number | null; day: string; title?: string; owner: string | null; reason: string | null }[]; points: { law_id: number | null; day: string; staff: string; points: number; reason: string }[] }
-type Row = { id: number; title: string; text: string; type: string; typeLabel: string; when: string; who: string; pts: number; done: number; missed: number; viol: number; dos: string; donts: string; sub: string; draft: boolean; last: string; broken: string; why: string; records: string; trainedWho: string; open: number | null; flagKey: string; other?: boolean; kind?: 'law' | 'channel' | 'coverage' | 'item'; rid?: string; ckey?: string; icon?: string; tiles?: number; lastDone?: string | null; lastBy?: string | null; lawsN?: number; have?: number | null; total?: number | null; fileUrl?: string | null; photo?: boolean; audio?: boolean; topic: string; trained: number | null; staffN: number; law: Law }
+type Row = { id: number; title: string; text: string; type: string; typeLabel: string; when: string; who: string; pts: number; done: number; missed: number; viol: number; dos: string; donts: string; sub: string; draft: boolean; last: string; broken: string; why: string; records: string; trainedWho: string; open: number | null; flagKey: string; flagLinked?: boolean; other?: boolean; kind?: 'law' | 'channel' | 'coverage' | 'item'; rid?: string; ckey?: string; icon?: string; tiles?: number; lastDone?: string | null; lastBy?: string | null; lawsN?: number; have?: number | null; total?: number | null; fileUrl?: string | null; photo?: boolean; audio?: boolean; topic: string; trained: number | null; staffN: number; law: Law }
 const LEFT_W = 215
 // A law is shown whole on its row, so the row is as tall as its text needs (the same height in the frozen and the scrolling columns).
 const textLines = (t: string, w: number) => t.split('\n').reduce((n, ln) => n + Math.max(1, Math.ceil(ln.length * 5.6 / Math.max(60, w - 14))), 0)
@@ -137,6 +137,8 @@ export default function HubLawsList({ area, title, onBack, sheetFor, onSheetClos
     return () => { live = false }
   }, [area, recTick]) // eslint-disable-line react-hooks/exhaustive-deps
   const { data: sig } = useJson<{ signer?: boolean }>('/api/law-signatures', {})
+  const { data: lnkRaw } = useJson<{ links?: Record<string, number>; seen?: number[]; data?: { links?: Record<string, number>; seen?: number[] } }>('/api/flag-law-links', {})
+  const linkedIds = useMemo(() => { const d = lnkRaw?.links ? lnkRaw : lnkRaw?.data; return new Set<number>([...Object.values(d?.links ?? {}), ...(d?.seen ?? [])]) }, [lnkRaw])
   const { data: tg } = useJson<{ targets?: string[] }>('/api/penalties/log-targets', {})
   const { data: tr } = useJson<{ counts?: Record<string, number>; who?: Record<string, string[]>; total?: number }>('/api/trainings?bylaw=1', {})
   const staffN = tr?.total ?? 0
@@ -194,8 +196,8 @@ export default function HubLawsList({ area, title, onBack, sheetFor, onSheetClos
   const rows: Row[] = useMemo(() => (Array.isArray(laws) ? laws : []).filter(l => areas.some(x => lawInArea(x, l)) && l.status !== 'retired' && (l.status !== 'draft' || mgr)).map(l => {
     const cnt = (xs: { law_id?: number | null; title?: string }[] | undefined) => (xs ?? []).filter(x => lawOfRec(x) === l.id).length
     const when = [l.days ? l.days.split(',').map(d => d.trim().slice(0, 3)).join(' ') : '', l.law_time ?? '', l.frequency && l.frequency !== 'daily' ? l.frequency : ''].filter(Boolean).join(' · ')
-    return { id: l.id, title: l.title || firstSentence(l.text), text: l.text, type: l.law_type, typeLabel: typeLabel(l.law_type), when, who: whoOf(l.assignment), pts: Number(l.points ?? 0), done: cnt(rec?.done), missed: cnt(rec?.missed), viol: (rec?.points ?? []).filter(x => x.law_id === l.id).length, dos: l.dos ?? '', donts: l.donts ?? '', sub: l.subcategory ?? '', draft: l.status === 'draft', last: latestOf(l.id), broken: brokenOf(l), why: whyOf(l), records: recRows(l.id).map(x => x.t).join('\n'), trainedWho: (tr?.who?.[String(l.id)] ?? []).map(cap).join(', '), open: l.law_type === 'flag' && l.flag_key ? (flagCounts[l.flag_key] ?? null) : null, flagKey: l.flag_key ?? '', topic: areas.find(x => lawInArea(x, l))?.label ?? '', trained: mgr && staffN > 0 && l.status !== 'draft' ? (tr?.counts?.[String(l.id)] ?? 0) : null, staffN, law: l }
-  }), [laws, rec, area, mgr, tr]) // eslint-disable-line react-hooks/exhaustive-deps
+    return { id: l.id, title: l.title || firstSentence(l.text), text: l.text, type: l.law_type, typeLabel: typeLabel(l.law_type), when, who: whoOf(l.assignment), pts: Number(l.points ?? 0), done: cnt(rec?.done), missed: cnt(rec?.missed), viol: (rec?.points ?? []).filter(x => x.law_id === l.id).length, dos: l.dos ?? '', donts: l.donts ?? '', sub: l.subcategory ?? '', draft: l.status === 'draft', last: latestOf(l.id), broken: brokenOf(l), why: whyOf(l), records: recRows(l.id).map(x => x.t).join('\n'), trainedWho: (tr?.who?.[String(l.id)] ?? []).map(cap).join(', '), open: l.law_type === 'flag' && l.flag_key ? (flagCounts[l.flag_key] ?? null) : null, flagKey: l.flag_key ?? '', flagLinked: linkedIds.has(l.id), topic: areas.find(x => lawInArea(x, l))?.label ?? '', trained: mgr && staffN > 0 && l.status !== 'draft' ? (tr?.counts?.[String(l.id)] ?? 0) : null, staffN, law: l }
+  }), [laws, rec, area, mgr, tr, linkedIds]) // eslint-disable-line react-hooks/exhaustive-deps
   const otherRecs = recRows(null)
   const blankRow = (o: Partial<Row>): Row => ({ id: 0, title: '', text: '', type: '', typeLabel: '', when: '', who: '', pts: 0, done: 0, missed: 0, viol: 0, dos: '', donts: '', sub: '', draft: false, last: '', broken: '', why: '', records: '', trainedWho: '', open: null, flagKey: '', topic: '', trained: null, staffN: 0, law: {} as Law, ...o })
   // The group's rows: each channel with its laws under it, the coverage rows with their items, and any law that fits no channel under "Other laws".
@@ -227,7 +229,11 @@ export default function HubLawsList({ area, title, onBack, sheetFor, onSheetClos
     { key: 'nolaw', kind: 'flag', label: 'No laws', test: r => r.kind === 'channel' && r.ckey !== 'other' && !r.lawsN, fix: fix('With no law', 'Add a law (＋ Law) so it has a rule.', ['lawsN', 'tiles']) },
     ...(group === 'adverts' ? [{ key: 'missing', kind: 'flag' as const, label: 'Missing', test: (r: Row) => r.kind === 'coverage' && pctMiss(r) > 0, sort: { key: 'missing', dir: -1 as const }, fix: fix('Items still without', 'Most missing first.', ['have', 'total', 'missing']) }] : []),
   ] : []
-  const chips = group ? [...groupChips, ...CHIPS, ...trainChips] : [...CHIPS, ...trainChips, ...areaChips]
+  const linkChips: EngineChip<Row>[] = mgr ? [
+    { key: 'unlinked', kind: 'flag', label: 'Flag law not linked', test: r => r.type === 'flag' && !r.flagLinked, fix: fix('Flag laws not linked to a flag yet', 'A linked flag law is read from the flag itself (the ⚖ beside the flag). These are not shown there yet.', ['type', 'who', 'pts']) },
+    { key: 'linked', kind: 'info', label: 'Flag law linked', test: r => r.type === 'flag' && !!r.flagLinked, fix: fix('Flag laws linked to a flag', 'Read from the flag itself.', ['type', 'who', 'pts']) },
+  ] : []
+  const chips = group ? [...groupChips, ...CHIPS, ...linkChips, ...trainChips] : [...CHIPS, ...linkChips, ...trainChips, ...areaChips]
   // Opened from a link to one law: show that law's sheet.
   useEffect(() => {
     const pl = peekPendingLaw(); if (!pl?.lawId || rows.length === 0) return
