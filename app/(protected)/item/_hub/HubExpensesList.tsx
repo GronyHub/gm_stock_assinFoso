@@ -5,7 +5,7 @@ import AccountsManager from '../_components/AccountsManager'
 import ExpenseForm from '../../expenses/ExpenseForm'
 import { PartyLink } from './HubPartyLink'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
-import { c0, c2, dash, how, useJson } from './HubListKit'
+import { c0, c2, dash, how, useJson, InlineField, patchRecord } from './HubListKit'
 
 // Expenses on the shared list engine, date first like the Sales Log: one row per expense, newest first, the date (with the year) in the first column,
 // then what it was for, its account and the amount. Accounts are chips: tap one to see only that account (the pinned total then adds up that account).
@@ -25,7 +25,7 @@ const COLS: Record<string, EngineCol<Row>> = {
   expense: { align: 'left', label: 'Expense', w: 130, tip: 'What it was for', render: r => (r.isTotal ? null : <span className="block truncate text-gray-900">{r.desc || r.account}</span>), sort: r => (r.isTotal ? null : (r.desc || r.account).toLowerCase()) },
   account: { align: 'left', label: 'Account', w: 100, tip: 'The account it was charged to', render: r => (r.isTotal ? null : <span className="block truncate text-gray-700">{r.account}</span>), sort: r => (r.isTotal ? null : r.account.toLowerCase()) },
   amount: { label: 'Amount', w: 72, tip: 'What was spent', render: r => (r.amount == null ? <span className="text-gray-300">hidden</span> : <span className={r.isTotal ? 'font-semibold text-blue-700' : 'text-gray-800'}>{r.isTotal ? c0(r.amount) : c2(r.amount)}</span>), sort: r => r.amount },
-  vendor: { align: 'left', label: 'Vendor', w: 110, tip: 'Who was paid', render: r => (r.isTotal ? null : r.vendor ? <PartyLink kind="vendor" name={r.vendor} className="block text-gray-800" /> : <span className="font-bold text-red-600">none</span>), sort: r => (r.isTotal ? null : r.vendor.toLowerCase()) },
+  vendor: { align: 'left', label: 'Vendor', w: 150, tip: 'Who was paid', render: r => (r.isTotal ? null : r.vendor ? <PartyLink kind="vendor" name={r.vendor} className="block text-gray-800" /> : r.raw ? <InlineField placeholder="who was paid?" save={v => patchRecord(`/api/expenses/${r.raw!.id}`, { vendor_name: v }, ['/api/expenses'])} /> : <span className="font-bold text-red-600">none</span>), sort: r => (r.isTotal ? null : r.vendor.toLowerCase()) },
   by: { label: 'Entered by', w: 70, tip: 'Who entered it', render: r => (r.isTotal ? null : <span className="text-gray-600">{r.by || '—'}</span>) },
   property: { label: 'Property', w: 60, tip: 'Yes when the expense bought a property (equipment the shop keeps)', render: r => (r.isTotal ? null : r.property ? <span className="font-semibold text-emerald-700">Yes</span> : <span className="text-gray-400">No</span>), sort: r => (r.isTotal ? null : r.property ? 1 : 0) },
   group: { align: 'left', label: 'Group', w: 80, tip: 'The expense group (for example Utilities)', render: r => (r.isTotal ? null : r.raw?.expense_group ? <span className="block truncate text-gray-700">{r.raw.expense_group}</span> : dash), sort: r => (r.isTotal ? null : (r.raw?.expense_group ?? '').toLowerCase()) },
@@ -34,6 +34,7 @@ const COLS: Record<string, EngineCol<Row>> = {
   related: { label: 'Related', w: 62, tip: 'Yes when it is a related expense (for example a delivery that belongs to a property)', render: r => (r.isTotal ? null : r.raw?.is_related_expense ? <span className="font-semibold text-emerald-700">Yes</span> : <span className="text-gray-400">No</span>), sort: r => (r.isTotal ? null : r.raw?.is_related_expense ? 1 : 0) },
   relprop: { align: 'left', label: 'Related property', w: 110, tip: 'The property a related expense belongs to', render: r => (r.isTotal ? null : r.relProp ? <span className="block truncate text-gray-700">{r.relProp}</span> : dash) },
   relreason: { align: 'left', label: 'Why related', w: 120, tip: 'The reason it was marked related', render: r => (r.isTotal ? null : r.raw?.related_expense_reasons ? <span className="block truncate text-gray-700">{r.raw.related_expense_reasons}</span> : dash) },
+  edesc: { align: 'left', label: 'What for', w: 130, tip: 'What it was for. Missing: type it here', render: r => (r.isTotal || !r.raw ? null : r.desc.trim() ? <span className="block truncate text-gray-700">{r.desc}</span> : <InlineField placeholder="what for?" save={v => patchRecord(`/api/expenses/${r.raw!.id}`, { description: v }, ['/api/expenses'])} />) },
   novendor: { label: 'Vendor', w: 52, tip: 'Flag: no vendor', render: r => (r.isTotal ? null : flagCell(r.noVendor)) },
   bundled: { label: 'Bundled', w: 56, tip: 'Flag: several purchases lumped into one line', render: r => (r.isTotal ? null : flagCell(r.bundled, 'text-orange-600')) },
   delivery: { label: 'Delivery', w: 56, tip: 'Flag: a delivery not marked as related to a bill or a property', render: r => (r.isTotal ? null : flagCell(r.delivery, 'text-orange-600')) },
@@ -49,7 +50,7 @@ const BASE_CHIPS: EngineChip<Row>[] = [
   { key: 'novendor', level: 'exp', kind: 'flag', label: 'No vendor', test: r => !r.isTotal && !!r.noVendor, sort: { key: 'amount', dir: -1 }, fix: fix('Expenses with no vendor', 'Tap an expense and record who was paid.', ['expense', 'amount', 'account', 'vendor']) },
   { key: 'bundled', level: 'exp', kind: 'flag', label: 'Bundled', test: r => !!r.bundled, fix: fix('Bundled purchases', 'Tap an expense and split it into its own lines.', ['expense', 'amount', 'account']) },
   { key: 'delivery', level: 'exp', kind: 'flag', label: 'Delivery', test: r => !!r.delivery, fix: fix('Deliveries to resolve', 'Tap and mark it as related to its bill or property.', ['expense', 'amount', 'vendor']) },
-  { key: 'nodesc', level: 'exp', kind: 'flag', label: 'No description', test: r => !r.isTotal && !r.desc.trim(), fix: fix('Expenses with no description', 'Tap and say what it was for.', ['expense', 'account', 'amount']) },
+  { key: 'nodesc', level: 'exp', kind: 'flag', label: 'No description', test: r => !r.isTotal && !r.desc.trim(), fix: fix('Expenses with no description', 'Type what it was for in the row.', ['expense', 'amount', 'edesc']) },
   { key: 'nogroup', level: 'exp', kind: 'info', label: 'No group', test: r => !r.isTotal && !r.raw?.expense_group, fix: fix('Expenses with no group', 'Not filed under an expense group.', ['expense', 'account', 'group', 'amount']) },
   { key: 'month', level: 'exp', kind: 'info', label: 'This month', test: r => !r.isTotal && r.date.slice(0, 7) === new Date().toISOString().slice(0, 7), fix: fix('Spent this month', 'Everything spent this month.', ['expense', 'account', 'amount']) },
   { key: 'big', level: 'exp', kind: 'info', label: 'Big', test: r => !r.isTotal && (r.amount ?? 0) >= 500, sort: { key: 'amount', dir: -1 }, fix: fix('Big expenses', 'Expenses of ₵500 or more, largest first.', ['expense', 'account', 'amount']) },

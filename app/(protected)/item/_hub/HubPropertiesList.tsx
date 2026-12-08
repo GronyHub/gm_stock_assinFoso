@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
-import { c0, c2, dash, dropJson, how, useJson } from './HubListKit'
+import { c0, c2, dash, dropJson, how, useJson, InlineField, patchRecord } from './HubListKit'
 import { useSession } from 'next-auth/react'
 import { isOwnerLevel } from '@/lib/roles'
 
@@ -24,19 +24,20 @@ const LOCATIONS = Array.from({ length: 10 }, (_, i) => `Grony ${i + 1}`)
 const NOT_WORKING_REASONS = ['Faulty - Needs Repair', 'Condemned - Beyond Repairs']
 const NOT_AVAILABLE_REASONS = ['Spoilt and thrown away', 'Stolen', "At Grony's House"]
 const flagCell = (on: boolean, tone = 'text-red-600') => (on ? <span className={`font-bold ${tone}`}>⚠</span> : dash)
+const savePropRow = (r: Row, body: Record<string, unknown>) => patchRecord(`/api/properties/${r.raw!.id}`, body, ['/api/properties', '/api/expenses'])
 const COLS: Record<string, EngineCol<Row>> = {
   name: { align: 'left', label: 'Property', w: 130, tip: 'What it is', render: r => (r.isTotal ? null : <span className="block truncate text-gray-900">{r.name}</span>), sort: r => (r.isTotal ? null : r.name.toLowerCase()) },
-  type: { align: 'left', label: 'Type', w: 80, tip: 'The kind of equipment', render: r => (r.isTotal ? null : r.type ? <span className="block truncate text-gray-700">{r.type}</span> : <span className="font-bold text-red-600">none</span>), sort: r => (r.isTotal ? null : r.type.toLowerCase()) },
+  type: { align: 'left', label: 'Type', w: 80, tip: 'The kind of equipment', render: r => (r.isTotal ? null : r.type ? <span className="block truncate text-gray-700">{r.type}</span> : r.raw ? <InlineField kind="select" placeholder="kind?" options={PROPERTY_TYPES.map(t => [t, t])} save={v => savePropRow(r, { property_type: v })} /> : null), sort: r => (r.isTotal ? null : r.type.toLowerCase()) },
   cost: { label: 'Cost', w: 70, tip: 'What it cost', render: r => (r.cost == null ? dash : <span className={r.isTotal ? 'font-semibold text-blue-700' : 'text-gray-800'}>{r.isTotal ? c0(r.cost) : c2(r.cost)}</span>), sort: r => r.cost },
   status: { label: 'Status', w: 74, tip: 'At the shop, not at the shop, or spoilt', render: r => (r.isTotal ? null : <span className={r.status === 'at_shop' ? 'text-gray-700' : 'font-semibold text-red-600'}>{STATUS[r.status] ?? r.status}</span>), sort: r => (r.isTotal ? null : r.status) },
-  avail: { label: 'Avail.', w: 56, tip: 'Whether it is available', render: r => (r.isTotal ? null : r.avail ? (r.avail === 'available' ? <span className="font-semibold text-emerald-700">Yes</span> : <span className="font-semibold text-red-600">Away</span>) : dash), sort: r => (r.isTotal ? null : r.avail) },
+  avail: { label: 'Avail.', w: 56, tip: 'Whether it is available', render: r => (r.isTotal ? null : r.avail ? (r.avail === 'available' ? <span className="font-semibold text-emerald-700">Yes</span> : <span className="font-semibold text-red-600">Away</span>) : r.raw ? <InlineField kind="select" placeholder="here?" options={[['available', 'Available'], ['not_available', 'Away']]} save={v => savePropRow(r, { availability: v })} /> : dash), sort: r => (r.isTotal ? null : r.avail) },
   working: { label: 'Works', w: 54, tip: 'Whether it works', render: r => (r.isTotal ? null : r.working ? (r.working === 'working' ? <span className="font-semibold text-emerald-700">Yes</span> : <span className="font-semibold text-red-600">No</span>) : dash), sort: r => (r.isTotal ? null : r.working) },
-  location: { align: 'left', label: 'Location', w: 84, tip: 'Where it is kept', render: r => (r.isTotal ? null : r.location ? <span className="block truncate text-gray-700">{r.location}</span> : dash), sort: r => (r.isTotal ? null : r.location.toLowerCase()) },
-  reason: { align: 'left', label: 'Reason', w: 96, tip: 'Why it is away or not working', render: r => (r.isTotal ? null : r.reason ? <span className="block truncate text-gray-700">{r.reason}</span> : dash) },
+  location: { align: 'left', label: 'Location', w: 120, tip: 'Where it is kept', render: r => (r.isTotal ? null : r.location ? <span className="block truncate text-gray-700">{r.location}</span> : r.raw && r.avail === 'available' ? <InlineField placeholder="where?" save={v => savePropRow(r, { location: v })} /> : dash), sort: r => (r.isTotal ? null : r.location.toLowerCase()) },
+  reason: { align: 'left', label: 'Reason', w: 130, tip: 'Why it is away or not working', render: r => (r.isTotal ? null : r.reason ? <span className="block truncate text-gray-700">{r.reason}</span> : r.raw && noReason(r) ? <InlineField placeholder="why?" save={v => savePropRow(r, r.working === 'not_working' ? { notWorkingReason: v } : { notAvailableReason: v })} /> : dash) },
   origin: { align: 'left', label: 'Origin', w: 90, tip: 'Bought with an expense, or taken from GMC stock', render: r => (r.isTotal ? null : r.via === 'gmc_stock' ? <span className="text-purple-700">GMC stock</span> : r.via === 'owned_before' ? <span className="text-gray-600">Owned before</span> : <span className="text-gray-700">Bought</span>), sort: r => (r.isTotal ? null : r.via) },
   owned: { label: 'Owned', w: 60, tip: 'How long we have had it', render: r => (r.isTotal ? null : <span className="text-gray-600">{owned(r.date)}</span>), sort: r => (r.isTotal ? null : r.date) },
-  availchk: { label: 'Avail. confirmed', w: 92, tip: 'When someone last confirmed it is available (every Thursday)', render: r => (r.isTotal ? null : chkLabel(r.availChk, r.availDue)), sort: r => (r.isTotal ? null : r.availChk) },
-  workchk: { label: 'Working confirmed', w: 98, tip: 'When someone last confirmed whether it works (every Thursday)', render: r => (r.isTotal ? null : chkLabel(r.workChk, r.workDue)), sort: r => (r.isTotal ? null : r.workChk) },
+  availchk: { label: 'Avail. confirmed', w: 92, tip: 'When someone last confirmed it is available (every Thursday)', render: r => (r.isTotal ? null : r.raw && r.availDue ? <InlineField kind="button" label="✓ Here" save={() => savePropRow(r, { confirm: 'availability' })} /> : chkLabel(r.availChk, r.availDue)), sort: r => (r.isTotal ? null : r.availChk) },
+  workchk: { label: 'Working confirmed', w: 98, tip: 'When someone last confirmed whether it works (every Thursday)', render: r => (r.isTotal ? null : r.raw && r.workDue ? <InlineField kind="button" label="✓ Works" save={() => savePropRow(r, { confirm: 'working' })} /> : chkLabel(r.workChk, r.workDue)), sort: r => (r.isTotal ? null : r.workChk) },
   availdue: { label: 'Avail. due', w: 62, tip: 'Flag: availability not confirmed since Thursday', render: r => (r.isTotal ? null : flagCell(r.availDue, 'text-orange-600')) },
   workdue: { label: 'Working due', w: 68, tip: 'Flag: working / repair not confirmed since Thursday', render: r => (r.isTotal ? null : flagCell(r.workDue, 'text-orange-600')) },
   notype: { label: 'Type', w: 52, tip: 'Flag: no type', render: r => (r.isTotal ? null : flagCell(!r.type)) },

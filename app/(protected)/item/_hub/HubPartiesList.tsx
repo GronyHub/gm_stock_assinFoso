@@ -2,7 +2,7 @@
 import PageAnalytics from '@/components/PageAnalytics'
 import { useMemo, useState } from 'react'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
-import { c0, dShort, dash, how, useJson } from './HubListKit'
+import { c0, dShort, dash, how, useJson, InlineField, patchRecord } from './HubListKit'
 import PageGuide from '@/components/PageGuide'
 import HubPartySheet, { type Party } from './HubPartySheet'
 import HubVendorProfile from './HubVendorProfile'
@@ -25,10 +25,10 @@ const CCOLS: Record<string, EngineCol<CRow>> = {
   visits: { from: { page: 'Sales Log', go: () => goPage('sales') }, label: 'Visits', w: 50, tip: 'Number of receipts', render: r => <span className="text-gray-700">{r.visits}</span>, sort: r => r.visits },
   last: { label: 'Last', w: 56, tip: 'Last visit', render: r => (r.last ? <span className="text-gray-700">{dShort(r.last)}</span> : dash), sort: r => r.last || null },
   owes: { label: 'Owes', w: 62, tip: 'What they still owe', render: r => (r.owes > 0.5 ? <span className="font-bold text-red-600">{c0(r.owes)}</span> : dash), sort: r => r.owes },
-  phone: { label: 'Phone', w: 92, tip: 'Phone number', render: r => (r.phone ? <span className="text-gray-700">{r.phone}</span> : <span className="font-bold text-red-600">none</span>) },
-  location: { label: 'Location', w: 84, tip: 'Where they are', render: r => (r.location ? <span className="block truncate text-gray-700">{r.location}</span> : <span className="font-bold text-red-600">none</span>) },
-  email: { label: 'Email', w: 110, tip: 'Email address', render: r => (r.email ? <span className="block truncate text-gray-700">{r.email}</span> : <span className="font-bold text-red-600">none</span>) },
-  wa: { label: 'WhatsApp', w: 62, tip: 'Added to the WhatsApp group', render: r => (r.wa ? <span className="font-bold text-green-700">✓</span> : <span className="text-gray-400">no</span>) },
+  phone: { label: 'Phone', w: 118, tip: 'Phone number. Missing: type it here', render: r => (r.phone ? <span className="text-gray-700">{r.phone}</span> : <InlineField kind="tel" placeholder="add phone" save={v => patchRecord(`/api/customers/${r.id}`, { phone: v }, ['/api/customers'])} />) },
+  location: { label: 'Location', w: 110, tip: 'Where they are. Missing: type it here', render: r => (r.location ? <span className="block truncate text-gray-700">{r.location}</span> : <InlineField placeholder="add place" save={v => patchRecord(`/api/customers/${r.id}`, { location: v }, ['/api/customers'])} />) },
+  email: { label: 'Email', w: 130, tip: 'Email address. Missing: type it here', render: r => (r.email ? <span className="block truncate text-gray-700">{r.email}</span> : <InlineField kind="email" placeholder="add email" save={v => patchRecord(`/api/customers/${r.id}`, { email: v }, ['/api/customers'])} />) },
+  wa: { label: 'WhatsApp', w: 78, tip: 'Added to the WhatsApp group. Not yet: tick it here once you add them', render: r => (r.wa ? <span className="font-bold text-green-700">✓</span> : <InlineField kind="button" label="Added ✓" save={() => patchRecord(`/api/customers/${r.id}`, { whatsapp_group_added: true }, ['/api/customers'])} />) },
   nophone: { label: 'Phone', w: 50, tip: 'Flag: no phone', render: r => flag(r.noPhone) },
   noloc: { label: 'Location', w: 56, tip: 'Flag: no location', render: r => flag(r.noLoc) },
   noemail: { label: 'Email', w: 48, tip: 'Flag: no email', render: r => flag(r.noEmail) },
@@ -78,8 +78,8 @@ const VCOLS: Record<string, EngineCol<VRow>> = {
   bills: { from: { page: 'Bills', go: () => goPage('bills') }, label: 'Bills', w: 48, tip: 'Number of bills', render: r => <span className="text-gray-700">{r.bills}</span>, sort: r => r.bills },
   paid: { label: 'Paid', w: 66, tip: 'Paid so far', render: r => <span className="text-gray-700">{c0(r.paid)}</span>, sort: r => r.paid },
   owed: { label: 'We owe', w: 66, tip: 'What we still owe them', render: r => (r.owed > 0.5 ? <span className="font-bold text-red-600">{c0(r.owed)}</span> : dash), sort: r => r.owed },
-  phone: { label: 'Phone', w: 92, tip: 'Phone number', render: r => (r.phone ? <span className="text-gray-700">{r.phone}</span> : <span className="font-bold text-red-600">none</span>) },
-  location: { label: 'Location', w: 90, tip: 'Where they are', render: r => (r.location ? <span className="block truncate text-gray-700">{r.location}</span> : <span className="font-bold text-red-600">none</span>) },
+  phone: { label: 'Phone', w: 118, tip: 'Phone number. Missing: type it here', render: r => (r.phone ? <span className="text-gray-700">{r.phone}</span> : <InlineField kind="tel" placeholder="add phone" save={v => patchRecord(`/api/vendors/${r.id}`, { phone: v }, ['/api/vendors'])} />) },
+  location: { label: 'Location', w: 110, tip: 'Where they are. Missing: type it here', render: r => (r.location ? <span className="block truncate text-gray-700">{r.location}</span> : <InlineField placeholder="add place" save={v => patchRecord(`/api/vendors/${r.id}`, { location: v }, ['/api/vendors'])} />) },
   email: { label: 'Email', w: 110, tip: 'Email address', render: r => (r.email ? <span className="block truncate text-gray-700">{r.email}</span> : dash) },
   nophone: { label: 'Phone', w: 52, tip: 'Flag: no phone', render: r => flag(r.noPhone) },
   noloc: { label: 'Location', w: 58, tip: 'Flag: no location', render: r => flag(r.noLoc) },

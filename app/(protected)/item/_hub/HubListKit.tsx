@@ -20,6 +20,8 @@ export function useJson<T>(url: string, fallback: T): { data: T; loading: boolea
     return () => { live = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url, tick])
+  // A box in a row that saved something asks the list to read itself again (see reloadJson).
+  useEffect(() => { const f = (e: Event) => { if ((e as CustomEvent<string>).detail === url) { cache.delete(url); setTick(t => t + 1) } }; window.addEventListener('json-reload', f); return () => window.removeEventListener('json-reload', f) }, [url])
   return { data, loading, reload: () => { cache.delete(url); setTick(t => t + 1) } }
 }
 
@@ -79,4 +81,34 @@ export function ItemLink({ h, name, id, className }: { h: HubCtx; name: string; 
   const it = id != null ? h.liveAllItems.find(i => i.id === id) : h.liveAllItems.find(i => i.name.toLowerCase() === name.toLowerCase())
   if (!it) return <span className={className}>{name}</span>
   return <button type="button" onClick={e => { e.stopPropagation(); h.setLiveGridEditStartTab('overview'); h.openEditGridItem(it.id) }} className={`chip-sm min-w-0 truncate text-left ${className ?? ''}`}>{name}</button>
+}
+
+export const reloadJson = (...urls: string[]) => { for (const u of urls) { dropJson(u); window.dispatchEvent(new CustomEvent('json-reload', { detail: u })) } }
+
+// A box inside a list row that fixes what the row's flag is about: type it (or choose it), press the tick, and it is saved without leaving the list.
+// kind 'button' is a single "do it" button (for example "Confirm"). save returns an error text, or null when it worked.
+export function InlineField({ kind = 'text', options, placeholder, label, width, save }: { kind?: 'text' | 'tel' | 'email' | 'number' | 'select' | 'button'; options?: [string, string][]; placeholder?: string; label?: string; width?: number; save: (value: string) => Promise<string | null> }) {
+  const [v, setV] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const go = async (val: string) => { setBusy(true); setErr(''); const e = await save(val); setBusy(false); if (e) setErr(e) }
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation()
+  if (kind === 'button') return <span onClick={stop} className="flex flex-col items-end"><button type="button" disabled={busy} onClick={() => void go('')} className="rounded bg-green-600 px-2 py-0.5 text-[11px] font-bold text-white disabled:opacity-50">{busy ? '…' : label ?? 'Confirm'}</button>{err && <span className="text-[10px] text-red-600">{err}</span>}</span>
+  return (
+    <span onClick={stop} className="flex min-w-0 items-center gap-0.5" style={width ? { width } : undefined}>
+      {kind === 'select'
+        ? <select value={v} disabled={busy} onChange={e => { setV(e.target.value); if (e.target.value) void go(e.target.value) }} className="!min-h-0 h-6 min-w-0 flex-1 rounded border border-amber-400 bg-white px-0.5 text-[11px]"><option value="">{placeholder ?? 'Choose'}</option>{(options ?? []).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        : <><input type={kind} inputMode={kind === 'number' ? 'decimal' : undefined} value={v} disabled={busy} placeholder={placeholder} onChange={e => setV(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && v.trim()) void go(v.trim()) }} className="!min-h-0 h-6 min-w-0 flex-1 rounded border border-amber-400 bg-white px-1 text-[11px]" /><button type="button" aria-label="Save" disabled={busy || !v.trim()} onClick={() => void go(v.trim())} className="h-6 shrink-0 rounded bg-green-600 px-1.5 text-[11px] font-bold text-white disabled:opacity-40">✓</button></>}
+      {err && <span className="shrink-0 text-[10px] text-red-600" title={err}>!</span>}
+    </span>
+  )
+}
+
+// PATCH or PUT a few fields of a record and refresh the lists that show it.
+export async function patchRecord(url: string, body: Record<string, unknown>, reload: string[], method: 'PATCH' | 'PUT' = 'PATCH'): Promise<string | null> {
+  try {
+    const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    if (!r.ok) { const d = await r.json().catch(() => ({})); return d.error ?? 'Could not save.' }
+    reloadJson(...reload); return null
+  } catch { return 'Could not save.' }
 }
