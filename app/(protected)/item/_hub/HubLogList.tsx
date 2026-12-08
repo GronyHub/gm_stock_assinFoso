@@ -10,7 +10,7 @@ const MoneySummary = dynamic(() => import('../_components/MoneySummary'), { ssr:
 const BiggestLosses = dynamic(() => import('../_components/BiggestLosses'), { ssr: false })
 import { PartyLink } from './HubPartyLink'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
-import { InfoSheet, ItemLink } from './HubListKit'
+import { InfoSheet, ItemLink, InlineField } from './HubListKit'
 import type { Tap } from './hubShared'
 import type { HubCtx } from './useHubState'
 
@@ -20,7 +20,7 @@ type Row = {
   kind: 'day' | 'sale'; key: string; date: string; isTotal?: boolean; noAtt?: boolean; files?: { url: string; name: string; type?: string }[]; missing?: boolean; waBy?: { who: string; sent: number; total: number }[]; waWeekStart?: string; nDays?: number; isPeriod?: boolean; label?: string; sub?: string
   // day
   wic?: number; gmcAmt?: number; sales?: number; gprofit?: number; margin?: number | null; cash?: number | null; gap?: number | null; rcpt?: number; bills?: number | null; exp?: number | null; loss?: number | null; net?: number | null
-  bankConfirmed?: boolean; bankPending?: boolean; bankEst?: number | null; bankParts?: { bank: number; momo: number; physical: number } | null; noCash?: boolean; wnw?: boolean; dup?: boolean
+  rid?: number | null; bankConfirmed?: boolean; bankPending?: boolean; bankEst?: number | null; bankParts?: { bank: number; momo: number; physical: number } | null; noCash?: boolean; wnw?: boolean; dup?: boolean
   // sale
   rec?: boolean; ts?: string; item?: string; itemId?: number | null; qty?: number | null; price?: number | null; total?: number; cost?: number | null; profit?: number | null
   customer?: string | null; staff?: string; stock?: number | null; undone?: boolean; gmc?: boolean; tap?: Tap | null
@@ -119,7 +119,7 @@ const fix = (title: string, line: string, keys: string[]): EnginePage => ({ titl
 const ALL_CHIPS: EngineChip<Row>[] = [
   { key: 'pl', level: 'day', kind: 'info', label: 'P&L', test: r => isDay(r), fix: fix('Profit and loss', 'Each day: profit, expenses, goods lost and true profit.', ['profit', 'exp', 'loss', 'trueprofit']) },
   { key: 'wnwneg', level: 'day', kind: 'flag', label: 'WNW short', test: r => isDay(r) && r.gap != null && r.gap < -0.5, sort: { key: 'gap', dir: 1 }, fix: fix('Days with WNW below zero', 'Cash counted was less than the walk-in receipt. Worst first. Tap a day to check the cash.', ['total', 'cash', 'gap']) },
-  { key: 'nocash', level: 'day', kind: 'flag', label: 'No CC', test: r => isDay(r) && !!r.noCash, sort: { key: 'total', dir: -1 }, fix: fix('Days with no cash counted', 'Tap a day and enter the cash counted. The biggest days first.', ['total', 'files', 'cash']) },
+  { key: 'nocash', level: 'day', kind: 'flag', label: 'No CC', test: r => isDay(r) && !!r.noCash, sort: { key: 'total', dir: -1 }, fix: fix('Days with no cash counted', 'Type the cash counted in the day\'s row. The biggest days first.', ['total', 'cash', 'nocash']) },
   { key: 'bank', level: 'day', kind: 'flag', label: 'CAB conf', test: r => isDay(r) && !!r.bankPending, fix: fix('Bank to confirm', 'Type the bank, MoMo and physical cash for the day, then press Confirm.', ['bank', 'inbank', 'inmomo', 'inphys', 'inok']) },
   { key: 'missingday', level: 'day', kind: 'flag', label: 'Missing day', test: r => isDay(r) && !!r.missing, fix: fix('Working days with no sale recorded', 'Someone was in and no sale was recorded. Tap the day to record it.', ['total', 'cash']) },
   { key: 'noatt', level: 'day', kind: 'flag', label: 'No photo', test: r => isDay(r) && !!r.noAtt, sort: { key: 'total', dir: -1 }, fix: fix('Days with no receipt photo', 'The day has no photo or attachment on its receipt. Tap the day to add it. The biggest days first.', ['total', 'cash']) },
@@ -202,7 +202,7 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
       return {
         kind: 'day' as const, key: date, date, sales, wic: wicSales, gmcAmt, gprofit, margin: wicSales > 0 ? Math.round((gprofit / wicSales) * 100) : null, cash, gap: cash != null ? cash - wicSales : null, rcpt: live.length + logDay.lines.length,
         bills: pl ? pl.bills : null, exp: pl ? pl.expenses : null, loss: pl ? pl.loss : null, net: pl ? pl.profit : null,
-        bankConfirmed: !!bank && bank.total != null, bankPending: !!bank && bank.total == null, bankEst: bank?.running ?? null, bankParts: bank?.parts ?? null,
+        rid: typeof rid === 'number' ? rid : null, bankConfirmed: !!bank && bank.total != null, bankPending: !!bank && bank.total == null, bankEst: bank?.running ?? null, bankParts: bank?.parts ?? null,
         noCash: noCash.has(date), noAtt: noAtt.has(date), files: (logDay.receipts ?? []).flatMap(r => ((r as unknown as { attachments?: { url: string; name: string; type?: string }[] | null }).attachments ?? [])), wnw: wnw.has(date), dup: dup.has(date), kids,
         okIds: dateTaps.filter(t => !t.undone && !t.invoice_id).map(t => t.id),
       }
@@ -252,6 +252,19 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
   const cabBox = (r: Row, k: 'bank' | 'momo' | 'physical') => (isDay(r) && r.bankPending
     ? <input type="number" inputMode="decimal" aria-label={`${k} for ${r.date}`} value={cabIn[r.date]?.[k] ?? ''} placeholder={k === 'bank' && r.bankEst != null ? String(Math.round(r.bankEst)) : '0'} onClick={e => e.stopPropagation()} onChange={e => setCabIn(m => ({ ...m, [r.date]: { ...(m[r.date] ?? { bank: '', momo: '', physical: '' }), [k]: e.target.value } }))} className="!min-h-0 h-6 w-full rounded border border-amber-400 bg-white px-1 text-right text-[12px]" />
     : null)
+  // The cash counted for a day is saved on the day's receipt; the list's own copies are updated, as the day sheet does.
+  async function saveCash(rid: number, v: number): Promise<string | null> {
+    if (!(v >= 0)) return 'Type the cash counted.'
+    try {
+      const r = await fetch(`/api/sales/${rid}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cash_counted: v }) })
+      if (!r.ok) { const d = await r.json().catch(() => ({})); return d.error ?? 'Could not save.' }
+      const row = await r.json().catch(() => null) as { invoice_amount?: string | number | null } | null
+      const t = row?.invoice_amount == null ? null : Number(row.invoice_amount)
+      h.setLiveTaps(prev => prev.map(x => x.receipt_id === rid ? { ...x, receipt_cash_counted: v, ...(t !== null && !Number.isNaN(t) ? { receipt_total: t } : {}) } : x))
+      h.setLogRecs(p => p ? { ...p, receipts: p.receipts.map(x => x.id === rid ? { ...x, cash_counted: String(v), ...(t !== null && !Number.isNaN(t) ? { total: String(t) } : {}) } : x) } : p)
+      return null
+    } catch { return 'Could not save.' }
+  }
   async function confirmCab(date: string) {
     const v = cabIn[date]; if (!v || v.bank === '' || v.momo === '' || v.physical === '') { setCabErr('Fill in bank, MoMo and physical (0 if none).'); return }
     setCabBusy(date); setCabErr('')
@@ -262,6 +275,7 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
     setCabIn(m => { const n = { ...m }; delete n[date]; return n }); await refreshDayMoney()
   }
   const cols = useMemo<Record<string, EngineCol<Row>>>(() => ({
+    nocash: { label: 'CC', w: 112, tip: 'Flag: no cash counted that day. Type the cash counted here', render: r => (isDay(r) ? (r.noCash ? (r.rid ? <InlineField kind="number" placeholder="cash ₵" save={v => saveCash(r.rid as number, Number(v))} /> : <span className="font-bold text-red-600">⚠</span>) : dash) : null) },
     inbank: { label: 'Bank ₵', w: 78, tip: 'Type the bank money for the day', render: r => cabBox(r, 'bank') },
     inmomo: { label: 'MoMo ₵', w: 78, tip: 'Type the mobile money for the day', render: r => cabBox(r, 'momo') },
     inphys: { label: 'Physical ₵', w: 78, tip: 'Type the cash in hand for the day', render: r => cabBox(r, 'physical') },

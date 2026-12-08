@@ -2,7 +2,7 @@
 import PageAnalytics from '@/components/PageAnalytics'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
-import { InfoSheet, ItemLink, c0, c2, dShort, dash, how, useJson } from './HubListKit'
+import { InfoSheet, ItemLink, c0, c2, dShort, dash, how, useJson, InlineField, patchRecord } from './HubListKit'
 import type { HubCtx } from './useHubState'
 import { PartyLink } from './HubPartyLink'
 import HubBillSheet from './HubBillSheet'
@@ -63,7 +63,7 @@ const PAGES_ORD: EnginePage[] = [
 const fix = (title: string, line: string, keys: string[]): EnginePage => ({ title, line, keys, how: [] })
 const monthKey = () => new Date().toISOString().slice(0, 7)
 const CHIPS: EngineChip<Row>[] = [
-  { key: 'novendor', level: 'bill', kind: 'flag', label: 'No vendor', test: r => isBill(r) && !!r.noVendor, sort: { key: 'total', dir: -1 }, fix: fix('Bills with no vendor', 'Tap a bill and record who it came from. The biggest first.', ['total', 'date', 'vendor']) },
+  { key: 'novendor', level: 'bill', kind: 'flag', label: 'No vendor', test: r => isBill(r) && !!r.noVendor, sort: { key: 'total', dir: -1 }, fix: fix('Bills with no vendor', 'Choose the vendor in the row. The biggest first.', ['total', 'date', 'vendor']) },
   { key: 'noitems', level: 'bill', kind: 'flag', label: 'No items', test: r => isBill(r) && !!r.noItems, sort: { key: 'total', dir: -1 }, fix: fix('Bills with no item list', 'Tap a bill and add its items.', ['total', 'date', 'lines']) },
   { key: 'mismatch', level: 'bill', kind: 'flag', label: 'Mismatch', test: r => isBill(r) && !!r.mismatch, fix: fix('Items do not add up', 'Tap a bill and check its lines against its total.', ['total', 'lines', 'date']) },
   { key: 'noreceipt', level: 'bill', kind: 'flag', label: 'No receipt', test: r => isBill(r) && !!r.noReceipt, sort: { key: 'total', dir: -1 }, fix: fix('Bills with no receipt', 'Attach the receipt or scan. The biggest first.', ['total', 'date', 'vendor']) },
@@ -73,7 +73,7 @@ const CHIPS: EngineChip<Row>[] = [
   { key: 'big', level: 'bill', kind: 'info', label: 'Big', test: r => isBill(r) && r.total >= 1000, sort: { key: 'total', dir: -1 }, fix: fix('Big bills', 'Bills of ₵1,000 or more, largest first.', ['total', 'vendor', 'date']) },
   { key: 'late', level: 'order', kind: 'flag', label: 'Late', test: r => isOrder(r) && !!r.overdue, sort: { key: 'expected', dir: 1 }, fix: fix('Late orders', 'Past their expected date. Oldest first: call the vendor.', ['total', 'expected', 'left']) },
   { key: 'oshort', level: 'order', kind: 'flag', label: 'Short', test: r => isOrder(r) && !!r.short, fix: fix('Not fully received', 'Something is still to arrive.', ['total', 'qo', 'qr', 'left']) },
-  { key: 'onovendor', level: 'order', kind: 'flag', label: 'No vendor', test: r => isOrder(r) && !!r.noVendor, fix: fix('Orders with no vendor', 'Tap and record who the order is with.', ['total', 'date']) },
+  { key: 'onovendor', level: 'order', kind: 'flag', label: 'No vendor', test: r => isOrder(r) && !!r.noVendor, fix: fix('Orders with no vendor', 'Choose the vendor in the row.', ['total', 'date', 'vendor']) },
   { key: 'odraft', level: 'order', kind: 'flag', label: 'Draft', test: r => isOrder(r) && !!r.draft, fix: fix('Draft orders', 'Started but never sent to the vendor. Send or delete them.', ['total', 'date', 'vendor']) },
   { key: 'onotbilled', level: 'order', kind: 'flag', label: 'Not billed', test: r => isOrder(r) && !!r.notBilled, fix: fix('Sent, nothing received', 'Sent to the vendor but nothing received and no bill yet.', ['total', 'date', 'vendor']) },
   { key: 'ogot', level: 'order', kind: 'info', label: 'Received', test: r => isOrder(r) && !!r.closed && !r.cancelled, fix: fix('Received orders', 'Orders that arrived in full. Newest first.', ['total', 'date', 'vendor']) },
@@ -85,6 +85,13 @@ export default function HubBillsList({ h, onClassic, search = '', mode = 'bills'
   const { data: bills, loading, reload: reloadBills } = useJson<Bill[]>('/api/bills', [])
   const { data: lines, reload: reloadLines } = useJson<Line[]>('/api/bills/all-lines', [])
   const { data: pos, reload: reloadPos } = useJson<PO[]>('/api/purchase-orders', [])
+  // A bill or order with no vendor: choose the vendor in the row itself.
+  const { data: vendorList } = useJson<{ id: number; display_name: string | null; company_name: string | null; is_internal?: boolean | null }[]>('/api/vendors', [])
+  const vendorOpts = useMemo(() => (Array.isArray(vendorList) ? vendorList : []).filter(v => !v.is_internal).map(v => ({ id: v.id, name: v.display_name || v.company_name || `Vendor ${v.id}` })).sort((a, b) => a.name.localeCompare(b.name)), [vendorList])
+  const cols = useMemo<Record<string, EngineCol<Row>>>(() => ({
+    ...COLS,
+    vendor: { ...COLS.vendor, w: 150, render: r => (isTop(r) ? (r.vendor ? <PartyLink kind="vendor" name={r.vendor} className="block text-gray-800" /> : (r.kind === 'bill' || r.kind === 'order') ? <InlineField kind="select" placeholder="vendor?" options={vendorOpts.map(v => [String(v.id), v.name])} save={id => { const v = vendorOpts.find(x => String(x.id) === id); if (!v) return Promise.resolve('Choose a vendor.'); return r.kind === 'order' ? patchRecord(`/api/purchase-orders/${r.id}`, { vendorId: v.id, vendorName: v.name }, ['/api/purchase-orders']) : patchRecord(`/api/bills/${r.id}`, { vendor_name: v.name }, ['/api/bills'], 'PUT') }} /> : <span className="font-bold text-red-600">none</span>) : null) },
+  }), [vendorOpts])
   const [openPo, setOpenPo] = useState<number | null>(null)   // an order opened full screen: receive, edit, send, cancel, discrepancies
   const [newPo, setNewPo] = useState(false)
   // The toolbar's ＋ Order and ⋯ → Check vs Bills reach this list by events.
@@ -150,7 +157,7 @@ export default function HubBillsList({ h, onClassic, search = '', mode = 'bills'
   return (
     <>
       <ListEngine<Row> sidePage={{ label: 'Analytics', render: () => <PageAnalytics page={mode === 'orders' ? 'orders' : 'bills'} /> }} lawsArea={mode === 'orders' ? 'po' : 'bills'} chipsOneLine rows={rows} persistKey={mode === 'orders' ? 'orders' : 'bills'} rowKey={r => r.key} leftHeader={mode === 'orders' ? 'Order' : 'Bill'} leftWidth={mode === 'orders' ? 200 : 150} startOpen={mode === 'orders'} leftSort={r => (isTop(r) ? r.vendor ?? '' : '').toLowerCase()}
-        leftCell={leftCell} cols={COLS} pages={mode === 'orders' ? PAGES_ORD : PAGES} chips={CHIPS.filter(c => c.level === (mode === 'orders' ? 'order' : 'bill'))} extras={mode === 'bills' && openOrders > 0 ? [{ key: 'orders', label: 'Orders waiting', n: openOrders, go: () => h.selectLiveBillsRadio('purchase_orders') }] : undefined} childrenOf={r => r.kids ?? []}
+        leftCell={leftCell} cols={cols} pages={mode === 'orders' ? PAGES_ORD : PAGES} chips={CHIPS.filter(c => c.level === (mode === 'orders' ? 'order' : 'bill'))} extras={mode === 'bills' && openOrders > 0 ? [{ key: 'orders', label: 'Orders waiting', n: openOrders, go: () => h.selectLiveBillsRadio('purchase_orders') }] : undefined} childrenOf={r => r.kids ?? []}
         onRowClick={r => setSel(r)} rowFill={r => (isOrder(r) || r.kind === 'oline' ? 'bg-sky-50' : r.kind === 'line' ? 'bg-slate-50' : undefined)}
         edgeClass={r => (isOrder(r) ? (r.overdue || r.noVendor ? 'border-l-red-500' : r.short ? 'border-l-orange-400' : 'border-l-sky-400') : isBill(r) ? (r.noVendor || r.noItems ? 'border-l-red-500' : r.mismatch || r.noReceipt || r.noExpense ? 'border-l-orange-400' : 'border-l-transparent') : 'border-l-sky-200')}
         emptyText={loading ? 'Loading…' : mode === 'orders' ? 'No orders match.' : 'No bills match.'} />
