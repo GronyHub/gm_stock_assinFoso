@@ -154,9 +154,13 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   }, [])
   const pageW = Math.max(150, wrapW || 360 - W_ALL)
 
-  const active = p.chips.find(c => c.key === filter) ?? null
+  const [mineOn, setMineOn] = useState(false)   // show only my share of the open flag
+  const mineRef = useRef<Set<string> | null>(null)
+  const activeBase = p.chips.find(c => c.key === filter) ?? null
+  const active = activeBase && mineOn ? { ...activeBase, test: (r: T) => activeBase.test(r) && (mineRef.current ? mineRef.current.has(p.rowKey(r)) : true) } : activeBase
   const fixPage = active?.fix ?? null
-  useEffect(() => { setPinned(new Set()) }, [filter])
+  const keepMine = useRef(false)
+  useEffect(() => { setPinned(new Set()); if (keepMine.current) keepMine.current = false; else setMineOn(false) }, [filter])
   // Customise this page: the owner's choice of which swipe pages and columns show, and in what order (shop-wide, /api/list-layouts).
   const { data: session } = useSession()
   const owner = isOwnerLevel(session?.user as never)
@@ -171,12 +175,18 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const { data: linkRaw, reload: reloadLinks } = useJson<{ links?: Record<string, number>; data?: { links?: Record<string, number> } }>('/api/flag-law-links', {})
   const links = linkRaw?.links ?? linkRaw?.data?.links ?? {}
   const lawForChip = (chipKey: string): FullLaw | undefined => { const id = links[`${p.persistKey ?? ''}|${chipKey}`]; return (id ? pageLaws.find(l => l.id === id) : undefined) ?? pageLaws.find(l => l.law_type === 'flag' && l.flag_key === chipKey) }
-  // Who is responsible: the manager the owner named for a flag, or the role's name from today's rota for the opener's and the closer's tasks.
-  const { data: ownRaw, reload: reloadOwners } = useJson<{ owners?: Record<string, string>; onDuty?: { opener: string | null; closer: string | null }; managers?: string[]; data?: { owners?: Record<string, string>; onDuty?: { opener: string | null; closer: string | null }; managers?: string[] } }>('/api/flag-owners', {})
-  const own = ownRaw?.owners ? ownRaw : ownRaw?.data
+  // Who is responsible: flags and tasks belong to a POSITION (CEO, Manager, Opener, Closer); the name beside it is whoever holds the position (the Opener and the Closer come from today's rota).
+  type OwnData = { owners?: Record<string, string>; shares?: Record<string, string[]>; holders?: { ceo: string[]; manager: string[] }; onDuty?: { opener: string | null; closer: string | null }; me?: string[]; managers?: string[] }
+  const { data: ownRaw, reload: reloadOwners } = useJson<OwnData & { data?: OwnData }>('/api/flag-owners', {})
+  const own: OwnData | undefined = ownRaw?.owners ? ownRaw : ownRaw?.data
   const nameCap = (n: string) => n.charAt(0).toUpperCase() + n.slice(1)
-  const ownerOfChip = (chipKey: string): string | null => { const o = own?.owners?.[`${p.persistKey ?? ''}|${chipKey}`]; return o ? nameCap(o) : null }
-  const whoOfLaw = (l: FullLaw): string => { const a = l.assignment; if (a === 'opener') return own?.onDuty?.opener ? `Opener ${nameCap(own.onDuty.opener)}` : 'Opener'; if (a === 'closer') return own?.onDuty?.closer ? `Closer ${nameCap(own.onDuty.closer)}` : 'Closer'; if (a === 'managers') return 'Joe'; if (!a || a === 'all') return 'All'; return nameCap(a) }
+  const POS_LABEL: Record<string, string> = { ceo: 'CEO', manager: 'Manager', opener: 'Opener', closer: 'Closer' }
+  const holderOf = (pos: string): string => { const h = pos === 'opener' ? own?.onDuty?.opener : pos === 'closer' ? own?.onDuty?.closer : (own?.holders?.[pos as 'ceo' | 'manager'] ?? []).join(' / '); return h ? h.split(' / ').map(nameCap).join(' / ') : '' }
+  const posText = (pos: string) => `${POS_LABEL[pos] ?? pos}${holderOf(pos) ? ' ' + holderOf(pos) : ''}`
+  const ownerOfChip = (chipKey: string): string | null => { const o = own?.owners?.[`${p.persistKey ?? ''}|${chipKey}`]; return o ? posText(o) : null }
+  const whoOfLaw = (l: FullLaw): string => { const a = l.assignment; if (a === 'opener' || a === 'closer') return posText(a); if (a === 'managers') return posText('manager'); if (!a || a === 'all') return 'All'; return nameCap(a) }
+  // The "share each" target: a flag's open rows are split between positions; "mine" is the share of the position(s) I hold today.
+  const sharePos = (chipKey: string): string[] => own?.shares?.[`${p.persistKey ?? ''}|${chipKey}`] ?? []
   const taskLaws = pageLaws.filter(l => l.law_type === 'recurring' || l.law_type === 'standing' || l.law_type === 'target')
   const [lawCard, setLawCard] = useState<{ law: FullLaw | null; chip?: EngineChip<T> } | null>(null)
   // The owner's voice instructions for this page (recorded in Customise this page): a Play button for everyone.
@@ -236,6 +246,15 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const toggleKey = (k: string) => active ? setPinned(prev => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n }) : setOpenKeys(prev => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n })
   // Every row the chips can count: the parents and their children.
   const everyRow = useMemo(() => baseRows.flatMap(r => [r, ...kids(r)]), [baseRows, p.childrenOf]) // eslint-disable-line react-hooks/exhaustive-deps
+  // My share of an open flag that is split between positions: the rows, in a fixed order, go to each position in turn.
+  mineRef.current = (() => {
+    if (!mineOn || !activeBase) return null
+    const P = sharePos(activeBase.key), me = own?.me ?? []
+    if (P.length < 2 || me.length === 0) return null
+    const ids = everyRow.filter(activeBase.test).map(r => p.rowKey(r)).sort(), mine = new Set<string>()
+    ids.forEach((id, i) => { if (me.includes(P[i % P.length])) mine.add(id) })
+    return mine
+  })()
   const visible = useMemo(() => {
     let tops = baseRows
     if (p.pageFilter && !fixPage) tops = tops.filter(r => p.pageFilter!(r, pageIdx))
@@ -264,7 +283,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
     }
     return out
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [baseRows, active, q, pageIdx, fixPage, sort, p.cols, openKeys, pinned, allOpen, p.childrenOf, p.hideChildren])
+  }, [baseRows, active, q, pageIdx, fixPage, sort, p.cols, openKeys, pinned, allOpen, p.childrenOf, p.hideChildren, mineOn, own])
 
   // Refresh: put the list back as it was (see persistKey).
   const skipReset = useRef(false)
@@ -376,6 +395,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
                 {p.slots && <div ref={leadRef} className="flex shrink-0 items-center gap-1" />}
                 {allBtn}
                 {(flags.length > 0 || taskLaws.length > 0) && openBtn('flag', activeFlag ? <>🚩 {activeFlag.label} {count(activeFlag)}</> : <>🚩 Flags {flagTotal > 999 ? '999+' : flagTotal}</>, !!activeFlag, 'amber', 'Every flag on this page, with how many rows each has')}
+                {activeBase && sharePos(activeBase.key).length > 1 && (own?.me?.length ?? 0) > 0 && <button type="button" onClick={() => setMineOn(v => !v)} aria-pressed={mineOn} className={`${CHIP} ${mineOn ? 'border-green-700 bg-green-700 text-white' : 'border-green-500 bg-green-50 text-green-900'}`}>{mineOn ? '✓ ' : ''}Mine</button>}
                 {infos.length > 0 && openBtn('info', activeInfo ? <>{activeInfo.label} {count(activeInfo)}</> : <>ℹ Info</>, !!activeInfo, 'sky', 'The information filters')}
                 {(p.views ?? []).length > 0 && !view && openBtn('views', <>{p.viewsLabel ?? 'Views'}</>, false, 'slate', 'Switch the whole list to another view')}
                 {(p.views ?? []).length > 0 && view && openBtn('views', <>{(p.views ?? []).find(v => v.key === view)?.label ?? 'View'}</>, true, 'slate', 'Switch or leave this view')}
@@ -459,11 +479,11 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
       </div>}
       {!lawsPage && visible.length === 0 && <p className="py-6 text-center text-sm text-gray-400">{p.emptyText ?? 'Nothing matches this filter.'}</p>}
       {!lawsPage && shown < visible.length && <button type="button" onClick={() => setShown(n => n + 80)} className="w-full py-3 text-sm font-semibold text-blue-600">Show more ({visible.length - shown} left)</button>}
-      {lawCard && <FlagLawCard managers={own?.managers ?? []} ownerNow={lawCard.chip ? (own?.owners?.[`${p.persistKey ?? ''}|${lawCard.chip.key}`] ?? '') : ''} onOwner={lawCard.chip && p.persistKey ? async (o: string | null) => { await fetch('/api/flag-owners', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ listKey: p.persistKey, chipKey: lawCard.chip!.key, owner: o }) }); dropJson('/api/flag-owners'); reloadOwners() } : undefined} law={lawCard.law} chipLabel={lawCard.chip?.label} openCount={lawCard.chip ? everyRow.filter(lawCard.chip.test).length : null} owner={owner} choices={pageLaws} onClose={() => setLawCard(null)}
+      {lawCard && <FlagLawCard posNow={lawCard.chip ? (own?.owners?.[`${p.persistKey ?? ''}|${lawCard.chip.key}`] ?? '') : ''} shareNow={lawCard.chip ? sharePos(lawCard.chip.key) : []} posText={posText} onPos={lawCard.chip && p.persistKey ? async (pos: string | null) => { await fetch('/api/flag-owners', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ listKey: p.persistKey, chipKey: lawCard.chip!.key, position: pos }) }); dropJson('/api/flag-owners'); reloadOwners() } : undefined} onShare={lawCard.chip && p.persistKey ? async (list: string[]) => { await fetch('/api/flag-owners', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ listKey: p.persistKey, chipKey: lawCard.chip!.key, share: list }) }); dropJson('/api/flag-owners'); reloadOwners() } : undefined} historyKey={lawCard.law?.flag_key || lawCard.chip?.key || ''} onMine={lawCard.chip && sharePos(lawCard.chip.key).length > 1 && (own?.me?.length ?? 0) > 0 ? () => { keepMine.current = true; setFilter(lawCard.chip!.key); setMineOn(true); setLawCard(null) } : undefined} law={lawCard.law} chipLabel={lawCard.chip?.label} openCount={lawCard.chip ? everyRow.filter(lawCard.chip.test).length : null} owner={owner} choices={pageLaws} onClose={() => setLawCard(null)}
         onShow={lawCard.chip ? () => { setFilter(lawCard.chip!.key); setLawCard(null) } : undefined}
         onFull={lawCard.law ? () => { const a = lawAreaList.find(x => lawInArea(x, lawCard.law!)); if (a) setPendingLaw({ lawId: lawCard.law!.id, area: a.key }); setLawCard(null) } : undefined}
         onLink={lawCard.chip && p.persistKey ? async (id: number | null) => { await fetch('/api/flag-law-links', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ listKey: p.persistKey, chipKey: lawCard.chip!.key, lawId: id }) }); dropJson('/api/flag-law-links'); reloadLinks(); setLawCard({ law: id ? pageLaws.find(l => l.id === id) ?? null : null, chip: lawCard.chip }) } : undefined} />}
-      {custom && p.persistKey && <CustomiseSheet pages={p.pages} cols={p.cols as Record<string, EngineCol<unknown>>} layout={layout} onClose={() => setCustom(false)} onSaved={() => { dropJson('/api/list-layouts'); setCustom(false); window.location.reload() }} onVoiceChanged={() => { dropJson('/api/list-voice'); window.location.reload() }} hasVoice={!!voice} listKey={p.persistKey} />}
+      {custom && p.persistKey && <CustomiseSheet pages={p.pages} cols={p.cols as Record<string, EngineCol<unknown>>} layout={layout} onClose={() => setCustom(false)} onSaved={() => { dropJson('/api/list-layouts'); setCustom(false); window.location.reload() }} onVoiceChanged={() => { dropJson('/api/list-voice'); window.location.reload() }} holders={own?.holders} managers={own?.managers ?? []} onHolders={async (h: { ceo: string[]; manager: string[] }) => { await fetch('/api/flag-owners', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ holders: h }) }); dropJson('/api/flag-owners'); reloadOwners() }} hasVoice={!!voice} listKey={p.persistKey} />}
       {helpOpen && (
         <div className="fixed inset-0 z-[80] flex items-end bg-black/40" onClick={() => setHelpOpen(false)}>
           <div className="max-h-[75vh] w-full overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}>
@@ -482,7 +502,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
 }
 
 // Customise this page: show or hide each swipe page and each column, and move the pages up or down. Saved for the whole shop (owner only); "Back to default" clears it.
-function CustomiseSheet({ pages, cols, layout, listKey, onClose, onSaved, onVoiceChanged, hasVoice, voiceUrl }: { pages: EnginePage[]; cols: Record<string, EngineCol<unknown>>; layout?: Layout; listKey: string; onClose: () => void; onSaved: () => void; onVoiceChanged: () => void; hasVoice: boolean; voiceUrl?: string }) {
+function CustomiseSheet({ pages, cols, layout, listKey, onClose, onSaved, onVoiceChanged, hasVoice, voiceUrl, holders, managers, onHolders }: { pages: EnginePage[]; cols: Record<string, EngineCol<unknown>>; layout?: Layout; listKey: string; onClose: () => void; onSaved: () => void; onVoiceChanged: () => void; hasVoice: boolean; voiceUrl?: string; holders?: { ceo: string[]; manager: string[] }; managers: string[]; onHolders: (h: { ceo: string[]; manager: string[] }) => void }) {
   const titles = pages.map(pg => pg.title)
   const ord0 = [...(layout?.order ?? [])].filter(t => titles.includes(t)), rest = titles.filter(t => !ord0.includes(t))
   const [order, setOrder] = useState<string[]>([...ord0, ...rest])
@@ -518,6 +538,11 @@ function CustomiseSheet({ pages, cols, layout, listKey, onClose, onSaved, onVoic
               {openT === t && <div className="flex flex-wrap gap-1 border-t border-gray-100 px-2 py-1.5">{pg.keys.map(k => { const c = cols[k], off2 = hc.has(k); return <button key={k} type="button" onClick={() => toggle(hc, setHc, k)} className={`rounded-full px-2.5 py-1 text-[12px] font-semibold ${off2 ? 'bg-gray-100 text-gray-400 line-through' : 'bg-blue-50 text-blue-800'}`}>{off2 ? '' : '✓ '}{c?.label || k}</button> })}</div>}
             </li>) })}
         </ul>
+        {holders && <div className="mt-3 space-y-1.5 rounded-xl border border-gray-200 bg-gray-50 p-3">
+          <p className="text-[13px] font-bold text-gray-900">👤 Who holds the positions</p>
+          <p className="text-[12px] text-gray-500">Flags and tasks belong to a position. The Opener and the Closer come from the rota each day. Choose who is the CEO and who is a Manager.</p>
+          {(['ceo', 'manager'] as const).map(pos => <div key={pos}><p className="text-[12px] font-semibold text-gray-700">{pos === 'ceo' ? 'CEO' : 'Manager'}</p><div className="flex flex-wrap gap-1.5">{managers.map(m => { const on = holders[pos].includes(m); return <button key={m} type="button" aria-pressed={on} onClick={() => onHolders({ ...holders, [pos]: on ? holders[pos].filter(x => x !== m) : [...holders[pos], m] })} className={`rounded-full px-3 py-1 text-[12px] font-bold ${on ? 'bg-indigo-600 text-white' : 'bg-white text-gray-700 ring-1 ring-gray-300'}`}>{on ? '✓ ' : ''}{m.charAt(0).toUpperCase() + m.slice(1)}</button> })}</div></div>)}
+        </div>}
         <VoiceEditor listKey={listKey} hasVoice={hasVoice} voiceUrl={voiceUrl} onChanged={onVoiceChanged} />
         {err && <p className="mt-2 text-[12px] font-semibold text-red-600">{err}</p>}
         <div className="mt-3 flex gap-2">
@@ -663,7 +688,7 @@ function VoiceEditor({ listKey, hasVoice, voiceUrl, onChanged }: { listKey: stri
 }
 
 // A flag's law as a short card over the list: what the law says, what to do, what breaks it and the points, and the state of the flag. The owner can link another law to the flag (a shop setting).
-function FlagLawCard({ managers, ownerNow, onOwner, law, chipLabel, openCount, owner, choices, onClose, onShow, onFull, onLink }: { managers: string[]; ownerNow: string; onOwner?: (o: string | null) => void; law: FullLaw | null; chipLabel?: string; openCount: number | null; owner: boolean; choices: FullLaw[]; onClose: () => void; onShow?: () => void; onFull?: () => void; onLink?: (id: number | null) => void }) {
+function FlagLawCard({ posNow, shareNow, posText, onPos, onShare, historyKey, onMine, law, chipLabel, openCount, owner, choices, onClose, onShow, onFull, onLink }: { posNow: string; shareNow: string[]; posText: (pos: string) => string; onPos?: (p: string | null) => void; onShare?: (list: string[]) => void; historyKey: string; onMine?: () => void; law: FullLaw | null; chipLabel?: string; openCount: number | null; owner: boolean; choices: FullLaw[]; onClose: () => void; onShow?: () => void; onFull?: () => void; onLink?: (id: number | null) => void }) {
   const vs = law ? parseViolations(law.violations) : []
   const [pick, setPick] = useState(false)
   const TYPE: Record<string, string> = { recurring: 'Task', standing: 'Rule', app: 'App', flag: 'Flag', target: 'Weekly target' }
@@ -679,14 +704,37 @@ function FlagLawCard({ managers, ownerNow, onOwner, law, chipLabel, openCount, o
           {law.kept && <p className="text-[12px] text-gray-700">{law.kept.of > 0 ? `Kept ${law.kept.done} of the last ${law.kept.of} working days${law.kept.missed_last ? ' (missed yesterday)' : ''}.` : law.kept.last ? `Last done on ${law.kept.last}.` : 'Not done in the last two weeks.'}</p>}
           {vs.length > 0 && <div className="rounded-xl border border-red-100 bg-red-50/40 p-2"><p className="text-[11px] font-bold uppercase text-red-700">If it is broken</p>{vs.slice(0, 4).map((v, i) => <p key={i} className="text-[12px] text-gray-800">• {v.text} — {v.dismissal ? 'Dismissal' : v.points === 0 ? 'no penalty' : `${v.points} pt${v.points === 1 ? '' : 's'}`}</p>)}</div>}
         </> : <p className="rounded-lg bg-amber-50 p-2 text-[13px] font-semibold text-amber-800">No law is linked to this flag yet.{owner ? ' Pick one below.' : ''}</p>}
-        {onOwner && <label className="block text-[12px] font-semibold text-gray-700">Responsible for fixing this flag{owner ? '' : `: ${ownerNow ? ownerNow.charAt(0).toUpperCase() + ownerNow.slice(1) : 'not named yet'}`}{owner && <select value={ownerNow} onChange={e => onOwner(e.target.value || null)} className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-2 py-2 text-[14px]"><option value="">Not named: the managers</option>{managers.map(m => <option key={m} value={m}>{m.charAt(0).toUpperCase() + m.slice(1)}</option>)}</select>}</label>}
+        {onPos && <div className="space-y-1 text-[12px] font-semibold text-gray-700">
+          <p>Belongs to: {posNow ? <span className="text-indigo-700">{posText(posNow)}</span> : <span className="text-gray-500">no position set</span>}</p>
+          {owner && <div className="flex flex-wrap gap-1.5">{(['ceo', 'manager', 'opener', 'closer'] as const).map(pos => <button key={pos} type="button" aria-pressed={posNow === pos} onClick={() => onPos(posNow === pos ? null : pos)} className={`rounded-full px-3 py-1 text-[12px] font-bold ${posNow === pos ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700'}`}>{({ ceo: 'CEO', manager: 'Manager', opener: 'Opener', closer: 'Closer' })[pos]}</button>)}</div>}
+        </div>}
+        {onShare && (owner || shareNow.length > 1) && <div className="space-y-1 text-[12px] font-semibold text-gray-700">
+          <p>Share the rows: {shareNow.length > 1 ? <span className="text-indigo-700">{shareNow.map(x => posText(x)).join(' · ')}</span> : <span className="text-gray-500">not shared (everyone works on all of them)</span>}</p>
+          {owner && <div className="flex flex-wrap gap-1.5">{(['ceo', 'manager', 'opener', 'closer'] as const).map(pos => { const on = shareNow.includes(pos); return <button key={pos} type="button" aria-pressed={on} onClick={() => onShare(on ? shareNow.filter(x => x !== pos) : [...shareNow, pos])} className={`rounded-full px-3 py-1 text-[12px] font-bold ${on ? 'bg-green-600 text-white' : 'bg-gray-100 text-gray-700'}`}>{on ? '✓ ' : ''}{({ ceo: 'CEO', manager: 'Manager', opener: 'Opener', closer: 'Closer' })[pos]}</button> })}</div>}
+          {owner && <p className="text-[11px] font-normal text-gray-500">Pick two or more positions and the open rows are split between them, so each has its own share. Each person sees &quot;Mine&quot;.</p>}
+        </div>}
+        <FlagHistory flagKey={historyKey} />
         <div className="flex flex-wrap gap-2 pt-1">
+          {onMine && <button type="button" onClick={onMine} className="rounded-lg bg-green-600 px-3 py-2 text-[13px] font-bold text-white">Show my share</button>}
           {onShow && <button type="button" onClick={onShow} className="rounded-lg bg-blue-600 px-3 py-2 text-[13px] font-bold text-white">Show the flagged rows</button>}
           {onFull && <button type="button" onClick={onFull} className="rounded-lg bg-gray-100 px-3 py-2 text-[13px] font-bold text-gray-800">Full law ›</button>}
           {owner && onLink && <button type="button" onClick={() => setPick(v => !v)} className="rounded-lg bg-gray-100 px-3 py-2 text-[13px] font-bold text-gray-800">{law ? 'Link another law' : 'Link a law'}</button>}
         </div>
         {pick && onLink && <div className="max-h-48 overflow-y-auto rounded-xl border border-gray-200">{law && <button type="button" onClick={() => { onLink(null); setPick(false) }} className="w-full border-b border-gray-100 px-3 py-2 text-left text-[12px] font-semibold text-red-700">Unlink the law</button>}{choices.map(l => <button key={l.id} type="button" onClick={() => { onLink(l.id); setPick(false) }} className="w-full border-b border-gray-100 px-3 py-2 text-left text-[12px] text-gray-800">{l.code ? `${l.code} · ` : ''}{(l.title || l.text).slice(0, 110)}</button>)}</div>}
       </div>
+    </div>
+  )
+}
+
+// A flag's last days: how many rows were open at the end of each day, and how many were fixed from one day to the next.
+function FlagHistory({ flagKey }: { flagKey: string }) {
+  const { data } = useJson<{ days?: { day: string; open_n: number }[]; data?: { days?: { day: string; open_n: number }[] } }>(flagKey ? `/api/flag-history?key=${encodeURIComponent(flagKey)}` : '/api/flag-history?key=', {})
+  const days = data?.days ?? data?.data?.days ?? []
+  if (!flagKey || days.length < 2) return <p className="text-[12px] text-gray-500">The daily record starts now: each day's open count will show here.</p>
+  return (
+    <div className="rounded-xl border border-gray-200 bg-gray-50 p-2">
+      <p className="text-[11px] font-bold uppercase text-gray-500">Open each day · fixed</p>
+      <ul className="mt-1 space-y-0.5">{[...days].reverse().slice(0, 8).map((d, i, arr) => { const prev = arr[i + 1]; const fixed = prev ? Math.max(0, prev.open_n - d.open_n) : null; const added = prev ? Math.max(0, d.open_n - prev.open_n) : null; return <li key={d.day} className="flex items-center justify-between text-[12px] text-gray-800"><span>{new Date(d.day + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</span><span><b>{d.open_n}</b> open{fixed != null && fixed > 0 ? <span className="ml-2 font-semibold text-green-700">−{fixed} fixed</span> : null}{added != null && added > 0 ? <span className="ml-2 font-semibold text-orange-600">+{added} new</span> : null}</span></li> })}</ul>
     </div>
   )
 }

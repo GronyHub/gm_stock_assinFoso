@@ -6,31 +6,56 @@ import { rotaRolesFor } from '@/lib/rota'
 import { MANAGERS } from '@/lib/signers'
 import { NextRequest } from 'next/server'
 
-// Who is responsible for a flag, shown on its line in the page's To do / Flags list. The owner names one manager for each flag (a shop setting); tasks of the opener and the closer take today's name from the rota.
-// GET -> { owners: { "<listKey>|<chipKey>": "joe" }, onDuty: { opener, closer }, managers: string[] }.  PATCH { listKey, chipKey, owner | null }.
+// Flags and tasks belong to POSITIONS, not to names: CEO, Manager, Opener, Closer. This holds the three settings behind that:
+//  - who holds the CEO and Manager positions (the Opener and the Closer are today's names from the rota),
+//  - which position each flag belongs to ("<listKey>|<chipKey>" -> position),
+//  - how a flag's open rows are split between positions ("<listKey>|<chipKey>" -> positions): the "share each" target.
+// GET -> { owners, shares, holders: { ceo, manager }, onDuty: { opener, closer }, me: positions I hold today, managers: names to choose from }.
+export const POSITIONS = ['ceo', 'manager', 'opener', 'closer'] as const
+type Holders = { ceo: string[]; manager: string[] }
+const DEFAULT_HOLDERS: Holders = { ceo: ['grony'], manager: ['joe'] }
 export async function GET() {
-  const { error } = await requireAuth()
+  const { session, error } = await requireAuth()
   if (error) return error
   try {
     const owners = await getSetting<Record<string, string>>('flag_owners', {})
-    const today = new Date().toISOString().slice(0, 10)
-    const roles = await rotaRolesFor(today)
-    return success({ owners, onDuty: { opener: roles?.opener ?? null, closer: roles?.closer ?? null }, managers: MANAGERS })
+    const shares = await getSetting<Record<string, string[]>>('flag_shares', {})
+    const holders = await getSetting<Holders>('position_holders', DEFAULT_HOLDERS)
+    const roles = await rotaRolesFor(new Date().toISOString().slice(0, 10))
+    const me = String((session.user as { username?: string }).username ?? '').toLowerCase()
+    const mine: string[] = []
+    if ((holders.ceo ?? []).includes(me)) mine.push('ceo')
+    if ((holders.manager ?? []).includes(me)) mine.push('manager')
+    if (roles?.opener === me) mine.push('opener')
+    if (roles?.closer === me) mine.push('closer')
+    return success({ owners, shares, holders, onDuty: { opener: roles?.opener ?? null, closer: roles?.closer ?? null }, me: mine, managers: MANAGERS })
   } catch (e) { return handleError('flag-owners GET', e) }
 }
 export async function PATCH(req: NextRequest) {
   const { session, error } = await requireAuth()
   if (error) return error
-  if (!isOwnerLevel(session.user as never)) return badRequest('Only the owner names who is responsible for a flag.')
+  if (!isOwnerLevel(session.user as never)) return badRequest('Only the owner changes positions, who is responsible and how flags are shared.')
   try {
+    const by = actorKey(session.user as never)
     const b = await req.json().catch(() => ({}))
+    if (b.holders) {
+      const clean = (x: unknown) => (Array.isArray(x) ? x.map(v => String(v).toLowerCase()).filter(v => MANAGERS.includes(v)) : [])
+      await setSetting('position_holders', { ceo: clean(b.holders.ceo), manager: clean(b.holders.manager) }, by)
+      return success({ ok: true })
+    }
     const k = `${String(b.listKey ?? '').slice(0, 80)}|${String(b.chipKey ?? '').slice(0, 80)}`
     if (k === '|') return badRequest('Missing flag.')
-    const owner = b.owner == null ? null : String(b.owner).toLowerCase()
-    if (owner && !MANAGERS.includes(owner)) return badRequest('Choose one of the managers.')
-    const all = await getSetting<Record<string, string>>('flag_owners', {})
-    if (owner) all[k] = owner; else delete all[k]
-    await setSetting('flag_owners', all, actorKey(session.user as never))
-    return success({ owners: all })
+    if ('position' in b) {
+      const all = await getSetting<Record<string, string>>('flag_owners', {})
+      if (b.position && (POSITIONS as readonly string[]).includes(String(b.position))) all[k] = String(b.position); else delete all[k]
+      await setSetting('flag_owners', all, by)
+    }
+    if ('share' in b) {
+      const all = await getSetting<Record<string, string[]>>('flag_shares', {})
+      const list = (Array.isArray(b.share) ? b.share : []).map(String).filter((x: string) => (POSITIONS as readonly string[]).includes(x))
+      if (list.length > 1) all[k] = list; else delete all[k]
+      await setSetting('flag_shares', all, by)
+    }
+    return success({ ok: true })
   } catch (e) { return handleError('flag-owners PATCH', e) }
 }
