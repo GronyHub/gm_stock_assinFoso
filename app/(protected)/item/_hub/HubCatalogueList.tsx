@@ -11,6 +11,7 @@ import { useFeatures } from '@/lib/useFeatures'
 import CustomerBox from '../_components/CustomerBox'
 import { formatPrice, itemAttentionFlags, shortCountInterval } from './hubShared'
 import type { HubCtx } from './useHubState'
+import { InlineField, patchRecord } from './HubListKit'
 
 // List view of the Live items: one row per item under shared column headers, for reviewing and fixing flags.
 // Each row also has the same Qty / Price / Who? boxes and green tick as a tile, so selling works here too.
@@ -36,8 +37,8 @@ const COLS: Record<Exclude<SortKey, 'name'>, { label: string; w: number; tip: st
   lastsold: { label: 'Sold', w: 50, tip: 'Last sold: days since the last sale' },
   avgmo: { label: 'Avg/mo', w: 52, tip: 'Average units sold per month' },
   daysleft: { label: 'Left', w: 52, tip: 'Days left: how long the stock will last at the average sales rate' },
-  acp: { label: 'ACP', w: 52, tip: 'Adjusted cost price' },
-  sp: { label: 'SP', w: 50, tip: 'Selling price' },
+  acp: { label: 'ACP', w: 84, tip: 'Adjusted cost price' },
+  sp: { label: 'SP', w: 84, tip: 'Selling price' },
   margin: { label: 'Margin', w: 56, tip: 'Selling price minus cost, as a share of the selling price' },
   netc: { label: 'Net ₵', w: 66, tip: 'Net loss (red) or gain (green) in cedis -- same as the ledger badge' },
   flcost: { label: 'Cost', w: 46, tip: 'Flag: cost at or above the selling price' },
@@ -49,7 +50,7 @@ const COLS: Record<Exclude<SortKey, 'name'>, { label: string; w: number; tip: st
   tied: { label: 'Tied ₵', w: 60, tip: 'Cedis of stock sitting on the shelf (stock times cost)' },
   lastcnt: { label: 'Counted', w: 62, tip: 'Date of the last count' },
   interval: { label: 'Every', w: 46, tip: 'How often this item should be counted' },
-  grp: { label: 'Group', w: 70, tip: 'The item\'s group' },
+  grp: { label: 'Group', w: 96, tip: 'The item\'s group' },
   vcplast: { label: 'Last jump', w: 66, tip: 'Date of the latest VCP jump' },
   belowlast: { label: 'Last', w: 56, tip: 'Date it last sold at or under cost' },
   flagtext: { label: 'Flags', w: 150, tip: 'What is flagged on this item' },
@@ -293,6 +294,9 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const dash = <span className="text-gray-300">—</span>
 
   // One cell of the figure pages (the engine asks for it by column key).
+  // A missing price or group is typed or chosen in the row itself (the item's other fields are left as they are), and the list reads the item again.
+  const saveItem = async (id: number, body: Record<string, unknown>) => { const e = await patchRecord(`/api/items/${id}`, body, [], 'PUT'); if (!e) await h.loadLiveItems(1); return e }
+  const groupOptions: [string, string][] = (h.liveGroups as string[]).map(g => [g, g])
   const statCell = (key: string, r: Row): ReactNode => {
     const item = r.item, goods = item.product_type !== 'service'
     switch (key) {
@@ -301,8 +305,8 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
       case 'lastsold': return !goods ? '—' : r.lastsold == null ? <span className="text-gray-400">never</span> : <span className={r.lastsold > 60 ? 'font-semibold text-amber-600' : 'text-gray-700'}>{r.lastsold === 0 ? 'today' : `${r.lastsold}d`}</span>
       case 'avgmo': return goods ? (r.avgmo === 0 ? dash : <span className="text-gray-700">{Math.round(r.avgmo * 10) / 10}</span>) : '—'
       case 'daysleft': return r.daysleft == null ? dash : <span className={r.daysleft < 14 ? 'font-bold text-red-600' : 'text-gray-700'}>{r.daysleft > 999 ? '999+' : `${r.daysleft}d`}</span>
-      case 'acp': return goods ? (r.acp > 0 ? <span className="text-green-700">{formatACP(item.acp_price ?? item.cost_price)}</span> : <button type="button" onClick={open(item.id, 'photo')} className="font-bold text-red-600">none</button>) : '—'
-      case 'sp': return r.sp > 0 ? <span className="text-blue-700">{formatPrice(item.selling_price)}</span> : <button type="button" onClick={open(item.id, 'photo')} className="font-bold text-red-600">none</button>
+      case 'acp': return goods ? (r.acp > 0 ? <span className="text-green-700">{formatACP(item.acp_price ?? item.cost_price)}</span> : <InlineField kind="number" placeholder="cost" save={v => saveItem(item.id, { purchase_rate: Number(v) })} />) : '—'
+      case 'sp': return r.sp > 0 ? <span className="text-blue-700">{formatPrice(item.selling_price)}</span> : <InlineField kind="number" placeholder="price" save={v => saveItem(item.id, { selling_rate: Number(v) })} />
       case 'margin': return r.margin == null ? '—' : <span className={r.margin <= 0 ? 'font-bold text-red-600' : r.margin < 15 ? 'font-semibold text-amber-600' : 'text-gray-700'}>{r.margin}%</span>
       case 'netc': return r.netc === 0 ? dash : <button type="button" onClick={open(item.id, 'stock')} className={`font-bold ${r.netc > 0 ? 'text-red-600' : 'text-green-600'}`}>{r.netc > 0 ? '-' : '+'}{Math.round(Math.abs(r.netc)).toLocaleString('en-GH')}</button>
       case 'flcost': return r.flcost ? <button type="button" onClick={open(item.id, 'stock')} className="font-bold text-orange-600">⚠</button> : dash
@@ -314,7 +318,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
       case 'tied': return goods && r.tied > 0 ? <span className="font-semibold text-gray-800">{Math.round(r.tied).toLocaleString('en-GH')}</span> : '—'
       case 'lastcnt': return r.lastcnt ? <span className="text-gray-700">{shortDate(r.lastcnt)}</span> : <span className="text-red-600">never</span>
       case 'interval': return r.interval ? <span className="text-gray-600">{r.interval}</span> : '—'
-      case 'grp': return r.grp ? <span className="block truncate text-gray-700">{r.grp}</span> : <button type="button" onClick={open(item.id, 'photo')} className="font-bold text-red-600">none</button>
+      case 'grp': return r.grp ? <span className="block truncate text-gray-700">{r.grp}</span> : <InlineField kind="select" placeholder="group?" options={groupOptions} save={v => saveItem(item.id, { cf_group: v })} />
       case 'vcplast': return r.vcplast ? <span className="text-gray-700">{shortDate(r.vcplast)}</span> : '—'
       case 'belowlast': return r.belowlast ? <span className="text-gray-700">{shortDate(r.belowlast)}</span> : '—'
       case 'sold90': return r.sold90 > 0 ? <span className="font-semibold text-blue-700">{r.sold90 > 999 ? '999+' : r.sold90}</span> : dash
