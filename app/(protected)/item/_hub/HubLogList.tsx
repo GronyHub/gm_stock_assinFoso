@@ -11,6 +11,7 @@ const BiggestLosses = dynamic(() => import('../_components/BiggestLosses'), { ss
 import { PartyLink } from './HubPartyLink'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
 import { InfoSheet, ItemLink, InlineField } from './HubListKit'
+import { uploadAttachment } from '../_components/attachmentsShared'
 import type { Tap } from './hubShared'
 import type { HubCtx } from './useHubState'
 
@@ -122,7 +123,7 @@ const ALL_CHIPS: EngineChip<Row>[] = [
   { key: 'nocash', level: 'day', kind: 'flag', label: 'No CC', test: r => isDay(r) && !!r.noCash, sort: { key: 'total', dir: -1 }, fix: fix('Days with no cash counted', 'Type the cash counted in the day\'s row. The biggest days first.', ['total', 'cash', 'nocash']) },
   { key: 'bank', level: 'day', kind: 'flag', label: 'CAB conf', test: r => isDay(r) && !!r.bankPending, fix: fix('Bank to confirm', 'Type the bank, MoMo and physical cash for the day, then press Confirm.', ['bank', 'inbank', 'inmomo', 'inphys', 'inok']) },
   { key: 'missingday', level: 'day', kind: 'flag', label: 'Missing day', test: r => isDay(r) && !!r.missing, fix: fix('Working days with no sale recorded', 'Someone was in and no sale was recorded. Tap the day to record it.', ['total', 'cash']) },
-  { key: 'noatt', level: 'day', kind: 'flag', label: 'No photo', test: r => isDay(r) && !!r.noAtt, sort: { key: 'total', dir: -1 }, fix: fix('Days with no receipt photo', 'The day has no photo or attachment on its receipt. Tap the day to add it. The biggest days first.', ['total', 'cash']) },
+  { key: 'noatt', level: 'day', kind: 'flag', label: 'No photo', test: r => isDay(r) && !!r.noAtt, sort: { key: 'total', dir: -1 }, fix: fix('Days with no receipt photo', 'Press Add photo in the day\'s row and take the picture. The biggest days first.', ['total', 'files']) },
   { key: 'wnw', level: 'day', kind: 'flag', label: 'Walk-in', test: r => isDay(r) && !!r.wnw, sort: { key: 'total', dir: -1 }, fix: fix('Too many walk-in sales', 'Tap the day and name the customers who bought.', ['total', 'count']) },
   { key: 'dup', level: 'day', kind: 'flag', label: 'Dupes', test: r => isDay(r) && !!r.dup, fix: fix('Duplicate receipts', 'Tap the day and remove the receipt that was recorded twice.', ['total', 'count']) },
   { key: 'below', level: 'sale', kind: 'flag', label: 'Below cost', test: r => belowCost(r), sort: { key: 'profit', dir: 1 }, fix: fix('Sold at or under cost', 'Each day with such a sale, and the sale. Tap one to correct the price.', ['price', 'cost', 'profit']) },
@@ -199,11 +200,12 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
         const q = l.quantity == null ? null : Number(l.quantity), amt = Number(l.item_total ?? 0), cp = l.item_id ? (h.liveCostPriceByItemId.get(l.item_id) ?? null) : null
         kids.push({ kind: 'sale', key: `${date}:r${l.id}`, date, rec: true, item: l.item_name, itemId: l.item_id, qty: q, price: l.item_price != null ? Number(l.item_price) : null, total: amt, cost: cp, profit: q !== null && cp !== null && !l.is_gmc ? amt - cp * q : null, gmc: !!l.is_gmc })
       }
+      const dayFiles = (logDay.receipts ?? []).flatMap(r => ((r as unknown as { attachments?: { url: string; name: string; type?: string }[] | null }).attachments ?? []))
       return {
         kind: 'day' as const, key: date, date, sales, wic: wicSales, gmcAmt, gprofit, margin: wicSales > 0 ? Math.round((gprofit / wicSales) * 100) : null, cash, gap: cash != null ? cash - wicSales : null, rcpt: live.length + logDay.lines.length,
         bills: pl ? pl.bills : null, exp: pl ? pl.expenses : null, loss: pl ? pl.loss : null, net: pl ? pl.profit : null,
         rid: typeof rid === 'number' ? rid : null, bankConfirmed: !!bank && bank.total != null, bankPending: !!bank && bank.total == null, bankEst: bank?.running ?? null, bankParts: bank?.parts ?? null,
-        noCash: noCash.has(date), noAtt: noAtt.has(date), files: (logDay.receipts ?? []).flatMap(r => ((r as unknown as { attachments?: { url: string; name: string; type?: string }[] | null }).attachments ?? [])), wnw: wnw.has(date), dup: dup.has(date), kids,
+        noCash: noCash.has(date), files: dayFiles, noAtt: noAtt.has(date) && dayFiles.length === 0, wnw: wnw.has(date), dup: dup.has(date), kids,
         okIds: dateTaps.filter(t => !t.undone && !t.invoice_id).map(t => t.id),
       }
     })
@@ -265,6 +267,19 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
       return null
     } catch { return 'Could not save.' }
   }
+  // A day with no photo: the button opens the phone's camera, the picture is uploaded and attached to the day's receipt.
+  const [photoBusy, setPhotoBusy] = useState(0)
+  const [photoErr, setPhotoErr] = useState('')
+  async function savePhoto(rid: number, file: File) {
+    setPhotoBusy(rid); setPhotoErr('')
+    try {
+      const att = await uploadAttachment(file)
+      const r = await fetch(`/api/sales/${rid}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ attachments: [att] }) })
+      if (!r.ok) throw new Error('Could not attach it.')
+      h.setLogRecs(p => p ? { ...p, receipts: p.receipts.map(x => x.id === rid ? ({ ...x, attachments: [att] } as typeof x) : x) } : p)
+    } catch (e) { const m = e instanceof Error ? e.message : 'Could not attach it.'; setPhotoErr(m); alert(m) }
+    setPhotoBusy(0)
+  }
   async function confirmCab(date: string) {
     const v = cabIn[date]; if (!v || v.bank === '' || v.momo === '' || v.physical === '') { setCabErr('Fill in bank, MoMo and physical (0 if none).'); return }
     setCabBusy(date); setCabErr('')
@@ -275,6 +290,9 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
     setCabIn(m => { const n = { ...m }; delete n[date]; return n }); await refreshDayMoney()
   }
   const cols = useMemo<Record<string, EngineCol<Row>>>(() => ({
+    files: { ...COLS_ALL.files, w: 96, render: r => (isDay(r) && !r.isTotal && !r.isPeriod && r.noAtt && r.rid && (r.files ?? []).length === 0
+      ? <label onClick={e => e.stopPropagation()} className={`inline-flex cursor-pointer items-center rounded bg-blue-600 px-2 py-0.5 text-[11px] font-bold text-white ${photoBusy === r.rid ? 'opacity-50' : ''}`}>{photoBusy === r.rid ? '…' : '📷 Add photo'}<input type="file" accept="image/*" capture="environment" className="hidden" disabled={photoBusy === r.rid} onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void savePhoto(r.rid as number, f) }} /></label>
+      : COLS_ALL.files.render(r)) },
     nocash: { label: 'CC', w: 112, tip: 'Flag: no cash counted that day. Type the cash counted here', render: r => (isDay(r) ? (r.noCash ? (r.rid ? <InlineField kind="number" placeholder="cash ₵" save={v => saveCash(r.rid as number, Number(v))} /> : <span className="font-bold text-red-600">⚠</span>) : dash) : null) },
     inbank: { label: 'Bank ₵', w: 78, tip: 'Type the bank money for the day', render: r => cabBox(r, 'bank') },
     inmomo: { label: 'MoMo ₵', w: 78, tip: 'Type the mobile money for the day', render: r => cabBox(r, 'momo') },
@@ -290,7 +308,7 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
           </span>),
       sort: r => (r.kind === 'sale' ? (r.item ?? '').toLowerCase() : null),
     },
-  }), [h, lens, cabIn, cabBusy]) // eslint-disable-line react-hooks/exhaustive-deps
+  }), [h, lens, cabIn, cabBusy, photoBusy]) // eslint-disable-line react-hooks/exhaustive-deps
   const [pageList, setPageList] = useState<'missing' | 'cab' | null>(null)   // the two flags that are not a row of the list: days with no sales, and weeks with no cash-at-bank check
   const gf = h.globalFlags as { missingDays?: { missing_date: string }[]; uncheckedCab?: { week_start: string; week_end: string }[] } | null
   const missingDays = gf?.missingDays ?? [], cabWeeks = gf?.uncheckedCab ?? []
@@ -356,6 +374,7 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
     <div className="flex items-center gap-1.5 overflow-x-auto border-b border-green-100 bg-green-50 px-2 py-1">
       <button type="button" onClick={() => openBankConfirm()} className={stripBtn}>🏦 Confirm bank</button>
       {cabErr && <span className="shrink-0 text-[11px] font-semibold text-red-600">{cabErr}</span>}
+      {photoErr && <span className="shrink-0 text-[11px] font-semibold text-red-600">{photoErr}</span>}
       <span className="shrink-0 text-[10px] text-gray-500">Confirm the cash at bank for the latest week</span>
     </div>
   ) : null
