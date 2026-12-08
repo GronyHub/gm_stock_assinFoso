@@ -81,6 +81,7 @@ export function useDayMoney(): Data {
   return d
 }
 
+export const refreshDayMoney = () => loadAll()   // after a confirmation saved elsewhere
 // Opens the confirm form under a day (the newest day that has bank figures when no day is given).
 export function openBankConfirm(date?: string) {
   const d = date ?? store?.data.newestBankDay

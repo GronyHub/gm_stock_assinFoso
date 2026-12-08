@@ -3,7 +3,7 @@ import PageAnalytics from '@/components/PageAnalytics'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { fmtTime } from '@/lib/fmtDate'
 import { usePersisted } from '@/lib/usePersisted'
-import { useDayMoney, openBankConfirm } from '../_components/DayMoney'
+import { useDayMoney, openBankConfirm, refreshDayMoney } from '../_components/DayMoney'
 import dynamic from 'next/dynamic'
 import { LogFlagLists, SalesDaysSection, LiveSaleAnalyticsSection } from './hubShared'
 const MoneySummary = dynamic(() => import('../_components/MoneySummary'), { ssr: false })
@@ -20,7 +20,7 @@ type Row = {
   kind: 'day' | 'sale'; key: string; date: string; isTotal?: boolean; noAtt?: boolean; files?: { url: string; name: string; type?: string }[]; missing?: boolean; waBy?: { who: string; sent: number; total: number }[]; waWeekStart?: string; nDays?: number; isPeriod?: boolean; label?: string; sub?: string
   // day
   wic?: number; gmcAmt?: number; sales?: number; gprofit?: number; margin?: number | null; cash?: number | null; gap?: number | null; rcpt?: number; bills?: number | null; exp?: number | null; loss?: number | null; net?: number | null
-  bankConfirmed?: boolean; bankPending?: boolean; bankEst?: number | null; noCash?: boolean; wnw?: boolean; dup?: boolean
+  bankConfirmed?: boolean; bankPending?: boolean; bankEst?: number | null; bankParts?: { bank: number; momo: number; physical: number } | null; noCash?: boolean; wnw?: boolean; dup?: boolean
   // sale
   rec?: boolean; ts?: string; item?: string; itemId?: number | null; qty?: number | null; price?: number | null; total?: number; cost?: number | null; profit?: number | null
   customer?: string | null; staff?: string; stock?: number | null; undone?: boolean; gmc?: boolean; tap?: Tap | null
@@ -73,6 +73,9 @@ const COLS: Record<string, EngineCol<Row>> = {
   wnw: { label: 'Walk-in', w: 46, tip: 'Flag: too many sales to the walk-in customer', render: r => (isDay(r) ? (r.wnw ? <span className="font-bold text-orange-600">⚠</span> : dash) : null) },
   dup: { label: 'Dupes', w: 40, tip: 'Flag: a receipt recorded twice', render: r => (isDay(r) ? (r.dup ? <span className="font-bold text-orange-600">⚠</span> : dash) : null) },
   bank: { label: 'CAB', w: 72, tip: 'Bank: ✓ confirmed, an amber estimate while it is still to confirm', render: r => (isDay(r) ? (r.bankConfirmed ? <span className="font-bold text-green-700">✓</span> : r.bankPending ? <span className="font-semibold text-amber-600">{r.bankEst != null ? c0(r.bankEst) : 'confirm'}</span> : dash) : null) },
+  cbank: { label: 'Bank', w: 62, tip: 'The bank money confirmed for the day', render: r => (isDay(r) ? (r.bankParts ? <span className="font-semibold text-green-700">{c0(r.bankParts.bank)}</span> : r.bankPending ? <span className="text-amber-600">to confirm</span> : dash) : null), sort: r => (isDay(r) ? r.bankParts?.bank ?? null : null) },
+  cmomo: { label: 'MoMo', w: 62, tip: 'The mobile money confirmed for the day', render: r => (isDay(r) ? (r.bankParts ? <span className="font-semibold text-green-700">{c0(r.bankParts.momo)}</span> : r.bankPending ? <span className="text-amber-600">to confirm</span> : dash) : null), sort: r => (isDay(r) ? r.bankParts?.momo ?? null : null) },
+  cphys: { label: 'Physical', w: 68, tip: 'The cash in hand confirmed for the day', render: r => (isDay(r) ? (r.bankParts ? <span className="font-semibold text-green-700">{c0(r.bankParts.physical)}</span> : r.bankPending ? <span className="text-amber-600">to confirm</span> : dash) : null), sort: r => (isDay(r) ? r.bankParts?.physical ?? null : null) },
   sale: { label: 'Sale', w: 60, tip: 'Flag on a sale: sold at or under cost, for nothing, or cancelled', render: r => (r.kind !== 'sale' ? null : r.undone ? <span className="font-bold text-red-600">cancelled</span> : r.total === 0 ? <span className="font-bold text-red-600">⚠ zero</span> : belowCost(r) ? <span className="font-bold text-purple-700">⚠ cost</span> : null) },
 }
 const how = (a: string, b: string) => ({ what: a, text: b })
@@ -108,7 +111,8 @@ const PAGES_PROFIT: EnginePage[] = [
 ]
 // Cash: is the money there? Cash counted, the bank, what was paid out, and what is left.
 const PAGES_CASH: EnginePage[] = [
-  { title: 'Cash and bank', line: 'Tap a day to count the cash or confirm the bank.', keys: ['cash', 'bank', 'bills', 'exp'], how: [how('CC', 'The cash counted for the day. Red "none" means nobody entered it: tap the day.'), how('CAB', 'A tick when the bank is confirmed, an amber estimate while it is still to confirm.'), how('Bills', 'Stock bought and paid for that day. It turns cash into stock; it is not a cost until the stock is sold.'), how('Expenses', 'Expenses paid that day.')] },
+  { title: 'Cash and bank', line: 'Tap a day to count the cash or confirm the bank.', keys: ['cash', 'bills', 'exp'], how: [how('CC', 'The cash counted for the day. Red "none" means nobody entered it: tap the day.'), how('CAB', 'A tick when the bank is confirmed, an amber estimate while it is still to confirm.'), how('Bills', 'Stock bought and paid for that day. It turns cash into stock; it is not a cost until the stock is sold.'), how('Expenses', 'Expenses paid that day.')] },
+  { title: 'Confirmed: bank, MoMo, physical', line: 'What was confirmed for each day: the bank, the mobile money and the cash in hand.', keys: ['bank', 'cbank', 'cmomo', 'cphys'], how: [how('CAB', 'A tick when the day is confirmed, an amber estimate while it is still to confirm.'), how('Bank, MoMo, Physical', 'The three amounts confirmed for the day. "to confirm" means nobody has confirmed them yet: tap the CAB conf flag to enter them.')] },
   { title: 'Cash left', line: 'Cash counted less bills and expenses paid.', keys: ['cashleft', 'nocash'], how: [how('Cash left', 'Cash counted minus bills minus expenses. A cash check, not profit: a day you buy stock shows less cash left.'), how('CC', 'No cash was counted for that day.')] },
 ]
 const fix = (title: string, line: string, keys: string[]): EnginePage => ({ title, line, keys, how: [] })
@@ -116,7 +120,7 @@ const ALL_CHIPS: EngineChip<Row>[] = [
   { key: 'pl', level: 'day', kind: 'info', label: 'P&L', test: r => isDay(r), fix: fix('Profit and loss', 'Each day: profit, expenses, goods lost and true profit.', ['profit', 'exp', 'loss', 'trueprofit']) },
   { key: 'wnwneg', level: 'day', kind: 'flag', label: 'WNW short', test: r => isDay(r) && r.gap != null && r.gap < -0.5, sort: { key: 'gap', dir: 1 }, fix: fix('Days with WNW below zero', 'Cash counted was less than the walk-in receipt. Worst first. Tap a day to check the cash.', ['total', 'cash', 'gap']) },
   { key: 'nocash', level: 'day', kind: 'flag', label: 'No CC', test: r => isDay(r) && !!r.noCash, sort: { key: 'total', dir: -1 }, fix: fix('Days with no cash counted', 'Tap a day and enter the cash counted. The biggest days first.', ['total', 'files', 'cash']) },
-  { key: 'bank', level: 'day', kind: 'flag', label: 'CAB conf', test: r => isDay(r) && !!r.bankPending, fix: fix('Bank to confirm', 'Tap a day and confirm the bank for it.', ['total', 'cash', 'bank']) },
+  { key: 'bank', level: 'day', kind: 'flag', label: 'CAB conf', test: r => isDay(r) && !!r.bankPending, fix: fix('Bank to confirm', 'Type the bank, MoMo and physical cash for the day, then press Confirm.', ['bank', 'inbank', 'inmomo', 'inphys', 'inok']) },
   { key: 'missingday', level: 'day', kind: 'flag', label: 'Missing day', test: r => isDay(r) && !!r.missing, fix: fix('Working days with no sale recorded', 'Someone was in and no sale was recorded. Tap the day to record it.', ['total', 'cash']) },
   { key: 'noatt', level: 'day', kind: 'flag', label: 'No photo', test: r => isDay(r) && !!r.noAtt, sort: { key: 'total', dir: -1 }, fix: fix('Days with no receipt photo', 'The day has no photo or attachment on its receipt. Tap the day to add it. The biggest days first.', ['total', 'cash']) },
   { key: 'wnw', level: 'day', kind: 'flag', label: 'Walk-in', test: r => isDay(r) && !!r.wnw, sort: { key: 'total', dir: -1 }, fix: fix('Too many walk-in sales', 'Tap the day and name the customers who bought.', ['total', 'count']) },
@@ -198,7 +202,7 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
       return {
         kind: 'day' as const, key: date, date, sales, wic: wicSales, gmcAmt, gprofit, margin: wicSales > 0 ? Math.round((gprofit / wicSales) * 100) : null, cash, gap: cash != null ? cash - wicSales : null, rcpt: live.length + logDay.lines.length,
         bills: pl ? pl.bills : null, exp: pl ? pl.expenses : null, loss: pl ? pl.loss : null, net: pl ? pl.profit : null,
-        bankConfirmed: !!bank && bank.total != null, bankPending: !!bank && bank.total == null, bankEst: bank?.running ?? null,
+        bankConfirmed: !!bank && bank.total != null, bankPending: !!bank && bank.total == null, bankEst: bank?.running ?? null, bankParts: bank?.parts ?? null,
         noCash: noCash.has(date), noAtt: noAtt.has(date), files: (logDay.receipts ?? []).flatMap(r => ((r as unknown as { attachments?: { url: string; name: string; type?: string }[] | null }).attachments ?? [])), wnw: wnw.has(date), dup: dup.has(date), kids,
         okIds: dateTaps.filter(t => !t.undone && !t.invoice_id).map(t => t.id),
       }
@@ -241,7 +245,27 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
   const linked: Record<string, { page: string; go: () => void }> = lens === 'profit'
     ? { profit: { page: 'Sales Log', go: toSales }, exp: { page: 'Expenses', go: toExpenses }, loss: { page: 'GDS LOSS', go: toLoss } }
     : lens === 'cash' ? { cash: { page: 'Sales Log', go: toSales }, bills: { page: 'Bills', go: toBills }, exp: { page: 'Expenses', go: toExpenses } } : {}
+  // The bank flag is fixed in the list: the three boxes (bank, MoMo, physical) and Confirm sit in the day's row, so nobody has to open another form.
+  const [cabIn, setCabIn] = useState<Record<string, { bank: string; momo: string; physical: string }>>({})
+  const [cabBusy, setCabBusy] = useState('')
+  const [cabErr, setCabErr] = useState('')
+  const cabBox = (r: Row, k: 'bank' | 'momo' | 'physical') => (isDay(r) && r.bankPending
+    ? <input type="number" inputMode="decimal" aria-label={`${k} for ${r.date}`} value={cabIn[r.date]?.[k] ?? ''} placeholder={k === 'bank' && r.bankEst != null ? String(Math.round(r.bankEst)) : '0'} onClick={e => e.stopPropagation()} onChange={e => setCabIn(m => ({ ...m, [r.date]: { ...(m[r.date] ?? { bank: '', momo: '', physical: '' }), [k]: e.target.value } }))} className="!min-h-0 h-6 w-full rounded border border-amber-400 bg-white px-1 text-right text-[12px]" />
+    : null)
+  async function confirmCab(date: string) {
+    const v = cabIn[date]; if (!v || v.bank === '' || v.momo === '' || v.physical === '') { setCabErr('Fill in bank, MoMo and physical (0 if none).'); return }
+    setCabBusy(date); setCabErr('')
+    const r = await fetch('/api/cash-at-bank', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entry_date: date, cab_bank: Number(v.bank), cab_momo: Number(v.momo), cab_physical: Number(v.physical) }) })
+    const j = await r.json().catch(() => ({}))
+    setCabBusy('')
+    if (!r.ok) { setCabErr(j.error ?? 'Could not save.'); return }
+    setCabIn(m => { const n = { ...m }; delete n[date]; return n }); await refreshDayMoney()
+  }
   const cols = useMemo<Record<string, EngineCol<Row>>>(() => ({
+    inbank: { label: 'Bank ₵', w: 78, tip: 'Type the bank money for the day', render: r => cabBox(r, 'bank') },
+    inmomo: { label: 'MoMo ₵', w: 78, tip: 'Type the mobile money for the day', render: r => cabBox(r, 'momo') },
+    inphys: { label: 'Physical ₵', w: 78, tip: 'Type the cash in hand for the day', render: r => cabBox(r, 'physical') },
+    inok: { label: '', w: 84, tip: 'Confirm the three amounts', render: r => (isDay(r) && r.bankPending ? <button type="button" disabled={cabBusy === r.date} onClick={e => { e.stopPropagation(); void confirmCab(r.date) }} className="rounded bg-green-600 px-2 py-0.5 text-[11px] font-bold text-white disabled:opacity-50">{cabBusy === r.date ? '…' : 'Confirm'}</button> : null) },
     ...Object.fromEntries(Object.entries(COLS_ALL).map(([k, c]) => [k, linked[k] ? { ...c, from: linked[k] } : c])),
     item: {
       align: 'left', label: 'Item', w: 112, tip: 'What was sold. Purple: taken for use in the shop (GMC). The name opens the item.',
@@ -252,7 +276,7 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
           </span>),
       sort: r => (r.kind === 'sale' ? (r.item ?? '').toLowerCase() : null),
     },
-  }), [h, lens]) // eslint-disable-line react-hooks/exhaustive-deps
+  }), [h, lens, cabIn, cabBusy]) // eslint-disable-line react-hooks/exhaustive-deps
   const [pageList, setPageList] = useState<'missing' | 'cab' | null>(null)   // the two flags that are not a row of the list: days with no sales, and weeks with no cash-at-bank check
   const gf = h.globalFlags as { missingDays?: { missing_date: string }[]; uncheckedCab?: { week_start: string; week_end: string }[] } | null
   const missingDays = gf?.missingDays ?? [], cabWeeks = gf?.uncheckedCab ?? []
@@ -317,6 +341,7 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
   const topStrip = lens === 'cash' && dm.newestBankDay ? (
     <div className="flex items-center gap-1.5 overflow-x-auto border-b border-green-100 bg-green-50 px-2 py-1">
       <button type="button" onClick={() => openBankConfirm()} className={stripBtn}>🏦 Confirm bank</button>
+      {cabErr && <span className="shrink-0 text-[11px] font-semibold text-red-600">{cabErr}</span>}
       <span className="shrink-0 text-[10px] text-gray-500">Confirm the cash at bank for the latest week</span>
     </div>
   ) : null

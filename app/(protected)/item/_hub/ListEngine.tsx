@@ -189,7 +189,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const whoOfLaw = (l: FullLaw): string => { const a = l.assignment; if (a === 'opener' || a === 'closer') return posText(a); if (a === 'managers') return posText('manager'); if (!a || a === 'all') return 'All'; return nameCap(a) }
   // The "share each" target: a flag's open rows are split between positions; "mine" is the share of the position(s) I hold today.
   const sharePos = (chipKey: string): string[] => own?.shares?.[`${p.persistKey ?? ''}|${chipKey}`] ?? []
-  const taskLaws = pageLaws.filter(l => l.law_type === 'recurring' || l.law_type === 'standing' || l.law_type === 'target')
+  const taskLaws = pageLaws.filter(l => l.law_type === 'recurring' || l.law_type === 'target')   // what there is to do; the rules are in the 📖 window
   const [lawCard, setLawCard] = useState<{ law: FullLaw | null; chip?: EngineChip<T> } | null>(null)
   const [lawDraft, setLawDraft] = useState<ReturnType<typeof import('../../laws/LawsClient').lawToDraft> | null>(null)
   const [rulesOpen, setRulesOpen] = useState(false)
@@ -396,7 +396,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
             const panel = menu && typeof document !== 'undefined' ? createPortal(
               <div className="fixed inset-0 z-[80]" onClick={() => setMenu(null)}>
                 <div className="absolute inset-x-2 max-h-[60vh] overflow-y-auto rounded-xl border border-gray-300 bg-white shadow-xl sm:inset-x-auto sm:left-4 sm:w-80" style={{ top: menu.top }} onClick={ev => ev.stopPropagation()} role="listbox">
-                  {menu.key === 'flag' && <>{(activeFlag) && row('clear', 'Clear: show all', null, false, () => setFilter('all'))}{chipRows(flags)}{taskLaws.length > 0 && <div><p className="bg-gray-50 px-3 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500">Tasks and rules (not a column)</p>{taskLaws.map(l => { const bad = l.kept?.missed_last || (l.kept && l.kept.of > 0 && l.kept.done < l.kept.of); return <button key={'law' + l.id} type="button" onClick={() => { setLawCard({ law: l }); setMenu(null) }} className="flex min-h-[34px] w-full items-center justify-between gap-2 border-b border-gray-100 px-3 py-1 text-left text-[13px] text-gray-900"><span className="min-w-0 truncate"><span aria-hidden="true">⚖ </span>{l.title || l.text}</span><span className="shrink-0 text-[11px] font-semibold text-indigo-700">{whoOfLaw(l)}</span><span className={`shrink-0 rounded-full px-2 text-[11px] font-bold ${l.law_type === 'recurring' ? (bad ? 'bg-red-50 text-red-700' : 'bg-green-50 text-green-700') : 'bg-gray-100 text-gray-600'}`}>{l.law_type === 'recurring' ? (l.kept ? (l.kept.of > 0 ? `${l.kept.done}/${l.kept.of}` : l.kept.last ? 'done' : 'not yet') : 'task') : l.law_type === 'target' ? 'weekly' : 'rule'}</span></button> })}</div>}</>}
+                  {menu.key === 'flag' && <>{(activeFlag) && row('clear', 'Clear: show all', null, false, () => setFilter('all'))}{chipRows(flags)}{taskLaws.length > 0 && <div><p className="bg-gray-50 px-3 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500">Targets and tasks (not a column)</p>{taskLaws.map(l => { const bad = l.kept?.missed_last || (l.kept && l.kept.of > 0 && l.kept.done < l.kept.of); return <button key={'law' + l.id} type="button" onClick={() => { setLawCard({ law: l }); setMenu(null) }} className="flex min-h-[34px] w-full items-center justify-between gap-2 border-b border-gray-100 px-3 py-1 text-left text-[13px] text-gray-900"><span className="min-w-0 truncate"><span aria-hidden="true">⚖ </span>{l.title || l.text}</span><span className="shrink-0 text-[11px] font-semibold text-indigo-700">{whoOfLaw(l)}</span><span className={`shrink-0 rounded-full px-2 text-[11px] font-bold ${l.law_type === 'recurring' ? (bad ? 'bg-red-50 text-red-700' : 'bg-green-50 text-green-700') : 'bg-gray-100 text-gray-600'}`}>{l.law_type === 'recurring' ? (l.kept ? (l.kept.of > 0 ? `${l.kept.done}/${l.kept.of}` : l.kept.last ? 'done' : 'not yet') : 'task') : l.law_type === 'target' ? 'weekly' : 'rule'}</span></button> })}</div>}</>}
                   {menu.key === 'info' && <>{(activeInfo) && row('clear', 'Clear: show all', null, false, () => setFilter('all'))}{chipRows(infos)}</>}
                   {menu.key === 'views' && <>{view && row('clear', 'Back to the list', null, false, () => setView(null))}{(p.views ?? []).map(v => row(v.key, v.label, null, view === v.key, () => { setFilter('all'); setView(view === v.key ? null : v.key) }))}</>}
                   {menu.key === 'extras' && shownExtras.map(x => row(x.key, <><span className="mr-1 text-[10px]" aria-hidden="true">🚩</span>{x.label}</>, x.n, false, x.go, true))}
@@ -758,7 +758,7 @@ function FlagHistory({ flagKey }: { flagKey: string }) {
 
 // The page's rules in one window: the rules, the tasks (done or not, and whose), the weekly targets, and the record of the last 30 days. Tap a law for its card.
 function RulesWindow({ laws, areaKeys, who, onClose, onLaw }: { laws: FullLaw[]; areaKeys: string[]; who: (l: FullLaw) => string; onClose: () => void; onLaw: (l: FullLaw) => void }) {
-  const [tab, setTab] = useState<'rules' | 'tasks' | 'targets' | 'record'>('rules')
+  const [tab, setTab] = useState<'rules' | 'record'>('rules')
   const [rec, setRec] = useState<{ t: string; day: string }[] | null>(null)
   useEffect(() => {
     if (tab !== 'record' || rec) return
@@ -776,17 +776,17 @@ function RulesWindow({ laws, areaKeys, who, onClose, onLaw }: { laws: FullLaw[];
     })
     return () => { live = false }
   }, [tab, rec, areaKeys])
-  const list = laws.filter(l => (tab === 'rules' ? l.law_type === 'standing' || l.law_type === 'app' : tab === 'tasks' ? l.law_type === 'recurring' : l.law_type === 'target'))
-  const TABS: [typeof tab, string][] = [['rules', 'Rules'], ['tasks', 'Tasks'], ['targets', 'Targets'], ['record', 'Record']]
+  const list = laws.filter(l => l.law_type === 'standing' || l.law_type === 'app')   // targets and tasks are in the Flags dropdown, so they are not repeated here
+  const TABS: [typeof tab, string][] = [['rules', 'Rules'], ['record', 'Record']]
   return (
     <div className="fixed inset-0 z-[90] flex items-end bg-black/40" onClick={onClose}>
       <div className="flex max-h-[88vh] w-full flex-col rounded-t-2xl bg-white shadow-xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between gap-2 px-4 pt-3"><p className="text-[15px] font-bold text-gray-900">📖 The rules of this page</p><button type="button" onClick={onClose} className="rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button></div>
-        <div className="flex gap-1.5 px-4 py-2">{TABS.map(([k, l]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)} className={`rounded-full px-3 py-1 text-[13px] font-bold ${tab === k ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{l}{k !== 'record' ? ` ${laws.filter(x => (k === 'rules' ? x.law_type === 'standing' || x.law_type === 'app' : k === 'tasks' ? x.law_type === 'recurring' : x.law_type === 'target')).length}` : ''}</button>)}</div>
+        <div className="flex gap-1.5 px-4 py-2">{TABS.map(([k, l]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)} className={`rounded-full px-3 py-1 text-[13px] font-bold ${tab === k ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{l}{k === 'rules' ? ` ${list.length}` : ''}</button>)}</div>
         <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
           {tab === 'record' ? (rec === null ? <p className="py-6 text-center text-sm text-gray-400">Loading…</p> : rec.length === 0 ? <p className="py-6 text-center text-sm text-gray-400">Nothing recorded in 30 days.</p> : <ul className="space-y-1 text-[12px] text-gray-800">{rec.map((r, i) => <li key={i}>{r.t}</li>)}</ul>)
             : list.length === 0 ? <p className="py-6 text-center text-sm text-gray-400">None on this page.</p>
-            : <ul className="divide-y divide-gray-100">{list.map(l => { const k = l.kept; const state = tab === 'tasks' ? (k ? (k.of > 0 ? `${k.done}/${k.of}${k.missed_last ? ' · missed yesterday' : ''}` : k.last ? `last done ${k.last}` : 'not done in 2 weeks') : '') : tab === 'targets' ? 'weekly' : ''; return <li key={l.id}><button type="button" onClick={() => onLaw(l)} className="block w-full py-2 text-left"><span className="text-[13px] text-gray-900">{l.code && <b className="mr-1 text-[11px] text-[#14213D]">{l.code}</b>}{l.text}</span><span className="mt-0.5 block text-[11px] font-semibold text-gray-500">{tab !== 'rules' && <span className="text-indigo-700">{who(l)}</span>}{tab !== 'rules' && ' · '}{Number(l.points) ? `${l.points} pt` : 'no points'}{state && ` · ${state}`}</span></button></li> })}</ul>}
+            : <ul className="divide-y divide-gray-100">{list.map(l => { return <li key={l.id}><button type="button" onClick={() => onLaw(l)} className="block w-full py-2 text-left"><span className="text-[13px] text-gray-900">{l.code && <b className="mr-1 text-[11px] text-[#14213D]">{l.code}</b>}{l.text}</span><span className="mt-0.5 block text-[11px] font-semibold text-gray-500">{Number(l.points) ? `${l.points} pt` : 'no points'}</span></button></li> })}</ul>}
         </div>
       </div>
     </div>
