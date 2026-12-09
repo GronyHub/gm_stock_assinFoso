@@ -157,6 +157,8 @@ export async function POST(req: NextRequest) {
   if (action === 'in' && sessionUser?.role !== 'owner') {
     const msg = await suspendedMessage(String(sessionUser?.username ?? sessionUser?.name ?? ''), new Date().toISOString().slice(0, 10))
     if (msg) return badRequest(msg)
+    const cu = await (await import('@/lib/catchup')).catchupClockInMessage(String(sessionUser?.username ?? sessionUser?.name ?? '')).catch(() => null)   // last week's targets not finished yet
+    if (cu) return badRequest(cu)
   }
 
   const username = sessionUser?.username ?? sessionUser?.name

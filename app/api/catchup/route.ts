@@ -1,0 +1,43 @@
+import { requireAuth, badRequest, success, handleError } from '@/lib/api'
+import { isOwnerLevel } from '@/lib/roles'
+import { actorKey } from '@/lib/clockState'
+import { getSetting, setSetting } from '@/lib/shopSettings'
+import { debtOf, catchupSettings, dropDebtCache } from '@/lib/catchup'
+import { staffNames } from '@/lib/targets'
+import { weekStart, dayKey } from '@/lib/dailyChecksShared'
+import { NextRequest } from 'next/server'
+
+// GET -> what I still have to catch up on { locked, items, blockClockIn }. Owner: ?all=1 adds everyone who is locked, and the settings (which target laws, clock-in block, purchase-order rule).
+// PATCH (owner): { lawId, on } | { blockClockIn } | { poRequireCounted } | { unlock: name }.
+export async function GET(req: NextRequest) {
+  const { session, error } = await requireAuth()
+  if (error) return error
+  try {
+    const me = String((session.user as { username?: string }).username ?? '').toLowerCase()
+    const items = await debtOf(me), st = await catchupSettings()
+    const body: Record<string, unknown> = { locked: items.length > 0, items, blockClockIn: st.blockClockIn }
+    if (isOwnerLevel(session.user as never) && req.nextUrl.searchParams.get('all') === '1') {
+      const locked: { who: string; items: typeof items }[] = []
+      for (const w of await staffNames()) { const d = await debtOf(w); if (d.length) locked.push({ who: w, items: d }) }
+      body.all = locked; body.laws = st.laws; body.poRequireCounted = await getSetting<boolean>('po_require_counted', true)
+    }
+    return success(body)
+  } catch (e) { return handleError('catchup GET', e) }
+}
+export async function PATCH(req: NextRequest) {
+  const { session, error } = await requireAuth()
+  if (error) return error
+  if (!isOwnerLevel(session.user as never)) return badRequest('Only the owner changes these rules.')
+  try {
+    const by = actorKey(session.user as never), b = await req.json().catch(() => ({}))
+    if (b.lawId != null) {
+      const cur = await getSetting<number[]>('catchup_laws', []), id = Number(b.lawId)
+      await setSetting('catchup_laws', b.on ? Array.from(new Set([...cur, id])) : cur.filter(x => x !== id), by)
+    }
+    if (typeof b.blockClockIn === 'boolean') await setSetting('catchup_block_clock_in', b.blockClockIn, by)
+    if (typeof b.poRequireCounted === 'boolean') await setSetting('po_require_counted', b.poRequireCounted, by)
+    if (b.unlock) { const u = await getSetting<Record<string, string>>('catchup_unlocked', {}); u[String(b.unlock).toLowerCase()] = weekStart(dayKey()); await setSetting('catchup_unlocked', u, by) }
+    dropDebtCache()
+    return success({ ok: true })
+  } catch (e) { return handleError('catchup PATCH', e) }
+}

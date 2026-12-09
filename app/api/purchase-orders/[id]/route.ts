@@ -93,6 +93,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         return badRequest('This purchase order already has items received -- cancel it and start a new one instead.')
       }
       if (!lines.length) return badRequest('A purchase order needs at least one item.')
+      const had = (await sql`SELECT item_id FROM purchase_order_lines WHERE po_id = ${poId}` as unknown as { item_id: number | null }[]).map(r => Number(r.item_id)).filter(Boolean)   // items already on the order stay; new ones must be counted
+      const uncounted = await (await import('@/lib/poCounted')).uncountedForOrder(lines.map(l => Number(l.itemId)).filter(Boolean), had)
+      if (uncounted.length) return badRequest((await import('@/lib/poCounted')).uncountedMessage(uncounted))
       for (const l of lines) {
         const qty = Number(l.qty)
         if (!Number.isFinite(qty) || qty <= 0) {

@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { usePresenceReporter } from '@/lib/usePresenceReporter'
 
-type Item = { id: number; name: string; group: string; soh: number }
+type Item = { id: number; name: string; group: string; soh: number; counted_week?: boolean }
 type Vendor = { id: number; display_name: string }
 type Line = { item: Item; qty: number; price: number }
 
@@ -43,7 +43,7 @@ export default function NewPurchaseOrderPage({ onSuccess }: { onSuccess?: () => 
     }, 250)
   }, [query])
 
-  function addItem(item: Item) { setLines(p => [...p, { item, qty: 1, price: 0 }]); setQuery(''); setResults([]) }
+  function addItem(item: Item) { if (item.counted_week === false) { alert(`${item.name} has not been counted this week. Count it first, then order it.`); return } setLines(p => [...p, { item, qty: 1, price: 0 }]); setQuery(''); setResults([]) }
   function removeLine(i: number) { setLines(p => p.filter((_, idx) => idx !== i)) }
   function updateLine(i: number, f: 'qty' | 'price', v: number) { setLines(p => p.map((l, idx) => idx === i ? { ...l, [f]: v } : l)) }
   const total = lines.reduce((s, l) => s + l.qty * l.price, 0)

@@ -59,6 +59,9 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  const uncounted = await (await import('@/lib/poCounted')).uncountedForOrder(lines.map(l => Number(l.itemId)).filter(Boolean))
+  if (uncounted.length) return badRequest((await import('@/lib/poCounted')).uncountedMessage(uncounted))
+
   const createdBy = (session!.user as any)?.username || session!.user?.name || 'Unknown'
   const poNumber = `PO-${orderDate.replace(/-/g, '')}-${Date.now().toString().slice(-4)}`
 

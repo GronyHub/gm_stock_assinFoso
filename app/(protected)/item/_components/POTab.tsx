@@ -53,7 +53,7 @@ type PO = {
 }
 
 type Vendor = { id: number; display_name: string }
-type SearchItem = { id: number; name: string; group: string }
+type SearchItem = { id: number; name: string; group: string; counted_week?: boolean }
 type EditLine = { id: number | null; itemId: number | null; itemName: string; qty: string; price: string }
 
 
@@ -605,9 +605,9 @@ detailLoading || !detail ? (
                     {editResults.length > 0 && (
                       <div className="absolute z-20 left-0 right-0 mt-0.5 bg-white border border-gray-200 rounded shadow-lg max-h-32 overflow-y-auto">
                         {editResults.map(item => (
-                          <button key={item.id} onClick={() => addEditLine(item)}
-                            className="w-full text-left px-2 py-1 text-[12px] text-gray-800 hover:bg-blue-50 border-b border-gray-100 last:border-0">
-                            {item.name}
+                          <button key={item.id} onClick={() => { if (item.counted_week === false) { alert(`${item.name} has not been counted this week. Count it first, then order it.`); return } addEditLine(item) }}
+                            className={`w-full text-left px-2 py-1 text-[12px] hover:bg-blue-50 border-b border-gray-100 last:border-0 ${item.counted_week === false ? 'text-gray-400' : 'text-gray-800'}`}>
+                            {item.name}{item.counted_week === false && <span className="ml-1.5 text-red-600">not counted this week</span>}
                             <span className="text-gray-400 ml-1.5">{item.group}</span>
                           </button>
                         ))}

@@ -48,12 +48,12 @@ export async function measured(measure: string, who: string, ws: string, ref?: n
   return 0
 }
 
-async function daysWorked(who: string, ws: string): Promise<number> {
+export async function daysWorked(who: string, ws: string): Promise<number> {
   const [r] = await sql`SELECT COUNT(DISTINCT work_date)::int AS n FROM staff_times WHERE LOWER(staff_name) = ${who} AND work_date >= ${ws} AND work_date <= ${addDays(ws, 6)} AND actual_in IS NOT NULL`.catch(() => [{ n: 0 }])
   return Number(r?.n ?? 0)
 }
 export const scaled = (n: number, days: number, scale: boolean) => (!scale ? n : days <= 0 ? 0 : Math.max(1, Math.round(n * Math.min(days, FULL_WEEK_DAYS) / FULL_WEEK_DAYS * 10) / 10))
-const label = (l: Law) => (l.title && l.title.trim()) || l.text.split(/[.:]/)[0].trim().slice(0, 70)
+export const label = (l: Law) => (l.title && l.title.trim()) || l.text.split(/[.:]/)[0].trim().slice(0, 70)
 
 export async function targetLaws(): Promise<Law[]> {
   return await sql`SELECT id, text, title, target_measure, target_n, target_scale, target_from, target_ref, violations, points FROM page_laws WHERE law_type = 'target' AND status = 'live' AND target_measure IS NOT NULL AND target_n IS NOT NULL ORDER BY id` as unknown as Law[]
