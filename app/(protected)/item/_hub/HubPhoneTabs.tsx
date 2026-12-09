@@ -1,5 +1,6 @@
 'use client'
 import HubCatchUpBanner from './HubCatchUpBanner'
+import TaskRuleCardHost from './TaskRuleCardHost'
 import { useEffect, useRef, useState } from 'react'
 import type { HubCtx } from './useHubState'
 
@@ -51,6 +52,7 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
   if (framed) return null
   return (<>
     <HubCatchUpBanner />
+    <TaskRuleCardHost />
     {lastSaleUndo && (
       <div className="fixed inset-x-2 bottom-20 z-40 flex items-center justify-between gap-2 rounded-xl bg-gray-900 px-3 py-2 text-sm font-semibold text-white shadow-lg sm:bottom-4 sm:left-auto sm:right-4 sm:w-72 print:hidden">
         <span className="min-w-0 truncate">Recorded: {lastSaleUndo.name}</span>

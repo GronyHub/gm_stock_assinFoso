@@ -22,6 +22,12 @@ export function DensityToggle({ density, onChange }: { density: TileDensity; onC
   )
 }
 
+// Inside the hub the ⓘ opens the shared details card (TaskRuleCardHost listens for this); anywhere else the link is followed as before.
+export function openTaskCard(href: string): boolean {
+  if (typeof window === 'undefined' || !(window as unknown as { __taskCardHost?: boolean }).__taskCardHost) return false
+  const m = href.match(/[?&]law=(\d+)/); if (!m) return false
+  window.dispatchEvent(new CustomEvent('open-task-card', { detail: { lawId: Number(m[1]) } })); return true
+}
 export default function TaskTile({ density, time, title, who, category, type, detail, tone, mark, badge, icon, onClick, lawHref, onLaw }: {
   density: TileDensity; time?: string | null; title: string; who?: string | null; category?: string | null; type?: string | null; detail?: string | null
   tone: string; mark?: 'done' | 'miss' | 'no'; badge?: number; icon?: string; onClick?: () => void
@@ -47,8 +53,8 @@ export default function TaskTile({ density, time, title, who, category, type, de
   const chip = `absolute bottom-0 right-0 rounded-tl-md rounded-br-md bg-blue-600 font-extrabold leading-none text-white ${full ? 'px-1 py-0.5 text-[11px]' : 'px-1 py-0.5 text-[11px]'}`
   return (
     <div className="relative flex flex-col [&>button]:flex-1">{tile}
-      {lawHref ? <a href={lawHref} title="Open the task or rule behind this task" onClick={e => e.stopPropagation()} className={chip}>About</a>
-        : <button type="button" title="Open the task or rule behind this task" onClick={e => { e.stopPropagation(); onLaw?.() }} className={chip}>Task or rule</button>}
+      {lawHref ? <a href={lawHref} title="The details of this task" onClick={e => { e.stopPropagation(); if (openTaskCard(lawHref)) e.preventDefault() }} className={chip}>ⓘ</a>
+        : <button type="button" title="The details of this task" onClick={e => { e.stopPropagation(); onLaw?.() }} className={chip}>ⓘ</button>}
     </div>
   )
 }
@@ -76,7 +82,7 @@ export function TaskRow({ time, title, who, type, detail, stripe, bg, mark, badg
         </span>
         {mark ? <span className={`shrink-0 text-lg font-black leading-none ${mark === 'done' ? 'text-green-600' : mark === 'miss' ? 'text-red-600' : 'text-gray-500'}`}>{mark === 'done' ? '✓' : mark === 'miss' ? '✗' : '–'}</span> : null}
       </button>
-      {lawHref ? <a href={lawHref} title="Open the task or rule behind this task" aria-label="Open the task or rule behind this task" onClick={e => e.stopPropagation()} className="absolute left-[0.95rem] top-[2.5rem] text-[15px] leading-none text-blue-700">⚖</a> : null}
+      {lawHref ? <a href={lawHref} title="The details of this task" aria-label="The details of this task" onClick={e => { e.stopPropagation(); if (openTaskCard(lawHref)) e.preventDefault() }} className="absolute left-[0.95rem] top-[2.5rem] text-[15px] leading-none text-blue-700">ⓘ</a> : null}
     </div>
   )
 }

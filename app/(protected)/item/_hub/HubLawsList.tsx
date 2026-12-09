@@ -11,6 +11,7 @@ import { tiersText } from '@/lib/penaltyRules'
 import { hasTraining } from '../../laws/CategoryTraining'
 import type { FullLaw } from '../../laws/LawsClient'
 import { LawTraining } from './TrainingRecords'
+import TaskRuleCard from './TaskRuleCard'
 import { peekPendingLaw, clearPendingLaw } from '@/lib/pendingLaw'
 const LawEditor = dynamic(() => import('../../laws/LawsClient').then(m => ({ default: m.LawEditor })), { ssr: false, loading: () => <p className="p-6 text-center text-sm text-gray-400">Loading…</p> })
 const LawLogViolation = dynamic(() => import('../../laws/LawsClient').then(m => ({ default: m.LawLogViolation })), { ssr: false, loading: () => <p className="p-6 text-center text-sm text-gray-400">Loading…</p> })
@@ -327,7 +328,7 @@ export default function HubLawsList({ area, title, onBack, sheetFor, onSheetClos
           {mgr && <button type="button" onClick={() => { if (lawsMod && a) setDraft({ ...lawsMod.lawBlank(a.match[0]?.cat ?? ''), subcategory: a.addSub ?? a.match[0]?.subs?.[0] ?? '' }) }} className="chip-sm shrink-0 rounded-full bg-green-500 px-2.5 py-0.5 text-[11px] font-bold text-white">＋ Add</button>}
         </span>}
         emptyText={loading ? 'Loading…' : 'No tasks and rules for this page yet.'} />}
-      {sheet}
+      {sel && !sel.other && <TaskRuleCard law={sel.law} onClose={() => setSel(null)} onChanged={refresh} />}
       {trainFor && <div className="fixed inset-0 z-[90] flex items-end bg-black/40" onClick={() => setTrainFor(null)}><div className="max-h-[88vh] w-full overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}><div className="mb-2 flex items-start justify-between gap-2"><p className="text-[15px] font-bold text-gray-900">🎓 Training: {trainFor.title}</p><button type="button" onClick={() => setTrainFor(null)} className="shrink-0 rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button></div><LawTraining lawId={trainFor.id} title={trainFor.title} /></div></div>}
       {recSheet && (
         <div className="fixed inset-0 z-[90] flex items-end bg-black/40" onClick={() => setRecSheet(false)}>
