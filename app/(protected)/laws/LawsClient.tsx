@@ -673,7 +673,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
   )
 }
 
-function Editor({ d: start, subs, tasks, onClose, onSaved }: { d: Draft; subs: string[]; tasks: { id: number; text: string }[]; onClose: () => void; onSaved: (m: string) => void }) {
+function Editor({ d: start, subs, tasks, onClose, onSaved, inline }: { d: Draft; subs: string[]; tasks: { id: number; text: string }[]; onClose: () => void; onSaved: (m: string) => void; inline?: boolean }) {
   const [d, setD] = useState<Draft>(start)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -687,13 +687,11 @@ function Editor({ d: start, subs, tasks, onClose, onSaved }: { d: Draft; subs: s
     if (!r.ok) setErr(j.error ?? 'Could not save'); else onSaved(d.id ? 'Task or rule saved' : 'Task or rule added')
   }
   const recurring = d.law_type === 'recurring'
-  return (
-    <div className="fixed inset-0 z-50 flex items-end bg-black/40" onClick={onClose}>
-      <div className="mx-auto max-h-[92vh] w-full max-w-2xl space-y-3 overflow-y-auto rounded-t-3xl bg-white p-4 pb-8" onClick={e => e.stopPropagation()}>
+  const body = (<>
         <p className="text-base font-bold">{d.id ? 'Edit task or rule' : 'New task or rule'}</p>
         <div><label className={lab}>Who sees and keeps this task or rule</label><select value={d.audience} onChange={e => set('audience', e.target.value)} className={inp}><option value="staff">All staff</option><option value="managers">Managers and owners only</option></select></div>
         {d.law_type === 'standing' && <div><label className={lab}>App reminder (standing orders)</label><select value={d.reminder} onChange={e => set('reminder', e.target.value)} className={inp}><option value="none">No reminder</option><option value="login">After login, before work starts</option><option value="first_sale">After the staff member&apos;s first sale of the day</option></select></div>}
-        <div><label className={lab}>The law (shown everywhere, and on the task)</label><textarea value={d.text} onChange={e => set('text', e.target.value)} rows={4} className={inp} /></div>
+        <div><label className={lab}>The task or rule (shown everywhere, and on the task)</label><textarea value={d.text} onChange={e => set('text', e.target.value)} rows={4} className={inp} /></div>
         <div className="grid grid-cols-2 gap-2">
           <div><label className={lab}>Category (required)</label><select value={d.category} onChange={e => set('category', e.target.value)} className={inp}><option value="" disabled>Choose…</option>{LAW_CATEGORIES.map(c => <option key={c.key}>{c.key}</option>)}</select></div>
           <div><label className={lab}>Subcategory</label><input list="law-subs" value={d.subcategory} onChange={e => set('subcategory', e.target.value)} className={inp} /><datalist id="law-subs">{subs.map(s => <option key={s} value={s} />)}</datalist></div>
@@ -769,6 +767,11 @@ function Editor({ d: start, subs, tasks, onClose, onSaved }: { d: Draft; subs: s
         {err && <p className="text-sm text-red-600">{err}</p>}
         <button type="button" disabled={busy || !d.text.trim() || !d.category} onClick={() => void save()} className="w-full rounded-xl bg-green-600 py-3 text-base font-bold text-white disabled:opacity-40">{busy ? 'Saving…' : 'Save task or rule'}</button>
         <button type="button" onClick={onClose} className="w-full py-2 text-sm font-semibold text-gray-500">Cancel</button>
+  </>)
+  return inline ? <div className="space-y-3 rounded-xl border border-gray-200 bg-white p-3">{body}</div> : (
+    <div className="fixed inset-0 z-[100] flex items-end bg-black/40" onClick={onClose}>
+      <div className="mx-auto max-h-[92vh] w-full max-w-2xl space-y-3 overflow-y-auto rounded-t-3xl bg-white p-4 pb-8" onClick={e => e.stopPropagation()}>
+        {body}
       </div>
     </div>
   )
@@ -790,7 +793,7 @@ function LogViolation({ target, targets, onClose, onDone }: { target: { law: Law
     if (!r.ok) setErr(j.error ?? 'Could not log it'); else onDone(`Logged for ${who.length} staff member${who.length === 1 ? '' : 's'}. They have been told.`)
   }
   return (
-    <div className="fixed inset-0 z-50 flex items-end bg-black/40" onClick={onClose}>
+    <div className="fixed inset-0 z-[100] flex items-end bg-black/40" onClick={onClose}>
       <div className="mx-auto max-h-[92vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-t-3xl bg-white p-4 pb-8" onClick={e => e.stopPropagation()}>
         <p className="text-base font-bold">Log a violation</p>
         <div className="rounded-xl bg-red-50 p-2 text-sm"><b>{target.law.code ?? 'Task or rule'}</b>: {v?.text}<br /><span className="text-xs font-bold text-red-700">⚖ {v?.points} point{v?.points === 1 ? '' : 's'}</span></div>
@@ -820,7 +823,7 @@ function LawQuiz({ law, onClose, onDone }: { law: Law; onClose: () => void; onDo
     if (r.ok) { setRes(d); onDone() }
   }
   return (
-    <div className="fixed inset-0 z-50 flex items-end bg-black/40" onClick={onClose}>
+    <div className="fixed inset-0 z-[100] flex items-end bg-black/40" onClick={onClose}>
       <div className="mx-auto max-h-[92vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-t-3xl bg-white p-4 pb-8" onClick={e => e.stopPropagation()}>
         <p className="text-base font-bold">Practice quiz (optional): {law.code} {law.title}</p>
         {!qs && <p className="text-sm text-gray-400">Loading…</p>}
