@@ -720,18 +720,34 @@ function VoiceEditor({ listKey, hasVoice, voiceUrl, onChanged }: { listKey: stri
 function FlagLawCard({ embedded, catchupOn, onCatchup, posNow, shareNow, posText, onPos, onShare, historyKey, onMine, onNewLaw, onEditLaw, law, chipLabel, openCount, owner, choices, onClose, onShow, onFull, onLink }: { embedded?: boolean; catchupOn: boolean; onCatchup?: (on: boolean) => void; posNow: string; shareNow: string[]; posText: (pos: string) => string; onPos?: (p: string | null) => void; onShare?: (list: string[]) => void; historyKey: string; onMine?: () => void; onNewLaw?: () => void; onEditLaw?: () => void; law: FullLaw | null; chipLabel?: string; openCount: number | null; owner: boolean; choices: FullLaw[]; onClose: () => void; onShow?: () => void; onFull?: () => void; onLink?: (id: number | null) => void }) {
   const vs = law ? parseViolations(law.violations) : []
   const [pick, setPick] = useState(false)
+  const [mode, setMode] = useState<'none' | 'one' | 'split' | null>(null)   // which of the three choices is open
   const TYPE: Record<string, string> = { recurring: 'Task', standing: 'Rule', app: 'App', flag: 'Fix task', target: 'Weekly target' }
   const controls = (<>
         {(onPos || onShare) && (() => {
-          const split = shareNow.length > 1 || shareNow[0] === 'staff'
-          const chosen = split ? shareNow : posNow ? [posNow] : []
-          const POS = ['ceo', 'manager', 'opener', 'closer', 'staff'] as const
-          const LBL: Record<string, string> = { ceo: 'CEO', manager: 'Manager', opener: 'Opener', closer: 'Closer', staff: 'All staff' }
-          const set = (list: string[]) => { if (list.length >= 2 || list.includes('staff')) { onShare?.(list); onPos?.(null) } else { onShare?.([]); onPos?.(list[0] ?? null) } }
-          return <div className="space-y-1 text-[12px] font-semibold text-gray-700">
-            <p>Who fixes these rows: {chosen.length === 0 ? <span className="text-gray-500">nobody named (everyone works on all of them)</span> : chosen.length === 1 && chosen[0] !== 'staff' ? <span className="text-indigo-700">{posText(chosen[0])} takes all the rows</span> : <span className="text-indigo-700">split between {chosen.map(x => posText(x)).join(' · ')}: each has their own share</span>}</p>
-            {owner && <div className="flex flex-wrap gap-1.5">{POS.map(pos => { const on = chosen.includes(pos); return <button key={pos} type="button" aria-pressed={on} onClick={() => set(on ? chosen.filter(x => x !== pos) : [...chosen, pos])} className={`rounded-full px-3 py-1 text-[12px] font-bold ${on ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700'}`}>{on ? '✓ ' : ''}{LBL[pos]}</button> })}</div>}
-            {owner && <p className="text-[11px] font-normal text-gray-500">Pick one position and it takes every row. Pick two or more, or All staff, and the rows are split, each person seeing their own share under &quot;Mine&quot;. All staff means every staff member except the CEO and the Managers, each with an equal share. Pick none and everyone works on all of them.</p>}
+          const POS = ['ceo', 'manager', 'opener', 'closer'] as const
+          const LBL: Record<string, string> = { ceo: 'CEO', manager: 'Manager', opener: 'Opener', closer: 'Closer' }
+          const isSplit = shareNow.length > 1 || shareNow[0] === 'staff'
+          const cur: 'none' | 'one' | 'split' = isSplit ? 'split' : posNow ? 'one' : 'none'
+          const m = mode ?? cur
+          const allStaff = shareNow[0] === 'staff'
+          const pickOne = (pos: string) => { onShare?.([]); onPos?.(posNow === pos ? null : pos) }
+          const toggleSplit = (pos: string) => { const base = allStaff ? [] : shareNow; const next = base.includes(pos) ? base.filter(x => x !== pos) : [...base, pos]; onPos?.(null); onShare?.(next) }
+          const bigBtn = (on: boolean) => `rounded-xl px-3 py-2 text-[13px] font-bold ${on ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700'}`
+          const chip = (on: boolean) => `rounded-full px-3 py-1 text-[12px] font-bold ${on ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700'}`
+          return <div className="space-y-2 text-[12px] font-semibold text-gray-700">
+            <p>Who fixes these rows: {cur === 'none' ? <span className="text-gray-500">everyone, from one shared list</span> : cur === 'one' ? <span className="text-indigo-700">{posText(posNow)} takes all of them</span> : allStaff ? <span className="text-indigo-700">all staff, an equal share each</span> : <span className="text-indigo-700">split between {shareNow.map(x => posText(x)).join(' · ')}</span>}</p>
+            {owner && <>
+              <div className="grid grid-cols-3 gap-1.5">
+                <button type="button" aria-pressed={m === 'none'} onClick={() => { setMode('none'); onShare?.([]); onPos?.(null) }} className={bigBtn(m === 'none')}>Everyone</button>
+                <button type="button" aria-pressed={m === 'one'} onClick={() => setMode('one')} className={bigBtn(m === 'one')}>One position</button>
+                <button type="button" aria-pressed={m === 'split'} onClick={() => setMode('split')} className={bigBtn(m === 'split')}>Split the rows</button>
+              </div>
+              {m === 'none' && <p className="text-[11px] font-normal text-gray-500">Nobody is named. Anyone can fix any row.</p>}
+              {m === 'one' && <><div className="flex flex-wrap gap-1.5">{POS.map(pos => <button key={pos} type="button" aria-pressed={posNow === pos && !isSplit} onClick={() => pickOne(pos)} className={chip(posNow === pos && !isSplit)}>{posNow === pos && !isSplit ? '✓ ' : ''}{LBL[pos]}</button>)}</div><p className="text-[11px] font-normal text-gray-500">This position fixes every row.</p></>}
+              {m === 'split' && <><div className="grid grid-cols-2 gap-1.5"><button type="button" aria-pressed={allStaff} onClick={() => { onPos?.(null); onShare?.(['staff']) }} className={bigBtn(allStaff)}>All staff</button><button type="button" aria-pressed={isSplit && !allStaff} onClick={() => { onPos?.(null); if (allStaff) onShare?.([]) }} className={bigBtn(isSplit && !allStaff)}>Choose positions</button></div>
+                {!allStaff && <div className="flex flex-wrap gap-1.5">{POS.map(pos => { const on = shareNow.includes(pos); return <button key={pos} type="button" aria-pressed={on} onClick={() => toggleSplit(pos)} className={chip(on)}>{on ? '✓ ' : ''}{LBL[pos]}</button> })}</div>}
+                <p className="text-[11px] font-normal text-gray-500">{allStaff ? 'Every staff member except the CEO and the Managers gets an equal share of the rows.' : 'Choose two or more positions. The rows are split equally between them.'} Each person sees their own share under &quot;Mine&quot;.</p></>}
+            </>}
           </div>
         })()}
         {onCatchup && <label className="flex items-start gap-3 rounded-xl bg-red-50 p-3 text-[13px] font-semibold text-gray-800"><input type="checkbox" checked={catchupOn} onChange={e => onCatchup(e.target.checked)} className="mt-0.5 h-5 w-5" /><span>Finish it before using the app<span className="block text-[12px] font-normal text-gray-600">A staff member who misses this target cannot clock in on Monday until they have caught up. Managers are not affected.</span></span></label>}
