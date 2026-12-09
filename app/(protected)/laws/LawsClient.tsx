@@ -689,7 +689,7 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType }: {
   const recurring = d.law_type === 'recurring'
   const body = (<>
         <p className="text-base font-bold">{d.id ? 'Edit task or rule' : 'New task or rule'}</p>
-        <div><label className={lab}>Who sees and keeps this task or rule</label><select value={d.audience} onChange={e => set('audience', e.target.value)} className={inp}><option value="staff">All staff</option><option value="managers">Managers and owners only</option></select></div>
+        <div><label className={lab}>Who is it for?</label><select value={d.audience} onChange={e => set('audience', e.target.value)} className={inp}><option value="staff">All staff</option><option value="managers">Managers and owners only</option></select></div>
         {d.law_type === 'standing' && <div><label className={lab}>App reminder (standing orders)</label><select value={d.reminder} onChange={e => set('reminder', e.target.value)} className={inp}><option value="none">No reminder</option><option value="login">After login, before work starts</option><option value="first_sale">After the staff member&apos;s first sale of the day</option></select></div>}
         <div><label className={lab}>The task or rule (shown everywhere, and on the task)</label><textarea value={d.text} onChange={e => set('text', e.target.value)} rows={4} className={inp} /></div>
         <div className="grid grid-cols-2 gap-2">
@@ -737,7 +737,7 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType }: {
             <p className="text-[12px] font-bold uppercase text-teal-800">Fix task</p>
             {!lockType && <div><label className={lab}>Which fix task this task or rule controls</label><select value={d.flag_key} onChange={e => set('flag_key', e.target.value)} className={inp}>{FLAGS.map(f => <option key={f.key} value={f.key}>{f.label} ({FLAG_PAGES[f.page] ?? f.page})</option>)}</select></div>}
             <div><label className={lab}>Fix at least this many each working day (empty = no daily number)</label><input type="number" min="1" step="1" inputMode="numeric" value={d.flag_per_day} onChange={e => set('flag_per_day', e.target.value)} placeholder="For example 5" className={inp} /></div>
-            <p className="text-[12px] leading-snug text-teal-900">While any item is open on this flag, a tile shows on the manager&apos;s Today with the number open. Tapping it opens the page with the flagged items. The points are on the first violation line below.</p>
+            <p className="text-[12px] leading-snug text-teal-900">While any row is open on this fix task, a tile shows on the manager&apos;s Today with the number open. Tapping it opens the page with the rows to fix. The points are on the first violation line below.</p>
           </div>
         )}
         {d.law_type === 'target' && (
@@ -756,7 +756,7 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType }: {
           </div>
         )}
         <div className="space-y-1 rounded-xl border border-red-200 bg-red-50 p-2">
-          <label className={lab}>Violations (required): what exactly breaks this law</label>
+          <label className={lab}>{['standing', 'app'].includes(d.law_type) ? 'If it is broken (required): what exactly breaks this rule' : 'If it is missed (required): what counts as not doing it'}</label>
           {/* Each violation is one card, so its fields stay together: what breaks the law, its points and who records it, how it is recorded, how to avoid it. */}
           {d.violations.map((v, i) => {
             const setV = (patch: Record<string, unknown>) => set('violations', d.violations.map((x, j) => j === i ? { ...x, ...patch } : x))
@@ -774,11 +774,11 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType }: {
                 <textarea value={v.how ?? ''} onChange={e => setV({ how: e.target.value })} rows={2} placeholder="How to avoid it: one step per line (optional)" className={inp} />
               </div>)
           })}
-          <button type="button" onClick={() => set('violations', [...d.violations, { text: '', points: '1', by: 'manager' }])} className="rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-red-700">+ Add a violation</button>
-          <div><label className={lab}>Not a violation (optional)</label><input value={d.not_violation} onChange={e => set('not_violation', e.target.value)} className={inp} /></div>
+          <button type="button" onClick={() => set('violations', [...d.violations, { text: '', points: '1', by: 'manager' }])} className="rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-red-700">{['standing', 'app'].includes(d.law_type) ? '+ Add another way it is broken' : '+ Add another line'}</button>
+          {['standing', 'app'].includes(d.law_type) && <div><label className={lab}>Not a breach (optional)</label><input value={d.not_violation} onChange={e => set('not_violation', e.target.value)} className={inp} /></div>}
         </div>
-        <div><label className={lab}>Do (one per line, optional)</label><textarea value={d.dos} onChange={e => set('dos', e.target.value)} rows={3} className={inp} /></div>
-        <div><label className={lab}>Don&apos;t (one per line, optional)</label><textarea value={d.donts} onChange={e => set('donts', e.target.value)} rows={3} className={inp} /></div>
+        <div><label className={lab}>{['standing', 'app'].includes(d.law_type) ? 'Do (one per line, optional)' : 'Steps to do it (one per line, optional)'}</label><textarea value={d.dos} onChange={e => set('dos', e.target.value)} rows={3} className={inp} /></div>
+        {['standing', 'app'].includes(d.law_type) && <div><label className={lab}>Don&apos;t (one per line, optional)</label><textarea value={d.donts} onChange={e => set('donts', e.target.value)} rows={3} className={inp} /></div>}
         {err && <p className="text-sm text-red-600">{err}</p>}
         <button type="button" disabled={busy || !d.text.trim() || !d.category} onClick={() => void save()} className="w-full rounded-xl bg-green-600 py-3 text-base font-bold text-white disabled:opacity-40">{busy ? 'Saving…' : 'Save task or rule'}</button>
         <button type="button" onClick={onClose} className="w-full py-2 text-sm font-semibold text-gray-500">Cancel</button>
