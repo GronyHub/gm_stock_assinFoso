@@ -524,7 +524,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
         onLink={lc!.chip && p.persistKey ? async (id: number | null) => { await fetch('/api/flag-law-links', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ listKey: p.persistKey, chipKey: lc!.chip!.key, lawId: id }) }); dropJson('/api/flag-law-links'); reloadLinks(); setLawCard({ law: id ? pageLaws.find(l => l.id === id) ?? null : null, chip: lc!.chip }) } : undefined} />)}
       {lawDraft && <LawEditor d={lawDraft} tasks={[]} subs={Array.from(new Set(pageLaws.map(l => l.subcategory).filter(Boolean) as string[]))} onClose={() => setLawDraft(null)} onSaved={() => { setLawDraft(null); dropJson(`/api/page-laws?cats=${encodeURIComponent(lawCats)}`); reloadLaws(); dropJson('/api/flag-law-links'); reloadLinks() }} />}
       {detailLaw && <TaskRuleCard law={detailLaw} onClose={() => setDetailLaw(null)} onChanged={() => { dropJson(`/api/page-laws?cats=${encodeURIComponent(lawCats)}`); reloadLaws() }} />}
-      {rulesOpen && <RulesWindow laws={pageLaws} areaKeys={lawAreaList.map(a => a.key)} who={whoOfLaw} onClose={() => setRulesOpen(false)} onLaw={l => { setRulesOpen(false); setDetailLaw(l) }} />}
+      {rulesOpen && <RulesWindow owner={owner} linkedFix={new Set(p.chips.filter(c => c.kind === 'flag').map(c => lawForChip(c.key)?.id).filter((x): x is number => !!x))} laws={pageLaws} areaKeys={lawAreaList.map(a => a.key)} who={whoOfLaw} onClose={() => setRulesOpen(false)} onLaw={l => { setRulesOpen(false); setDetailLaw(l) }} />}
       {custom && p.persistKey && <CustomiseSheet pages={p.pages} cols={p.cols as Record<string, EngineCol<unknown>>} layout={layout} onClose={() => setCustom(false)} onSaved={() => { dropJson('/api/list-layouts'); setCustom(false); window.location.reload() }} onVoiceChanged={() => { dropJson('/api/list-voice'); window.location.reload() }} holders={own?.holders} managers={own?.managers ?? []} onHolders={async (h: { ceo: string[]; manager: string[] }) => { await fetch('/api/flag-owners', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ holders: h }) }); dropJson('/api/flag-owners'); reloadOwners() }} hasVoice={!!voice} listKey={p.persistKey} />}
       {helpOpen && (
         <div className="fixed inset-0 z-[80] flex items-end bg-black/40" onClick={() => setHelpOpen(false)}>
@@ -809,8 +809,13 @@ function FlagHistory({ flagKey }: { flagKey: string }) {
 }
 
 // The page's rules in one window: the rules, the tasks (done or not, and whose), the weekly targets, and the record of the last 30 days. Tap a law for its card.
-function RulesWindow({ laws, areaKeys, who, onClose, onLaw }: { laws: FullLaw[]; areaKeys: string[]; who: (l: FullLaw) => string; onClose: () => void; onLaw: (l: FullLaw) => void }) {
-  const [tab, setTab] = useState<'rules' | 'record'>('rules')
+function RulesWindow({ owner, linkedFix, laws, areaKeys, who, onClose, onLaw }: { owner: boolean; linkedFix: Set<number>; laws: FullLaw[]; areaKeys: string[]; who: (l: FullLaw) => string; onClose: () => void; onLaw: (l: FullLaw) => void }) {
+  const [tab, setTab] = useState<'rules' | 'record' | 'check'>('rules')
+  // The move check (owner): every task and rule of this page, ticked once it has been checked on this page.
+  const { data: vRaw, reload: reloadV } = useJson<{ verified?: number[]; data?: { verified?: number[] } }>('/api/transfer-check', {})
+  const verified = new Set<number>((vRaw?.verified ?? vRaw?.data?.verified) ?? [])
+  const [onlyOpen, setOnlyOpen] = useState(true)
+  const tick = async (lawId: number, ok: boolean) => { await fetch('/api/transfer-check', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lawId, ok }) }); dropJson('/api/transfer-check'); reloadV() }
   const [rec, setRec] = useState<{ t: string; day: string }[] | null>(null)
   useEffect(() => {
     if (tab !== 'record' || rec) return
@@ -829,14 +834,18 @@ function RulesWindow({ laws, areaKeys, who, onClose, onLaw }: { laws: FullLaw[];
     return () => { live = false }
   }, [tab, rec, areaKeys])
   const list = laws.filter(l => l.law_type === 'standing' || l.law_type === 'app')   // targets and tasks are in the Flags dropdown, so they are not repeated here
-  const TABS: [typeof tab, string][] = [['rules', 'Rules'], ['record', 'Record']]
+  const TABS: [typeof tab, string][] = [['rules', 'Rules'], ['record', 'Record'], ...(owner ? [['check', `✔ Check ${laws.filter(l => verified.has(l.id)).length}/${laws.length}`] as [typeof tab, string]] : [])]
   return (
     <div className="fixed inset-0 z-[90] flex items-end bg-black/40" onClick={onClose}>
       <div className="flex max-h-[88vh] w-full flex-col rounded-t-2xl bg-white shadow-xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between gap-2 px-4 pt-3"><p className="text-[15px] font-bold text-gray-900">📖 The rules of this page</p><button type="button" onClick={onClose} className="rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button></div>
         <div className="flex gap-1.5 px-4 py-2">{TABS.map(([k, l]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)} className={`rounded-full px-3 py-1 text-[13px] font-bold ${tab === k ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{l}{k === 'rules' ? ` ${list.length}` : ''}</button>)}</div>
         <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
-          {tab === 'record' ? (rec === null ? <p className="py-6 text-center text-sm text-gray-400">Loading…</p> : rec.length === 0 ? <p className="py-6 text-center text-sm text-gray-400">Nothing recorded in 30 days.</p> : <ul className="space-y-1 text-[12px] text-gray-800">{rec.map((r, i) => <li key={i}>{r.t}</li>)}</ul>)
+          {tab === 'check' ? (<>
+            <div className="flex gap-1.5 pb-2"><button type="button" aria-pressed={onlyOpen} onClick={() => setOnlyOpen(true)} className={`rounded-full px-3 py-1 text-[12px] font-bold ${onlyOpen ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>Not checked yet</button><button type="button" aria-pressed={!onlyOpen} onClick={() => setOnlyOpen(false)} className={`rounded-full px-3 py-1 text-[12px] font-bold ${!onlyOpen ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>All</button></div>
+            <p className="pb-1 text-[11px] text-gray-500">Every task and rule of this page. Tap one to open its card and look at it, then tick it when it is all there.</p>
+            <ul className="divide-y divide-gray-100">{laws.filter(l => !onlyOpen || !verified.has(l.id)).map(l => <li key={l.id} className="flex items-start gap-2 py-1.5"><input type="checkbox" aria-label="Checked" checked={verified.has(l.id)} onChange={e => void tick(l.id, e.target.checked)} className="mt-1 h-5 w-5 shrink-0" /><button type="button" onClick={() => onLaw(l)} className="min-w-0 flex-1 text-left"><span className="line-clamp-3 text-[13px] text-gray-900">{l.code && <b className="mr-1 text-[11px] text-[#14213D]">{l.code}</b>}{l.text}</span><span className="block text-[11px] font-semibold text-gray-500">{l.law_type === 'standing' || l.law_type === 'app' ? 'Rule' : l.law_type === 'flag' ? 'Fix task' : l.law_type === 'target' ? 'Weekly task' : 'Task'} · {who(l)}{Number(l.points) ? ` · ${l.points} pt` : ''}{l.law_type === 'flag' && !linkedFix.has(l.id) ? <span className="ml-1 text-red-600"> · not linked to a fix task on this page yet</span> : null}</span></button></li>)}</ul>
+          </>) : tab === 'record' ? (rec === null ? <p className="py-6 text-center text-sm text-gray-400">Loading…</p> : rec.length === 0 ? <p className="py-6 text-center text-sm text-gray-400">Nothing recorded in 30 days.</p> : <ul className="space-y-1 text-[12px] text-gray-800">{rec.map((r, i) => <li key={i}>{r.t}</li>)}</ul>)
             : list.length === 0 ? <p className="py-6 text-center text-sm text-gray-400">None on this page.</p>
             : <ul className="divide-y divide-gray-100">{list.map(l => { return <li key={l.id}><button type="button" onClick={() => onLaw(l)} className="block w-full py-2 text-left"><span className="text-[13px] text-gray-900">{l.code && <b className="mr-1 text-[11px] text-[#14213D]">{l.code}</b>}{l.text}</span><span className="mt-0.5 block text-[11px] font-semibold text-gray-500">{Number(l.points) ? `${l.points} pt` : 'no points'}</span></button></li> })}</ul>}
         </div>
