@@ -308,7 +308,7 @@ export function RoleFlagsTable({ violations, assignments, deadlines, assignedBy,
         {anyExpanded && (
           <thead className="bg-gray-50">
             <tr>
-              <th className="text-left px-2 py-1 font-semibold text-gray-500 whitespace-nowrap">Flag Type</th>
+              <th className="text-left px-2 py-1 font-semibold text-gray-500 whitespace-nowrap">Fix task Type</th>
               <th className="text-center px-1.5 py-1 font-semibold text-gray-500 w-12">Count</th>
               <th className="text-left px-1.5 py-1 font-semibold text-gray-500 w-24">Due</th>
               <th className="text-left px-1.5 py-1 font-semibold text-gray-500 w-24">Assigned</th>

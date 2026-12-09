@@ -35,9 +35,9 @@ const COLS: Record<string, EngineCol<Row>> = {
   relprop: { align: 'left', label: 'Related property', w: 110, tip: 'The property a related expense belongs to', render: r => (r.isTotal ? null : r.relProp ? <span className="block truncate text-gray-700">{r.relProp}</span> : dash) },
   relreason: { align: 'left', label: 'Why related', w: 120, tip: 'The reason it was marked related', render: r => (r.isTotal ? null : r.raw?.related_expense_reasons ? <span className="block truncate text-gray-700">{r.raw.related_expense_reasons}</span> : dash) },
   edesc: { align: 'left', label: 'What for', w: 130, tip: 'What it was for. Missing: type it here', render: r => (r.isTotal || !r.raw ? null : r.desc.trim() ? <span className="block truncate text-gray-700">{r.desc}</span> : <InlineField placeholder="what for?" save={v => patchRecord(`/api/expenses/${r.raw!.id}`, { description: v }, ['/api/expenses'])} />) },
-  novendor: { label: 'Vendor', w: 52, tip: 'Flag: no vendor', render: r => (r.isTotal ? null : flagCell(r.noVendor)) },
-  bundled: { label: 'Bundled', w: 56, tip: 'Flag: several purchases lumped into one line', render: r => (r.isTotal ? null : flagCell(r.bundled, 'text-orange-600')) },
-  delivery: { label: 'Delivery', w: 56, tip: 'Flag: a delivery not marked as related to a bill or a property', render: r => (r.isTotal ? null : flagCell(r.delivery, 'text-orange-600')) },
+  novendor: { label: 'Vendor', w: 52, tip: 'Fix task: no vendor', render: r => (r.isTotal ? null : flagCell(r.noVendor)) },
+  bundled: { label: 'Bundled', w: 56, tip: 'Fix task: several purchases lumped into one line', render: r => (r.isTotal ? null : flagCell(r.bundled, 'text-orange-600')) },
+  delivery: { label: 'Delivery', w: 56, tip: 'Fix task: a delivery not marked as related to a bill or a property', render: r => (r.isTotal ? null : flagCell(r.delivery, 'text-orange-600')) },
 }
 const PAGES: EnginePage[] = [
   { title: 'What was spent?', line: 'Newest first. Tap an expense to change it.', keys: ['expense', 'account', 'amount'], how: [how('Date', 'The first column: when it was spent.'), how('Expense', 'What it was for.'), how('Account', 'The account it was charged to. Tap an account chip above to see only that account.'), how('Amount', 'What was spent.')] },

@@ -961,7 +961,7 @@ export function ItemDetail({ item, groups, allItems, currentAliases, currentMatc
                           <td className="text-center py-0 font-bold border-l border-gray-300 whitespace-nowrap">
                             {diff < -0.001 ? (
                               <span className="bg-red-600 text-white rounded px-0.5"
-                                title={open ? 'Already using more than this pack gave, before the pack closes — flagged now, not once it closes.' : 'Sheets used beyond what this pack gave — should be 0. Either leftover from the previous pack, or a GMC take was not recorded.'}>
+                                title={open ? 'Already using more than this pack gave, before the pack closes — marked to fix now, not once it closes.' : 'Sheets used beyond what this pack gave — should be 0. Either leftover from the previous pack, or a GMC take was not recorded.'}>
                                 ⚠+{fmtQ(Math.abs(diff))}
                               </span>
                             ) : open ? <span className="text-gray-300">—</span> : <span className="text-gray-400">0</span>}

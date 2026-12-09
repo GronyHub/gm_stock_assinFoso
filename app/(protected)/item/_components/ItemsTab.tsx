@@ -909,7 +909,7 @@ function ItemsTab({ items, group, productType, search, violation, violationLabel
             className="text-[12px] font-semibold px-1.5 py-0.5 rounded bg-red-600 text-white transition">
             ← Back
           </button>
-          <span className="text-[12px] font-semibold text-red-700">🚩 Items Flags</span>
+          <span className="text-[12px] font-semibold text-red-700">🚩 Items to fix</span>
         </div>
         <div className="flex-1 overflow-y-auto p-2 space-y-2">
           {rows.map(r => (
@@ -940,7 +940,7 @@ function ItemsTab({ items, group, productType, search, violation, violationLabel
         <div className="border-b border-gray-100 bg-gray-50 sticky top-0 z-10 space-y-1 px-2 py-1">
           <div className="flex items-center justify-between">
             <span className="text-[12px] text-gray-400">{filteredItems.length} items</span>
-            <button onClick={() => setFlagsSummary('summary')} title="Item flags -- assign who's responsible for each"
+            <button onClick={() => setFlagsSummary('summary')} title="Item fix tasks -- assign who's responsible for each"
               className="text-[12px] font-semibold px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 hover:bg-red-100 hover:text-red-700 transition">
               🚩
             </button>

@@ -1096,7 +1096,7 @@ export default function PageLawsList({
                               <button type="button" onClick={() => startEditFlag(f)} title="Rename" className="text-gray-500 hover:text-gray-700 font-semibold">✎</button>
                               {taskForFlag !== f.key && noteForFlag !== f.key && (
                                 <>
-                                  <button type="button" onClick={() => { setTaskForFlag(f.key); fetchTasksForFlag(f.key) }} title="Add task for this flag" className="text-blue-500 hover:text-blue-600 font-semibold text-[12px]">✓ +</button>
+                                  <button type="button" onClick={() => { setTaskForFlag(f.key); fetchTasksForFlag(f.key) }} title="Add task for this fix task" className="text-blue-500 hover:text-blue-600 font-semibold text-[12px]">✓ +</button>
                                 </>
                               )}
                             </div>
@@ -1149,7 +1149,7 @@ export default function PageLawsList({
                       <button type="button" onClick={() => startEditFlag(f)} title="Rename" className="text-gray-500 hover:text-gray-700 text-[12px] font-semibold">✎</button>
                       {taskForFlag !== f.key && (
                         <>
-                          <button type="button" onClick={() => { setTaskForFlag(f.key); fetchTasksForFlag(f.key) }} title="Add task for this flag" className="text-blue-500 hover:text-blue-600 font-semibold text-[12px]">✓ +</button>
+                          <button type="button" onClick={() => { setTaskForFlag(f.key); fetchTasksForFlag(f.key) }} title="Add task for this fix task" className="text-blue-500 hover:text-blue-600 font-semibold text-[12px]">✓ +</button>
                         </>
                       )}
                     </>

@@ -16,7 +16,7 @@ export const ASSIGNABLE_VIOLATIONS: { type: string; label: string; auto: boolean
   { type: 'duplicates', label: 'Possible duplicate item pairs', auto: false },
   { type: 'not_in_inventory', label: 'Item names not found in inventory', auto: false },
   { type: 'dup_receipts', label: 'Days with duplicate WIC/GMC receipts', auto: true },
-  { type: 'flags', label: 'Daily Flags (item counting) progress', auto: false },
+  { type: 'flags', label: 'Daily Fix tasks (item counting) progress', auto: false },
 ]
 
 export const ASSIGNABLE_STAFF = ACTIVE_STAFF_ORDERED // active staff only (lib/staffList.ts)

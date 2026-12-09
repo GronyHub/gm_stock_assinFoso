@@ -23,9 +23,9 @@ const COLS: Record<string, EngineCol<Row>> = {
   qo: { label: 'Ordered', w: 56, tip: 'Quantity ordered', render: r => <span className="text-gray-800">{r.qo}</span>, sort: r => r.qo },
   qr: { label: 'Got', w: 48, tip: 'Quantity received', render: r => <span className={r.qr >= r.qo ? 'text-green-700' : 'text-gray-800'}>{r.qr}</span>, sort: r => r.qr },
   left: { label: 'Short', w: 52, tip: 'Still to arrive', render: r => (r.qo - r.qr > 0 ? <span className="font-bold text-orange-600">{r.qo - r.qr}</span> : dash), sort: r => r.qo - r.qr },
-  overdue: { label: 'Late', w: 46, tip: 'Flag: past its expected date and not complete', render: r => (isPo(r) ? flag(r.overdue) : null) },
-  short: { label: 'Short', w: 50, tip: 'Flag: not everything has arrived', render: r => (isPo(r) ? flag(r.short, 'text-orange-600') : null) },
-  novendor: { label: 'Vendor', w: 52, tip: 'Flag: no vendor on the order', render: r => (isPo(r) ? flag(r.noVendor) : null) },
+  overdue: { label: 'Late', w: 46, tip: 'Fix task: past its expected date and not complete', render: r => (isPo(r) ? flag(r.overdue) : null) },
+  short: { label: 'Short', w: 50, tip: 'Fix task: not everything has arrived', render: r => (isPo(r) ? flag(r.short, 'text-orange-600') : null) },
+  novendor: { label: 'Vendor', w: 52, tip: 'Fix task: no vendor on the order', render: r => (isPo(r) ? flag(r.noVendor) : null) },
 }
 const PAGES: EnginePage[] = [
   { title: 'What was ordered?', line: 'Tap an order for its details, or ▸ to see its lines.', keys: ['value', 'ordered', 'expected', 'status'], how: [how('Value', 'Quantity ordered times price.'), how('Expected', 'When it should arrive. Red means it is late.'), how('Status', 'Where the order stands.')] },

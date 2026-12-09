@@ -77,7 +77,7 @@ export default function HubBillSheet({ bill, onChanged, onClose }: { bill: BillS
         </ul>
 
         <p className="mt-4 text-[11px] font-bold uppercase tracking-wide text-gray-500">Expenses paid for this bill</p>
-        {exps.length === 0 && <p className="mt-1 text-[13px] text-gray-500">None recorded. A bill with no expense is flagged.</p>}
+        {exps.length === 0 && <p className="mt-1 text-[13px] text-gray-500">None recorded. A bill with no expense is marked to fix.</p>}
         <ul className="mt-1 divide-y divide-gray-100">
           {exps.map(e => (
             <li key={e.id} className="flex items-center justify-between gap-2 py-1.5 text-[13px]">

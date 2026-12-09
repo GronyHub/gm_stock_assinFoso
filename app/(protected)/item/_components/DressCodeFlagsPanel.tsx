@@ -47,7 +47,7 @@ export default function DressCodeFlagsPanel({ filterStaff }: { filterStaff?: str
             : 'Staff who own a company t-shirt but were logged by the Closer as not wearing it. Penalty points build up automatically once someone racks up repeat lapses.'}
         </p>
         {byStaff.size === 0 ? (
-          <div className="bg-white border border-gray-200 rounded-xl px-4 py-3 text-sm text-green-600 font-semibold">Nothing flagged ✓</div>
+          <div className="bg-white border border-gray-200 rounded-xl px-4 py-3 text-sm text-green-600 font-semibold">Nothing marked to fix ✓</div>
         ) : (
           <div className="bg-white border border-gray-200 rounded-xl overflow-hidden divide-y divide-gray-100">
             {[...byStaff.entries()].map(([staff, dates]) => (
@@ -69,10 +69,10 @@ export default function DressCodeFlagsPanel({ filterStaff }: { filterStaff?: str
 
       <div id="dress-overdue" className="space-y-2">
         <p className="text-xs text-gray-400">
-          {filterStaff ? "Flagged if they don't yet own a company t-shirt, past their given due date." : "Staff who don't yet own a company t-shirt, past their given due date."}
+          {filterStaff ? "To fix if they don't yet own a company t-shirt, past their given due date." : "Staff who don't yet own a company t-shirt, past their given due date."}
         </p>
         {scopedOverdue.length === 0 ? (
-          <div className="bg-white border border-gray-200 rounded-xl px-4 py-3 text-sm text-green-600 font-semibold">Nothing flagged ✓</div>
+          <div className="bg-white border border-gray-200 rounded-xl px-4 py-3 text-sm text-green-600 font-semibold">Nothing marked to fix ✓</div>
         ) : (
           <div className="bg-white border border-gray-200 rounded-xl overflow-hidden divide-y divide-gray-100">
             {scopedOverdue.map(r => (

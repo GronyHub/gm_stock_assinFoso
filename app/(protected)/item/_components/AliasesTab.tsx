@@ -25,7 +25,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'prezoho-sales',    label: 'Pre-Zoho Sales' },
   { id: 'prezoho-bills',    label: 'Pre-Zoho Bills' },
   { id: 'prezoho-receipts', label: 'Pre-Zoho Receipts' },
-  { id: 'flagged',          label: '⚠ Flagged' },
+  { id: 'flagged',          label: '⚠ To fix' },
   { id: 'ambiguous',        label: '⚠ Ambiguous' },
   { id: 'name-conflicts',   label: '⚠ Name Conflicts' },
 ]
@@ -220,7 +220,7 @@ function FlaggedPanel({ items }: { items: Item[] }) {
       </div>
       <div className="flex-1 overflow-y-auto min-h-0">
         {rows.length === 0 ? (
-          <p className="py-10 text-center text-gray-400 text-[12px]">No flagged mismatches found. 🎉</p>
+          <p className="py-10 text-center text-gray-400 text-[12px]">No mismatches to fix found. 🎉</p>
         ) : (
           <table className="w-full border-collapse text-[12px]">
             <thead className="sticky top-0 bg-gray-100 z-10">

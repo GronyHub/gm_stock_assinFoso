@@ -585,7 +585,7 @@ export function TimesTab({ username, role, openAddSignal, viewingStaff, readOnly
       <div className="flex justify-end items-center">
         {isAdmin && (
           <div className="flex items-center gap-2">
-            <Link href="/staff-times/review" title="Review flagged times"
+            <Link href="/staff-times/review" title="Review marked to fix times"
               className="text-sm leading-none px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 transition">
               🚩
             </Link>

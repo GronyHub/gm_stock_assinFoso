@@ -25,7 +25,7 @@ export const SHORT_LABEL: Record<string, string> = {
   alias_prezoho_sales: 'Pre-Zoho Sales Aliases',
   alias_prezoho_bills: 'Pre-Zoho Bills Aliases',
   alias_prezoho_receipts: 'Pre-Zoho Receipts Aliases',
-  alias_flagged: 'Flagged Aliases',
+  alias_flagged: 'To fix Aliases',
   alias_ambiguous: 'Ambiguous Aliases',
   alias_name_conflicts: 'Name Conflicts',
   dup_receipts: 'Duplicate Receipts',
@@ -215,7 +215,7 @@ export function useViolations(counts?: Record<string, number>) {
       })
       if (c['alias_flagged'] > 0) list.push({
         type: 'alias_flagged',
-        label: `alias${s(c['alias_flagged'])} flagged as a likely mismatch`,
+        label: `alias${s(c['alias_flagged'])} to fix as a likely mismatch`,
         count: c['alias_flagged'], days: null,
       })
       if (c['alias_ambiguous'] > 0) list.push({

@@ -471,9 +471,9 @@ export const TOPICS: Topic[] = [
   },
   {
     id: 'laws-flags',
-    title: 'The flags/laws icon',
+    title: 'The fix tasks and rules icon',
     group: 'Everywhere',
-    keywords: 'tasks and rules flags rules violations panel scale icon',
+    keywords: 'tasks and rules fix tasks rules violations panel scale icon',
     body: <p className="text-sm text-gray-700">Flags are on the Flags page in the sidebar (managers). The manager makes sure at least 5 are fixed a day, starting with Negative Stock.</p>,
   },
   {
@@ -644,7 +644,7 @@ export const TOPICS: Topic[] = [
             <>The emailed link opens the reset-password page, which accepts the token until it expires.</>,
           ]} />
         </div>
-        <Callout kind="warn">If reset emails aren't arriving, check spam first. Past that, this is a backend/API-key issue (the Resend API key or sending domain), not something fixable from the app UI -- flag it to whoever manages the Droplet's environment variables.</Callout>
+        <Callout kind="warn">If reset emails aren't arriving, check spam first. Past that, this is a backend/API-key issue (the Resend API key or sending domain), not something fixable from the app UI -- fix task it to whoever manages the Droplet's environment variables.</Callout>
       </div>
     ),
   },

@@ -383,15 +383,15 @@ export const ERROR_VIOLATIONS: { key: string; label: string; category: ErrorCate
   },
   {
     key: 'alias_prezoho_sales', label: 'Pre-Zoho Sales', category: 'loss',
-    description: "A pre-Zoho sales receipt used an item name that did not exactly match anything in the item list, so the system flagged it as unresolved instead of guessing. Confirm the correct match so it counts toward the right item's reports going forward.",
+    description: "A pre-Zoho sales receipt used an item name that did not exactly match anything in the item list, so the system marked to fix it as unresolved instead of guessing. Confirm the correct match so it counts toward the right item's reports going forward.",
   },
   {
     key: 'alias_prezoho_bills', label: 'Pre-Zoho Bills', category: 'loss',
-    description: "A pre-Zoho bill used an item name that did not exactly match anything in the item list, so the system flagged it as unresolved instead of guessing. Confirm the correct match so it counts toward the right item's reports going forward.",
+    description: "A pre-Zoho bill used an item name that did not exactly match anything in the item list, so the system marked to fix it as unresolved instead of guessing. Confirm the correct match so it counts toward the right item's reports going forward.",
   },
   {
     key: 'alias_prezoho_receipts', label: 'Pre-Zoho Receipts', category: 'loss',
-    description: "A receipt (invoice) line used an item name that did not exactly match anything in the item list, so the system flagged it as unresolved instead of guessing. Confirm the correct match so it counts toward the right item's reports going forward.",
+    description: "A receipt (invoice) line used an item name that did not exactly match anything in the item list, so the system marked to fix it as unresolved instead of guessing. Confirm the correct match so it counts toward the right item's reports going forward.",
   },
   {
     key: 'alias_flagged', label: 'Flagged', category: 'loss',
@@ -555,7 +555,7 @@ export const ITEMS_FLAG_TYPES: { key: string; letter: string; label: string }[] 
   { key: 'alias_prezoho_sales', letter: 'A', label: 'Pre-Zoho Sales Aliases' },
   { key: 'alias_prezoho_bills', letter: 'B', label: 'Pre-Zoho Bills Aliases' },
   { key: 'alias_prezoho_receipts', letter: 'R', label: 'Pre-Zoho Receipts Aliases' },
-  { key: 'alias_flagged', letter: 'F', label: 'Flagged Aliases' },
+  { key: 'alias_flagged', letter: 'F', label: 'To fix Aliases' },
   { key: 'alias_ambiguous', letter: 'M', label: 'Ambiguous Aliases' },
   { key: 'alias_name_conflicts', letter: 'X', label: 'Name Conflicts' },
 ]
@@ -633,7 +633,7 @@ export const DEFAULT_ITEM_SORT_ORDER: ItemSortKey[] = ['count_status', 'violatio
 
 export const ITEM_SORT_LABELS: Record<ItemSortKey, string> = {
   count_status: 'Count Status (due / overdue)',
-  violations: 'Violations (attention flags)',
+  violations: 'Violations (attention fix tasks)',
   badge: "Today's Sales (badge count)",
 }
 

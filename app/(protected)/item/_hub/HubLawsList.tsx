@@ -42,11 +42,11 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-G
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 const shortReason = (t: string) => t.replace(/\s*\((the law|the task|the rule):[^)]*\)/i, '').replace(/ on \d{4}-\d{2}-\d{2}/, '').trim()
 const typeLabel = (k: string) => LAW_TYPES.find(t => t.key === k)?.label ?? k
-const short = (k: string) => ({ recurring: 'Task', standing: 'Rule', app: 'App', flag: 'Flag', target: 'Target' } as Record<string, string>)[k] ?? k
+const short = (k: string) => ({ recurring: 'Task', standing: 'Rule', app: 'App', flag: 'Fix task', target: 'Target' } as Record<string, string>)[k] ?? k
 const firstSentence = (t: string) => { const one = t.replace(/\s+/g, ' ').trim(); const m = one.match(/^(.{15,90}?)[.:!?](\s|$)/); return m ? m[1] : one.slice(0, 80) }
 const whoOf = (a?: string) => (!a || a === 'all' ? 'All' : a === 'managers' ? 'Mgrs' : a.charAt(0).toUpperCase() + a.slice(1))
 const COLS: Record<string, EngineCol<Row>> = {
-  type: { align: 'left', label: 'Type', w: 44, tip: 'Task (done on a schedule), Rule (always applies), App (the app checks it), Flag, Target (weekly)', render: r => <span className={r.type === 'recurring' ? 'font-semibold text-indigo-700' : r.type === 'flag' || r.type === 'target' ? 'font-semibold text-amber-700' : 'text-gray-600'}>{short(r.type)}</span>, sort: r => r.type },
+  type: { align: 'left', label: 'Type', w: 44, tip: 'Task (done on a schedule), Rule (always applies), App (the app checks it), Fix task, Target (weekly)', render: r => <span className={r.type === 'recurring' ? 'font-semibold text-indigo-700' : r.type === 'flag' || r.type === 'target' ? 'font-semibold text-amber-700' : 'text-gray-600'}>{short(r.type)}</span>, sort: r => r.type },
   when: { align: 'left', label: 'When', w: 130, tip: 'The days and time it applies', render: r => <span className="block truncate text-gray-700">{r.when || '—'}</span> },
   who: { align: 'left', label: 'Who', w: 44, tip: 'Who it is for', render: r => <span className="text-gray-700">{r.who}</span> },
   pts: { label: 'Pts', w: 30, tip: 'Penalty points if it is broken', render: r => (r.pts ? <span className="font-semibold text-red-600">{r.pts}</span> : dash), sort: r => r.pts },
@@ -57,7 +57,7 @@ const COLS: Record<string, EngineCol<Row>> = {
   why: { align: 'left', label: 'Why it exists', w: 300, tip: 'Why the task or rule exists, what it solves and what happens if it is not done', render: r => <span className="block self-start whitespace-pre-line pt-[3px] text-[11px] leading-[13px] text-gray-800">{r.why || '—'}</span> },
   records: { align: 'left', label: 'Every record (30 days)', w: 300, tip: 'Every done, not done and violation record of this task or rule in the last 30 days', render: r => <span className="block self-start whitespace-pre-line pt-[3px] text-[11px] leading-[13px] text-gray-800">{r.records || '—'}</span> },
   trainedWho: { align: 'left', label: 'Trained', w: 300, tip: 'Who has been trained on this task or rule. Tap the task or rule to record a training', render: r => <span className="block self-start whitespace-pre-line pt-[3px] text-[11px] leading-[13px] text-gray-800">{r.trainedWho || '—'}</span> },
-  open: { label: 'Open', w: 44, tip: 'Items flagged by this flag task right now. Tap to open them', render: r => (r.open == null ? dash : r.open > 0 ? <button type="button" onClick={e => { e.stopPropagation(); window.postMessage({ type: 'open-flag', key: r.flagKey }, window.location.origin) }} className="font-bold text-red-600 underline">{r.open}</button> : <span className="font-semibold text-green-700">0</span>), sort: r => r.open },
+  open: { label: 'Open', w: 44, tip: 'Rows this fix task lists right now. Tap to open them', render: r => (r.open == null ? dash : r.open > 0 ? <button type="button" onClick={e => { e.stopPropagation(); window.postMessage({ type: 'open-flag', key: r.flagKey }, window.location.origin) }} className="font-bold text-red-600 underline">{r.open}</button> : <span className="font-semibold text-green-700">0</span>), sort: r => r.open },
   last: { align: 'left', label: 'Latest record', w: 260, tip: 'The latest record of this task or rule in the last 30 days: done, not done or a violation. Tap the task or rule for all of them', render: r => (r.last ? <span className="block truncate text-gray-800">{r.last}</span> : dash) },
   viol: { label: 'Viol.', w: 38, tip: 'Violations recorded in the last 30 days', render: r => (r.viol ? <span className="font-bold text-red-600">{r.viol}</span> : dash), sort: r => r.viol },
   dos: { align: 'left', label: 'Do', w: 200, tip: 'What to do', render: r => <span className="block truncate text-gray-700">{r.dos.replace(/\n+/g, ' · ') || '—'}</span> },
@@ -83,16 +83,16 @@ Object.assign(COLS, {
   audio: { label: 'Audio', w: 58, tip: 'Does the item have an audio advert', render: (r: Row) => (r.kind === 'item' ? (r.audio ? <span className="font-semibold text-green-700">Audio</span> : <span className="font-bold text-red-600">None</span>) : null), sort: (r: Row) => (r.kind === 'item' ? (r.audio ? 1 : 0) : null) },
 } as Record<string, EngineCol<Row>>)
 const GROUP_PAGES: EnginePage[] = [
-  { title: 'The tasks and rules', line: 'The whole task or rule is on the left. Tap a task or rule for its page: edit, record, why, training, quiz.', keys: ['when', 'sub', 'type', 'who'], how: [how('When', 'The days and time it applies.'), how('Topic', 'The topic the task or rule belongs to.'), how('Type', 'Task (done on a schedule), Rule (always applies), App (the app checks it), Flag, Target (a weekly number).'), how('Who', 'All staff, the managers, or one person.')] },
+  { title: 'The tasks and rules', line: 'The whole task or rule is on the left. Tap a task or rule for its page: edit, record, why, training, quiz.', keys: ['when', 'sub', 'type', 'who'], how: [how('When', 'The days and time it applies.'), how('Topic', 'The topic the task or rule belongs to.'), how('Type', 'Task (done on a schedule), Rule (always applies), App (the app checks it), Fix task, Target (a weekly number).'), how('Who', 'All staff, the managers, or one person.')] },
   { title: 'How is each channel doing?', line: 'The last 30 days. Under a task or rule: how often it was done or missed.', keys: ['tiles', 'done', 'missed', 'lastDone', 'lastBy', 'lawsN', 'pts'], how: [how('Tasks', 'Daily and weekly tasks set for the channel. Red 0 means nothing is set.'), how('Done, Not done', 'Times in the last 30 days.'), how('Last done, By', 'The latest task of the channel and who did it.'), how('Tasks and rules', 'Live tasks and rules of the channel.'), how('Pts', 'Penalty points if a task or rule is broken.')] },
-  { title: 'How it went', line: 'Violations, flags and training.', keys: ['viol', 'open', 'trained'], how: [how('Open', 'Items a flag task has flagged right now.'), how('Viol.', 'Violations recorded in 30 days.'), how('Trained', 'Staff trained on this task or rule.')] },
+  { title: 'How it went', line: 'Violations, fix tasks and training.', keys: ['viol', 'open', 'trained'], how: [how('Open', 'Rows this fix task lists right now.'), how('Viol.', 'Violations recorded in 30 days.'), how('Trained', 'Staff trained on this task or rule.')] },
   { title: 'Do', line: 'What to do.', keys: ['dos'], how: [] },
   { title: "Don't", line: 'What not to do.', keys: ['donts'], how: [] },
 ]
 const COVER_PAGE: EnginePage = { title: 'Items: what is missing?', line: 'Items with an audio advert and items with a photo.', keys: ['have', 'total', 'missing', 'photo', 'audio'], how: [how('Have, Of', 'Items that have it, out of those that should.'), how('Missing', 'Share without it. Red over half.')] }
 const BASE_PAGES: EnginePage[] = [
-  { title: 'The tasks and rules', line: 'The whole task or rule is on the left. Tap it to read it, record a violation or edit it.', keys: ['type', 'who', 'pts'], how: [how('Type', 'Task (done on a schedule), Rule (always applies), App (the app checks it), Flag, Target (a weekly number).'), how('Who', 'All staff, the managers, or one person.'), how('Pts', 'Penalty points if it is broken.')] },
-  { title: 'How it went', line: 'The last 30 days.', keys: ['done', 'missed', 'viol', 'open', 'trained'], how: [how('Open', 'Items a flag task has flagged right now. Tap the number to open them.'), how('Done', 'Times it was done.'), how('Not done', 'Times it was missed.'), how('Viol.', 'Violations recorded.'), how('Trained', 'Staff trained on this task or rule: a recorded training, or a quiz passed.')] },
+  { title: 'The tasks and rules', line: 'The whole task or rule is on the left. Tap it to read it, record a violation or edit it.', keys: ['type', 'who', 'pts'], how: [how('Type', 'Task (done on a schedule), Rule (always applies), App (the app checks it), Fix task, Target (a weekly number).'), how('Who', 'All staff, the managers, or one person.'), how('Pts', 'Penalty points if it is broken.')] },
+  { title: 'How it went', line: 'The last 30 days.', keys: ['done', 'missed', 'viol', 'open', 'trained'], how: [how('Open', 'Rows this fix task lists right now. Tap the number to open them.'), how('Done', 'Times it was done.'), how('Not done', 'Times it was missed.'), how('Viol.', 'Violations recorded.'), how('Trained', 'Staff trained on this task or rule: a recorded training, or a quiz passed.')] },
   { title: 'If it is broken', line: 'What breaks each task or rule, the points, and who records it.', keys: ['broken'], how: [] },
   { title: 'The record', line: 'Every done, not done and violation of each task or rule in the last 30 days.', keys: ['records'], how: [] },
   { title: 'Why it exists', line: 'Why the task or rule exists, what it solves, and what happens if it is not done.', keys: ['why'], how: [] },
@@ -111,7 +111,7 @@ const CHIPS: EngineChip<Row>[] = [
   { key: 'viol', kind: 'flag', label: 'Violations', test: r => r.viol > 0, sort: { key: 'viol', dir: -1 }, fix: fix('Tasks and rules with violations', 'Most first.', ['viol', 'pts', 'who']) },
   { key: 'recurring', kind: 'info', label: 'Tasks', test: r => r.type === 'recurring', fix: fix('Recurring tasks', 'Done on a schedule.', ['when', 'who', 'done', 'missed']) },
   { key: 'standing', kind: 'info', label: 'Rules', test: r => r.type === 'standing', fix: fix('Standing rules', 'Always apply.', ['who', 'pts', 'viol']) },
-  { key: 'app', kind: 'info', label: 'App', test: r => r.type === 'app' || r.type === 'flag', fix: fix('Checked by the app', 'The app raises a flag.', ['type', 'pts', 'viol']) },
+  { key: 'app', kind: 'info', label: 'App', test: r => r.type === 'app' || r.type === 'flag', fix: fix('Checked by the app', 'The app raises a fix task.', ['type', 'pts', 'viol']) },
   { key: 'target', kind: 'info', label: 'Weekly', test: r => r.type === 'target', fix: fix('Weekly targets', 'A number each week.', ['who', 'pts', 'viol']) },
 ]
 
@@ -230,8 +230,8 @@ export default function HubLawsList({ area, title, onBack, sheetFor, onSheetClos
     ...(group === 'adverts' ? [{ key: 'missing', kind: 'flag' as const, label: 'Missing', test: (r: Row) => r.kind === 'coverage' && pctMiss(r) > 0, sort: { key: 'missing', dir: -1 as const }, fix: fix('Items still without', 'Most missing first.', ['have', 'total', 'missing']) }] : []),
   ] : []
   const linkChips: EngineChip<Row>[] = mgr ? [
-    { key: 'unlinked', kind: 'flag', label: 'Flag task not linked', test: r => r.type === 'flag' && !r.flagLinked, fix: fix('Flag tasks not linked to a flag yet', 'A linked flag task is read from the flag itself (the ⚖ beside the flag). These are not shown there yet.', ['type', 'who', 'pts']) },
-    { key: 'linked', kind: 'info', label: 'Flag task linked', test: r => r.type === 'flag' && !!r.flagLinked, fix: fix('Flag tasks linked to a flag', 'Read from the flag itself.', ['type', 'who', 'pts']) },
+    { key: 'unlinked', kind: 'flag', label: 'Fix task not linked', test: r => r.type === 'flag' && !r.flagLinked, fix: fix('Fix tasks not shown on their page yet', 'A linked fix task is explained from the To do list of its page (the ⚖ beside it). These are not shown there yet.', ['type', 'who', 'pts']) },
+    { key: 'linked', kind: 'info', label: 'Fix task linked', test: r => r.type === 'flag' && !!r.flagLinked, fix: fix('Fix tasks shown on their page', 'Explained from the To do list of its page.', ['type', 'who', 'pts']) },
   ] : []
   const chips = group ? [...groupChips, ...CHIPS, ...linkChips, ...trainChips] : [...CHIPS, ...linkChips, ...trainChips, ...areaChips]
   // Opened from a link to one law: show that law's sheet.

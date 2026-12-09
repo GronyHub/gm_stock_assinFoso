@@ -38,12 +38,12 @@ const COLS: Record<string, EngineCol<Row>> = {
   owned: { label: 'Owned', w: 60, tip: 'How long we have had it', render: r => (r.isTotal ? null : <span className="text-gray-600">{owned(r.date)}</span>), sort: r => (r.isTotal ? null : r.date) },
   availchk: { label: 'Avail. confirmed', w: 92, tip: 'When someone last confirmed it is available (every Thursday)', render: r => (r.isTotal ? null : r.raw && r.availDue ? <InlineField kind="button" label="✓ Here" save={() => savePropRow(r, { confirm: 'availability' })} /> : chkLabel(r.availChk, r.availDue)), sort: r => (r.isTotal ? null : r.availChk) },
   workchk: { label: 'Working confirmed', w: 98, tip: 'When someone last confirmed whether it works (every Thursday)', render: r => (r.isTotal ? null : r.raw && r.workDue ? <InlineField kind="button" label="✓ Works" save={() => savePropRow(r, { confirm: 'working' })} /> : chkLabel(r.workChk, r.workDue)), sort: r => (r.isTotal ? null : r.workChk) },
-  availdue: { label: 'Avail. due', w: 62, tip: 'Flag: availability not confirmed since Thursday', render: r => (r.isTotal ? null : flagCell(r.availDue, 'text-orange-600')) },
-  workdue: { label: 'Working due', w: 68, tip: 'Flag: working / repair not confirmed since Thursday', render: r => (r.isTotal ? null : flagCell(r.workDue, 'text-orange-600')) },
-  notype: { label: 'Type', w: 52, tip: 'Flag: no type', render: r => (r.isTotal ? null : flagCell(!r.type)) },
-  noloc: { label: 'Location', w: 58, tip: 'Flag: available, but no location', render: r => (r.isTotal ? null : flagCell(r.avail === 'available' && !r.location, 'text-orange-600')) },
-  noreason: { label: 'Reason', w: 56, tip: 'Flag: away or not working, with no reason', render: r => (r.isTotal ? null : flagCell(noReason(r), 'text-orange-600')) },
-  noavail: { label: 'State', w: 52, tip: 'Flag: availability never recorded', render: r => (r.isTotal ? null : flagCell(!r.avail, 'text-orange-600')) },
+  availdue: { label: 'Avail. due', w: 62, tip: 'Fix task: availability not confirmed since Thursday', render: r => (r.isTotal ? null : flagCell(r.availDue, 'text-orange-600')) },
+  workdue: { label: 'Working due', w: 68, tip: 'Fix task: working / repair not confirmed since Thursday', render: r => (r.isTotal ? null : flagCell(r.workDue, 'text-orange-600')) },
+  notype: { label: 'Type', w: 52, tip: 'Fix task: no type', render: r => (r.isTotal ? null : flagCell(!r.type)) },
+  noloc: { label: 'Location', w: 58, tip: 'Fix task: available, but no location', render: r => (r.isTotal ? null : flagCell(r.avail === 'available' && !r.location, 'text-orange-600')) },
+  noreason: { label: 'Reason', w: 56, tip: 'Fix task: away or not working, with no reason', render: r => (r.isTotal ? null : flagCell(noReason(r), 'text-orange-600')) },
+  noavail: { label: 'State', w: 52, tip: 'Fix task: availability never recorded', render: r => (r.isTotal ? null : flagCell(!r.avail, 'text-orange-600')) },
 }
 // Every Thursday staff confirm whether each property is available, and whether it works or needs repair. The week starts on Thursday: a property is due until someone confirms it.
 const thursdayStart = () => { const d = new Date(); d.setUTCHours(0, 0, 0, 0); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() - 4 + 7) % 7)); return d.getTime() }

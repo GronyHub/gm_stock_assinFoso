@@ -227,10 +227,10 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
   )
   const FlagList = ({ av }: { av?: (typeof AREA_VIDEO)[string] }) => (
     <div className="mt-2 space-y-1 rounded-xl border border-red-200 bg-red-50 p-2">
-      <p className="px-1 text-xs font-extrabold uppercase tracking-wide text-red-800">🚩 Every flag and how to fix it{av && <TimeChip t={findChapter(av, 'Now, flags')?.t ?? null} />}</p>
+      <p className="px-1 text-xs font-extrabold uppercase tracking-wide text-red-800">🚩 Every flag and how to fix it{av && <TimeChip t={findChapter(av, 'Now, fix tasks')?.t ?? null} />}</p>
       {LIVE_SALE_FLAGS.map(f => (
         <details key={f.key} className="rounded-lg bg-white">
-          <summary className="cursor-pointer px-2 py-1.5 text-sm font-semibold text-gray-900">🚩 {f.label}{av && <TimeChip t={(findChapter(av, '^Flag: ' + f.label) ?? findChapter(av, 'Now, flags'))?.t ?? null} />}</summary>
+          <summary className="cursor-pointer px-2 py-1.5 text-sm font-semibold text-gray-900">🚩 {f.label}{av && <TimeChip t={(findChapter(av, '^Flag: ' + f.label) ?? findChapter(av, 'Now, fix tasks'))?.t ?? null} />}</summary>
           <div className="space-y-1 p-2 text-[13px] text-gray-800">
             <p><b>What it means:</b> {f.means}</p><p><b>Why it matters:</b> {f.why}</p>
             <p><b>How to fix it:</b></p><ol className="list-decimal pl-5">{f.fix.map((x, i) => <li key={i}>{x}</li>)}</ol>
@@ -427,7 +427,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
         const recLaws = all.filter(l => l.law_type === 'recurring')
         // Order: flags, recurring tasks, weekly targets, app rules, standing rules. A big heading starts each type (the third item).
         const groups: [string, Law[], string?][] = [
-          ['', ofType('flag').sort((a, b) => (a.subcategory ?? '').localeCompare(b.subcategory ?? '') || a.id - b.id), `Flags (${ofType('flag').length}): the app watches each one. The manager fixes what it flags.`],
+          ['', ofType('flag').sort((a, b) => (a.subcategory ?? '').localeCompare(b.subcategory ?? '') || a.id - b.id), `Fix tasks (${ofType('flag').length}): the app watches each one. The manager fixes what it fix tasks.`],
           [embed ? 'Every day, by time' : 'Daily: every day, by time', all.filter(l => l.law_type === 'recurring' && l.frequency === 'daily').sort((a, b) => (a.law_time ?? '99').localeCompare(b.law_time ?? '99') || a.id - b.id), `Recurring tasks (${recLaws.length}): done on a schedule. Each becomes a task on Today.`],
           ...(embed ? weeklyGroups(all.filter(l => l.law_type === 'recurring' && l.frequency === 'weekly')) : [['Weekly: by day, then time', all.filter(l => l.law_type === 'recurring' && l.frequency === 'weekly').sort((a, b) => DAY_CODES.indexOf(dayKey(a) as never) - DAY_CODES.indexOf(dayKey(b) as never) || (a.law_time ?? '99').localeCompare(b.law_time ?? '99'))] as [string, Law[]]]),
           [embed ? 'Every month or year, by time' : 'Monthly and yearly', all.filter(l => l.law_type === 'recurring' && l.frequency !== 'daily' && l.frequency !== 'weekly').sort((a, b) => (a.law_time ?? '99').localeCompare(b.law_time ?? '99') || a.id - b.id)],
@@ -479,7 +479,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
                       </div>
                       <div className="min-w-0 text-[12px] leading-snug text-gray-700">
                         <p className="font-semibold text-gray-900">{who}</p>
-                        <p>{l.law_type === 'recurring' ? 'Recurring task' : l.law_type === 'standing' ? 'Standing rule' : l.law_type === 'target' ? 'Weekly target' : l.law_type === 'flag' ? 'Flag task' : 'App rule'}</p>
+                        <p>{l.law_type === 'recurring' ? 'Recurring task' : l.law_type === 'standing' ? 'Standing rule' : l.law_type === 'target' ? 'Weekly target' : l.law_type === 'flag' ? 'Fix task' : 'App rule'}</p>
                       </div>
                       <div className="min-w-0 text-[12px] leading-snug text-gray-700">
                         <p className="font-semibold text-gray-900">{l.law_type === 'flag' ? (l.flag_per_day ? `Fix ${Number(l.flag_per_day)} a day` : 'Fix them as they appear') : l.law_type === 'target' ? `${Number(l.target_n)} ${(TARGET_MEASURES.find(m => m.key === l.target_measure)?.unit ?? '')} a week` : l.law_type !== 'recurring' ? 'No task' : l.proof === 'photo' ? 'Photo and note' : l.proof === 'question' ? 'All good / Report a problem' : l.proof === 'persons' ? 'Tick each person' : 'Done'}</p>
@@ -721,8 +721,8 @@ function Editor({ d: start, subs, tasks, onClose, onSaved }: { d: Draft; subs: s
         )}
         {d.law_type === 'flag' && (
           <div className="space-y-2 rounded-xl border border-teal-200 bg-teal-50 p-2">
-            <p className="text-[12px] font-bold uppercase text-teal-800">Flag task</p>
-            <div><label className={lab}>Which flag this task or rule controls</label><select value={d.flag_key} onChange={e => set('flag_key', e.target.value)} className={inp}>{FLAGS.map(f => <option key={f.key} value={f.key}>{f.label} ({FLAG_PAGES[f.page] ?? f.page})</option>)}</select></div>
+            <p className="text-[12px] font-bold uppercase text-teal-800">Fix task</p>
+            <div><label className={lab}>Which fix task this task or rule controls</label><select value={d.flag_key} onChange={e => set('flag_key', e.target.value)} className={inp}>{FLAGS.map(f => <option key={f.key} value={f.key}>{f.label} ({FLAG_PAGES[f.page] ?? f.page})</option>)}</select></div>
             <div><label className={lab}>Fix at least this many each working day (empty = no daily number)</label><input type="number" min="1" step="1" inputMode="numeric" value={d.flag_per_day} onChange={e => set('flag_per_day', e.target.value)} placeholder="For example 5" className={inp} /></div>
             <p className="text-[12px] leading-snug text-teal-900">While any item is open on this flag, a tile shows on the manager&apos;s Today with the number open. Tapping it opens the page with the flagged items. The points are on the first violation line below.</p>
           </div>
@@ -915,7 +915,7 @@ export function LawGroupSelect({ lawId }: { lawId: number }) {
 export function LawFlagGuide() {
   return (
     <div className="mt-2 space-y-1 rounded-xl border border-red-200 bg-red-50 p-2">
-      <p className="px-1 text-xs font-extrabold uppercase tracking-wide text-red-800">🚩 Every flag and how to fix it</p>
+      <p className="px-1 text-xs font-extrabold uppercase tracking-wide text-red-800">🚩 Every fix task and how to fix it</p>
       {LIVE_SALE_FLAGS.map(f => (
         <details key={f.key} className="rounded-lg bg-white">
           <summary className="cursor-pointer px-2 py-1.5 text-sm font-semibold text-gray-900">🚩 {f.label}</summary>

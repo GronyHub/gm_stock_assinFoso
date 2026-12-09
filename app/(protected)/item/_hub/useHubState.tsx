@@ -4775,7 +4775,7 @@ async function recordCountFromModal(lossExtra?: LossExtra, gainExtra?: GainExtra
 
     return (
       <div className="flex items-center gap-1 px-2 py-0.5 bg-red-50 border-b border-red-200 text-[12px] whitespace-nowrap overflow-x-auto">
-        <span className="font-extrabold text-red-700 uppercase tracking-wide shrink-0">{only ? 'Flags' : 'Critical, Do Now'}</span>
+        <span className="font-extrabold text-red-700 uppercase tracking-wide shrink-0">{only ? 'Fix tasks' : 'Critical, Do Now'}</span>
         {show('counts') && (<>
         {divider}
         <label className={`flex items-center gap-0.5 cursor-pointer hover:underline whitespace-nowrap shrink-0 ${liveNegSohCount > 0 ? 'text-red-700 font-semibold' : 'text-gray-700'}`}>

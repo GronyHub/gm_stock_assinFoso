@@ -155,7 +155,7 @@ export default function FlaggedTimesReviewPage() {
         <Link href="/staff" className="text-sm text-blue-600 font-semibold">← Staff</Link>
       </div>
       <div>
-        <h1 className="text-xl font-bold">🚩 Flagged Times</h1>
+        <h1 className="text-xl font-bold">🚩 To fix Times</h1>
         <p className="text-sm text-gray-500 mt-1">Clock records worth a second look, for review.</p>
       </div>
 

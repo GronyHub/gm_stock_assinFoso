@@ -29,10 +29,10 @@ const CCOLS: Record<string, EngineCol<CRow>> = {
   location: { label: 'Location', w: 110, tip: 'Where they are. Missing: type it here', render: r => (r.location ? <span className="block truncate text-gray-700">{r.location}</span> : <InlineField placeholder="add place" save={v => patchRecord(`/api/customers/${r.id}`, { location: v }, ['/api/customers'])} />) },
   email: { label: 'Email', w: 130, tip: 'Email address. Missing: type it here', render: r => (r.email ? <span className="block truncate text-gray-700">{r.email}</span> : <InlineField kind="email" placeholder="add email" save={v => patchRecord(`/api/customers/${r.id}`, { email: v }, ['/api/customers'])} />) },
   wa: { label: 'WhatsApp', w: 78, tip: 'Added to the WhatsApp group. Not yet: tick it here once you add them', render: r => (r.wa ? <span className="font-bold text-green-700">✓</span> : <InlineField kind="button" label="Added ✓" save={() => patchRecord(`/api/customers/${r.id}`, { whatsapp_group_added: true }, ['/api/customers'])} />) },
-  nophone: { label: 'Phone', w: 50, tip: 'Flag: no phone', render: r => flag(r.noPhone) },
-  noloc: { label: 'Location', w: 56, tip: 'Flag: no location', render: r => flag(r.noLoc) },
-  noemail: { label: 'Email', w: 48, tip: 'Flag: no email', render: r => flag(r.noEmail) },
-  nowa: { label: 'WhatsApp', w: 62, tip: 'Flag: not in the WhatsApp group', render: r => flag(r.noWa) },
+  nophone: { label: 'Phone', w: 50, tip: 'Fix task: no phone', render: r => flag(r.noPhone) },
+  noloc: { label: 'Location', w: 56, tip: 'Fix task: no location', render: r => flag(r.noLoc) },
+  noemail: { label: 'Email', w: 48, tip: 'Fix task: no email', render: r => flag(r.noEmail) },
+  nowa: { label: 'WhatsApp', w: 62, tip: 'Fix task: not in the WhatsApp group', render: r => flag(r.noWa) },
 }
 const CPAGES: EnginePage[] = [
   { title: 'What did they buy?', line: 'Biggest customers first: tap a heading to sort.', keys: ['spent', 'visits', 'last', 'owes'], how: [how('Spent', 'Everything they have bought.'), how('Visits', 'How many receipts.'), how('Last', 'Their last visit.'), how('Owes', 'What they still owe. Red means a balance.')] },
@@ -81,8 +81,8 @@ const VCOLS: Record<string, EngineCol<VRow>> = {
   phone: { label: 'Phone', w: 118, tip: 'Phone number. Missing: type it here', render: r => (r.phone ? <span className="text-gray-700">{r.phone}</span> : <InlineField kind="tel" placeholder="add phone" save={v => patchRecord(`/api/vendors/${r.id}`, { phone: v }, ['/api/vendors'])} />) },
   location: { label: 'Location', w: 110, tip: 'Where they are. Missing: type it here', render: r => (r.location ? <span className="block truncate text-gray-700">{r.location}</span> : <InlineField placeholder="add place" save={v => patchRecord(`/api/vendors/${r.id}`, { location: v }, ['/api/vendors'])} />) },
   email: { label: 'Email', w: 110, tip: 'Email address', render: r => (r.email ? <span className="block truncate text-gray-700">{r.email}</span> : dash) },
-  nophone: { label: 'Phone', w: 52, tip: 'Flag: no phone', render: r => flag(r.noPhone) },
-  noloc: { label: 'Location', w: 58, tip: 'Flag: no location', render: r => flag(r.noLoc) },
+  nophone: { label: 'Phone', w: 52, tip: 'Fix task: no phone', render: r => flag(r.noPhone) },
+  noloc: { label: 'Location', w: 58, tip: 'Fix task: no location', render: r => flag(r.noLoc) },
 }
 const VPAGES: EnginePage[] = [
   { title: 'What did we buy?', line: 'Biggest suppliers first: tap a heading to sort.', keys: ['bought', 'bills', 'paid', 'owed'], how: [how('Bought', 'Everything bought from them.'), how('Bills', 'How many bills.'), how('Paid', 'What we have paid.'), how('We owe', 'What we still owe. Red means a balance.')] },

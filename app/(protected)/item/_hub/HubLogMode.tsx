@@ -38,7 +38,7 @@ export default function HubLogMode({ h }: { h: HubCtx }) {
           {['January','February','March','April','May','June','July','August','September','October','November','December'].map((mn, i) => <option key={mn} value={i + 1}>{mn}</option>)}
         </select>
       )}
-      {logFlag && logFlag !== 'history' && <button type="button" onClick={() => setLogFlag('')} className={compact ? 'shrink-0 rounded-md bg-red-600 px-2 py-1 text-[12px] font-bold text-white' : 'self-start rounded-lg bg-red-600 px-3 py-1.5 text-[13px] font-bold text-white'}>Flag filter on ✕</button>}
+      {logFlag && logFlag !== 'history' && <button type="button" onClick={() => setLogFlag('')} className={compact ? 'shrink-0 rounded-md bg-red-600 px-2 py-1 text-[12px] font-bold text-white' : 'self-start rounded-lg bg-red-600 px-3 py-1.5 text-[13px] font-bold text-white'}>Fix task filter on ✕</button>}
     </div>
   )
   return (<>{liveMode === 'log' && (

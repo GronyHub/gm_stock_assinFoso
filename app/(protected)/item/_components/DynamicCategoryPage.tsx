@@ -13,7 +13,7 @@ const CONTENT_TYPE_OPTIONS: { value: ContentType; label: string }[] = [
   { value: 'log', label: 'Log (notes + photo)' },
   { value: 'notes', label: 'Notes (free text)' },
   { value: 'tasks', label: 'Tasks (to-do list)' },
-  { value: 'payslip_flags', label: 'Payslip Flags (missing payslips)' },
+  { value: 'payslip_flags', label: 'Payslip Fix tasks (missing payslips)' },
 ]
 
 // A Grony Manage category's own page -- its content is entirely whatever

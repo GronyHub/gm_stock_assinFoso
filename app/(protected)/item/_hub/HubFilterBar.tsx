@@ -259,7 +259,7 @@ export default function HubFilterBar({ h }: { h: HubCtx }) {
                     <div className="flex flex-wrap gap-1">{([['all', 'All'], ['goods', 'Goods'], ['services', 'Services']] as const).map(([k, l]) => <Opt key={k} label={l} on={liveProductTypeFilter === k} go={() => setLiveProductTypeFilter(k)} />)}</div>
                     <Head t="Groups" />
                     <div className="flex flex-wrap gap-1">{liveGroups.map(g => <Opt key={g} label={g} on={liveGroupFilter === g} go={() => setLiveGroupFilter(liveGroupFilter === g ? null : g)} />)}</div>
-                    {flags.length > 0 && (<><Head t="Flags" />{row(flags)}</>)}
+                    {flags.length > 0 && (<><Head t="Fix tasks" />{row(flags)}</>)}
                     <Head t="Views" />{row(views)}
                     <Head t="GMC types" />{row(gmc)}
                     <Head t="More" />

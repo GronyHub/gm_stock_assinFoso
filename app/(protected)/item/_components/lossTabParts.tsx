@@ -383,7 +383,7 @@ export function VcpCell({ vcp, billId, onBillClick, jump, onConfirmJump }: {
       {value}
       <span className="text-amber-500" title={`VCP jumped ${jump.pct > 0 ? '+' : ''}${jump.pct.toFixed(0)}% from ₵${fmtN(jump.from)} to ₵${fmtN(jump.to)} on this bill`}>⚠</span>
       {onConfirmJump && (
-        <button onClick={onConfirmJump} title="Confirm this price change is correct -- clears this flag"
+        <button onClick={onConfirmJump} title="Confirm this price change is correct -- clears this fix task"
           className="text-green-600 hover:text-green-700 font-bold leading-none">✓</button>
       )}
     </span>
@@ -842,7 +842,7 @@ export function SingleServicePackChainTable({
                     </td>
                     <td className="text-center py-0 font-bold border-l border-gray-300 whitespace-nowrap">
                       {(cycDiff as number) < -0.001 ? (
-                        <span title={cycOpen ? 'Already using more than this pack gave, before the pack closes -- flagged now, not once it closes.' : 'Sheets used beyond what this pack gave -- should be 0.'}>
+                        <span title={cycOpen ? 'Already using more than this pack gave, before the pack closes -- marked to fix now, not once it closes.' : 'Sheets used beyond what this pack gave -- should be 0.'}>
                           +{fmtQ(Math.abs(cycDiff as number))}
                         </span>
                       ) : cycOpen ? null : <span className="text-gray-400">0</span>}
