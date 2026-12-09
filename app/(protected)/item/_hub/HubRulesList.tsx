@@ -13,19 +13,19 @@ const COLS: Record<string, EngineCol<R>> = {
   about: { align: 'left', label: 'What it is', w: 260, tip: 'What the page is for', render: r => <span className="block truncate text-gray-700">{r.about}</span> },
 }
 const PAGES: EnginePage[] = [
-  { title: 'The rule book', line: 'Tap a row to open it.', keys: ['n', 'unit'], how: [how('Count', 'How many there are: laws, drafts to approve, question groups.')] },
+  { title: 'The rule book', line: 'Tap a row to open it.', keys: ['n', 'unit'], how: [how('Count', 'How many there are: tasks and rules, drafts to approve, question groups.')] },
   { title: 'What each is for', line: 'In a few words.', keys: ['about'], how: [] },
 ]
 const CHIPS: EngineChip<R>[] = [
-  { key: 'drafts', kind: 'flag', label: 'To approve', test: r => r.key === 'drafts' && (r.n ?? 0) > 0, fix: { title: 'Drafts waiting', line: 'Laws written and waiting for the owner.', keys: ['n', 'unit'], how: [] } },
+  { key: 'drafts', kind: 'flag', label: 'To approve', test: r => r.key === 'drafts' && (r.n ?? 0) > 0, fix: { title: 'Drafts waiting', line: 'Tasks and rules written and waiting for the owner.', keys: ['n', 'unit'], how: [] } },
 ]
 
 export default function HubRulesList({ h }: { h: HubCtx }) {
   const { data } = useJson<{ staffLaws?: number; allLaws?: number; drafts?: number; groups?: number }>('/api/rules-list', {})
   const rows: R[] = useMemo(() => [
     { key: 'question_groups', label: 'Question groups', icon: '🧩', about: 'The questions staff answer at opening, closing and during the day', n: data?.groups ?? null, unit: 'groups', tab: 'm:question_groups' },
-    { key: 'drafts', label: 'Drafts to approve', icon: '📜', about: 'Laws written and waiting for approval', n: data?.drafts ?? null, unit: 'drafts', tab: 'm:drafts' },
-    { key: 'law_search', label: 'Search laws', icon: '🔎', about: 'Find any law by a word or its code', n: data?.allLaws ?? null, unit: 'live laws', tab: 'm:law_search' },
+    { key: 'drafts', label: 'Drafts to approve', icon: '📜', about: 'Tasks and rules written and waiting for approval', n: data?.drafts ?? null, unit: 'drafts', tab: 'm:drafts' },
+    { key: 'law_search', label: 'Search tasks and rules', icon: '🔎', about: 'Find any task or rule by a word or its code', n: data?.allLaws ?? null, unit: 'live tasks and rules', tab: 'm:law_search' },
     { key: 'tasks', label: 'Tasks and notices', icon: '📣', about: 'Notices and tasks sent to staff', n: null, unit: '', tab: 'tasks' },
     { key: 'guide', label: 'Owner guide', icon: '🧭', about: 'How the app works, for the owner', n: null, unit: '', tab: 'guide' },
     { key: 'app_info', label: 'App info', icon: 'ℹ️', about: 'Version and facts about the app', n: null, unit: '', tab: 'm:app_info' },

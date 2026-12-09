@@ -159,8 +159,8 @@ export default function WaitingForTeam({ canManage, below, noPeople, sections }:
               {peek.state === 'done' && peek.note ? ` ${peek.note}` : ''}
             </div>
             <p className="text-[12px] text-gray-500">Staff record a task on the day itself: tap it on Today. How it is recorded (tick, photo, question) is set in its law.</p>
-            {canManage && peek.lawId ? <button type="button" onClick={() => { setPeek(null); go(lawPageHref(peek.lawId, peek.category)!) }} className="w-full rounded-xl bg-blue-600 py-2.5 text-sm font-bold text-white">Open the law to change it</button> : null}
-            {canManage && !peek.lawId && lawPageHref(null, peek.category) ? <><p className="rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-900"><b>No law is set for this task yet.</b> Open its topic to write the law behind it.</p><button type="button" onClick={() => { setPeek(null); go(lawPageHref(null, peek.category)!) }} className="w-full rounded-xl bg-blue-600 py-2.5 text-sm font-bold text-white">Open the topic to add the law</button></> : null}
+            {canManage && peek.lawId ? <button type="button" onClick={() => { setPeek(null); go(lawPageHref(peek.lawId, peek.category)!) }} className="w-full rounded-xl bg-blue-600 py-2.5 text-sm font-bold text-white">Open the task or rule to change it</button> : null}
+            {canManage && !peek.lawId && lawPageHref(null, peek.category) ? <><p className="rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-900"><b>No task or rule is set for this task yet.</b> Open its topic to write the task or rule behind it.</p><button type="button" onClick={() => { setPeek(null); go(lawPageHref(null, peek.category)!) }} className="w-full rounded-xl bg-blue-600 py-2.5 text-sm font-bold text-white">Open the topic to add the task or rule</button></> : null}
           </div>
         </div>)}
       {adding && (

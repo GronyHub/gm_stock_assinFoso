@@ -9,12 +9,12 @@ import { NextRequest } from 'next/server'
 export async function GET() {
   const { error } = await requireAuth()
   if (error) return error
-  try { return success({ links: await getSetting<Record<string, number>>('flag_law_links', {}), seen: await getSetting<number[]>('flag_law_seen', []) }) } catch (e) { return handleError('flag-law-links GET', e) }
+  try { return success({ links: await getSetting<Record<string, number>>('flag_law_links', {}), seen: await getSetting<number[]>('flag_law_seen', []) }) } catch (e) { return handleError('flag-task or rule-links GET', e) }
 }
 export async function PATCH(req: NextRequest) {
   const { session, error } = await requireAuth()
   if (error) return error
-  if (!isOwnerLevel(session.user as never)) return badRequest('Only the owner links a law to a flag.')
+  if (!isOwnerLevel(session.user as never)) return badRequest('Only the owner links a task or rule to a flag.')
   try {
     const b = await req.json().catch(() => ({}))
     if (Array.isArray(b.seen)) {   // laws that a page's flag already shows by itself (same key): kept so the Law book can tell which flag laws are still unlinked
@@ -28,5 +28,5 @@ export async function PATCH(req: NextRequest) {
     if (b.lawId == null) delete all[k]; else all[k] = Number(b.lawId)
     await setSetting('flag_law_links', all, actorKey(session.user as never))
     return success({ links: all })
-  } catch (e) { return handleError('flag-law-links PATCH', e) }
+  } catch (e) { return handleError('flag-task or rule-links PATCH', e) }
 }

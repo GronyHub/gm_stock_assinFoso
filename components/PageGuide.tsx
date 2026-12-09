@@ -19,7 +19,7 @@ export function LawsSheet({ areaKey, label, onClose }: { areaKey: string; label:
         <p className="min-w-0 truncate text-[15px] font-bold text-[#14213D]">📜 {label} laws</p>
         <button type="button" onClick={onClose} className="shrink-0 rounded-lg bg-gray-100 px-3 py-1.5 text-[13px] font-bold text-gray-700">Close</button>
       </div>
-      <iframe key={areaKey} src={`/laws?tile=${encodeURIComponent(areaKey)}&embed=1`} title={`${label} laws`} className="min-h-0 w-full flex-1 border-0" />
+      <iframe key={areaKey} src={`/laws?tile=${encodeURIComponent(areaKey)}&embed=1`} title={`${label} tasks and rules`} className="min-h-0 w-full flex-1 border-0" />
     </div>,
     document.body)
 }
@@ -30,7 +30,7 @@ export default function PageGuide({ page }: { page: string }) {
   const [open, setOpen] = useState(false)
   if (!area) return null
   return (<>
-    <button type="button" onClick={() => setOpen(true)} title={`The laws, sanctions and how-to for ${area.label}`} aria-label="Laws"
+    <button type="button" onClick={() => setOpen(true)} title={`The tasks and rules, sanctions and how-to for ${area.label}`} aria-label="Tasks and rules"
       className="shrink-0 rounded-lg bg-indigo-50 px-2 py-1 text-[12px] font-bold text-indigo-700 hover:bg-indigo-100">📜<span className="max-sm:hidden"> Laws</span></button>
     {open && <LawsSheet areaKey={area.key} label={area.label} onClose={() => setOpen(false)} />}
   </>)

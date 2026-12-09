@@ -34,7 +34,7 @@ const MANAGE_SECTIONS: { heading: string; test: (k: string, label: string) => bo
   { heading: 'Team', test: (_k, label) => /\bTeam\b/.test(label) },
   { heading: 'Shop checks', test: k => ['m:cleanliness', 'm:arrangement', 'm:customer_display', 'm:repair_works', 'm:security_chk', 'm:unfortunate_events', 'm:quality_assurance', 'm:customer_service', 'm:grony_checks', 'm:properties', 'm:future'].includes(k) },
   { heading: 'Adverts', test: k => ['m:advert', 'm:cuttings', 'm:audio', 'm:audio_status', 'm:equipment', 'm:photoshop', 'm:facebook', 'm:tiktok', 'm:whatsapp', 'm:youtube', 'm:video', 'm:item_photos', 'm:advert_log'].includes(k) },
-  { heading: 'Money and laws', test: k => ['m:cuttings', 'm:question_groups', 'm:drafts', 'm:law_search', 'm:activity_times'].includes(k) },
+  { heading: 'Money and tasks and rules', test: k => ['m:cuttings', 'm:question_groups', 'm:drafts', 'm:law_search', 'm:activity_times'].includes(k) },
   { heading: 'Information', test: k => ['tasks', 'guide', 'm:app_info'].includes(k) },
   { heading: 'Other', test: () => true },
 ]
@@ -46,7 +46,7 @@ const TEAM_TILES = ['team', 'times', 'rota', 'penalties']   // now in Waiting
 const GROUP_SECTIONS: Record<string, { heading: string; test: (k: string, label: string) => boolean }[]> = {
   shop: [{ heading: 'Opening and closing', test: k => ['m:opener', 'm:closer'].includes(k) }, { heading: 'Shop checks', test: k => SHOP_TILES.includes(k) }],
   adverts: [{ heading: 'Adverts', test: k => ADVERT_TILES.includes(k) }],
-  rules: [{ heading: 'Laws desk', test: k => ['m:question_groups', 'm:drafts', 'm:law_search'].includes(k) }, { heading: 'Information', test: k => ['tasks', 'guide', 'm:app_info'].includes(k) }, { heading: 'Other', test: k => !SHOP_TILES.includes(k) && !ADVERT_TILES.includes(k) && !TEAM_TILES.includes(k) && !['m:staff_rules', 'm:prompt_joe', 'm:activity_times'].includes(k) }],
+  rules: [{ heading: 'Tasks and rules', test: k => ['m:question_groups', 'm:drafts', 'm:law_search'].includes(k) }, { heading: 'Information', test: k => ['tasks', 'guide', 'm:app_info'].includes(k) }, { heading: 'Other', test: k => !SHOP_TILES.includes(k) && !ADVERT_TILES.includes(k) && !TEAM_TILES.includes(k) && !['m:staff_rules', 'm:prompt_joe', 'm:activity_times'].includes(k) }],
 }
 
 export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
@@ -66,7 +66,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
       { key: 'rota', label: 'Rota', node: <div className="p-2"><ShopRota canManage /></div> },
       { key: 'notices', label: 'Notices', node: <iframe key="not" src="/handbook-announcements" title="Tasks and notices" className="h-[75vh] w-full border-0" /> },
       { key: 'questions', label: 'Questions', node: <iframe key="qg" src="/laws/groups" title="Question groups" className="h-[75vh] w-full border-0" /> },
-      { key: 'laws', label: 'Search laws', node: <div className="p-2"><LawSearch /></div> },
+      { key: 'laws', label: 'Search tasks and rules', node: <div className="p-2"><LawSearch /></div> },
       { key: 'guide', label: 'Guide', node: <iframe key="og" src="/owner-guide" title="Owner Guide" className="h-[75vh] w-full border-0" /> },
       { key: 'appinfo', label: 'App info', node: <div className="p-2"><GronyManageContent view={'app_info' as ManageView} canManage={canManage} categoryIds={fixedCategoryIds} openerViolations={openerViolations} assignments={assignments} deadlines={deadlines} assignedBy={assignedBy} assignedOn={assignedOn} vSettings={vSettings} onGoToViolation={goToViolation} missingClosingReportsCount={0} onOpenStaff={() => openShop('times')} propertiesInitialTab={propertiesInitialTab} /></div> },
       { key: 'prompt', label: 'Prompt Joe', node: <div className="p-2"><PromptJoe /></div> },
@@ -166,7 +166,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
                   {shop.tab === 'todo' && (shop.src && shop.src !== '/todo'
                     ? <iframe key={'t' + shop.src} src={shop.src} title="Waiting for team" className="h-full w-full border-0" />
                     : <div className="h-full overflow-y-auto px-2 pt-3"><WaitingForTeam canManage={!!isOwnerOrJoe} noPeople below={<HubHome h={h} />} sections={waitingSections} /></div>)}
-                  {shop.tab === 'laws' && <iframe key={'l' + (shop.src ?? '')} src={shop.src ?? '/laws'} title="Company Laws" className="h-full w-full border-0" />}
+                  {shop.tab === 'laws' && <iframe key={'l' + (shop.src ?? '')} src={shop.src ?? '/laws'} title="Tasks and rules" className="h-full w-full border-0" />}
                   {shop.tab === 'home' && <div className="px-2"><TodayContent /></div>}
                   {shop.tab === 'team' && <HubTeamPanel h={h} />}
                   {shop.tab === 'training' && <HubTrainingList mgr={!!isOwnerOrJoe} me={String(username ?? '').toLowerCase()} />}

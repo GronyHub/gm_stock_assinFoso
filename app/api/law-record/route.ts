@@ -43,5 +43,5 @@ export async function GET(req: NextRequest) {
     // The question of the day: the last 30 days.
     const questions = await sql`SELECT q.day, q.correct, l.title FROM law_daily_questions q LEFT JOIN page_laws l ON l.id = q.law_id WHERE q.staff = ${who} AND q.day >= ${new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10)} ORDER BY q.day DESC`.catch(() => []) as unknown as { day: string; correct: boolean | null; title: string | null }[]
     return success({ staff: who, laws: out, categoryQuizzes: cats, videos, questions })
-  } catch (e) { return handleError('law-record GET', e) }
+  } catch (e) { return handleError('task or rule-record GET', e) }
 }

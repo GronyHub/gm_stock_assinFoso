@@ -24,9 +24,9 @@ export async function GET(req: NextRequest) {
     await ensureCompanyLaws(); await ensure()
     const id = Number(req.nextUrl.searchParams.get('id'))
     const [l] = await sql`SELECT code, title, quiz FROM page_laws WHERE id = ${id} AND status = 'live'`
-    if (!l) return badRequest('Law not found.')
+    if (!l) return badRequest('Task or rule not found.')
     return success({ code: l.code, title: l.title, questions: parseQuiz(l.quiz).map(q => ({ q: q.q, options: q.options })) })
-  } catch (e) { return handleError('law-quiz law GET', e) }
+  } catch (e) { return handleError('task or rule-quiz task or rule GET', e) }
 }
 
 // POST { law_id, answers: number[] } -- marked here; the mark is stored (best attempt kept for the current wording of the law).
@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
   try {
     await ensureCompanyLaws(); await ensure()
     const me = actorKey(user as any)
-    if (!SIGNERS.includes(me)) return badRequest('You are not on the list of people who take the law quizzes.')
+    if (!SIGNERS.includes(me)) return badRequest('You are not on the list of people who take the task or rule quizzes.')
     const b = await req.json().catch(() => ({}))
     const id = Number(b.law_id)
     const [l] = await sql`SELECT quiz, md5(coalesce(text,'') || '|' || coalesce(dos,'') || '|' || coalesce(donts,'')) AS h FROM page_laws WHERE id = ${id} AND status = 'live'`
@@ -47,8 +47,8 @@ export async function POST(req: NextRequest) {
     await sql`INSERT INTO law_quiz_marks (law_id, staff, score, total, law_hash) VALUES (${id}, ${me}, ${score}, ${qs.length}, ${l.h})
       ON CONFLICT (law_id, staff) DO UPDATE SET score = GREATEST(CASE WHEN law_quiz_marks.law_hash = ${l.h} THEN law_quiz_marks.score ELSE 0 END, ${score}), total = ${qs.length}, law_hash = ${l.h}, taken_at = now()`
     const [lw] = await sql`SELECT code, title FROM page_laws WHERE id = ${id}`
-    void recordActivity(me, 'took a law quiz', `${lw?.code ?? ''} ${String(lw?.title ?? '').slice(0, 60)}: ${score}/${qs.length}`.trim())
+    void recordActivity(me, 'took a task or rule quiz', `${lw?.code ?? ''} ${String(lw?.title ?? '').slice(0, 60)}: ${score}/${qs.length}`.trim())
     // practice quiz result: no push (it is optional practice)
     return success({ score, total: qs.length, results })
-  } catch (e) { return handleError('law-quiz law POST', e) }
+  } catch (e) { return handleError('task or rule-quiz task or rule POST', e) }
 }

@@ -37,7 +37,7 @@ export async function GET() {
     const marks: Record<string, Record<number, string>> = {}
     for (const r of mk) if (hashes.get(Number(r.law_id)) === r.law_hash) (marks[String(r.staff)] ??= {})[Number(r.law_id)] = `${r.score}/${r.total}`
     return success({ signed, marks, me, signer, total: mine.length, unsigned: signer ? mine.filter(l => !signed[Number(l.id)]).length : 0, staff: SIGNERS, by, managerOnly: live.filter(l => l.audience === 'managers').map(l => Number(l.id)), manager: mgr })
-  } catch (e) { return handleError('law-signatures GET', e) }
+  } catch (e) { return handleError('task or rule-signatures GET', e) }
 }
 
 // POST { ids: number[] } -- sign these laws (live laws only).
@@ -50,12 +50,12 @@ export async function POST(req: NextRequest) {
     const ids = (Array.isArray(b.ids) ? b.ids : []).map(Number).filter(Number.isInteger)
     if (!ids.length) return badRequest('Nothing to sign.')
     const me = actorKey(user as any)
-    if (!SIGNERS.includes(me)) return badRequest('You are not on the list of people who sign the laws.')
+    if (!SIGNERS.includes(me)) return badRequest('You are not on the list of people who sign the tasks and rules.')
     const rows = await sql`SELECT id, md5(coalesce(text,'') || '|' || coalesce(dos,'') || '|' || coalesce(donts,'')) AS h FROM page_laws WHERE status = 'live' AND id = ANY(${ids}) AND (audience <> 'managers' OR ${isManagerName(me)})`
     const codes = await sql`SELECT code FROM page_laws WHERE id = ANY(${rows.map(r => Number(r.id))})`
     for (const r of rows) await sql`INSERT INTO law_signatures (law_id, staff, law_hash) VALUES (${r.id}, ${me}, ${r.h}) ON CONFLICT (law_id, staff) DO UPDATE SET law_hash = ${r.h}, signed_at = now()`
-    if (rows.length) void recordActivity(me, 'signed laws', `${rows.length} law${rows.length === 1 ? '' : 's'}${codes.length ? ': ' + codes.map(c => c.code).filter(Boolean).slice(0, 4).join(', ') : ''}`)
+    if (rows.length) void recordActivity(me, 'signed tasks and rules', `${rows.length} task or rule${rows.length === 1 ? '' : 's'}${codes.length ? ': ' + codes.map(c => c.code).filter(Boolean).slice(0, 4).join(', ') : ''}`)
     // No push: signing was dropped (14 Nov 2026).
     return success({ signed: rows.length })
-  } catch (e) { return handleError('law-signatures POST', e) }
+  } catch (e) { return handleError('task or rule-signatures POST', e) }
 }

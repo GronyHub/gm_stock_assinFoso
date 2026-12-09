@@ -62,7 +62,7 @@ export default function CarouselSettingsModal({
               <textarea
                 value={settings.carousel_message || ''}
                 onChange={e => setSettings(s => ({ ...s, carousel_message: e.target.value || null }))}
-                placeholder="Custom message to display in carousel (leave blank to use law text)"
+                placeholder="Custom message to display in carousel (leave blank to use task or rule text)"
                 className="w-full text-xs bg-gray-50 border border-gray-200 rounded px-2 py-1 outline-none focus:ring-1 focus:ring-blue-400"
                 rows={2}
               />
@@ -76,7 +76,7 @@ export default function CarouselSettingsModal({
                 className="w-full text-xs bg-gray-50 border border-gray-200 rounded px-2 py-1 outline-none focus:ring-1 focus:ring-blue-400"
               >
                 <option value="help">Help</option>
-                <option value="law">Law</option>
+                <option value="law">Task or rule</option>
                 <option value="announcement">Announcement</option>
               </select>
             </div>

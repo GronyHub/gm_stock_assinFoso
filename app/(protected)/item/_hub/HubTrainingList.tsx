@@ -12,13 +12,13 @@ const COLS: Record<string, EngineCol<P>> = {
   n: { label: 'Trainings', w: 56, tip: 'Trainings recorded', render: r => (r.n ? <span className="font-semibold text-gray-800">{r.n}</span> : <span className="font-bold text-red-600">0</span>), sort: r => r.n },
   hours: { label: 'Hours', w: 46, tip: 'Hours of training', render: r => (r.hours ? <span className="text-gray-800">{r.hours}</span> : dash), sort: r => r.hours },
   last: { align: 'left', label: 'Last', w: 76, tip: 'Date of the last training', render: r => (r.last ? <span className="text-gray-700">{r.last.slice(5)}</span> : dash), sort: r => r.last ?? '' },
-  tried: { label: 'Quizzes', w: 52, tip: 'Law quizzes taken', render: r => (r.tried ? <span className="text-gray-800">{r.tried}</span> : dash), sort: r => r.tried },
-  passed: { label: 'Passed', w: 50, tip: 'Law quizzes passed', render: r => (r.tried ? <span className={r.passed === r.tried ? 'font-semibold text-green-700' : 'font-semibold text-orange-600'}>{r.passed}/{r.tried}</span> : dash), sort: r => r.passed },
+  tried: { label: 'Quizzes', w: 52, tip: 'Task or rule quizzes taken', render: r => (r.tried ? <span className="text-gray-800">{r.tried}</span> : dash), sort: r => r.tried },
+  passed: { label: 'Passed', w: 50, tip: 'Task or rule quizzes passed', render: r => (r.tried ? <span className={r.passed === r.tried ? 'font-semibold text-green-700' : 'font-semibold text-orange-600'}>{r.passed}/{r.tried}</span> : dash), sort: r => r.passed },
   known: { label: 'Skills', w: 48, tip: 'Skills they can do (level 2 or 3)', render: r => (r.known ? <span className="font-semibold text-blue-700">{r.known}</span> : dash), sort: r => r.known },
 }
 const PAGES: EnginePage[] = [
   { title: 'Training given', line: 'Tap a person to open their record.', keys: ['n', 'hours', 'last'], how: [how('Trainings', 'Trainings recorded for them.'), how('Hours', 'Hours of training.'), how('Last', 'Date of the last one.')] },
-  { title: 'Quiz results', line: 'Law quizzes taken in the app.', keys: ['tried', 'passed'], how: [how('Quizzes', 'Taken.'), how('Passed', 'Passed out of taken.')] },
+  { title: 'Quiz results', line: 'Task or rule quizzes taken in the app.', keys: ['tried', 'passed'], how: [how('Quizzes', 'Taken.'), how('Passed', 'Passed out of taken.')] },
   { title: 'Skills', line: 'Skills they can do on their own.', keys: ['known'], how: [how('Skills', 'Skills at level 2 (can do it) or 3 (can teach it).')] },
 ]
 const fix = (title: string, line: string, keys: string[]): EnginePage => ({ title, line, keys, how: [] })

@@ -55,7 +55,7 @@ export async function GET(req: NextRequest) {
       if (again.length) return success({ stage: 'midday', laws: again })
     }
     return success({ stage: null })
-  } catch (e) { return handleError('law-reminders GET', e) }
+  } catch (e) { return handleError('task or rule-reminders GET', e) }
 }
 
 // POST { ids } -- I confirm I have read these reminders and agree to follow them.
@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
     if (!ids.length) return badRequest('Nothing to confirm.')
     if (b.stage === 'midday') for (const id of ids) await sql`INSERT INTO law_reminder_repeats (day, staff, law_id) VALUES (${today()}, ${me}, ${id}) ON CONFLICT DO NOTHING`
     else for (const id of ids) await sql`INSERT INTO law_reminder_confirms (day, staff, law_id) VALUES (${today()}, ${me}, ${id}) ON CONFLICT DO NOTHING`
-    void import('@/lib/checklistAlerts').then(m => m.notifyInput(me, `${cap(me)} read the ${b.stage === 'midday' ? 'mid-day' : b.stage === 'first_sale' ? 'first-sale' : 'morning'} law reminders`, `${ids.length} law${ids.length === 1 ? '' : 's'} read.`))
+    void import('@/lib/checklistAlerts').then(m => m.notifyInput(me, `${cap(me)} read the ${b.stage === 'midday' ? 'mid-day' : b.stage === 'first_sale' ? 'first-sale' : 'morning'} task or rule reminders`, `${ids.length} task or rule${ids.length === 1 ? '' : 's'} read.`))
     return success({ confirmed: ids.length })
-  } catch (e) { return handleError('law-reminders POST', e) }
+  } catch (e) { return handleError('task or rule-reminders POST', e) }
 }

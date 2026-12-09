@@ -11,8 +11,8 @@ export async function POST(req: NextRequest) {
   try {
     const b = await req.json().catch(() => ({}))
     const lawId = Number(b.law_id), groupId = b.group_id == null || b.group_id === '' ? null : Number(b.group_id)
-    if (!lawId) return badRequest('Choose a law.')
+    if (!lawId) return badRequest('Choose a task or rule.')
     try { await setLawGroup(lawId, groupId) } catch (e) { return badRequest(e instanceof Error ? e.message : 'Could not change the group.') }
     return success({ ok: true })
-  } catch (e) { return handleError('question groups law', e) }
+  } catch (e) { return handleError('question groups task or rule', e) }
 }

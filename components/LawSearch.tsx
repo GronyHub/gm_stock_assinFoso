@@ -16,8 +16,8 @@ export default function LawSearch() {
   useEffect(() => {
     fetch('/api/page-laws', { cache: 'no-store' })
       .then(r => r.json())
-      .then(d => { if (Array.isArray(d)) setLaws(d); else setError(d?.error ?? 'Could not load the laws') })
-      .catch(() => setError('Could not load the laws'))
+      .then(d => { if (Array.isArray(d)) setLaws(d); else setError(d?.error ?? 'Could not load the tasks and rules') })
+      .catch(() => setError('Could not load the tasks and rules'))
   }, [])
 
   const hits = useMemo(() => {
@@ -28,7 +28,7 @@ export default function LawSearch() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-3 p-3">
-      <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search all laws, for example personal number"
+      <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search all tasks and rules, for example personal number"
         className="w-full rounded-xl border border-gray-300 p-2.5 text-sm" />
       {error && <p className="text-sm text-red-600">{error}</p>}
       {!laws && !error && <p className="text-sm text-gray-400">Loading…</p>}

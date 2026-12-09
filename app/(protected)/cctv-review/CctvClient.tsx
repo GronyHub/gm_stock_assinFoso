@@ -18,7 +18,7 @@ export default function CctvClient() {
   return (
     <div className="mx-auto max-w-3xl space-y-3 p-3">
       <h1 className="text-xl font-extrabold text-[#14213D]">CCTV review</h1>
-      <p className="text-sm text-gray-700">Days when staff were at work and Joe had not clocked in. Watch the CCTV for the times shown. Confirm that every sale was entered as expected and every law was kept. If not, log a violation or send a question to the staff member.</p>
+      <p className="text-sm text-gray-700">Days when staff were at work and Joe had not clocked in. Watch the CCTV for the times shown. Confirm that every sale was entered as expected and every task or rule was kept. If not, log a violation or send a question to the staff member.</p>
       {!reviews.length && <p className="rounded-xl bg-green-50 p-3 text-sm font-bold text-green-800">Nothing to review.</p>}
       {pending.length > 0 && <p className="rounded-xl bg-red-50 p-2 text-sm font-bold text-red-700">{pending.length} day{pending.length === 1 ? '' : 's'} waiting for your review.</p>}
       {reviews.map(r => <Day key={r.day} r={r} laws={laws} open={open === r.day} toggle={() => setOpen(open === r.day ? null : r.day)} done={load} />)}
@@ -61,13 +61,13 @@ function Day({ r, laws, open, toggle, done }: { r: Review; laws: Law[]; open: bo
           </div>
           {pend ? (<>
             <Choice label="Were all sales in these times entered as expected?" v={sales} set={setSales} />
-            <Choice label="Were all company laws observed as expected?" v={lawsOk} set={setLawsOk} />
+            <Choice label="Were all company tasks and rules observed as expected?" v={lawsOk} set={setLawsOk} />
             {(sales === false || lawsOk === false) && (
               <div className="space-y-2 rounded-xl bg-amber-50 p-2">
                 <WithMic onText={t => setNote(x => (x ? x + ' ' : '') + t)}><textarea value={note} onChange={e => setNote(e.target.value)} placeholder="What was wrong? (time, what you saw)" className="w-full rounded-lg border p-2 text-sm" rows={2} /></WithMic>
                 <p className="text-xs font-bold text-gray-700">Log a violation</p>
                 <select value={who} onChange={e => setWho(e.target.value)} className="w-full rounded-lg border p-2 text-sm">{r.staff.map(s => <option key={s} value={s}>{cap(s)}</option>)}</select>
-                <select value={lawId} onChange={e => { setLawId(e.target.value); setVi(0) }} className="w-full rounded-lg border p-2 text-sm"><option value="">Choose the law…</option>{lawList.map(l => <option key={l.id} value={l.id}>{l.code} {l.title ?? l.text.slice(0, 50)}</option>)}</select>
+                <select value={lawId} onChange={e => { setLawId(e.target.value); setVi(0) }} className="w-full rounded-lg border p-2 text-sm"><option value="">Choose the task or rule…</option>{lawList.map(l => <option key={l.id} value={l.id}>{l.code} {l.title ?? l.text.slice(0, 50)}</option>)}</select>
                 {picked && <select value={vi} onChange={e => setVi(Number(e.target.value))} className="w-full rounded-lg border p-2 text-sm">{vs.map((v, i) => <option key={i} value={i}>{v.text} ({v.points} pt)</option>)}</select>}
                 <button type="button" disabled={!picked || note.trim().length < 4} onClick={async () => { await call('/api/penalties', { staffs: [who], law_id: picked!.id, violation_index: vi, note: note + ` (CCTV review of ${r.day})`, day: r.day }, 'Violation logged.') }} className="w-full rounded-lg bg-red-600 py-2 text-sm font-bold text-white disabled:opacity-40">Log violation against {cap(who)}</button>
                 <p className="text-xs font-bold text-gray-700">Or send a question</p>

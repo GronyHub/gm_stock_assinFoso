@@ -37,7 +37,7 @@ type PTab = { key: string; icon: string; label: string; others: 'all' | 'manage'
 const PERSON_TABS: PTab[] = [
   { key: 'waiting', icon: '📋', label: 'Waiting', others: 'manage' },
   { key: 'done', icon: '✔', label: 'Done', others: 'manage' },
-  { key: 'laws', icon: '📜', label: 'Laws', others: 'manage' },
+  { key: 'laws', icon: '📜', label: 'Tasks and rules', others: 'manage' },
   { key: 'times', icon: '🕐', label: 'Times', others: 'all' },
   { key: 'violations', icon: '⚖', label: 'Penalty points', others: 'manage' },
   { key: 'tasks', icon: '✅', label: 'Tasks', others: 'all' },

@@ -20,7 +20,7 @@ export type TabKey = 'waiting' | 'done' | 'laws' | 'times' | 'violations' | 'pay
 const TABS: { key: TabKey; icon: string; label: string }[] = [
   { key: 'waiting', icon: '📋', label: 'Waiting for me' },
   { key: 'done', icon: '✔', label: 'Done' },
-  { key: 'laws', icon: '📜', label: 'Laws' },
+  { key: 'laws', icon: '📜', label: 'Tasks and rules' },
   { key: 'times', icon: '🕐', label: 'Times' },
   { key: 'violations', icon: '⚖', label: 'Penalty Points' },
   { key: 'payslips', icon: '💵', label: 'Payslips' },

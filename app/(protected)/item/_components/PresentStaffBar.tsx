@@ -196,7 +196,7 @@ export default function PresentStaffBar({ roster, selfName, onOpenStaff, onOpenS
             )}
           </button>
         ))}
-        <button type="button" onClick={() => onOpenShop?.()} title="The Shop: Done, Laws, Times"
+        <button type="button" onClick={() => onOpenShop?.()} title="The Shop: Done, Tasks and rules, Times"
           className={`shrink-0 flex flex-col items-center justify-center gap-px px-1.5 py-0.5 rounded-lg border shadow-sm transition ${shopActive ? 'border-blue-600 bg-blue-100 ring-2 ring-blue-500' : 'border-gray-300 bg-gray-100 hover:bg-gray-200 active:bg-gray-300'}`}>
           <span className="text-[12px] font-semibold text-gray-700 leading-tight whitespace-nowrap">Shop</span>
           {/* Today's total sales sits inside this box, like each person's own amount sits in theirs. */}

@@ -47,8 +47,8 @@ export default function TaskTile({ density, time, title, who, category, type, de
   const chip = `absolute bottom-0 right-0 rounded-tl-md rounded-br-md bg-blue-600 font-extrabold leading-none text-white ${full ? 'px-1 py-0.5 text-[11px]' : 'px-1 py-0.5 text-[11px]'}`
   return (
     <div className="relative flex flex-col [&>button]:flex-1">{tile}
-      {lawHref ? <a href={lawHref} title="Open the law behind this task" onClick={e => e.stopPropagation()} className={chip}>Law</a>
-        : <button type="button" title="Open the law behind this task" onClick={e => { e.stopPropagation(); onLaw?.() }} className={chip}>Law</button>}
+      {lawHref ? <a href={lawHref} title="Open the task or rule behind this task" onClick={e => e.stopPropagation()} className={chip}>About</a>
+        : <button type="button" title="Open the task or rule behind this task" onClick={e => { e.stopPropagation(); onLaw?.() }} className={chip}>Task or rule</button>}
     </div>
   )
 }
@@ -76,7 +76,7 @@ export function TaskRow({ time, title, who, type, detail, stripe, bg, mark, badg
         </span>
         {mark ? <span className={`shrink-0 text-lg font-black leading-none ${mark === 'done' ? 'text-green-600' : mark === 'miss' ? 'text-red-600' : 'text-gray-500'}`}>{mark === 'done' ? '✓' : mark === 'miss' ? '✗' : '–'}</span> : null}
       </button>
-      {lawHref ? <a href={lawHref} title="Open the law behind this task" aria-label="Open the law behind this task" onClick={e => e.stopPropagation()} className="absolute left-[0.95rem] top-[2.5rem] text-[15px] leading-none text-blue-700">⚖</a> : null}
+      {lawHref ? <a href={lawHref} title="Open the task or rule behind this task" aria-label="Open the task or rule behind this task" onClick={e => e.stopPropagation()} className="absolute left-[0.95rem] top-[2.5rem] text-[15px] leading-none text-blue-700">⚖</a> : null}
     </div>
   )
 }

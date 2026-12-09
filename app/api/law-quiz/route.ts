@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
       return success({ mine, all })
     }
     return success({ mine })
-  } catch (e) { return handleError('law-quiz GET', e) }
+  } catch (e) { return handleError('task or rule-quiz GET', e) }
 }
 
 // POST { category, answers: number[] } -- the answers are marked here, so the result cannot be faked. Pass mark: 75%.
@@ -43,5 +43,5 @@ export async function POST(req: NextRequest) {
     const passed = score / total >= 0.75
     await sql`INSERT INTO law_quiz_results (staff, category, score, total, passed) VALUES (${actorKey(user as any)}, ${String(b.category)}, ${score}, ${total}, ${passed})`
     return success({ score, total, passed })
-  } catch (e) { return handleError('law-quiz POST', e) }
+  } catch (e) { return handleError('task or rule-quiz POST', e) }
 }

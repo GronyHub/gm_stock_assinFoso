@@ -70,7 +70,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const { session, error } = await requireAuth()
   if (error) return error
-  if (!isOwnerLevel(session?.user as any)) return badRequest('Only the owner and manager can add laws.')
+  if (!isOwnerLevel(session?.user as any)) return badRequest('Only the owner and manager can add tasks and rules.')
 
   const b = await req.json()
   const valid = { categories: LAW_CATEGORIES.map(c => c.key), types: LAW_TYPES.map(t => t.key as string), days: [...DAY_CODES] as string[], freqs: [...LAW_FREQUENCIES] as string[] }
@@ -78,7 +78,7 @@ export async function POST(req: NextRequest) {
   const scopeKey = String(b.scopeKey ?? law.category ?? '').trim()
   if (!scopeKey || !law.text) return badRequest('Missing scopeKey or text')
   const category = law.category ?? CATEGORY_FOR_SCOPE[scopeKey] ?? null
-  if (!law.violations.length) return badRequest('Add at least one violation: what exactly breaks this law, and its points.')
+  if (!law.violations.length) return badRequest('Add at least one violation: what exactly breaks this task or rule, and its points.')
 
   try {
     await ensureDbInitialized()
@@ -88,7 +88,7 @@ export async function POST(req: NextRequest) {
       VALUES (${scopeKey}, ${law.text}, false, 'law', ${category}, ${law.subcategory}, ${law.law_type}, ${law.days}, ${law.law_time}, ${law.frequency}, ${law.minutes}, ${law.dos}, ${law.donts}, ${law.proof}, ${law.points}, ${law.assignment}, ${law.month_day}, ${law.needs_confirm}, ${law.flag_key}, ${law.flag_per_day}, ${law.target_measure}, ${law.target_n}, ${law.target_scale}, ${law.target_from}, ${law.target_items}, ${law.target_ref}, ${JSON.stringify(law.violations)}, ${law.not_violation}, ${law.title}, ${law.audience}, ${law.reminder})
       RETURNING id, text, scope_key, created_at, display_in_carousel, carousel_message, carousel_order, carousel_type, category, subcategory, code, title, audience, reminder, violations, not_violation, COALESCE(jsonb_array_length(NULLIF(quiz, '')::jsonb), 0) AS quiz_n, law_type, days, law_time, frequency, minutes, dos, donts, status, tile_id, proof, points, assignment, month_day, needs_confirm, flag_key, flag_per_day, target_measure, target_n, target_scale, target_from, target_items, target_ref
     `
-    await syncLawTile(row.id).catch(e => console.error('law tile sync failed:', e instanceof Error ? e.message : String(e)))
+    await syncLawTile(row.id).catch(e => console.error('task or rule tile sync failed:', e instanceof Error ? e.message : String(e)))
     return success(row)
   } catch (e) {
     return handleError('page-laws POST', e)

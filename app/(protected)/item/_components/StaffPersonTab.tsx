@@ -117,7 +117,7 @@ export default function StaffContent({
     {canManage && view === 'teamPayslips' && <PayslipsTab role={role} username={username} />}
     {canManage && view === 'teamProfiles' && <TeamProfilesTab />}
     {canSeeTeam && view === 'team_behaviour' && (<>
-      <ContentPage contentKey="team_behaviour_laws" title="🚦 Team Behaviour Laws" submenu="Team Behaviour" />
+      <ContentPage contentKey="team_behaviour_laws" title="🚦 Team Behaviour Rules" submenu="Team Behaviour" />
       <ManageLogPanel category="team_behaviour_log" label="Behaviour Incidents" icon="🚦" aboutStaffRoster={staffRoster} />
     </>)}
     {canSeeTeam && view === 'rota' && <div className="px-2 space-y-2 pt-2"><RotaTab canManage={canManage} /></div>}

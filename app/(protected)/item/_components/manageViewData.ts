@@ -101,7 +101,7 @@ export const MANAGE_LIST_ITEMS: { key: ManageView; label: string; icon?: string;
   { key: 'staff_rules', label: 'Staff rules', icon: '👥', group: 'Manage' },
   { key: 'question_groups', label: 'Question groups', icon: '🧩', group: 'Manage' },
   { key: 'drafts', label: 'Drafts to approve', icon: '📜', group: 'Manage' },
-  { key: 'law_search', label: 'Search laws', icon: '🔎', group: 'Manage' },
+  { key: 'law_search', label: 'Search tasks and rules', icon: '🔎', group: 'Manage' },
   { key: 'prompt_joe', label: 'Prompt Joe', icon: '🔔', group: 'Manage' },
   { key: 'opener', label: 'Opener', icon: '🌅', group: 'Manage' },
   { key: 'closer', label: 'Closer', icon: '🌙', group: 'Manage' },

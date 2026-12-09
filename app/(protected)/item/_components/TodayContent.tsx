@@ -166,7 +166,7 @@ function PostRow({ p, showDateHeader, staffDayTotalSeconds, durationOverrides, c
 const isPenalty = (p: { category?: string | null }) => /penalty|violation|sanction|suspension|dismissal/.test(String(p.category ?? '').toLowerCase())
 const KINDS: { key: string; label: string; test: (c: string) => boolean }[] = [
   { key: 'tasks', label: 'Tasks', test: c => /task|checklist/.test(c) },
-  { key: 'laws', label: 'Laws', test: c => /law|closing report/.test(c) },
+  { key: 'laws', label: 'Tasks and rules', test: c => /law|closing report/.test(c) },
   { key: 'clock', label: 'Clock', test: c => /clock|time entry/.test(c) },
   { key: 'sales', label: 'Sales', test: c => /sale|receipt/.test(c) },
   { key: 'stock', label: 'Stock', test: c => /count|item|stock|purchase order|bill/.test(c) },
@@ -175,7 +175,7 @@ const kindOf = (p: { category?: string | null }) => KINDS.find(k => k.test(Strin
 
 const KIND_LOOK: Record<string, { label: string; cls: string }> = {
   tasks: { label: 'Task', cls: 'bg-green-100 text-green-800' },
-  laws: { label: 'Law', cls: 'bg-indigo-100 text-indigo-800' },
+  laws: { label: 'Task or rule', cls: 'bg-indigo-100 text-indigo-800' },
   clock: { label: 'Clock', cls: 'bg-amber-100 text-amber-900' },
   sales: { label: 'Sale', cls: 'bg-blue-100 text-blue-800' },
   stock: { label: 'Stock', cls: 'bg-teal-100 text-teal-800' },
@@ -378,7 +378,7 @@ function AnnouncementsPanel({ forStaff }: { forStaff?: string }) {
             <option value="">All activities</option>{actions.map(a => <option key={a} value={a}>{a}</option>)}
           </select>
         </div>
-        <input value={find} onChange={e => setFind(e.target.value)} placeholder="Search the record (a law, an item, a name)" aria-label="Search the record" className="w-full rounded-lg border border-gray-300 p-2 text-[14px] sm:p-1.5 sm:text-[12px]" />
+        <input value={find} onChange={e => setFind(e.target.value)} placeholder="Search the record (a task or rule, an item, a name)" aria-label="Search the record" className="w-full rounded-lg border border-gray-300 p-2 text-[14px] sm:p-1.5 sm:text-[12px]" />
         {filtering && <p className="flex items-center justify-between text-[12px] text-gray-500"><span>{shown.length} shown{hasMore ? ' so far' : ''}</span><button type="button" onClick={clearAll} className="font-semibold text-blue-700">Clear filters</button></p>}
       </div>
       {posts.length === 0 ? (

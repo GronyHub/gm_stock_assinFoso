@@ -46,5 +46,5 @@ export async function GET(req: NextRequest) {
 export async function POST() {
   const { error } = await requireAuth()
   if (error) return error
-  return badRequest('Tasks come from the laws. Add or edit a recurring law in the Company Laws and give it a time.')
+  return badRequest('Tasks come from the tasks and rules. Add or edit a recurring task or rule in the Tasks and rules and give it a time.')
 }

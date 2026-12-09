@@ -87,7 +87,7 @@ export default function PersonSummary({ who }: { who: string }) {
         {d.points.pilotInRange > 0 && <p className="text-[12px] text-blue-800">Plus {d.points.pilotInRange} practice point{d.points.pilotInRange === 1 ? '' : 's'} from the learning period. They do not count.</p>}
         {!d.counting && <p className="text-[12px] text-blue-800">Pilot: points count from {dl(d.startCounting)}.</p>}
         {d.points.byLaw.length > 0 && (
-          <details className="mt-1"><summary className="cursor-pointer text-[13px] font-semibold text-blue-700">By law</summary>
+          <details className="mt-1"><summary className="cursor-pointer text-[13px] font-semibold text-blue-700">By task or rule</summary>
             <ul className="mt-1 divide-y divide-gray-100 text-[13px]">{d.points.byLaw.map((l, i) => <li key={i} className="flex items-baseline justify-between gap-2 py-1.5"><span className="min-w-0 flex-1 leading-snug text-gray-900">{l.name}</span><span className="shrink-0 tabular-nums font-bold text-red-700">{l.points} pt <span className="font-normal text-gray-500">· {l.n}×{l.pilot ? ` · ${l.pilot} practice` : ''}</span></span></li>)}</ul></details>)}
         {d.points.byMonth.length > 0 && (
           <details className="mt-1"><summary className="cursor-pointer text-[13px] font-semibold text-blue-700">By month</summary>

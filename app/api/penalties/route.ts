@@ -8,7 +8,7 @@ import { parseViolations } from '@/lib/lawViolations'
 import { isOwnerLevel } from '@/lib/roles'
 import { NextRequest } from 'next/server'
 
-const APP_CHECKED = 'The app already checks this law and gives the point itself.'
+const APP_CHECKED = 'The app already checks this task or rule and gives the point itself.'
 
 // GET (owner and manager) -- everyone's points, items waiting for a decision, and the latest entries.
 export async function GET() {
@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
     let points = Math.round(Number(b.points)), reason = note, violation: string | undefined, lawCode: string | null = null
     if (lawId) {
       const [l] = await sql`SELECT code, text, points, violations, law_type FROM page_laws WHERE id = ${lawId}`
-      if (!l) return badRequest('That law no longer exists.')
+      if (!l) return badRequest('That task or rule no longer exists.')
       const vs = parseViolations(l.violations)
       const v = vs[Number(b.violation_index)]
       if (vs.length && !v) return badRequest('Choose which violation it was.')

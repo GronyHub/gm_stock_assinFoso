@@ -144,18 +144,18 @@ export const TOPICS: Topic[] = [
           <li>Some tiles ask for a photo, a yes/no question, or ticking each person at work. Do exactly what it asks.</li>
           <li>The minutes on a tile count as worked time. Missing a job can cost penalty points.</li>
         </ul>
-        <Callout>Every tile comes from a law in Company Laws. Read the law to see why it exists.</Callout>
+        <Callout>Every tile comes from a task or rule in Tasks and rules. Read the task or rule to see why it exists.</Callout>
       </div>
     ),
   },
   {
     id: 'company-laws-how',
-    title: 'Company Laws, videos, the daily question and penalty points',
+    title: 'Tasks and rules, videos, the daily question and penalty points',
     group: 'Getting Started',
-    keywords: 'company laws categories video question quiz penalty points sanction suspension pilot',
+    keywords: 'company tasks and rules categories video question quiz penalty points sanction suspension pilot',
     body: (
       <div className="space-y-3">
-        <p className="text-sm text-gray-700">Open <strong>Laws</strong> in the Shop and tap a category. Each tile has a video; watch it to the end within 7 days (unwatched videos are shown after login). Every day you get one question from the laws; a wrong answer shows the law and its video. The laws are in force for everyone; nobody signs them.</p>
+        <p className="text-sm text-gray-700">Open <strong>Tasks and rules</strong> in the Shop and tap a category. Each tile has a video; watch it to the end within 7 days (unwatched videos are shown after login). Every day you get one question from the laws; a wrong answer shows the law and its video. The laws are in force for everyone; nobody signs them.</p>
         <p className="text-sm text-gray-700">Breaking a law costs penalty points. 20 points is a 3-day suspension, 30 is a week, and 50 is dismissal. Points start counting on the date shown on the Penalty Points page (until then they are a pilot and reset), and each clean week takes 5 points off. The owner approves every sanction.</p>
       </div>
     ),
@@ -473,7 +473,7 @@ export const TOPICS: Topic[] = [
     id: 'laws-flags',
     title: 'The flags/laws icon',
     group: 'Everywhere',
-    keywords: 'laws flags rules violations panel scale icon',
+    keywords: 'tasks and rules flags rules violations panel scale icon',
     body: <p className="text-sm text-gray-700">Flags are on the Flags page in the sidebar (managers). The manager makes sure at least 5 are fixed a day, starting with Negative Stock.</p>,
   },
   {

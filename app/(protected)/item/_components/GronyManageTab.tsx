@@ -98,7 +98,7 @@ export default function GronyManageContent({
           Manage's own combined list and Expenses' filter row, now that
           Advert is its own top-level tab (see item/page.tsx's
           liveMode === 'advert') rather than one row buried in Manage's
-          list. This used to live behind a per-page "Laws & Tasks" toggle
+          list. This used to live behind a per-page "Tasks and rules & Tasks" toggle
           and got deleted along with it when that toggle was replaced by one
           global icon, leaving this whole view permanently blank
           (selectedAdvertItem had no way left to ever change) -- restored

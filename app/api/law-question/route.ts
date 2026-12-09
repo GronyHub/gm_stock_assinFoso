@@ -45,7 +45,7 @@ export async function GET() {
     const q = parse(l?.quiz)[Number(row.qi)]
     if (!q) return success({ question: null })
     return success({ question: { lawId: Number(l.id), law: l.title, q: q.q, options: q.options } })
-  } catch (e) { return handleError('law question GET', e) }
+  } catch (e) { return handleError('task or rule question GET', e) }
 }
 
 export async function POST(req: Request) {
@@ -67,5 +67,5 @@ export async function POST(req: Request) {
       void notifyInput(me, `${me.charAt(0).toUpperCase() + me.slice(1)}: question of the day ${correct ? 'right' : 'wrong'}`, `${q.q.slice(0, 120)} · answered: ${String(q.options[Number(b.answer)] ?? '-').slice(0, 80)}${correct ? '' : ` · right answer: ${q.options[q.answer].slice(0, 80)}`}`)
     }
     return success({ correct, right: q.options[q.answer], why: q.why ?? null, law: l?.title ?? null, text: l?.text ?? null, video: correct || !l ? null : videoForLaw({ category: l.category ?? null, subcategory: l.subcategory ?? null }) })
-  } catch (e) { return handleError('law question POST', e) }
+  } catch (e) { return handleError('task or rule question POST', e) }
 }

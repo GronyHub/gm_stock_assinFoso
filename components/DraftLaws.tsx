@@ -35,7 +35,7 @@ export default function DraftLaws() {
       done += Number(d.approved ?? 0)
     }
     setBusy(false)
-    setMsg(prev => prev || `Approved ${done} law${done === 1 ? '' : 's'}.`)
+    setMsg(prev => prev || `Approved ${done} task or rule${done === 1 ? '' : 's'}.`)
     load()
   }
 
@@ -53,12 +53,12 @@ export default function DraftLaws() {
     <div className="mx-auto max-w-2xl space-y-3 p-3">
       <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-amber-900">
         <p className="font-bold">Drafts to approve: {drafts.length}</p>
-        <p>Approving a law creates its tasks. Tap a law to open it on its topic page, or approve here.</p>
+        <p>Approving a task or rule creates its tasks. Tap a task or rule to open it on its topic page, or approve here.</p>
         {topics.length > 0 && <button type="button" disabled={busy} onClick={() => void approveTopics(topics)}
           className="mt-2 w-full rounded-lg bg-amber-500 px-3 py-2 text-sm font-bold text-white disabled:opacity-50">{busy ? 'Approving…' : `Approve all drafts (${drafts.length})`}</button>}
         {msg && <p className="mt-2 text-[13px] font-semibold text-gray-800">{msg}</p>}
       </div>
-      {drafts.length === 0 && <p className="text-sm text-gray-500">No drafts waiting. Every law is approved.</p>}
+      {drafts.length === 0 && <p className="text-sm text-gray-500">No drafts waiting. Every task or rule is approved.</p>}
       {[...groups.entries()].map(([topic, rows]) => (
         <div key={topic} className="space-y-1.5">
           <p className="text-[12px] font-extrabold uppercase tracking-wide text-gray-500">{topic}</p>

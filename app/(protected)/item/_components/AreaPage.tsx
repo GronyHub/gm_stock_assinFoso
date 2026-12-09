@@ -42,7 +42,7 @@ export default function AreaPage({ areaKey, label, icon, categories, subs, assig
         ))}
       </div>
 
-      {tab === 'rules' && <iframe key={focus} src={`/laws?tile=${areaKey}&embed=1${sq}${focus ? `&focus=${focus}` : ''}`} title={`${label} laws`} className="h-[72vh] w-full rounded-lg border border-gray-200 sm:h-[78vh]" />}
+      {tab === 'rules' && <iframe key={focus} src={`/laws?tile=${areaKey}&embed=1${sq}${focus ? `&focus=${focus}` : ''}`} title={`${label} tasks and rules`} className="h-[72vh] w-full rounded-lg border border-gray-200 sm:h-[78vh]" />}
 
       {tab === 'page' && page}
       {tab === 'record' && <AreaRecord label={label} icon={icon} areaCategories={categories} subs={subs} onLaw={canManage ? (id: number) => { setFocus(id); setTab('rules') } : undefined} />}

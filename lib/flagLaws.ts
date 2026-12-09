@@ -134,6 +134,6 @@ export async function assessFlagLaws(day: string) {
     if (p.fixed >= p.needed) continue
     const pts = parseViolations(l.violations)[0]?.points ?? l.points ?? 1
     const f = FLAGS.find(x => x.key === l.flag_key)
-    await addPoint({ staff: FLAG_MANAGER, points: pts, lawId: l.id, reason: `${f?.label ?? l.flag_key}: only ${p.fixed} of ${p.needed} fixed on ${day} (the law: fix at least ${Number(l.flag_per_day)} a day)`, source: 'flaglaw', ref: `flaglaw:${l.id}:${day}`, day, by: 'system' })
+    await addPoint({ staff: FLAG_MANAGER, points: pts, lawId: l.id, reason: `${f?.label ?? l.flag_key}: only ${p.fixed} of ${p.needed} fixed on ${day} (the task: fix at least ${Number(l.flag_per_day)} a day)`, source: 'flaglaw', ref: `flaglaw:${l.id}:${day}`, day, by: 'system' })
   }
 }

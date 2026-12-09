@@ -39,7 +39,7 @@ const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 // Inside an area page on a phone: the five columns stack, every one kept, each with its heading.
 const STACK = 'max-sm:grid-cols-1 max-sm:[&>*]:[grid-area:auto]! max-sm:[&>*]:border-0! max-sm:[&>*]:border-t! max-sm:[&>*]:p-2! max-sm:[&>*]:before:mb-0.5 max-sm:[&>*]:before:block max-sm:[&>*]:before:text-[11px] max-sm:[&>*]:before:font-extrabold max-sm:[&>*]:before:uppercase max-sm:[&>*]:before:text-gray-500 max-sm:[&>*]:before:content-[attr(data-lbl)]'
 const COLS = 'grid-cols-[0.95fr_1.25fr_1.5fr_1.3fr_0.55fr]'
-const HEAD = ['Law', 'When', 'What to do', 'If it is broken', 'Practice quiz (optional)']
+const HEAD = ['Task or rule', 'When', 'What to do', 'If it is broken', 'Practice quiz (optional)']
 const FILLER = /^a staff member does not follow this law/i   // the auto-written violation that only repeats the law's own title
 const typeName = (t: string) => t === 'recurring' ? 'Recurring task' : t === 'app' ? 'App-enforced' : 'Standing order'
 const recordText = (l: { law_type: string }, v: Violation) => v.record ?? (l.law_type === 'recurring' ? 'App: task left undone at day end' : l.law_type === 'app' || v.by === 'app' ? 'App checks it' : 'A manager or superior logs it: seen in the shop or on the CCTV')
@@ -173,7 +173,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
   const areas: LawArea[] = useMemo(() => {
     const list = LAW_AREAS.filter(a => canManage || !a.ownerOnly)
     const unc = (laws ?? []).some(l => !l.category)
-    return canManage && unc ? [...list, { key: UNCATEGORISED, group: 'Grony Manage' as const, label: UNCATEGORISED, icon: '❓', blurb: 'Laws added the old way. Give each a category.', match: [] }] : list
+    return canManage && unc ? [...list, { key: UNCATEGORISED, group: 'Grony Manage' as const, label: UNCATEGORISED, icon: '❓', blurb: 'Tasks and rules added the old way. Give each a category.', match: [] }] : list
   }, [canManage, laws])
   // Voice (the microphone in the hub): a spoken sentence is matched to a tile name first, then to a law's name or code, which opens the search for it.
   useEffect(() => {
@@ -185,7 +185,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
       if (tile) { tile.run(); window.parent.postMessage({ type: 'page-voice-result', handled: true, message: `Opened ${tile.label}` }, window.location.origin); return }
       const said = text.toLowerCase().replace(/[^a-z0-9\s-]/g, ' ').split(/\s+/).filter(w => w.length > 2)
       const hit = said.length ? (laws ?? []).some(l => said.every(w => `${l.code ?? ''} ${l.title ?? ''} ${l.text}`.toLowerCase().includes(w))) : false
-      if (hit) { setCat(null); setQ(text); window.parent.postMessage({ type: 'page-voice-result', handled: true, message: `Searching laws for "${text}"` }, window.location.origin); return }
+      if (hit) { setCat(null); setQ(text); window.parent.postMessage({ type: 'page-voice-result', handled: true, message: `Searching tasks and rules for "${text}"` }, window.location.origin); return }
       window.parent.postMessage({ type: 'page-voice-result', handled: false }, window.location.origin)
     }
     window.addEventListener('message', h)
@@ -206,9 +206,9 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
   const hits = searching ? (laws ?? []).filter(l => (l.text + ' ' + (l.subcategory ?? '') + ' ' + (l.dos ?? '') + ' ' + (l.donts ?? '')).toLowerCase().includes(q.trim().toLowerCase())) : []
 
   async function remove(l: Law) {
-    if (!confirm('Delete this law? It disappears from Company Laws and the page it was written on.')) return
+    if (!confirm('Delete this task or rule? It disappears from Tasks and rules and the page it was written on.')) return
     const r = await fetch(`/api/page-laws/${l.id}`, { method: 'DELETE' })
-    if (r.ok) { flash('Law deleted'); void load() } else flash('Could not delete')
+    if (r.ok) { flash('Task or rule deleted'); void load() } else flash('Could not delete')
   }
 
   async function approve(body: { id?: number; category?: string }) {
@@ -263,7 +263,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
             <span className={`inline-block rounded-full px-1.5 py-0.5 text-[12px] font-bold ${typeCls[l.law_type] ?? typeCls.standing}`}>{typeName(l.law_type)}</span>
             {canManage && l.law_type === 'recurring' && groups.length > 0 && (() => {
               const inG = groups.find(g => g.items.some(i => i.law_id === l.id))
-              return (<select value={inG?.id ?? ''} onChange={e => void setGroupOf(l.id, e.target.value ? Number(e.target.value) : null)} title="Ask this law as a question inside a group tile"
+              return (<select value={inG?.id ?? ''} onChange={e => void setGroupOf(l.id, e.target.value ? Number(e.target.value) : null)} title="Ask this task or rule as a question inside a group tile"
                 className={`block w-full rounded border px-1 py-0.5 text-[12px] font-semibold ${inG ? 'border-blue-400 bg-blue-50 text-blue-800' : 'border-gray-300 bg-white text-gray-600'}`}>
                 {!inG && <option value="">Add to a group…</option>}
                 {groups.map(g => <option key={g.id} value={g.id}>{inG?.id === g.id ? 'In: ' : ''}{g.name}</option>)}
@@ -277,7 +277,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
             </>) : l.law_type === 'app' ? (
               <p className="text-[12px] leading-snug text-gray-800">⚙ The app enforces it itself.</p>
             ) : (
-              <p className="text-[12px] leading-snug text-gray-800">{l.reminder === 'login' ? 'Always. Staff are reminded after login (Got it).' : l.reminder === 'first_sale' ? 'Always. Staff are reminded after the first sale (and from 13:30) (Got it).' : 'Always. A standing law; no task or tile.'}</p>
+              <p className="text-[12px] leading-snug text-gray-800">{l.reminder === 'login' ? 'Always. Staff are reminded after login (Got it).' : l.reminder === 'first_sale' ? 'Always. Staff are reminded after the first sale (and from 13:30) (Got it).' : 'Always. A standing task or rule; no task or tile.'}</p>
             )}
           </div>
           <div data-lbl="Practice quiz (optional)" className="flex items-center justify-center border-l border-gray-200 p-1 max-sm:order-last max-sm:justify-start max-sm:p-1.5" style={{ gridColumn: 5, gridRow: `1 / span ${Math.max(1, vlines.length)}` }}>
@@ -297,7 +297,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
               </div>
             )
           })}
-          {vlines.length === 0 && <p className="col-span-2 m-1.5 rounded-lg bg-amber-50 p-2 text-[12px] font-semibold text-amber-800">No violation lines yet.{canManage ? ' Edit the law and add what exactly breaks it.' : ''}</p>}
+          {vlines.length === 0 && <p className="col-span-2 m-1.5 rounded-lg bg-amber-50 p-2 text-[12px] font-semibold text-amber-800">No violation lines yet.{canManage ? ' Edit the task or rule and add what exactly breaks it.' : ''}</p>}
           {vlines.map((v, i) => {
             const how = v.how ? v.how.split('\n').map(x => x.trim()).filter(Boolean) : (i === 0 ? lines(l.dos) : [])
             const ch = av && v.chapter ? findChapter(av, v.chapter) : null
@@ -375,7 +375,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
     </div>) : null
   const mediaBar = hasMedia ? (
     <div className="mb-2 grid grid-cols-2 gap-1">
-      {([['laws', '⚖ Laws'], ['video', '🎬 Video']] as const).map(([k, label]) => (
+      {([['laws', '⚖ Tasks and rules'], ['video', '🎬 Video']] as const).map(([k, label]) => (
         <button key={k} type="button" onClick={() => setMediaTab(k)} className={`rounded-xl px-2 py-2 text-sm font-bold ${mediaTab === k ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{label}</button>
       ))}
     </div>) : null
@@ -383,7 +383,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
 
   return (
     <div className={`mx-auto px-3 pb-24 pt-3 ${embed ? 'max-w-none' : 'max-w-3xl'}`}>
-      {!embed && canManage && <a href="/laws/groups" className="mb-2 block rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-800">Question groups: build opening, closing and other question sets from the laws →</a>}
+      {!embed && canManage && <a href="/laws/groups" className="mb-2 block rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-800">Question groups: build opening, closing and other question sets from the tasks and rules →</a>}
       {!embed && <div className="mb-2 grid grid-cols-3 gap-1">
         {([['topic', '📚 By topic'], ['type', '🕐 By type and when'], ['role', '👤 By role']] as const).map(([k, label]) => (
           <button key={k} type="button" onClick={() => { setView(k); setQ(''); if (k !== 'topic' && !embed) setCat(null) }} className={`rounded-xl px-1 py-2 text-xs font-bold ${view === k ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{label}</button>
@@ -404,7 +404,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
             {groups.map(([title, list, open]) => open ? (
               <div key={title}>
                 <p className="mb-1 text-xs font-extrabold uppercase tracking-wide text-[#14213D]">{title} ({list.length})</p>
-                {list.length ? table(list) : <p className="rounded-lg bg-gray-50 p-2 text-xs text-gray-500">No laws are assigned to this role.</p>}
+                {list.length ? table(list) : <p className="rounded-lg bg-gray-50 p-2 text-xs text-gray-500">No tasks and rules are assigned to this role.</p>}
               </div>
             ) : (
               <details key={title} className="rounded-xl border border-gray-200 bg-white p-2">
@@ -440,28 +440,28 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
             {embed && embedTitle}
             {embed && mediaBar}
             {embed && canManage && area && <div className="flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => setDraft(blankFor(area))} className="rounded-lg bg-green-600 px-3 py-1.5 text-sm font-bold text-white">+ Add law</button>
-              {all.some(l => l.status === 'draft') && <button type="button" onClick={() => { const ds = all.filter(l => l.status === 'draft'); if (confirm(`Approve all ${ds.length} draft laws here? Their tasks go into the checklist.`)) void (async () => { for (const l of ds) await approve({ id: l.id }) })() }} className="rounded-lg bg-amber-500 px-3 py-1.5 text-sm font-bold text-white">Approve all drafts ({all.filter(l => l.status === 'draft').length})</button>}
+              <button type="button" onClick={() => setDraft(blankFor(area))} className="rounded-lg bg-green-600 px-3 py-1.5 text-sm font-bold text-white">+ Add task or rule</button>
+              {all.some(l => l.status === 'draft') && <button type="button" onClick={() => { const ds = all.filter(l => l.status === 'draft'); if (confirm(`Approve all ${ds.length} draft tasks and rules here? Their tasks go into the checklist.`)) void (async () => { for (const l of ds) await approve({ id: l.id }) })() }} className="rounded-lg bg-amber-500 px-3 py-1.5 text-sm font-bold text-white">Approve all drafts ({all.filter(l => l.status === 'draft').length})</button>}
             </div>}
-            {embed && noLaw && <p className="rounded-lg bg-amber-50 px-2 py-1.5 text-[13px] leading-snug text-amber-900"><b>This task has no law yet.</b> Use + Add law below to write the law behind it. It then shows here and on its task in Waiting for me.</p>}
+            {embed && noLaw && <p className="rounded-lg bg-amber-50 px-2 py-1.5 text-[13px] leading-snug text-amber-900"><b>This task has no task or rule yet.</b> Use + Add task or rule below to write the task or rule behind it. It then shows here and on its task in Waiting for me.</p>}
             {embed && area && area.key !== UNCATEGORISED && (
               <div className="flex flex-wrap items-center gap-1.5 text-[12px] font-bold">
-                {([['all', 'All laws'], ['done', `✅ Done ${rec?.done.length ?? '…'}`], ['missed', `⚠ Not done ${rec?.missed.length ?? '…'}`], ['viol', `⚖ Violations ${rec?.points.length ?? '…'}`]] as const).map(([k, t]) => (
+                {([['all', 'All tasks and rules'], ['done', `✅ Done ${rec?.done.length ?? '…'}`], ['missed', `⚠ Not done ${rec?.missed.length ?? '…'}`], ['viol', `⚖ Violations ${rec?.points.length ?? '…'}`]] as const).map(([k, t]) => (
                   <button key={k} type="button" onClick={() => setSf(k)} className={`rounded-full px-3 py-1.5 ${sf === k ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{t}</button>
                 ))}
                 <span className="text-[11px] font-semibold text-gray-500">last 30 days{rec ? '' : ' · loading'}</span>
               </div>
             )}
             {embed && <p className="rounded-lg bg-red-50 px-2 py-1.5 text-[12px] leading-snug text-red-900"><b>Penalty points add up.</b> Warnings at {WARN_AT.join(' and ')} points; {tiersText()}. A clean week removes {FADE_POINTS} points.</p>}
-            {embed ? null : <p className="text-[12px] text-gray-500">The same laws, arranged by type and by when they are done. Change a law here and it changes everywhere, including its task in Waiting for me.</p>}
-            {embed && all.length === 0 && <p className="rounded-lg bg-gray-50 p-3 text-sm text-gray-500">No laws here yet.{canManage ? ' Use + Add law to write the first one.' : ''}</p>}
+            {embed ? null : <p className="text-[12px] text-gray-500">The same tasks and rules, arranged by type and by when they are done. Change a task or rule here and it changes everywhere, including its task in Waiting for me.</p>}
+            {embed && all.length === 0 && <p className="rounded-lg bg-gray-50 p-3 text-sm text-gray-500">No laws here yet.{canManage ? ' Use + Add task or rule to write the first one.' : ''}</p>}
             {groups.filter(([, list]) => list.length).map(([title, list, banner]) => (
               <div key={title || banner}>
                 {banner && <h3 className="mb-1.5 mt-1 rounded-lg bg-[#14213D] px-3 py-2 text-[13px] font-extrabold leading-snug text-white">{banner}</h3>}
                 {title && <p className="mb-1 text-xs font-extrabold uppercase tracking-wide text-[#14213D]">{title} ({list.length})</p>}
                 <div className="space-y-2 overflow-x-auto">
                   <div className={`grid min-w-[820px] ${embed ? 'hidden' : ''} rounded-lg bg-[#14213D] px-1.5 py-1.5 text-[12px] font-extrabold uppercase text-white ${COLS}`}>{HEAD.map(h => <span key={h}>{h}</span>)}{(SIGNING ? (sig?.staff ?? ['grony', 'bino', 'joe', 'james']) : []).map(n => <span key={n}>{n.slice(0, 3)}</span>)}</div>
-                  {embed && <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,0.95fr)_minmax(0,0.95fr)_minmax(0,0.95fr)] sm:grid-cols-[minmax(0,1.6fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,1.8fr)] gap-2 px-2 text-[11px] font-extrabold uppercase text-gray-500"><span>Law</span><span>Days and time</span><span>Who and more</span><span>Staff taps</span><span className="hidden sm:block">If broken</span></div>}
+                  {embed && <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,0.95fr)_minmax(0,0.95fr)_minmax(0,0.95fr)] sm:grid-cols-[minmax(0,1.6fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,1.8fr)] gap-2 px-2 text-[11px] font-extrabold uppercase text-gray-500"><span>Task or rule</span><span>Days and time</span><span>Who and more</span><span>Staff taps</span><span className="hidden sm:block">If broken</span></div>}
                   {embed ? list.map(l => {
                     const ds = (l.days ?? '').split(',').map(x => x.trim()).filter(Boolean)
                     const days = l.law_type === 'standing' ? 'Always' : l.law_type === 'app' ? 'Always' : l.law_type === 'flag' ? 'Every working day' : l.law_type === 'target' ? 'Every week (Mon to Sun)' : l.frequency === 'weekly' ? `Every ${ds.map(d => DAY_NAMES[d]).join(' and ') || 'week'}` : l.frequency === 'monthly' || l.frequency === 'yearly' ? (l.month_day ? `Day ${l.month_day} of the ${l.frequency === 'yearly' ? 'year' : 'month'}` : l.frequency === 'yearly' ? 'Every year' : 'Every month') : ds.length === 0 || ds.length >= 7 ? 'Every day' : ds.map(d => DAY_NAMES[d].slice(0, 3)).join(', ')
@@ -479,7 +479,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
                       </div>
                       <div className="min-w-0 text-[12px] leading-snug text-gray-700">
                         <p className="font-semibold text-gray-900">{who}</p>
-                        <p>{l.law_type === 'recurring' ? 'Recurring task' : l.law_type === 'standing' ? 'Standing rule' : l.law_type === 'target' ? 'Weekly target' : l.law_type === 'flag' ? 'Flag law' : 'App rule'}</p>
+                        <p>{l.law_type === 'recurring' ? 'Recurring task' : l.law_type === 'standing' ? 'Standing rule' : l.law_type === 'target' ? 'Weekly target' : l.law_type === 'flag' ? 'Flag task' : 'App rule'}</p>
                       </div>
                       <div className="min-w-0 text-[12px] leading-snug text-gray-700">
                         <p className="font-semibold text-gray-900">{l.law_type === 'flag' ? (l.flag_per_day ? `Fix ${Number(l.flag_per_day)} a day` : 'Fix them as they appear') : l.law_type === 'target' ? `${Number(l.target_n)} ${(TARGET_MEASURES.find(m => m.key === l.target_measure)?.unit ?? '')} a week` : l.law_type !== 'recurring' ? 'No task' : l.proof === 'photo' ? 'Photo and note' : l.proof === 'question' ? 'All good / Report a problem' : l.proof === 'persons' ? 'Tick each person' : 'Done'}</p>
@@ -487,7 +487,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
                         {canManage && <div className="mt-1 flex gap-1">
                           {l.status === 'draft' && <button type="button" onClick={() => void approve({ id: l.id })} title="Approve" className="rounded bg-green-600 px-2 py-1 text-[12px] font-bold text-white">✓</button>}
                           <button type="button" onClick={() => setDraft(toDraft(l))} title="Edit days, time and who" className="rounded bg-blue-50 px-2 py-1 text-[12px] font-bold text-blue-700">✎</button>
-                          <button type="button" onClick={() => void remove(l)} title="Delete this law" aria-label="Delete this law" className="rounded bg-red-50 px-2 py-1 text-[12px] font-bold text-red-700">🗑</button>
+                          <button type="button" onClick={() => void remove(l)} title="Delete this task or rule" aria-label="Delete this task or rule" className="rounded bg-red-50 px-2 py-1 text-[12px] font-bold text-red-700">🗑</button>
                         </div>}
                       </div>
                       {l.law_type !== 'app' && <div className="col-span-4 rounded-md bg-red-50 px-2 py-1 sm:col-span-1 text-[12px] leading-snug text-red-900">
@@ -563,7 +563,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
           </details>
         ) : null
       })()}
-      {view === 'topic' && !embed && <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search all laws, for example personal number" className="mb-3 w-full rounded-xl border border-gray-300 p-2.5 text-sm" />}
+      {view === 'topic' && !embed && <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search all tasks and rules, for example personal number" className="mb-3 w-full rounded-xl border border-gray-300 p-2.5 text-sm" />}
       {error && <p className="text-sm text-red-600">{error}</p>}
       {!laws && !error && <p className="text-sm text-gray-400">Loading…</p>}
 
@@ -609,8 +609,8 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
         <div className="space-y-3">
           <div className="flex items-center gap-2">
             {!embed && <button type="button" onClick={() => setCat(null)} className="text-sm font-semibold text-blue-700">&larr; All laws</button>}
-            {canManage && catLaws.some(l => l.status === 'draft') && <button type="button" onClick={() => { const ds = catLaws.filter(l => l.status === 'draft'); if (confirm(`Approve all ${ds.length} draft laws in ${area.label}? Their tiles go into Waiting for team and the old tiles they replace are stopped.`)) void (async () => { for (const l of ds) await approve({ id: l.id }) })() }} className="ml-auto rounded-lg bg-amber-500 px-3 py-1.5 text-sm font-bold text-white">Approve all drafts ({catLaws.filter(l => l.status === 'draft').length})</button>}
-            {canManage && area.key !== UNCATEGORISED && <button type="button" onClick={() => setDraft(blankFor(area))} className="rounded-lg bg-green-600 px-3 py-1.5 text-sm font-bold text-white">+ Add law</button>}
+            {canManage && catLaws.some(l => l.status === 'draft') && <button type="button" onClick={() => { const ds = catLaws.filter(l => l.status === 'draft'); if (confirm(`Approve all ${ds.length} draft tasks and rules in ${area.label}? Their tiles go into Waiting for team and the old tiles they replace are stopped.`)) void (async () => { for (const l of ds) await approve({ id: l.id }) })() }} className="ml-auto rounded-lg bg-amber-500 px-3 py-1.5 text-sm font-bold text-white">Approve all drafts ({catLaws.filter(l => l.status === 'draft').length})</button>}
+            {canManage && area.key !== UNCATEGORISED && <button type="button" onClick={() => setDraft(blankFor(area))} className="rounded-lg bg-green-600 px-3 py-1.5 text-sm font-bold text-white">+ Add task or rule</button>}
           </div>
           {!embed && <div className="flex items-center gap-2"><span className="text-3xl">{area.icon}</span><div><p className="text-lg font-bold text-[#14213D]">{area.label}</p><p className="text-xs text-gray-500">{area.blurb}</p></div></div>}
           {mediaBar}
@@ -653,7 +653,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
             <details className="rounded-xl border border-gray-300 bg-gray-50">
               <summary className="cursor-pointer px-3 py-2 text-sm font-bold text-gray-900">Old checklist tiles that may be replaced by these laws ({candidates.length})</summary>
               <div className="space-y-1 p-2">
-                <p className="text-[12px] text-gray-600">These came from the old Standards list and have no law behind them. Tick the ones the laws above now cover, then stop them. Nothing is stopped until you confirm.</p>
+                <p className="text-[12px] text-gray-600">These came from the old Standards list and have no task or rule behind them. Tick the ones the tasks and rules above now cover, then stop them. Nothing is stopped until you confirm.</p>
                 <div className="max-h-72 space-y-1 overflow-y-auto">{candidates.map(t => (
                   <label key={t.id} className="flex items-start gap-2 rounded-lg bg-white p-2 text-xs"><input type="checkbox" checked={pick.has(t.id)} onChange={() => setPick(p => { const n = new Set(p); n.has(t.id) ? n.delete(t.id) : n.add(t.id); return n })} className="mt-0.5" /><span><b className="text-gray-500">{t.section}</b> · {t.title}</span></label>
                 ))}</div>
@@ -661,7 +661,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
               </div>
             </details>
           )}
-          {catLaws.length === 0 && <p className="text-sm text-gray-400">No laws in this category yet.{canManage ? ' Use + Add law.' : ''}</p>}
+          {catLaws.length === 0 && <p className="text-sm text-gray-400">No laws in this category yet.{canManage ? ' Use + Add task or rule.' : ''}</p>}
         </div>
       )}
 
@@ -679,19 +679,19 @@ function Editor({ d: start, subs, tasks, onClose, onSaved }: { d: Draft; subs: s
   const [busy, setBusy] = useState(false)
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD(p => ({ ...p, [k]: v }))
   async function save() {
-    if (!d.violations.some(v => v.text.trim())) { setErr('Add at least one violation: what exactly breaks this law.'); return }
+    if (!d.violations.some(v => v.text.trim())) { setErr('Add at least one violation: what exactly breaks this task or rule.'); return }
     setBusy(true); setErr('')
     const r = await fetch(d.id ? `/api/page-laws/${d.id}` : '/api/page-laws', { method: d.id ? 'PUT' : 'POST', headers: json, body: JSON.stringify({ ...d, title: '', minutes: Number(d.minutes) || null, violations: d.violations.filter(v => v.text.trim()).map(v => ({ text: v.text, points: v.points === '0' ? 0 : Number(v.points) || 1, by: v.by, how: v.how, chapter: v.chapter, record: v.record, dismissal: v.dismissal })) }) })
     const j = await r.json().catch(() => ({}))
     setBusy(false)
-    if (!r.ok) setErr(j.error ?? 'Could not save'); else onSaved(d.id ? 'Law saved' : 'Law added')
+    if (!r.ok) setErr(j.error ?? 'Could not save'); else onSaved(d.id ? 'Task or rule saved' : 'Task or rule added')
   }
   const recurring = d.law_type === 'recurring'
   return (
     <div className="fixed inset-0 z-50 flex items-end bg-black/40" onClick={onClose}>
       <div className="mx-auto max-h-[92vh] w-full max-w-2xl space-y-3 overflow-y-auto rounded-t-3xl bg-white p-4 pb-8" onClick={e => e.stopPropagation()}>
-        <p className="text-base font-bold">{d.id ? 'Edit law' : 'New law'}</p>
-        <div><label className={lab}>Who sees and keeps this law</label><select value={d.audience} onChange={e => set('audience', e.target.value)} className={inp}><option value="staff">All staff</option><option value="managers">Managers and owners only</option></select></div>
+        <p className="text-base font-bold">{d.id ? 'Edit task or rule' : 'New task or rule'}</p>
+        <div><label className={lab}>Who sees and keeps this task or rule</label><select value={d.audience} onChange={e => set('audience', e.target.value)} className={inp}><option value="staff">All staff</option><option value="managers">Managers and owners only</option></select></div>
         {d.law_type === 'standing' && <div><label className={lab}>App reminder (standing orders)</label><select value={d.reminder} onChange={e => set('reminder', e.target.value)} className={inp}><option value="none">No reminder</option><option value="login">After login, before work starts</option><option value="first_sale">After the staff member&apos;s first sale of the day</option></select></div>}
         <div><label className={lab}>The law (shown everywhere, and on the task)</label><textarea value={d.text} onChange={e => set('text', e.target.value)} rows={4} className={inp} /></div>
         <div className="grid grid-cols-2 gap-2">
@@ -721,8 +721,8 @@ function Editor({ d: start, subs, tasks, onClose, onSaved }: { d: Draft; subs: s
         )}
         {d.law_type === 'flag' && (
           <div className="space-y-2 rounded-xl border border-teal-200 bg-teal-50 p-2">
-            <p className="text-[12px] font-bold uppercase text-teal-800">Flag law</p>
-            <div><label className={lab}>Which flag this law controls</label><select value={d.flag_key} onChange={e => set('flag_key', e.target.value)} className={inp}>{FLAGS.map(f => <option key={f.key} value={f.key}>{f.label} ({FLAG_PAGES[f.page] ?? f.page})</option>)}</select></div>
+            <p className="text-[12px] font-bold uppercase text-teal-800">Flag task</p>
+            <div><label className={lab}>Which flag this task or rule controls</label><select value={d.flag_key} onChange={e => set('flag_key', e.target.value)} className={inp}>{FLAGS.map(f => <option key={f.key} value={f.key}>{f.label} ({FLAG_PAGES[f.page] ?? f.page})</option>)}</select></div>
             <div><label className={lab}>Fix at least this many each working day (empty = no daily number)</label><input type="number" min="1" step="1" inputMode="numeric" value={d.flag_per_day} onChange={e => set('flag_per_day', e.target.value)} placeholder="For example 5" className={inp} /></div>
             <p className="text-[12px] leading-snug text-teal-900">While any item is open on this flag, a tile shows on the manager&apos;s Today with the number open. Tapping it opens the page with the flagged items. The points are on the first violation line below.</p>
           </div>
@@ -767,7 +767,7 @@ function Editor({ d: start, subs, tasks, onClose, onSaved }: { d: Draft; subs: s
         <div><label className={lab}>Do (one per line, optional)</label><textarea value={d.dos} onChange={e => set('dos', e.target.value)} rows={3} className={inp} /></div>
         <div><label className={lab}>Don&apos;t (one per line, optional)</label><textarea value={d.donts} onChange={e => set('donts', e.target.value)} rows={3} className={inp} /></div>
         {err && <p className="text-sm text-red-600">{err}</p>}
-        <button type="button" disabled={busy || !d.text.trim() || !d.category} onClick={() => void save()} className="w-full rounded-xl bg-green-600 py-3 text-base font-bold text-white disabled:opacity-40">{busy ? 'Saving…' : 'Save law'}</button>
+        <button type="button" disabled={busy || !d.text.trim() || !d.category} onClick={() => void save()} className="w-full rounded-xl bg-green-600 py-3 text-base font-bold text-white disabled:opacity-40">{busy ? 'Saving…' : 'Save task or rule'}</button>
         <button type="button" onClick={onClose} className="w-full py-2 text-sm font-semibold text-gray-500">Cancel</button>
       </div>
     </div>
@@ -793,7 +793,7 @@ function LogViolation({ target, targets, onClose, onDone }: { target: { law: Law
     <div className="fixed inset-0 z-50 flex items-end bg-black/40" onClick={onClose}>
       <div className="mx-auto max-h-[92vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-t-3xl bg-white p-4 pb-8" onClick={e => e.stopPropagation()}>
         <p className="text-base font-bold">Log a violation</p>
-        <div className="rounded-xl bg-red-50 p-2 text-sm"><b>{target.law.code ?? 'Law'}</b>: {v?.text}<br /><span className="text-xs font-bold text-red-700">⚖ {v?.points} point{v?.points === 1 ? '' : 's'}</span></div>
+        <div className="rounded-xl bg-red-50 p-2 text-sm"><b>{target.law.code ?? 'Task or rule'}</b>: {v?.text}<br /><span className="text-xs font-bold text-red-700">⚖ {v?.points} point{v?.points === 1 ? '' : 's'}</span></div>
         <div><label className={lab}>Who did it</label>
           <div className="flex flex-wrap gap-1.5">{targets.map(t => <button key={t} type="button" onClick={() => setWho(w => w.includes(t) ? w.filter(x => x !== t) : [...w, t])} className={`rounded-full px-3 py-1.5 text-sm font-bold capitalize ${who.includes(t) ? 'bg-red-600 text-white' : 'bg-gray-100 text-gray-700'}`}>{t}</button>)}</div></div>
         <div><label className={lab}>Date it happened</label><input type="date" value={day} onChange={e => setDay(e.target.value)} className={inp} /></div>
@@ -903,7 +903,7 @@ export function LawGroupSelect({ lawId }: { lawId: number }) {
         const gid = e.target.value ? Number(e.target.value) : null
         const r = await fetch('/api/question-groups/law', { method: 'POST', headers: json, body: JSON.stringify({ law_id: lawId, group_id: gid }) }); const d = await r.json().catch(() => ({}))
         setMsg(r.ok ? (gid ? 'Added to the group. Its own tile is replaced by the question.' : 'Taken out of the group. Its own tile is back.') : d.error ?? 'Could not change the group'); load()
-      }} title="Ask this law as a question inside a group tile" className={`block w-full rounded border px-1 py-1 text-[12px] font-semibold ${inG ? 'border-blue-400 bg-blue-50 text-blue-800' : 'border-gray-300 bg-white text-gray-600'}`}>
+      }} title="Ask this task or rule as a question inside a group tile" className={`block w-full rounded border px-1 py-1 text-[12px] font-semibold ${inG ? 'border-blue-400 bg-blue-50 text-blue-800' : 'border-gray-300 bg-white text-gray-600'}`}>
         {!inG && <option value="">Add to a question group…</option>}
         {groups.map(g => <option key={g.id} value={g.id}>{inG?.id === g.id ? 'In: ' : ''}{g.name}</option>)}
         {inG && <option value="">Take out of the group</option>}

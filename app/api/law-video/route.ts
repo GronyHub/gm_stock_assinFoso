@@ -16,7 +16,7 @@ const ensure = once(async () => {
 export async function GET() {
   const { user, error } = await getAuthUser()
   if (error) return error
-  try { await ensure(); return success({ due: await videosDue(actorKey(user as any)) }) } catch (e) { return handleError('law-video GET', e) }
+  try { await ensure(); return success({ due: await videosDue(actorKey(user as any)) }) } catch (e) { return handleError('task or rule-video GET', e) }
 }
 
 // POST { area, label } -- a staff member watched a tile's video to the end. The owners get one notification per person, tile and day.
@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
     if (!area) return success({ ok: true })
     const day = new Date().toISOString().slice(0, 10)
     const r = await sql`INSERT INTO law_video_views (day, staff, area) VALUES (${day}, ${me}, ${area}) ON CONFLICT DO NOTHING RETURNING area`
-    if (r.length) void notifyInput(me, `${cap(me)} watched a law video`, `${label}, to the end.`)
+    if (r.length) void notifyInput(me, `${cap(me)} watched a task or rule video`, `${label}, to the end.`)
     return success({ ok: true })
-  } catch (e) { return handleError('law-video POST', e) }
+  } catch (e) { return handleError('task or rule-video POST', e) }
 }

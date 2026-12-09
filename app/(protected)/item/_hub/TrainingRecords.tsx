@@ -95,7 +95,7 @@ export default function TrainingRecords({ person, canRecord, lawId, lawTitle, hi
       {!lawId && !hideSkills && (
         <div>
           <button type="button" onClick={() => setShowLaws(v => !v)} className="w-full rounded-xl border border-gray-200 bg-white px-2.5 py-1.5 text-left text-[12px] font-bold text-blue-700">{showLaws ? '▾' : '▸'} Law coverage: which laws they have been trained on{allLaws ? ` (${allLaws.length - untrained.length} of ${allLaws.length})` : ''}</button>
-          {showLaws && (allLaws == null ? <p className="py-2 text-center text-[12px] text-gray-400">Loading…</p> : untrained.length === 0 ? <p className="py-2 text-center text-[12px] font-semibold text-green-700">Trained on every law.</p> : (
+          {showLaws && (allLaws == null ? <p className="py-2 text-center text-[12px] text-gray-400">Loading…</p> : untrained.length === 0 ? <p className="py-2 text-center text-[12px] font-semibold text-green-700">Trained on every task or rule.</p> : (
             <div className="mt-1 max-h-72 divide-y divide-gray-100 overflow-y-auto rounded-xl border border-gray-200 bg-white">
               <p className="px-2.5 py-1 text-[11px] font-bold uppercase text-orange-700">Not yet trained on ({untrained.length})</p>
               {untrained.map(l => <p key={l.id} className="px-2.5 py-1 text-[12px] text-gray-800"><span className="mr-1 text-[10px] font-bold uppercase text-gray-400">{l.cat.split(/[ &/]/)[0]}</span>{l.title}</p>)}
@@ -139,10 +139,10 @@ export function LawTraining({ lawId, title }: { lawId: number; title: string }) 
   return (
     <div className="mt-3 rounded-xl border border-gray-200 p-2">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-bold uppercase text-gray-500">🎓 Training on this law</p>
+        <p className="text-[11px] font-bold uppercase text-gray-500">🎓 Training on this task or rule</p>
         <button type="button" onClick={() => setAdding(a => !a)} className="rounded-full bg-blue-600 px-2.5 py-0.5 text-[11px] font-bold text-white">{adding ? 'Close' : '＋ Record training'}</button>
       </div>
-      <p className="mt-1 text-[12px] text-gray-700">{rows == null ? 'Loading…' : trained.length ? `Trained: ${trained.map(nm).join(', ')}` : 'Nobody trained on this law yet.'}{rows && people && people.length > trained.length && trained.length ? ` · Not yet: ${people.filter(p => !trained.includes(p)).map(nm).join(', ')}` : ''}</p>
+      <p className="mt-1 text-[12px] text-gray-700">{rows == null ? 'Loading…' : trained.length ? `Trained: ${trained.map(nm).join(', ')}` : 'Nobody trained on this task or rule yet.'}{rows && people && people.length > trained.length && trained.length ? ` · Not yet: ${people.filter(p => !trained.includes(p)).map(nm).join(', ')}` : ''}</p>
       {rows && rows.length > 0 && <div className="mt-1 divide-y divide-gray-100">{rows.map(r => <p key={r.id + r.staff} className="py-0.5 text-[11px] text-gray-600"><span className="font-semibold text-gray-800">{nm(r.staff!)}</span> · {r.day} · {kindLabel(r.kind)}{r.result ? ` · ${r.result}` : ''}{r.trainer ? ` · by ${nm(r.trainer)}` : ''}</p>)}</div>}
       {adding && <div className="mt-2"><RecordTraining lawId={lawId} lawTitle={title} people={people ?? []} onDone={() => { setAdding(false); void load() }} /></div>}
     </div>
