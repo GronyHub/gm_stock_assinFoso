@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import dynamic from 'next/dynamic'
 import { useSession } from 'next-auth/react'
 import { isOwnerLevel } from '@/lib/roles'
@@ -23,7 +23,7 @@ type Rec = { done: { law_id?: number | null; day: string; recorded_by: string; t
 const cap = (t: string | null | undefined) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : '')
 const TYPE: Record<string, string> = { recurring: 'Task', standing: 'Rule', app: 'Rule checked by the app', flag: 'Fix task', target: 'Weekly task' }
 const sec = 'rounded-xl border border-gray-200 bg-gray-50 px-2 py-1'
-export default function TaskRuleCard({ law: l0, onClose, onChanged }: { law: FullLaw; onClose: () => void; onChanged?: () => void }) {
+export default function TaskRuleCard({ law: l0, onClose, onChanged, extra }: { law: FullLaw; onClose: () => void; onChanged?: () => void; extra?: ReactNode }) {   // extra: controls that belong to where the card was opened from (a fix task's position, share and history)
   const { data: session } = useSession()
   const mgr = isOwnerLevel(session?.user as never)
   const [l, setL] = useState<FullLaw>(l0)
@@ -67,6 +67,7 @@ export default function TaskRuleCard({ law: l0, onClose, onChanged }: { law: Ful
       <div className="max-h-[88vh] w-full space-y-2 overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-2"><p className="text-[15px] font-bold text-gray-900">{l.code && <span className="mr-1 rounded bg-[#14213D] px-1 text-[11px] font-extrabold text-white">{l.code}</span>}{l.title || l.text.slice(0, 80)}</p><button type="button" onClick={onClose} className="shrink-0 rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button></div>
         {msg && <p className="rounded-lg bg-gray-900 px-2 py-1 text-[12px] font-semibold text-white">{msg}</p>}
+        {extra}
         {l.status === 'draft' && <p className="rounded-lg bg-amber-50 p-2 text-[12px] font-bold text-amber-800">Draft: not in force yet.{mgr ? ' Read it, edit if needed, then approve.' : ''}</p>}
         {mgr && <div className="flex flex-wrap gap-1.5">
           {l.status === 'draft' && <button type="button" onClick={() => void approve()} className={`${btn} bg-green-600 text-white`}>✓ Approve</button>}
