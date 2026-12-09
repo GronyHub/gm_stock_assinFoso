@@ -181,14 +181,14 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const links = linkRaw?.links ?? linkRaw?.data?.links ?? {}
   const lawForChip = (chipKey: string): FullLaw | undefined => { const id = links[`${p.persistKey ?? ''}|${chipKey}`]; return (id ? pageLaws.find(l => l.id === id) : undefined) ?? pageLaws.find(l => l.law_type === 'flag' && l.flag_key === chipKey) }
   // Who is responsible: flags and tasks belong to a POSITION (CEO, Manager, Opener, Closer); the name beside it is whoever holds the position (the Opener and the Closer come from today's rota).
-  type OwnData = { owners?: Record<string, string>; shares?: Record<string, string[]>; holders?: { ceo: string[]; manager: string[] }; onDuty?: { opener: string | null; closer: string | null }; me?: string[]; managers?: string[] }
+  type OwnData = { owners?: Record<string, string>; shares?: Record<string, string[]>; holders?: { ceo: string[]; manager: string[] }; onDuty?: { opener: string | null; closer: string | null }; me?: string[]; managers?: string[]; staff?: string[] }
   const { data: ownRaw, reload: reloadOwners } = useJson<OwnData & { data?: OwnData }>('/api/flag-owners', {})
   const own: OwnData | undefined = ownRaw?.owners ? ownRaw : ownRaw?.data
   const nameCap = (n: string) => n.charAt(0).toUpperCase() + n.slice(1)
-  const POS_LABEL: Record<string, string> = { ceo: 'CEO', manager: 'Manager', opener: 'Opener', closer: 'Closer' }
+  const POS_LABEL: Record<string, string> = { ceo: 'CEO', manager: 'Manager', opener: 'Opener', closer: 'Closer', staff: 'All staff' }
   const holderOf = (pos: string): string => { const h = pos === 'opener' ? own?.onDuty?.opener : pos === 'closer' ? own?.onDuty?.closer : (own?.holders?.[pos as 'ceo' | 'manager'] ?? []).join(' / '); return h ? h.split(' / ').map(nameCap).join(' / ') : '' }
   const posText = (pos: string) => `${POS_LABEL[pos] ?? pos}${holderOf(pos) ? ' ' + holderOf(pos) : ''}`
-  const ownerOfChip = (chipKey: string): string | null => { const sh = own?.shares?.[`${p.persistKey ?? ''}|${chipKey}`]; if (sh && sh.length > 1) return sh.map(x => POS_LABEL[x] ?? x).join(' · '); const o = own?.owners?.[`${p.persistKey ?? ''}|${chipKey}`]; return o ? posText(o) : null }
+  const ownerOfChip = (chipKey: string): string | null => { const sh = own?.shares?.[`${p.persistKey ?? ''}|${chipKey}`]; if (sh && (sh.length > 1 || sh[0] === 'staff')) return sh.map(x => POS_LABEL[x] ?? x).join(' · '); const o = own?.owners?.[`${p.persistKey ?? ''}|${chipKey}`]; return o ? posText(o) : null }
   const whoOfLaw = (l: FullLaw): string => { const a = l.assignment; if (a === 'opener' || a === 'closer') return posText(a); if (a === 'managers') return posText('manager'); if (!a || a === 'all') return 'All'; return nameCap(a) }
   // The "share each" target: a flag's open rows are split between positions; "mine" is the share of the position(s) I hold today.
   const sharePos = (chipKey: string): string[] => own?.shares?.[`${p.persistKey ?? ''}|${chipKey}`] ?? []
@@ -266,10 +266,12 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   mineRef.current = (() => {
     if (!mineOn || !activeBase) return null
     const P = sharePos(activeBase.key), me = own?.me ?? []
-    if (P.length < 2 || me.length === 0) return null
+    if ((P.length < 2 && P[0] !== 'staff') || me.length === 0) return null
     const num = (k: string) => { const m = k.match(/(\d+)(?!.*\d)/); return m ? Number(m[1]) : NaN }
     const ids = everyRow.filter(activeBase.test).map(r => p.rowKey(r)).sort((x, y) => { const a = num(x), b = num(y); return Number.isNaN(a) || Number.isNaN(b) ? x.localeCompare(y) : a - b }), mine = new Set<string>()
-    ids.forEach((id, i) => { if (me.includes(P[i % P.length])) mine.add(id) })
+    const slots = P.flatMap(x => (x === 'staff' ? (own?.staff ?? []).map(n => `staff:${n}`) : [x]))
+    if (!slots.length) return null
+    ids.forEach((id, i) => { if (me.includes(slots[i % slots.length])) mine.add(id) })
     return mine
   })()
   const visible = useMemo(() => {
@@ -412,7 +414,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
                 {p.slots && <div ref={leadRef} className="flex shrink-0 items-center gap-1" />}
                 {allBtn}
                 {(flags.length > 0 || taskLaws.length > 0) && openBtn('flag', activeFlag ? <>🚩 {activeFlag.label} {count(activeFlag)}</> : <>✅ To do {flagTotal > 999 ? '999+' : flagTotal}</>, !!activeFlag, 'amber', 'Every fix task on this page, with how many rows each has')}
-                {activeBase && sharePos(activeBase.key).length > 1 && (own?.me?.length ?? 0) > 0 && <button type="button" onClick={() => setMineOn(v => !v)} aria-pressed={mineOn} className={`${CHIP} ${mineOn ? 'border-green-700 bg-green-700 text-white' : 'border-green-500 bg-green-50 text-green-900'}`}>{mineOn ? '✓ ' : ''}Mine</button>}
+                {activeBase && (sharePos(activeBase.key).length > 1 || sharePos(activeBase.key)[0] === 'staff') && (own?.me?.length ?? 0) > 0 && <button type="button" onClick={() => setMineOn(v => !v)} aria-pressed={mineOn} className={`${CHIP} ${mineOn ? 'border-green-700 bg-green-700 text-white' : 'border-green-500 bg-green-50 text-green-900'}`}>{mineOn ? '✓ ' : ''}Mine</button>}
                 {infos.length > 0 && openBtn('info', activeInfo ? <>{activeInfo.label} {count(activeInfo)}</> : <>ℹ Info</>, !!activeInfo, 'sky', 'The information filters')}
                 {(p.views ?? []).length > 0 && !view && openBtn('views', <>{p.viewsLabel ?? 'Views'}</>, false, 'slate', 'Switch the whole list to another view')}
                 {(p.views ?? []).length > 0 && view && openBtn('views', <>{(p.views ?? []).find(v => v.key === view)?.label ?? 'View'}</>, true, 'slate', 'Switch or leave this view')}
@@ -498,7 +500,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
       {!lawsPage && visible.length === 0 && <p className="py-6 text-center text-sm text-gray-400">{p.emptyText ?? 'Nothing matches this filter.'}</p>}
       {!lawsPage && shown < visible.length && <button type="button" onClick={() => setShown(n => n + 80)} className="w-full py-3 text-sm font-semibold text-blue-600">Show more ({visible.length - shown} left)</button>}
 {lawCard && (lawCard.law
-        ? <TaskRuleCard law={lawCard.law} onClose={() => setLawCard(null)} onChanged={() => { dropJson(`/api/page-laws?cats=${encodeURIComponent(lawCats)}`); reloadLaws() }} extra={<FlagLawCard embedded catchupOn={!!lawCard.law && catchupLaws.includes(lawCard.law.id)} onCatchup={undefined} posNow={lawCard.chip ? (own?.owners?.[`${p.persistKey ?? ''}|${lawCard.chip.key}`] ?? '') : ''} shareNow={lawCard.chip ? sharePos(lawCard.chip.key) : []} posText={posText} onPos={lawCard.chip && p.persistKey ? async (pos: string | null) => { await fetch('/api/flag-owners', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ listKey: p.persistKey, chipKey: lawCard.chip!.key, position: pos }) }); dropJson('/api/flag-owners'); reloadOwners() } : undefined} onShare={lawCard.chip && p.persistKey ? async (list: string[]) => { await fetch('/api/flag-owners', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ listKey: p.persistKey, chipKey: lawCard.chip!.key, share: list }) }); dropJson('/api/flag-owners'); reloadOwners() } : undefined} historyKey={lawCard.law?.flag_key || lawCard.chip?.key || ''} onNewLaw={owner && lawCard.chip ? async () => { const m = await import('../../laws/LawsClient'); const a0 = lawAreaList[0]; setLawDraft({ ...m.lawBlank(a0?.match[0]?.cat ?? ''), law_type: 'flag', flag_key: lawCard.chip!.key, assignment: 'managers', title: lawCard.chip!.label, text: `Fix the "${lawCard.chip!.label}" fix task.` }); setLawCard(null) } : undefined} onEditLaw={undefined} onMine={lawCard.chip && sharePos(lawCard.chip.key).length > 1 && (own?.me?.length ?? 0) > 0 ? () => { keepMine.current = true; setFilter(lawCard.chip!.key); setMineOn(true); setMenu(null); setLawCard(null) } : undefined} law={lawCard.law} chipLabel={lawCard.chip?.label} openCount={lawCard.chip ? everyRow.filter(lawCard.chip.test).length : null} owner={owner} choices={pageLaws} onClose={() => setLawCard(null)}
+        ? <TaskRuleCard law={lawCard.law} onClose={() => setLawCard(null)} onChanged={() => { dropJson(`/api/page-laws?cats=${encodeURIComponent(lawCats)}`); reloadLaws() }} extra={<FlagLawCard embedded catchupOn={!!lawCard.law && catchupLaws.includes(lawCard.law.id)} onCatchup={undefined} posNow={lawCard.chip ? (own?.owners?.[`${p.persistKey ?? ''}|${lawCard.chip.key}`] ?? '') : ''} shareNow={lawCard.chip ? sharePos(lawCard.chip.key) : []} posText={posText} onPos={lawCard.chip && p.persistKey ? async (pos: string | null) => { await fetch('/api/flag-owners', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ listKey: p.persistKey, chipKey: lawCard.chip!.key, position: pos }) }); dropJson('/api/flag-owners'); reloadOwners() } : undefined} onShare={lawCard.chip && p.persistKey ? async (list: string[]) => { await fetch('/api/flag-owners', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ listKey: p.persistKey, chipKey: lawCard.chip!.key, share: list }) }); dropJson('/api/flag-owners'); reloadOwners() } : undefined} historyKey={lawCard.law?.flag_key || lawCard.chip?.key || ''} onNewLaw={owner && lawCard.chip ? async () => { const m = await import('../../laws/LawsClient'); const a0 = lawAreaList[0]; setLawDraft({ ...m.lawBlank(a0?.match[0]?.cat ?? ''), law_type: 'flag', flag_key: lawCard.chip!.key, assignment: 'managers', title: lawCard.chip!.label, text: `Fix the "${lawCard.chip!.label}" fix task.` }); setLawCard(null) } : undefined} onEditLaw={undefined} onMine={lawCard.chip && (sharePos(lawCard.chip.key).length > 1 || sharePos(lawCard.chip.key)[0] === 'staff') && (own?.me?.length ?? 0) > 0 ? () => { keepMine.current = true; setFilter(lawCard.chip!.key); setMineOn(true); setMenu(null); setLawCard(null) } : undefined} law={lawCard.law} chipLabel={lawCard.chip?.label} openCount={lawCard.chip ? everyRow.filter(lawCard.chip.test).length : null} owner={owner} choices={pageLaws} onClose={() => setLawCard(null)}
         onShow={lawCard.chip ? () => { setFilter(lawCard.chip!.key); setMenu(null); setLawCard(null) } : undefined}
         onFull={undefined}
         onLink={lawCard.chip && p.persistKey ? async (id: number | null) => { await fetch('/api/flag-law-links', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ listKey: p.persistKey, chipKey: lawCard.chip!.key, lawId: id }) }); dropJson('/api/flag-law-links'); reloadLinks(); setLawCard({ law: id ? pageLaws.find(l => l.id === id) ?? null : null, chip: lawCard.chip }) } : undefined} />} />
@@ -721,14 +723,15 @@ function FlagLawCard({ embedded, catchupOn, onCatchup, posNow, shareNow, posText
   const TYPE: Record<string, string> = { recurring: 'Task', standing: 'Rule', app: 'App', flag: 'Fix task', target: 'Weekly target' }
   const controls = (<>
         {(onPos || onShare) && (() => {
-          const chosen = shareNow.length > 1 ? shareNow : posNow ? [posNow] : []
-          const POS = ['ceo', 'manager', 'opener', 'closer'] as const
-          const LBL: Record<string, string> = { ceo: 'CEO', manager: 'Manager', opener: 'Opener', closer: 'Closer' }
-          const set = (list: string[]) => { if (list.length >= 2) { onShare?.(list); onPos?.(null) } else { onShare?.([]); onPos?.(list[0] ?? null) } }
+          const split = shareNow.length > 1 || shareNow[0] === 'staff'
+          const chosen = split ? shareNow : posNow ? [posNow] : []
+          const POS = ['ceo', 'manager', 'opener', 'closer', 'staff'] as const
+          const LBL: Record<string, string> = { ceo: 'CEO', manager: 'Manager', opener: 'Opener', closer: 'Closer', staff: 'All staff' }
+          const set = (list: string[]) => { if (list.length >= 2 || list.includes('staff')) { onShare?.(list); onPos?.(null) } else { onShare?.([]); onPos?.(list[0] ?? null) } }
           return <div className="space-y-1 text-[12px] font-semibold text-gray-700">
-            <p>Who fixes these rows: {chosen.length === 0 ? <span className="text-gray-500">nobody named (everyone works on all of them)</span> : chosen.length === 1 ? <span className="text-indigo-700">{posText(chosen[0])} takes all the rows</span> : <span className="text-indigo-700">split between {chosen.map(x => posText(x)).join(' · ')}: each has their own share</span>}</p>
+            <p>Who fixes these rows: {chosen.length === 0 ? <span className="text-gray-500">nobody named (everyone works on all of them)</span> : chosen.length === 1 && chosen[0] !== 'staff' ? <span className="text-indigo-700">{posText(chosen[0])} takes all the rows</span> : <span className="text-indigo-700">split between {chosen.map(x => posText(x)).join(' · ')}: each has their own share</span>}</p>
             {owner && <div className="flex flex-wrap gap-1.5">{POS.map(pos => { const on = chosen.includes(pos); return <button key={pos} type="button" aria-pressed={on} onClick={() => set(on ? chosen.filter(x => x !== pos) : [...chosen, pos])} className={`rounded-full px-3 py-1 text-[12px] font-bold ${on ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700'}`}>{on ? '✓ ' : ''}{LBL[pos]}</button> })}</div>}
-            {owner && <p className="text-[11px] font-normal text-gray-500">Pick one position and it takes every row. Pick two or more and the rows are split between them, each person seeing their own share under &quot;Mine&quot;. Pick none and everyone works on all of them.</p>}
+            {owner && <p className="text-[11px] font-normal text-gray-500">Pick one position and it takes every row. Pick two or more, or All staff, and the rows are split, each person seeing their own share under &quot;Mine&quot;. All staff means every staff member except the CEO and the Managers, each with an equal share. Pick none and everyone works on all of them.</p>}
           </div>
         })()}
         {onCatchup && <label className="flex items-start gap-3 rounded-xl bg-red-50 p-3 text-[13px] font-semibold text-gray-800"><input type="checkbox" checked={catchupOn} onChange={e => onCatchup(e.target.checked)} className="mt-0.5 h-5 w-5" /><span>Finish it before using the app<span className="block text-[12px] font-normal text-gray-600">A staff member who misses this target cannot clock in on Monday until they have caught up. Managers are not affected.</span></span></label>}
