@@ -673,7 +673,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
   )
 }
 
-function Editor({ d: start, subs, tasks, onClose, onSaved, inline }: { d: Draft; subs: string[]; tasks: { id: number; text: string }[]; onClose: () => void; onSaved: (m: string) => void; inline?: boolean }) {
+function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType }: { d: Draft; subs: string[]; tasks: { id: number; text: string }[]; onClose: () => void; onSaved: (m: string) => void; inline?: boolean; lockType?: boolean }) {
   const [d, setD] = useState<Draft>(start)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -696,11 +696,26 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline }: { d: Draft;
           <div><label className={lab}>Category (required)</label><select value={d.category} onChange={e => set('category', e.target.value)} className={inp}><option value="" disabled>Choose…</option>{LAW_CATEGORIES.map(c => <option key={c.key}>{c.key}</option>)}</select></div>
           <div><label className={lab}>Subcategory</label><input list="law-subs" value={d.subcategory} onChange={e => set('subcategory', e.target.value)} className={inp} /><datalist id="law-subs">{subs.map(s => <option key={s} value={s} />)}</datalist></div>
         </div>
-        <div><label className={lab}>Type</label>
-          <div className="space-y-1">{LAW_TYPES.map(t => (
-            <label key={t.key} className={`flex cursor-pointer items-start gap-2 rounded-xl border p-2 ${d.law_type === t.key ? 'border-blue-500 bg-blue-50' : 'border-gray-200'}`}>
-              <input type="radio" checked={d.law_type === t.key} onChange={() => set('law_type', t.key)} className="mt-1" /><span><b className="text-sm">{t.label}</b><span className="block text-[12px] text-gray-600">{t.help}</span></span>
-            </label>))}</div></div>
+        {lockType ? <p className="rounded-xl bg-teal-50 p-2 text-[12px] font-semibold text-teal-900">A fix task: it is made of the rows the app marks to fix. Write what staff must do, the points if it is missed, and what exactly breaks it.</p> : (() => {
+          const isTask = ['recurring', 'target', 'flag'].includes(d.law_type)
+          const helpOf = (k: string) => LAW_TYPES.find(t => t.key === k)?.help ?? ''
+          const big = (on: boolean) => `rounded-xl border p-2 text-left ${on ? 'border-blue-500 bg-blue-50' : 'border-gray-200'}`
+          return (
+            <div className="space-y-2">
+              <div><label className={lab}>Is it a task or a rule?</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" aria-pressed={isTask} onClick={() => { if (!isTask) set('law_type', 'recurring') }} className={big(isTask)}><b className="block text-sm">Task</b><span className="text-[12px] text-gray-600">Something to do. It can be finished.</span></button>
+                  <button type="button" aria-pressed={!isTask} onClick={() => { if (isTask) set('law_type', 'standing') }} className={big(!isTask)}><b className="block text-sm">Rule</b><span className="text-[12px] text-gray-600">Always applies. It is kept or broken.</span></button>
+                </div></div>
+              {isTask ? (
+                <div><label className={lab}>How is it done?</label>
+                  <div className="space-y-1">{([['recurring', 'On a schedule', 'Every day, or on the days you choose. It becomes a tile in Waiting.'], ['target', 'A number each week', 'Each staff member reaches the number, counted by the app.'], ['flag', 'Fix the rows marked to fix', 'Made of the rows the app marks to fix, with a number to fix each day.']] as const).map(([k, title, line]) => (
+                    <label key={k} className={`flex cursor-pointer items-start gap-2 rounded-xl border p-2 ${d.law_type === k ? 'border-blue-500 bg-blue-50' : 'border-gray-200'}`}><input type="radio" checked={d.law_type === k} onChange={() => set('law_type', k)} className="mt-1" /><span><b className="text-sm">{title}</b><span className="block text-[12px] text-gray-600">{line}</span></span></label>))}</div></div>
+              ) : (
+                <label className="flex items-start gap-2 rounded-xl bg-gray-50 p-2 text-sm"><input type="checkbox" checked={d.law_type === 'app'} onChange={e => set('law_type', e.target.checked ? 'app' : 'standing')} className="mt-1 h-4 w-4" /><span><b>The app checks this itself</b><span className="block text-[12px] text-gray-600">{helpOf('app')}</span></span></label>
+              )}
+            </div>)
+        })()}
         {recurring && (
           <div className="space-y-2 rounded-xl bg-gray-50 p-3">
             <div><label className={lab}>Days (none ticked = every day)</label>
@@ -720,7 +735,7 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline }: { d: Draft;
         {d.law_type === 'flag' && (
           <div className="space-y-2 rounded-xl border border-teal-200 bg-teal-50 p-2">
             <p className="text-[12px] font-bold uppercase text-teal-800">Fix task</p>
-            <div><label className={lab}>Which fix task this task or rule controls</label><select value={d.flag_key} onChange={e => set('flag_key', e.target.value)} className={inp}>{FLAGS.map(f => <option key={f.key} value={f.key}>{f.label} ({FLAG_PAGES[f.page] ?? f.page})</option>)}</select></div>
+            {!lockType && <div><label className={lab}>Which fix task this task or rule controls</label><select value={d.flag_key} onChange={e => set('flag_key', e.target.value)} className={inp}>{FLAGS.map(f => <option key={f.key} value={f.key}>{f.label} ({FLAG_PAGES[f.page] ?? f.page})</option>)}</select></div>}
             <div><label className={lab}>Fix at least this many each working day (empty = no daily number)</label><input type="number" min="1" step="1" inputMode="numeric" value={d.flag_per_day} onChange={e => set('flag_per_day', e.target.value)} placeholder="For example 5" className={inp} /></div>
             <p className="text-[12px] leading-snug text-teal-900">While any item is open on this flag, a tile shows on the manager&apos;s Today with the number open. Tapping it opens the page with the flagged items. The points are on the first violation line below.</p>
           </div>
