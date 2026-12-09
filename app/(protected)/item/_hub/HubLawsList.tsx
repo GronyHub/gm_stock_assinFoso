@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
-import { dash, how, useJson } from './HubListKit'
+import { dash, dropJson, how, useJson } from './HubListKit'
 import dynamic from 'next/dynamic'
 import { useSession } from 'next-auth/react'
 import { isOwnerLevel } from '@/lib/roles'
@@ -155,6 +155,12 @@ export default function HubLawsList({ area, title, onBack, sheetFor, onSheetClos
     return () => { live = false }
   }, [group, recTick])
   const [trainFor, setTrainFor] = useState<{ id: number; title: string } | null>(null)
+  // The move check: the owner ticks each task and rule once it has been checked on its new page (a shop setting).
+  const { data: vRaw, reload: reloadV } = useJson<{ verified?: number[]; data?: { verified?: number[] } }>('/api/transfer-check', {})
+  const verified = new Set<number>((vRaw?.verified ?? vRaw?.data?.verified) ?? [])
+  const [checkOpen, setCheckOpen] = useState(false)
+  const [onlyUnchecked, setOnlyUnchecked] = useState(true)
+  const tick = async (lawId: number, ok: boolean) => { await fetch('/api/transfer-check', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lawId, ok }) }); dropJson('/api/transfer-check'); reloadV() }
   const [recSheet, setRecSheet] = useState(false)
   const recRows = (lawId: number | null) => [
     ...rec.done.filter(x => lawId == null ? lawOfRec(x) == null : lawOfRec(x) === lawId).map(x => ({ day: x.day, t: `✅ ${fmtDay(x.day)} · ${cap(x.recorded_by)}${lawId == null && x.title ? ` · ${x.title}` : ''}` })),
@@ -323,11 +329,25 @@ export default function HubLawsList({ area, title, onBack, sheetFor, onSheetClos
         leftCell={(r, _i, c) => r.kind === 'channel' || r.kind === 'coverage' ? <span className="flex min-w-0 items-center pl-1 pr-1 font-semibold text-blue-700">{r.kind === 'coverage' && c.hasChildren ? <button type="button" aria-label={c.expanded ? 'Fold' : 'Unfold'} onClick={e => { e.stopPropagation(); c.toggle() }} className="mr-0.5 w-5 shrink-0 text-gray-500">{c.expanded ? '▾' : '▸'}</button> : <span className="w-1 shrink-0" />}<span aria-hidden="true" className="mr-1">{r.icon}</span><span className="truncate">{r.text}</span></span> : r.kind === 'item' ? <span className="min-w-0 truncate pl-6 pr-1 text-[11px] text-gray-800">{r.fileUrl && <img src={r.fileUrl} alt="" className="mr-1 inline h-4 w-4 rounded object-cover align-middle" />}{r.text}</span> : <span className={`min-w-0 whitespace-normal break-words ${group ? 'pl-6' : 'pl-2'} pr-1 text-[11px] font-semibold leading-[13px] ${r.other ? 'italic text-gray-600' : r.draft ? 'text-amber-700' : 'text-gray-900'}`}>{r.law.code ? <span className="mr-1 text-[10px] font-extrabold text-[#14213D]">{r.law.code}</span> : null}{r.text}</span>} cols={engineCols} pages={enginePages} chips={chips} onRowClick={r => (r.other ? setRecSheet(true) : r.kind === 'channel' ? (r.ckey && r.ckey !== 'other' ? onOpenChannel?.(r.ckey) : undefined) : r.kind && r.kind !== 'law' ? undefined : setSel(r))}
         edgeClass={r => (r.draft ? 'border-l-amber-400' : r.viol > 0 ? 'border-l-red-400' : r.missed > 0 ? 'border-l-orange-400' : 'border-l-transparent')}
         titleExtra={<span className="flex shrink-0 items-center gap-1">
+          {group && mgr && <button type="button" onClick={() => setCheckOpen(true)} className="chip-sm shrink-0 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#14213D]">✔ Check {rows.filter(r => verified.has(r.id)).length}/{rows.length}</button>}
           {media && <button type="button" onClick={() => { setVideoKey(mediaAreas[0].key); setVideo(true) }} className="chip-sm shrink-0 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#14213D]">🎬 Video</button>}
           {mgr && drafts.length > 0 && <button type="button" onClick={() => { if (confirm(`Approve all ${drafts.length} draft tasks and rules here?`)) void approve({ category: drafts[0].law.category ?? undefined }) }} className="chip-sm shrink-0 rounded-full bg-amber-300 px-2.5 py-0.5 text-[11px] font-bold text-amber-950">✓ Approve {drafts.length}</button>}
           {mgr && <button type="button" onClick={() => { if (lawsMod && a) setDraft({ ...lawsMod.lawBlank(a.match[0]?.cat ?? ''), subcategory: a.addSub ?? a.match[0]?.subs?.[0] ?? '' }) }} className="chip-sm shrink-0 rounded-full bg-green-500 px-2.5 py-0.5 text-[11px] font-bold text-white">＋ Add</button>}
         </span>}
         emptyText={loading ? 'Loading…' : 'No tasks and rules for this page yet.'} />}
+      {checkOpen && groupTree && (
+        <div className="fixed inset-0 z-[88] flex flex-col bg-white">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-gray-200 px-3 py-2"><p className="text-[15px] font-bold text-[#14213D]">✔ Check the move: {rows.filter(r => verified.has(r.id)).length} of {rows.length}</p><button type="button" onClick={() => setCheckOpen(false)} className="rounded-lg bg-gray-100 px-3 py-1.5 text-[13px] font-bold text-gray-700">Close</button></div>
+          <div className="flex shrink-0 gap-1.5 px-3 py-2"><button type="button" aria-pressed={onlyUnchecked} onClick={() => setOnlyUnchecked(true)} className={`rounded-full px-3 py-1 text-[12px] font-bold ${onlyUnchecked ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>Not checked yet</button><button type="button" aria-pressed={!onlyUnchecked} onClick={() => setOnlyUnchecked(false)} className={`rounded-full px-3 py-1 text-[12px] font-bold ${!onlyUnchecked ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>All</button></div>
+          <p className="px-3 pb-1 text-[11px] text-gray-500">Open each one (ⓘ) and look at its text, do and don&apos;t, what breaks it, why, the record, training and quiz. Tick it when it is all there.</p>
+          <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-8">
+            {groupTree.tops.filter(t => t.kind === 'channel').map(t => { const kids = (groupTree.kids.get(t.rid ?? '') ?? []).filter(k => !onlyUnchecked || !verified.has(k.id)); if (!kids.length) return null
+              return <div key={t.rid} className="mb-3"><p className="sticky top-0 bg-white py-1 text-[12px] font-extrabold uppercase text-gray-600">{t.icon} {t.text} <span className="font-semibold text-gray-400">· {kids.length}</span></p>
+                {kids.map(k => <div key={k.rid} className="flex items-start gap-2 border-b border-gray-100 py-1.5"><input type="checkbox" aria-label="Checked" checked={verified.has(k.id)} onChange={e => void tick(k.id, e.target.checked)} className="mt-1 h-5 w-5 shrink-0" /><button type="button" onClick={() => setSel(k)} className="min-w-0 flex-1 text-left"><span className="line-clamp-3 text-[13px] text-gray-900">{k.law.code && <b className="mr-1 text-[11px] text-[#14213D]">{k.law.code}</b>}{k.text}</span><span className="block text-[11px] font-semibold text-gray-500">{short(k.type)} · {k.who}{k.pts ? ` · ${k.pts} pt` : ''}</span></button></div>)}
+              </div> })}
+          </div>
+        </div>
+      )}
       {sel && !sel.other && <TaskRuleCard law={sel.law} onClose={() => setSel(null)} onChanged={refresh} />}
       {trainFor && <div className="fixed inset-0 z-[90] flex items-end bg-black/40" onClick={() => setTrainFor(null)}><div className="max-h-[88vh] w-full overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}><div className="mb-2 flex items-start justify-between gap-2"><p className="text-[15px] font-bold text-gray-900">🎓 Training: {trainFor.title}</p><button type="button" onClick={() => setTrainFor(null)} className="shrink-0 rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button></div><LawTraining lawId={trainFor.id} title={trainFor.title} /></div></div>}
       {recSheet && (
