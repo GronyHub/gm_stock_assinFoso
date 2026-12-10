@@ -95,21 +95,21 @@ const PAGE_HELP: { line: string; how: { what: string; text: string }[] }[] = [
     { what: 'Review', text: 'An unidentified old-ledger item. Joe confirms it in the Alias Wide page.' } ] },
 ]
 // Option C: tapping a filter chip adds a "Fix it" page right after Sell it, with only the columns that help fix that flag.
-type FixDef = { title: string; line: string; keys: Exclude<SortKey, 'name'>[]; how: { what: string; text: string }[] }
+type FixDef = { title: string; line: string; keys: (Exclude<SortKey, 'name'> | 'cntin')[]; how: { what: string; text: string }[] }
 const FIX: Record<string, FixDef> = {
   nosp: { title: 'No selling price', line: 'Tap a row, set the selling price in Details, and it drops off the list.', keys: ['sp'], how: [{ what: 'SP', text: 'A red "none" means there is no selling price. Open the item (Details tab) and set it.' }] },
   nocp: { title: 'No cost price', line: 'Tap a row, set the cost price in Details (or add the bill), and it drops off the list.', keys: ['acp'], how: [{ what: 'ACP', text: 'A red "none" means there is no cost price. Open the item (Details tab) and set it.' }] },
   nogrp: { title: 'No group', line: 'Tap a row, pick its group in Details, and it drops off the list.', keys: ['grp'], how: [{ what: 'Group', text: 'A red "none" means the item belongs to no group. Open the item (Details tab) and choose one.' }] },
-  due: { title: 'Count these', line: 'Below-zero items first, then the most overdue. Tap a row: it opens on the Count tab. Count the shelf, save, then Next.', keys: ['days', 'lastcnt', 'interval'], how: [{ what: 'Cnt', text: 'Days the count is overdue.' }, { what: 'Counted', text: 'The date it was last counted.' }, { what: 'Every', text: 'How often it should be counted.' }] },
+  due: { title: 'Count these', line: 'Below-zero items first, then the most overdue. Type what is on the shelf and tap ✓.', keys: ['soh', 'cntin', 'days', 'lastcnt', 'interval'], how: [{ what: 'Count', text: 'Type what is on the shelf and tap ✓.' }, { what: 'Cnt', text: 'Days the count is overdue.' }, { what: 'Counted', text: 'The date it was last counted.' }, { what: 'Every', text: 'How often it should be counted.' }] },
   cost: { title: 'Fix the price or the cost', line: 'The cost is at or above the price. Check the latest bill, then correct whichever is wrong.', keys: ['acp', 'sp', 'margin'], how: [{ what: 'Margin', text: 'Zero or negative here is the fault.' }] },
   gain: { title: 'Gains need a cause', line: 'A net gain means a bill or take was never recorded, or a count was wrong. Open the ledger.', keys: ['netc', 'netq'], how: [{ what: 'Net ₵', text: 'Green: more counted than the books expected.' }] },
   loss: { title: 'Where the money went', line: 'Tap Net ₵ to open the ledger and see which days caused the loss.', keys: ['netc', 'netq'], how: [{ what: 'Net ₵', text: 'Red: less counted than the books expected.' }] },
   vcp: { title: 'Check the bill behind each jump', line: 'Open the ledger, check the bill, and confirm the jump if it is real.', keys: ['vcp', 'vcplast', 'acp'], how: [{ what: 'Last jump', text: 'The date of the latest 20%+ cost rise.' }] },
   below: { title: 'Sold under cost', line: 'Open the ledger to see which days sold at or under cost.', keys: ['below', 'belowlast', 'acp', 'sp'], how: [{ what: 'Below', text: 'Number of days sold at or under cost.' }] },
   dead: { title: 'Dead stock', line: 'No sale in 60 days. Tell Joe what to do with it.', keys: ['soh', 'lastsold', 'tied'], how: [{ what: 'Tied ₵', text: 'Money sitting on the shelf.' }] },
-  neg: { title: 'Below zero', line: 'The books say less than nothing is on the shelf. Count it now: tap a row, Count tab.', keys: ['soh', 'days', 'lastcnt'], how: [{ what: 'Stk', text: 'Below zero is impossible on a real shelf: a sale, bill or count is wrong or missing.' }] },
-  over90: { title: 'Not counted for 90 days', line: 'Tap a row, Count tab, count the shelf and save.', keys: ['days', 'lastcnt', 'interval'], how: [{ what: 'Counted', text: 'The date it was last counted.' }] },
-  never: { title: 'Never counted', line: 'Tap a row, Count tab, count the shelf and save.', keys: ['soh', 'interval'], how: [{ what: 'Every', text: 'How often it should be counted.' }] },
+  neg: { title: 'Below zero', line: 'The books say less than nothing is on the shelf. Type what is there and tap ✓.', keys: ['soh', 'cntin', 'days', 'lastcnt'], how: [{ what: 'Stk', text: 'Below zero is impossible on a real shelf: a sale, bill or count is wrong or missing.' }] },
+  over90: { title: 'Not counted for 90 days', line: 'Type what is on the shelf and tap ✓, or tap a row for its Count tab.', keys: ['soh', 'cntin', 'days', 'lastcnt', 'interval'], how: [{ what: 'Counted', text: 'The date it was last counted.' }] },
+  never: { title: 'Never counted', line: 'Type what is on the shelf and tap ✓, or tap a row for its Count tab.', keys: ['soh', 'cntin', 'interval'], how: [{ what: 'Every', text: 'How often it should be counted.' }] },
   unkqty: { title: 'Quantity not recorded', line: 'A sale or bill for this item has no quantity. Open the ledger and enter it.', keys: ['soh', 'netq'], how: [{ what: 'Stk', text: 'Stock is off until the missing quantity is recorded.' }] },
   nophoto: { title: 'Add photos', line: 'Tap the 📷 to add a photo. The best sellers are first.', keys: ['sold90', 'soh'], how: [{ what: 'Sold 90d', text: 'Units sold in the last 90 days: photograph the busiest items first.' }] },
   short: { title: 'Running out', line: 'Under 14 days of stock at the average rate. Tell Joe to reorder.', keys: ['soh', 'avgmo', 'daysleft'], how: [{ what: 'Left', text: 'Days the stock will last.' }] },
@@ -355,6 +355,16 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
         render: r => { const at = confAt.get(`${r.item.id}|${k}`); if (!at) return <span className="text-gray-300">—</span>; return confirmed(k, r) ? <span className="font-semibold text-green-700">{at.slice(5)}</span> : <span className="font-bold text-red-600">back</span> },
         sort: r => confAt.get(`${r.item.id}|${k}`) ?? '' }
     }
+    o.cntin = { label: 'Count', w: 108, tip: 'Type what you counted on the shelf, then tap ✓', render: r => {
+      const id = r.item.id
+      if (r.item.product_type === 'service') return <span className="text-[11px] text-gray-400">service</span>
+      return <span className="flex w-full items-center gap-1" onClick={e => e.stopPropagation()}>
+        <label className={`${boxCls} flex-1`}><input type="number" inputMode="decimal" min="0" placeholder="Count" disabled={!session || countBusy === id} value={countVals[id] ?? ''}
+          onChange={e => setCountVals(prev => ({ ...prev, [id]: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') void saveCount(id) }} className={inpCls} /></label>
+        <button type="button" disabled={!session || countBusy === id || (countVals[id] ?? '') === ''} onClick={() => void saveCount(id)} aria-label={`Save the count for ${r.item.name}`}
+          className="!min-h-0 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-green-600 p-0 text-[11px] font-bold leading-none text-white disabled:opacity-30">✓</button>
+      </span>
+    } }
     o.ok = { label: 'Looked', w: 96, tip: 'Looked at it and it is fine: it stays off the list until something new happens to this item', render: r => {
       const todo = FILTERS.filter(f => checkKinds.includes(f.key) && f.test(r) && !confirmed(f.key, r))
       if (todo.length === 0) return <span className="text-gray-300">—</span>
@@ -533,7 +543,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
         leftCell={leftCell} cols={cols} pages={pages} chips={chips} levelLabels={{ items: 'ITEMS' }} extrasLabel="ELSEWHERE" extras={EXTRAS} chipsOneLine
         customHeader={customHeader} customCell={customCell}
         rowProps={r => pressProps(r.item.id)} rowFill={r => (liveSelectedIds.includes(r.item.id) ? 'bg-green-100' : undefined)}
-        onFilterChange={k => { liveFilterRef.current = k }} onRowClick={r => { setLiveGridEditStartTab(COUNT_KEYS.includes(liveFilterRef.current) ? 'count' : 'overview'); openEditGridItem(r.item.id) }}
+        chipGroups={countMode ? undefined : [{ title: 'Counts: count the shelf', keys: COUNT_KEYS }]} onFilterChange={k => { liveFilterRef.current = k }} onRowClick={r => { setLiveGridEditStartTab(COUNT_KEYS.includes(liveFilterRef.current) ? 'count' : 'overview'); openEditGridItem(r.item.id) }}
         edgeClass={r => (r.overdue ? 'border-l-red-500' : r.due ? 'border-l-amber-400' : r.flags.length ? 'border-l-orange-400' : 'border-l-transparent')}
         topSlot={topSlot} titleExtra={countMode ? (<><PageGuide page="counts" /><button type="button" onClick={() => { setRecMode('manual'); setRecordsOpen(true); setTimeout(() => window.dispatchEvent(new CustomEvent('open-manual-count')), 500) }} className="chip-sm shrink-0 rounded-full bg-blue-600 px-2.5 py-0.5 text-[11px] font-bold text-white">＋ Manual count</button></>) : titleExtra} controlRef={ctl} startFilter={countMode ? 'due' : undefined} hideAllChip={countMode}
         emptyText="No items match this filter." />
