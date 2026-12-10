@@ -294,7 +294,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   // missing days and cash at bank by the week are on the Sales Log and Cash left pages.
   const EXTRAS: { key: string; label: string; n: number; go: () => void }[] = []   // nothing is left "elsewhere": every fix task has its own place in the To do list
   const ctl = useRef<((k: string) => void) | null>(null)   // lets the Today strip set the active chip
-  useEffect(() => { const f = (e: Event) => { const k = String((e as CustomEvent).detail ?? ''); if (k === 'due' && !countModeRef.current) { h.openCountList(); return } ctl.current?.(k) }; window.addEventListener('live-chip', f); return () => window.removeEventListener('live-chip', f) }, [])
+  useEffect(() => { const f = (e: Event) => { const k = String((e as CustomEvent).detail ?? ''); ctl.current?.(k) }; window.addEventListener('live-chip', f); return () => window.removeEventListener('live-chip', f) }, [])
   const whoOn = !miOn && !!features.live_who
   const W_NAME = picsOn ? W_NAME_PIC : W_NAME_BASE
   const [recordsOpen, setRecordsOpen] = useState(false)   // the old To count page's records (edit, delete, history), opened from the Count due page
@@ -576,12 +576,12 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     )
   }
 
-  const [recMode, setRecMode] = useState<'list' | 'manual'>('list')   // the records sheet: the compact list, or the full tool with the Manual Count form
+  const [recMode, setRecMode] = useState<'list' | 'manual' | 'stats'>('list')   // the records sheet: the compact list, or the full tool with the Manual Count form
   const topSlot = !countMode && today.length > 0 ? (
     <div className="flex items-center gap-1.5 overflow-x-auto border-b border-amber-200 bg-amber-50 px-2 py-1" role="group" aria-label="Today's tasks">
       <span className="shrink-0 text-[11px] font-bold uppercase text-amber-800">Today</span>
       {today.map(t => (
-        <button key={t.key} type="button" onClick={() => { if (t.filter === 'due') h.openCountList(); else if (t.filter) ctl.current?.(t.filter) }}
+        <button key={t.key} type="button" onClick={() => { if (t.filter) ctl.current?.(t.filter) }}
           className={`chip-sm shrink-0 whitespace-nowrap rounded-full border px-2 py-0 text-[11px] font-semibold ${t.done ? 'border-green-600 bg-green-100 text-green-800' : 'border-amber-500 bg-white text-amber-900'}`}>
           {t.done ? '✓ ' : ''}{t.title.length > 46 ? t.title.slice(0, 44) + '…' : t.title}
         </button>
@@ -595,7 +595,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
 
   return (
     <div className="col-span-2 sm:col-span-3 md:col-span-6">
-      <ListEngine<Row> lawsArea={countMode ? "counts" : "items"} sidePage={countMode ? { label: 'Count records and analytics', render: back => <CountSide h={h} back={back} /> } : { label: 'Analytics', render: () => <LiveSide /> }} rows={rows} persistKey="live" rowKey={r => String(r.item.id)} leftHeader="Item" leftWidth={W_NAME} leftSort={r => r.item.name.toLowerCase()}
+      <ListEngine<Row> lawsArea={countMode ? "counts" : "items,counts"} sidePage={countMode ? { label: 'Count records and analytics', render: back => <CountSide h={h} back={back} /> } : { label: 'Analytics', render: () => <LiveSide /> }} rows={rows} persistKey="live" rowKey={r => String(r.item.id)} leftHeader="Item" leftWidth={W_NAME} leftSort={r => r.item.name.toLowerCase()}
         leftCell={leftCell} cols={cols} pages={pages} chips={chips} levelLabels={{ items: 'ITEMS' }} extrasLabel="ELSEWHERE" extras={EXTRAS} chipsOneLine
         customHeader={customHeader} customCell={customCell}
         rowProps={r => pressProps(r.item.id)} rowFill={r => (liveSelectedIds.includes(r.item.id) ? 'bg-green-100' : undefined)}
@@ -606,14 +606,16 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
       {recordsOpen && (
         <div className="fixed inset-0 z-[85] flex flex-col bg-white">
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-gray-200 px-3 py-2">
-            <p className="text-[15px] font-bold text-gray-900">{recMode === 'manual' ? 'Manual count' : 'Count records'}</p>
+            <p className="text-[15px] font-bold text-gray-900">{recMode === 'manual' ? 'Manual count' : recMode === 'stats' ? 'Count analytics' : 'Count records'}</p>
             <div className="flex items-center gap-2">
+              {recMode !== 'stats' && <button type="button" onClick={() => setRecMode('stats')} className="rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">📊 Analytics</button>}
               {recMode === 'list' ? <button type="button" onClick={() => { setRecMode('manual'); setTimeout(() => window.dispatchEvent(new CustomEvent('open-manual-count')), 500) }} className="rounded-full bg-blue-600 px-3 py-1 text-[13px] font-bold text-white">＋ Manual count</button>
                 : <button type="button" onClick={() => setRecMode('list')} className="rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">← Records</button>}
               <button type="button" onClick={() => setRecordsOpen(false)} className="rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button>
             </div>
           </div>
           {recMode === 'list' && <div className="min-h-0 flex-1 overflow-y-auto pb-24"><HubCountRecordsList h={h} /></div>}
+          {recMode === 'stats' && <div className="min-h-0 flex-1 overflow-y-auto pb-24"><PageAnalytics page="count" /></div>}
           {recMode === 'manual' && <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-24 pt-2">
             <CountsTab items={h.liveCountsItems} groupFilter={h.liveGroupFilter} search={h.liveEmbeddedSearch} violation={null}
               onFixRecords={(view) => { setRecordsOpen(false); if (view === 'sales') h.jumpToLiveSaleTab('sales'); else if (view === 'bills') h.jumpToLiveSaleTab('bills') }}
