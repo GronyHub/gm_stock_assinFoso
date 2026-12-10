@@ -12,6 +12,7 @@ import CustomerBox from '../_components/CustomerBox'
 import { formatPrice, itemAttentionFlags, shortCountInterval } from './hubShared'
 import type { HubCtx } from './useHubState'
 import { InlineField, patchRecord, useJson, dropJson } from './HubListKit'
+import { liveOrder } from './liveOrder'
 
 // List view of the Live items: one row per item under shared column headers, for reviewing and fixing flags.
 // Each row also has the same Qty / Price / Who? boxes and green tick as a tile, so selling works here too.
@@ -604,7 +605,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
         menuItems={[{ label: picsOn ? 'Hide item pictures' : 'Show item pictures', icon: '🖼', on: picsOn, onClick: togglePics }]} leftCell={leftCell} cols={cols} pages={pages} chips={chips} levelLabels={{ items: 'ITEMS' }} extrasLabel="ELSEWHERE" extras={EXTRAS} chipsOneLine
         customHeader={customHeader} customCell={customCell}
         rowProps={r => pressProps(r.item.id)} rowFill={r => (liveSelectedIds.includes(r.item.id) ? 'bg-green-100' : undefined)}
-        chipGroups={countMode ? undefined : [{ title: 'Counts: count the shelf', keys: COUNT_KEYS }]} onFilterChange={k => { liveFilterRef.current = k }} onRowClick={r => { setLiveGridEditStartTab('overview'); openEditGridItem(r.item.id) }}
+        chipGroups={countMode ? undefined : [{ title: 'Counts: count the shelf', keys: COUNT_KEYS }]} onShownRows={rs => { liveOrder.ids = rs.map(r => r.item.id) }} onFilterChange={k => { liveFilterRef.current = k }} onRowClick={r => { setLiveGridEditStartTab('overview'); openEditGridItem(r.item.id) }}
         edgeClass={r => (r.overdue ? 'border-l-red-500' : r.due ? 'border-l-amber-400' : r.flags.length ? 'border-l-orange-400' : 'border-l-transparent')}
         topSlot={topSlot} titleExtra={countMode ? (<><PageGuide page="counts" /><button type="button" onClick={() => { setRecMode('manual'); setRecordsOpen(true); setTimeout(() => window.dispatchEvent(new CustomEvent('open-manual-count')), 500) }} className="chip-sm shrink-0 rounded-full bg-blue-600 px-2.5 py-0.5 text-[11px] font-bold text-white">＋ Manual count</button></>) : titleExtra} controlRef={ctl} startFilter={countMode ? 'due' : undefined} hideAllChip={countMode}
         emptyText="No items match this filter." />

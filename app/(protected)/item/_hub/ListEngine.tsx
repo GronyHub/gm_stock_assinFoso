@@ -52,6 +52,7 @@ export type EngineProps<T> = {
   extras?: EngineExtra[]
   onRowClick?: (r: T) => void
   chipGroups?: { title: string; keys: string[] }[]   // fix tasks shown under their own red header in the To do list, above the other fix tasks
+  onShownRows?: (rows: T[]) => void       // told the rows as shown (filter, search and sort applied), e.g. so a card can step to the next row
   onFilterChange?: (key: string) => void   // told which chip is on (for example, so a row tap can open the right tab)
   edgeClass?: (r: T) => string        // a Tailwind border-l colour for the row's left edge
   totalOf?: (rows: T[]) => T | null   // a pinned summary row at the top, built from the rows that are showing (after the chip and any sort)
@@ -341,6 +342,8 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
     return out
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [baseRows, active, q, pageIdx, fixPage, sort, p.cols, openKeys, pinned, allOpen, p.childrenOf, p.hideChildren, mineOn, own])
+  const onShownRef = useRef(props0.onShownRows); onShownRef.current = props0.onShownRows
+  useEffect(() => { onShownRef.current?.(visible.filter(v => v.depth === 0).map(v => v.row)) }, [visible])
 
   // Refresh: put the list back as it was (see persistKey).
   const skipReset = useRef(false)

@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { isOwnerLevel } from '@/lib/roles'
 import PageGuide from '@/components/PageGuide'
 import { ItemDetailErrorBoundary } from '../_components/ItemDetailErrorBoundary'
@@ -9,6 +9,7 @@ import ItemBarcodes from '../_components/ItemBarcodes'
 import { ItemDetailPanel, AliasPicker, MatchPicker, MergeItemPicker, LossTab, formatPrice, itemAttentionFlags, type Item, type Tap } from './hubShared'
 import type { HubCtx } from './useHubState'
 import { useJson } from './HubListKit'
+import { liveOrder } from './liveOrder'
 
 // Item 360: the item on one screen, no tabs. What is to fix, the ledger, then folded sections (a past sale, count records, aliases and services used,
 // barcodes, photo). The item's details are edited in the Live list's columns ("About the item"); ✎ Edit keeps rename, aliases, services used, merge and delete.
@@ -19,14 +20,24 @@ export default function HubGridItemEditor({ h }: { h: HubCtx }) {
   const { liveCountStatus, openEditGridItem, isOwnerOrJoe: seesMoney, items, groups, session, liveAllItems, liveEditingGridItemId, setLiveEditingGridItemId, liveGridEditSaleTapRef, liveGridEditQtyInputRef, liveGridEditLoading, liveGridEditError, liveGridEditAliases, setLiveGridEditAliases, liveGridEditMatches, setLiveGridEditMatches, liveGridEditRelationsOpen, setLiveGridEditRelationsOpen, liveGridEditConfirmDelete, setLiveGridEditConfirmDelete, liveGridEditDeleting, liveGridEditDeleteError, setLiveGridEditDeleteError, liveGridEditCountQty, setLiveGridEditCountQty, liveGridEditCountError, liveGridEditCountSaving, liveQty, setLiveQty, livePrice, setLivePrice, liveSaving, liveTapStatus, liveTapTime, setLiveTapTime, setLiveTapTimeTouched, liveEditForm, setLiveEditForm, liveEditCurrentCountInterval, liveEditCurrentSoh, liveEditSaving, showToast, liveOverdueItems, liveGmcItemIds, recordTap, liveEditGroups, liveEditAllItemsList, deleteGridEditItem, recordCountFromModal, saveConversionTargetOnly, saveGridEditItem, liveGridEditStartTab, setLiveGridEditStartTab } = h
   // A different item always opens at the top (what to fix, then the ledger).
   useEffect(() => { setLiveGridEditStartTab('overview'); setShowAliases(false) }, [liveEditingGridItemId])
+  // Previous / next item: the order Live last showed (its filter and sort). Arrows beside the name, or a swipe on the top part.
+  const stepTo = (d: number) => { const ids = liveOrder.ids, i = liveEditingGridItemId == null ? -1 : ids.indexOf(liveEditingGridItemId), n = ids[i + d]; if (i >= 0 && n != null) openEditGridItem(n) }
+  const posInList = liveEditingGridItemId == null ? -1 : liveOrder.ids.indexOf(liveEditingGridItemId)
+  const swipe = useRef<{ x: number; y: number } | null>(null)
+  const swipeProps = {
+    onTouchStart: (e: React.TouchEvent) => { swipe.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } },
+    onTouchEnd: (e: React.TouchEvent) => { const s0 = swipe.current; swipe.current = null; if (!s0) return; const dx = e.changedTouches[0].clientX - s0.x, dy = Math.abs(e.changedTouches[0].clientY - s0.y); if (Math.abs(dx) > 70 && dy < 40) stepTo(dx < 0 ? 1 : -1) },
+  }
+  const [jumpQ, setJumpQ] = useState('')
+  const jumpHits = jumpQ.trim().length < 2 ? [] : liveAllItems.filter(i => i.name.toLowerCase().includes(jumpQ.trim().toLowerCase())).slice(0, 8)
   return (<>{liveEditingGridItemId != null && (() => {
             const editItem = liveAllItems.find(i => i.id === liveEditingGridItemId)
             const ownerLevel = isOwnerLevel(session?.user as any)
             const ready = !!editItem && !liveGridEditLoading
             return (
               <div className="fixed inset-0 z-[70] flex items-stretch justify-center bg-black/50 sm:items-center sm:p-2">
-                <div className="h-full w-full overflow-y-auto bg-white shadow-xl sm:h-auto sm:max-h-[90vh] sm:max-w-2xl sm:rounded-lg">
-                  <div className="sticky top-0 z-10 border-b border-gray-200 bg-white">
+                <div className="h-full w-full overflow-y-auto bg-white pb-16 shadow-xl sm:pb-0 sm:h-auto sm:max-h-[90vh] sm:max-w-2xl sm:rounded-lg">
+                  <div className="sticky top-0 z-10 border-b border-gray-200 bg-white" {...swipeProps}>
                     <div className="flex items-center gap-2 px-2 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:pt-2">
                       <button type="button" onClick={() => setLiveEditingGridItemId(null)} aria-label="Back"
                         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-2xl text-gray-700 hover:bg-gray-100 sm:hidden">←</button>
@@ -40,6 +51,10 @@ export default function HubGridItemEditor({ h }: { h: HubCtx }) {
                       ) : (
                         <h2 className="min-w-0 flex-1 truncate text-base font-bold text-gray-900">{editItem?.name}</h2>
                       )}
+                      {!liveGridEditRelationsOpen && posInList >= 0 && <span className="flex shrink-0 items-center gap-0.5">
+                        <button type="button" onClick={() => stepTo(-1)} disabled={posInList <= 0} aria-label="Previous item" className="chip-sm flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-lg text-gray-700 disabled:opacity-30">‹</button>
+                        <button type="button" onClick={() => stepTo(1)} disabled={posInList >= liveOrder.ids.length - 1} aria-label="Next item" className="chip-sm flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-lg text-gray-700 disabled:opacity-30">›</button>
+                      </span>}
                       {ready && (liveGridEditRelationsOpen ? (
                         <button type="button" onClick={saveGridEditItem} disabled={liveEditSaving}
                           className="shrink-0 rounded-lg bg-green-600 px-3 py-2 text-sm font-bold text-white hover:bg-green-500 disabled:opacity-50">
@@ -55,8 +70,12 @@ export default function HubGridItemEditor({ h }: { h: HubCtx }) {
                       <button type="button" onClick={() => setLiveEditingGridItemId(null)} aria-label="Close"
                         className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-full text-xl font-light text-gray-500 hover:bg-gray-100 hover:text-gray-700 sm:flex">×</button>
                     </div>
+                    {!liveGridEditRelationsOpen && <div className="relative px-2 pb-1.5">
+                      <input value={jumpQ} onChange={e => setJumpQ(e.target.value)} placeholder="Search another item…" aria-label="Search another item" className="h-8 w-full rounded-lg border border-gray-300 bg-gray-50 px-2 text-[14px] focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-400" />
+                      {jumpHits.length > 0 && <div className="absolute inset-x-2 top-9 z-20 max-h-72 overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg">{jumpHits.map(i => <button key={i.id} type="button" onClick={() => { setJumpQ(''); openEditGridItem(i.id) }} className="block w-full border-b border-gray-100 px-3 py-2 text-left text-[14px] text-gray-900">{i.name}</button>)}</div>}
+                    </div>}
                   </div>
-                  {ready && editItem && <ItemToFix h={h} item={editItem} />}
+                  {ready && editItem && <div {...swipeProps}><ItemToFix h={h} item={editItem} /></div>}
                   <div className="overflow-y-auto">
                     {liveGridEditError && <div className="mx-2 my-2 rounded border border-red-200 bg-red-50 px-2 py-1.5 text-sm font-medium text-red-600">{liveGridEditError}</div>}
                     {ready && editItem && (
