@@ -1,3 +1,4 @@
+import { getSetting } from '@/lib/shopSettings'
 import { recordActivity } from '@/lib/logger'
 import { othersStillIn, raiseChecks } from '@/lib/presenceCheck'
 import { requireAuth, badRequest, success, handleError } from '@/lib/api'
@@ -159,6 +160,15 @@ export async function POST(req: NextRequest) {
     if (msg) return badRequest(msg)
     const cu = await (await import('@/lib/catchup')).catchupClockInMessage(String(sessionUser?.username ?? sessionUser?.name ?? '')).catch(() => null)   // last week's targets not finished yet
     if (cu) return badRequest(cu)
+    // Setting (Customise this page, Catch-up and ordering rules): the first person in today (the Opener) cannot clock in until every daily-count item is counted.
+    if (await getSetting<boolean>('opener_needs_counts', false)) {
+      const dayNow = new Date().toISOString().slice(0, 10)
+      const [anyone] = await sql`SELECT 1 FROM staff_times WHERE work_date = ${dayNow} AND actual_in IS NOT NULL AND staff_name <> '__shop_open__' LIMIT 1`
+      if (!anyone) {
+        const left = await (await import('@/lib/countRules')).outstandingDailyItems()
+        if (left.length > 0) { const names = left.map((i: any) => i.item_name); return badRequest(`Count these first, then clock in: ${names.slice(0, 6).join(', ')}${names.length > 6 ? ` and ${names.length - 6} more` : ''}.`) }
+      }
+    }
   }
 
   const username = sessionUser?.username ?? sessionUser?.name
