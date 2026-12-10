@@ -1,6 +1,8 @@
 'use client'
 import PageAnalytics from '@/components/PageAnalytics'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import { useSession } from 'next-auth/react'
+import { NoStaffTimesList } from '../../staff/StaffClient'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
 import { c0, dash, how, useJson } from './HubListKit'
 
@@ -46,11 +48,32 @@ const CHIPS: EngineChip<P>[] = [
 export default function HubTeamList() {
   const { data, loading } = useJson<{ people: P[] }>('/api/team-list', { people: [] })
   const rows = useMemo(() => (data?.people ?? []).slice().sort((a, b) => a.name.localeCompare(b.name)), [data])
+  const { data: fl } = useJson<{ noStaffTimes?: { missing_date: string }[] }>('/api/flags', {})
+  const { data: session } = useSession()
+  const [gone, setGone] = useState<string[]>([])
+  const [timesOpen, setTimesOpen] = useState(false)
+  const days = (fl?.noStaffTimes ?? []).map(x => x.missing_date).filter(d => !gone.includes(d))
+  const u = (session?.user ?? {}) as { role?: string; username?: string }
+  const strip = days.length > 0 ? (
+    <button type="button" onClick={() => setTimesOpen(true)} className="mx-2 mt-1 flex w-[calc(100%-1rem)] items-center justify-between rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-left text-[13px] font-semibold text-red-700">
+      <span>📅 Fix task: times missing on {days.length} day{days.length === 1 ? '' : 's'}</span><span>Open ›</span>
+    </button>) : null
   return (
-    <ListEngine<P> sidePage={{ label: 'Analytics', render: () => <PageAnalytics page="team" /> }} lawsArea="staff" persistKey="team" rows={rows} rowKey={r => r.name} leftHeader="Person" leftWidth={110} leftSort={r => r.name}
+    <>
+    {timesOpen && (
+      <div className="fixed inset-0 z-[85] flex flex-col bg-white">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-gray-200 px-3 py-2">
+          <p className="text-[15px] font-bold text-gray-900">Days with no times recorded</p>
+          <button type="button" onClick={() => setTimesOpen(false)} className="rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-24 pt-2"><NoStaffTimesList dates={days} role={u.role ?? ''} username={u.username ?? ''} onFixed={d => setGone(g => [...g, d])} /></div>
+      </div>
+    )}
+    <ListEngine<P> topSlot={strip} sidePage={{ label: 'Analytics', render: () => <PageAnalytics page="team" /> }} lawsArea="staff" persistKey="team" rows={rows} rowKey={r => r.name} leftHeader="Person" leftWidth={110} leftSort={r => r.name}
       leftCell={r => <span className="min-w-0 truncate pl-2 pr-1 font-semibold text-blue-700">{nm(r.name)}</span>} cols={COLS} pages={PAGES} chips={CHIPS} chipsOneLine searchText={r => r.name}
       onRowClick={r => window.dispatchEvent(new CustomEvent('wft-pick', { detail: r.name }))}
       edgeClass={r => (!r.in ? 'border-l-red-400' : r.onBreak ? 'border-l-blue-400' : r.points > 0 ? 'border-l-orange-400' : 'border-l-transparent')}
       emptyText={loading ? 'Loading…' : 'Nobody to show.'} />
+    </>
   )
 }
