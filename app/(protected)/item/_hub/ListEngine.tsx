@@ -76,6 +76,7 @@ export type EngineProps<T> = {
   rowProps?: (r: T) => Record<string, unknown>   // spread on both halves of a row (e.g. hold-to-select handlers)
   rowFill?: (r: T, idx: number) => string | undefined   // overrides the alternating fill (e.g. green when selected)
   titleExtra?: ReactNode                         // extra buttons on the title strip
+  menuItems?: { label: string; onClick: () => void; on?: boolean }[]   // extra lines in the title strip's ⋯ menu (for example Pictures on/off)
   controlRef?: MutableRefObject<((chipKey: string) => void) | null>   // lets the list set the active chip from outside (the Today strip)
   pageFilter?: (r: T, pageIdx: number) => boolean   // a page that only makes sense for some rows (e.g. orders) shows only those rows
   lawsTitle?: string                               // the name for several areas at once (lawsArea may be a comma list of area keys)
@@ -112,6 +113,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   }, [props0])
   const W_LEFT = p.leftWidth ?? 150
   const phone = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches   // the slots are for the phone; a wide screen keeps its own toolbar
+  const [moreOpen, setMoreOpen] = useState(false)   // the title strip's ⋯ menu
   const [howKey, setHowKey] = useState<string | null>(null)   // the fix task whose how-to-fix panel is open
   const [aboutKey, setAboutKey] = useState<string | null>(null)   // the filter whose meaning is open in the Show list
   const [menu, setMenu] = useState<{ key: 'flag' | 'info' | 'views' | 'extras'; top: number } | null>(null)   // the open filter dropdown and where it hangs
@@ -462,11 +464,20 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
           {p.slots && <div ref={titleRef} className="flex shrink-0 items-center gap-1" />}
                     {p.titleExtra}
           {p.childrenOf && !p.alwaysOpen && <button type="button" onClick={() => { setAllOpen(o => !o); setOpenKeys(new Set()) }} aria-pressed={allOpen} className="chip-sm flex h-6 shrink-0 items-center justify-center rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">{allOpen ? `▾ ${p.expandLabels?.[1] ?? 'Collapse'}` : `▸ ${p.expandLabels?.[0] ?? 'Expand'}`}</button>}
-          {lawCats && pageLaws.length > 0 && <button type="button" onClick={() => setRulesOpen(true)} aria-label="The rules of this page" title="The rules of this page" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/60 text-[12px]">📖</button>}
-          {voice && <><audio ref={audioEl} src={voice.url} preload="none" onEnded={() => setPlaying(false)} /><button type="button" onClick={togglePlay} aria-label={playing ? 'Stop the instructions' : 'Play the instructions'} aria-pressed={playing} className={`flex h-6 shrink-0 items-center justify-center rounded-full border border-white/60 px-2 text-[11px] font-bold ${playing ? 'bg-white text-slate-800' : 'text-white'}`}>{playing ? '■ Stop' : '▶ Play'}</button></>}
-          {owner && p.persistKey && <button type="button" onClick={() => setCustom(true)} aria-label="Customise this page" title="Customise this page" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/60 text-[12px]">⚙</button>}
-          <button type="button" onClick={() => setHelpOpen(true)} aria-label="How this page works" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/60 text-[13px] font-bold">i</button>
-                    <span className="flex shrink-0 items-center gap-1">{p.lawsArea && <button type="button" onClick={() => setLawsPage(true)} aria-label={`The tasks and rules for ${lawsLabel}`} className={`!min-h-0 h-1.5 rounded-full p-0 ${lawsPage ? 'w-4 bg-amber-300' : 'w-1.5 bg-amber-300/60'}`} />}{pages.map((_, i) => <button key={i} type="button" onClick={() => { if (lawsPage) setLawsPage(false) }} aria-label={`Page ${i + 1}`} className={`!min-h-0 h-1.5 rounded-full p-0 ${!lawsPage && i === pageIdx ? 'w-4 bg-white' : 'w-1.5 bg-white/40'}`} />)}{p.sidePage && <button type="button" onClick={openSide} aria-label={p.sidePage.label} className="!min-h-0 h-1.5 w-1.5 rounded-full bg-sky-300/70 p-0" />}</span>
+{voice && <><audio ref={audioEl} src={voice.url} preload="none" onEnded={() => setPlaying(false)} /><button type="button" onClick={togglePlay} aria-label={playing ? 'Stop the instructions' : 'Play the instructions'} aria-pressed={playing} className={`flex h-6 shrink-0 items-center justify-center rounded-full border border-white/60 px-2 text-[11px] font-bold ${playing ? 'bg-white text-slate-800' : 'text-white'}`}>{playing ? '■ Stop' : '▶ Play'}</button></>}
+          <span className="relative shrink-0">
+            <button type="button" onClick={() => setMoreOpen(o => !o)} aria-label="More: rules, how this page works, settings" aria-expanded={moreOpen} className="chip-sm flex h-6 shrink-0 items-center justify-center rounded-full border border-white/60 px-2 text-[13px] font-bold leading-none">⋯</button>
+            {moreOpen && <><div className="fixed inset-0 z-[60]" onClick={() => setMoreOpen(false)} /><div className="absolute right-0 top-7 z-[61] w-60 overflow-hidden rounded-xl border border-gray-200 bg-white text-[13px] text-gray-900 shadow-xl">
+              {[...(p.menuItems ?? []).map(m => ({ ...m, label: m.on === undefined ? m.label : `${m.label}: ${m.on ? 'on' : 'off'}` })),
+                ...(lawCats && pageLaws.length > 0 ? [{ label: '📖 The rules and record of this page', onClick: () => setRulesOpen(true) }] : []),
+                ...(p.lawsArea ? [{ label: `📜 All tasks and rules for ${lawsLabel}`, onClick: () => setLawsPage(true) }] : []),
+                ...(p.sidePage ? [{ label: `📊 ${p.sidePage.label}`, onClick: () => openSide() }] : []),
+                { label: 'ⓘ How this page works', onClick: () => setHelpOpen(true) },
+                ...(owner && p.persistKey ? [{ label: '⚙ Customise this page', onClick: () => setCustom(true) }] : []),
+              ].map(m => <button key={m.label} type="button" onClick={() => { setMoreOpen(false); m.onClick() }} className="block w-full border-b border-gray-100 px-3 py-2.5 text-left">{m.label}</button>)}
+            </div></>}
+          </span>
+          <span className="flex shrink-0 items-center gap-0.5" aria-label={`Page ${pageIdx + 1} of ${pages.length}`}>{p.lawsArea && <span aria-hidden="true" className={`h-1 rounded-full ${lawsPage ? 'w-3 bg-amber-300' : 'w-1 bg-amber-300/60'}`} />}{pages.map((_, i) => <span key={i} aria-hidden="true" className={`h-1 rounded-full ${!lawsPage && i === pageIdx ? 'w-3 bg-white' : 'w-1 bg-white/40'}`} />)}{p.sidePage && <span aria-hidden="true" className="h-1 w-1 rounded-full bg-sky-300/70" />}</span>
         </div>}
         {p.searchText && !lawsPage && <div className="relative border-b border-gray-200 bg-white px-2 py-0.5"><input value={q} onChange={ev => setQ(ev.target.value)} placeholder="Search this list…" aria-label="Search this list" className="!min-h-0 h-6 w-full rounded-md border border-gray-300 bg-gray-50 px-2 pr-6 text-[12px] focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-400" />{q && <button type="button" onClick={() => setQ('')} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 text-[12px] text-gray-400">✕</button>}</div>}
         {!lawsPage && <div className="flex border-b border-gray-200 bg-gray-50">
