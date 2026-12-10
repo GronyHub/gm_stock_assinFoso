@@ -107,6 +107,7 @@ const FIX: Record<string, FixDef> = {
   vcp: { title: 'Check the bill behind each jump', line: 'Open the ledger, check the bill, and confirm the jump if it is real.', keys: ['vcp', 'vcplast', 'acp'], how: [{ what: 'Last jump', text: 'The date of the latest 20%+ cost rise.' }] },
   below: { title: 'Sold under cost', line: 'Open the ledger to see which days sold at or under cost.', keys: ['below', 'belowlast', 'acp', 'sp'], how: [{ what: 'Below', text: 'Number of days sold at or under cost.' }] },
   dead: { title: 'Dead stock', line: 'No sale in 60 days. Tell Joe what to do with it.', keys: ['soh', 'lastsold', 'tied'], how: [{ what: 'Tied ₵', text: 'Money sitting on the shelf.' }] },
+  unkqty: { title: 'Quantity not recorded', line: 'A sale or bill for this item has no quantity. Open the ledger and enter it.', keys: ['soh', 'netq'], how: [{ what: 'Stk', text: 'Stock is off until the missing quantity is recorded.' }] },
   nophoto: { title: 'Add photos', line: 'Tap the 📷 to add a photo. The best sellers are first.', keys: ['sold90', 'soh'], how: [{ what: 'Sold 90d', text: 'Units sold in the last 90 days: photograph the busiest items first.' }] },
   short: { title: 'Running out', line: 'Under 14 days of stock at the average rate. Tell Joe to reorder.', keys: ['soh', 'avgmo', 'daysleft'], how: [{ what: 'Left', text: 'Days the stock will last.' }] },
 }
@@ -260,6 +261,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     { key: 'gmcstock', kind: 'flag', label: 'GMC low', test: r => has(r, 'GMC STOCK') },
     { key: 'pack', kind: 'flag', label: 'Pack', test: r => has(r, 'USAGE EXCEEDS PACK') },
     { key: 'dead', kind: 'flag', label: 'Dead', test: r => r.item.product_type !== 'service' && r.soh > 0 && (r.lastsold == null || r.lastsold > 60) },
+    { key: 'unkqty', kind: 'flag', label: 'Unknown qty', test: r => h.liveUnknownQtyIds.has(r.item.id) },
     { key: 'nophoto', kind: 'flag', label: 'No photo', test: r => !r.photo },
     { key: 'short', kind: 'flag', label: 'Low stock', test: r => r.daysleft != null && r.daysleft < 14 },
   ]
@@ -267,10 +269,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const vc = h.violationCounts as Record<string, number>
   // Only what has no list of its own is signposted here. Bills, Expenses, Customers, Vendors, and the day flags (no cash, dupes, walk-in) show as chips on their own pages;
   // missing days and cash at bank by the week are on the Sales Log and Cash left pages.
-  const EXTRAS: { key: string; label: string; n: number; go: () => void }[] = [
-    ...h.liveSaleFlagList.filter(f => f.key === 'unknownQty' || f.key.startsWith('alias_')).map(f => ({ key: 'x:' + f.key, label: f.label, n: f.n, go: () => { h.pickLossView('items'); h.pickLiveFlag(f.value) } })),
-    { key: 'x:losses', label: 'Losses', n: h.lossByDateFlagsCount, go: () => h.goLossSubView('loss_by_date') },
-  ]
+  const EXTRAS: { key: string; label: string; n: number; go: () => void }[] = []   // nothing is left "elsewhere": every fix task has its own place in the To do list
   const ctl = useRef<((k: string) => void) | null>(null)   // lets the Today strip set the active chip
   useEffect(() => { const f = (e: Event) => { const k = String((e as CustomEvent).detail ?? ''); if (k === 'due' && !countModeRef.current) { h.openCountList(); return } ctl.current?.(k) }; window.addEventListener('live-chip', f); return () => window.removeEventListener('live-chip', f) }, [])
   const whoOn = !miOn && !!features.live_who
