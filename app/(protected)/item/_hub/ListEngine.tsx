@@ -243,7 +243,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const isCheck = (k: string) => !grouped.has(k) && checkSet.includes(`${p.persistKey ?? ''}|${k}`)
   // The owner's tools for a fix task (how-to text, check or fault, voice note), shown at the top of its ⓘ card.
   const howPanel = (c?: EngineChip<T> | null) => (c && owner ? <FixHowPanel k={`fix:${p.persistKey ?? ''}|${c.key}`} textKey={`${p.persistKey ?? ''}|${c.key}`} fallback={c.fix?.line ?? ''} text={howto[`${p.persistKey ?? ''}|${c.key}`]} note={voiceNotes[`fix:${p.persistKey ?? ''}|${c.key}`]?.url} owner={owner} isCheck={isCheck(c.key)} onChanged={() => { reloadHow(); dropJson('/api/list-voice'); window.location.reload() }} onSaved={reloadHow} /> : null)
-  const ownerTools = (c?: EngineChip<T> | null) => (c && owner ? <>{howPanel(c)}{c.key === 'due' && <CatchUpSettings part="opener" />}<HoldersEditor /></> : null)
+  const ownerTools = (c?: EngineChip<T> | null) => (c && owner ? <>{howPanel(c)}{c.key === 'due' && <CatchUpSettings part="opener" />}{c.key === 'below' && <BelowDays />}<HoldersEditor /></> : null)
   const voiceNotes = voiceRaw?.notes ?? voiceRaw?.data?.notes ?? {}
   const voice = p.persistKey ? (voiceRaw?.notes ?? voiceRaw?.data?.notes)?.[p.persistKey] : undefined
   const audioEl = useRef<HTMLAudioElement | null>(null)
@@ -562,6 +562,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
               {help?.how.map(h2 => <div key={h2.what} className="rounded-lg bg-gray-50 px-3 py-2"><dt className="text-[13px] font-bold text-blue-700">{h2.what}</dt><dd className="text-[13px] text-gray-700">{h2.text}</dd></div>)}
             </dl>
             {owner && p.persistKey === 'orders' && <CatchUpSettings part="po" />}
+            {owner && p.persistKey === 'live' && <BelowDays />}
             {owner && p.persistKey && <CustomiseSheet pages={p.pages} cols={p.cols as Record<string, EngineCol<unknown>>} layout={layout} listKey={p.persistKey} onSaved={() => { dropJson('/api/list-layouts'); setHelpOpen(false); window.location.reload() }} onVoiceChanged={() => { dropJson('/api/list-voice'); window.location.reload() }} hasVoice={!!voice} voiceUrl={voice?.url} />}
           </div>
         </div>
@@ -960,6 +961,21 @@ function HoldersEditor() {
         <p className="text-[12px] text-gray-500">The Opener and the Closer come from the rota each day. Choose who is the CEO and who is a Manager (for every page).</p>
         {(['ceo', 'manager'] as const).map(pos => <div key={pos}><p className="text-[12px] font-semibold text-gray-700">{pos === 'ceo' ? 'CEO' : 'Manager'}</p><div className="flex flex-wrap gap-1.5">{managers.map(m => { const on = holders[pos].includes(m); return <button key={m} type="button" aria-pressed={on} onClick={() => void set({ ...holders, [pos]: on ? holders[pos].filter(x => x !== m) : [...holders[pos], m] })} className={`rounded-full px-3 py-1 text-[12px] font-bold ${on ? 'bg-indigo-600 text-white' : 'bg-white text-gray-700 ring-1 ring-gray-300'}`}>{on ? '✓ ' : ''}{m.charAt(0).toUpperCase() + m.slice(1)}</button> })}</div></div>)}
       </div>}
+    </div>
+  )
+}
+
+// How far back "Sold below cost" looks (owner setting, default 30 days). Older days stay visible in Item 360.
+function BelowDays() {
+  const { data: raw, reload } = useJson<{ belowDays?: number; data?: { belowDays?: number } }>('/api/fix-howto', {})
+  const cur = raw?.belowDays ?? raw?.data?.belowDays ?? 30
+  const [v, setV] = useState('')
+  const save = async () => { const n = Number(v); if (!n) return; await fetch('/api/fix-howto', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: 'below', belowDays: n }) }); dropJson('/api/fix-howto'); reload(); setV('') }
+  return (
+    <div className="mt-2 space-y-1 rounded-xl border border-gray-200 bg-gray-50 p-3 text-[13px]">
+      <p className="font-bold text-gray-900">How far back to look (you only)</p>
+      <p className="text-[12px] text-gray-500">Now: the last {cur} days. Older below-cost days stay in each item's Item 360. A change shows within a few minutes.</p>
+      <div className="flex items-center gap-2"><input type="number" inputMode="numeric" min={1} value={v} placeholder={String(cur)} onChange={e => setV(e.target.value)} className="w-24 rounded border border-gray-300 px-2 py-1" /><span>days</span><button type="button" onClick={() => void save()} className="rounded-full bg-blue-600 px-3 py-1 text-[12px] font-bold text-white">Save</button></div>
     </div>
   )
 }

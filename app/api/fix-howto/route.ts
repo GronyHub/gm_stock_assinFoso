@@ -11,14 +11,15 @@ const DEFAULT_CHECKS = ['live|vcp', 'live|loss', 'live|review', 'live|dup', 'liv
 export async function GET() {
   const { error } = await requireAuth()
   if (error) return error
-  try { return success({ howto: await getSetting<Record<string, string>>('fix_howto', {}), checks: await getSetting<string[]>('check_tasks', DEFAULT_CHECKS) }) } catch (e) { return handleError('fix-howto GET', e) }
+  try { return success({ howto: await getSetting<Record<string, string>>('fix_howto', {}), checks: await getSetting<string[]>('check_tasks', DEFAULT_CHECKS), belowDays: await getSetting<number>('below_cost_days', 30) }) } catch (e) { return handleError('fix-howto GET', e) }
 }
 export async function PATCH(req: NextRequest) {
   const { session, error } = await requireAuth()
   if (error) return error
   if (!isOwnerLevel(session.user as never)) return badRequest('Only the owner writes how a fix task is solved.')
   try {
-    const b = await req.json() as { key?: string; text?: string; check?: boolean }
+    const b = await req.json() as { key?: string; text?: string; check?: boolean; belowDays?: number }
+    if (typeof b.belowDays === 'number') { await setSetting('below_cost_days', Math.max(1, Math.min(3650, Math.round(b.belowDays))), actorKey(session.user as never)); return success({ ok: true }) }
     const key = String(b.key ?? '').slice(0, 120)
     if (!key) return badRequest('Which fix task?')
     if (typeof b.check === 'boolean') {

@@ -1,4 +1,5 @@
 import sql from '@/lib/db'
+import { getSetting } from '@/lib/shopSettings'
 import { ensureAdvertStatusTable } from '@/lib/advertStatus'
 import { ensureManageLogs } from '@/lib/manageLogs'
 import { ensureClosingReports } from '@/lib/closingReports'
@@ -149,6 +150,7 @@ export async function GET() {
   await ensureDismissedVcpJumpsTable()
   await ensureBillAttachmentsColumn()
 
+  const belowDays = Math.max(1, Math.min(3650, Number(await getSetting<number>('below_cost_days', 30).catch(() => 30)) || 30))   // how far back "Sold below cost" looks
   const [
     noCash,
     missingDays,
@@ -293,8 +295,8 @@ export async function GET() {
       ) be ON true
       WHERE srl.item_price IS NOT NULL
         AND srl.item_price > 0
-        -- Last 30 days only (owner, 14 Nov 2026): older history stays in Item 360, so the count shows what can still be acted on.
-        AND sr.receipt_date >= CURRENT_DATE - INTERVAL '30 days'
+        -- Only the last N days (owner setting below_cost_days, default 30; owner, 14 Nov 2026): older history stays in Item 360.
+        AND sr.receipt_date >= CURRENT_DATE - make_interval(days => ${belowDays})
         AND (vcp_src.unit_price + CASE WHEN grp.total_qty > 0 THEN COALESCE(be.total, 0) / grp.total_qty ELSE 0 END) >= srl.item_price
       ORDER BY sr.receipt_date DESC
     `),

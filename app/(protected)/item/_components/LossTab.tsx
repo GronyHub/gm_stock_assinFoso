@@ -570,7 +570,11 @@ export function ItemDetail({ item, groups, allItems, currentAliases, currentMatc
   const showAliasCol = aliasesOn && !!computed && computed.some(r => !!r.aliases && r.aliases.trim().toLowerCase() !== ownName)
   const activeFilter = FILTERS.find(f => f.key === rowFilter)
   const filteredRows = computed ? (activeFilter ? computed.filter((r, _x) => activeFilter.test(r, computed.indexOf(r))) : computed) : computed
+  // Item 360's table hides the columns this item never uses, so the rest fit at a bigger text size.
   const displayedRows = maxRows && filteredRows ? filteredRows.slice(0, maxRows) : filteredRows
+  const showBL = (computed ?? []).some(r => (r.bills_breakdown && r.bills_breakdown.length > 0) || (r.bills_qty != null && Number(r.bills_qty) !== 0))
+  const showGMC = (computed ?? []).some(r => r.gmc_qty != null && Number(r.gmc_qty) !== 0)
+  const showTrade = (tradeOffRecords?.length ?? 0) > 0
   const nextOlderDate = (date: string) => { const i = computed ? computed.findIndex(r => r.date === date) : -1; return i >= 0 ? computed![i + 1]?.date ?? null : null }
   const { wrapRef: ledgerWrapRef, tableRef: ledgerTableRef } = useFitTable([displayedRows, rowFilter, prezohoNotes.length])
   const hasMoreRows = maxRows && computed ? computed.length > maxRows : false
@@ -1243,25 +1247,23 @@ export function ItemDetail({ item, groups, allItems, currentAliases, currentMatc
       ) : (
         <div>
           <div ref={ledgerWrapRef} className={`overflow-x-auto rounded-b-lg ${maxRows ? 'overflow-y-auto max-h-96' : ''}`}>
-          <table ref={ledgerTableRef} className="w-full border-collapse text-[12px] tabular-nums">
+          <table ref={ledgerTableRef} className="w-full border-collapse text-[14px] tabular-nums">
             <thead>
-              <tr className="bg-gray-50 text-gray-500 text-[12px] font-bold uppercase tracking-tighter border-b border-gray-200">
+              <tr className="bg-gray-50 text-gray-500 text-[11px] font-bold uppercase tracking-tighter border-b border-gray-200">
                 <th className="pl-1 pr-1 py-0 text-left whitespace-nowrap sticky left-0 z-10 bg-gray-50 border-r border-gray-200">Date</th>
-              {!isService && !isGmcItem && <th className="px-1 py-0 text-right" title="In: units bought (bills)">BL</th>}
+              {!isService && !isGmcItem && showBL && <th className="px-1 py-0 text-right" title="In: units bought (bills)">BL</th>}
               {!isService && isGmcItem && <th className="px-1 py-0 text-right" title="In: converted in from another item's GMC take">CNV</th>}
               <th className="px-1 py-0 text-right" title="Out: units sold to customers">WIC</th>
-              {!isService && !isGmcItem && <th className="px-1 py-0 text-right" title="Out: units taken for internal use">GMC</th>}
+              {!isService && !isGmcItem && showGMC && <th className="px-1 py-0 text-right" title="Out: units taken for internal use">GMC</th>}
               {!isService && <th className="px-1 py-0 text-right" title={isGmcItem ? 'Stock On Hand -- current stock physically at the shop, running day to day' : 'Expected: what the books say is on the shelf'}>{isGmcItem ? 'SOH' : 'Exp'}</th>}
-              {!isService && <th className="px-1 py-0 text-right" title="Actually counted on the shelf">Cnt</th>}
-              {!isService && <th className="px-1 py-0 text-right" title="Difference between expected and counted: loss (red) or gain (green), in units and in cedis at the selling price">L/G</th>}
-              <th className="px-1 py-0 text-right" title="Average direct sale price that day -- click to jump to that day's sales receipt">SP</th>
-              {!isService && <th className="px-1 py-0 text-right" title="Vendor Cost Price -- most recent real bill on or before this date. Click to jump to that bill">VCP</th>}
-              {!isService && <th className="px-1 py-0 text-right text-purple-600" title="Adjusted Cost Price = VCP + that bill's apportioned Shared Expenses">ACP</th>}
-              {!isGmcItem && !isService && <th className="px-1 py-0 text-left" title="Trade-off records for this date">Trade-Off</th>}
+              {!isService && <th className="px-1 py-0 text-right" title="Counted on the shelf, then the loss (red) or gain (green) against what the books expected, in units and cedis">Count</th>}
+                            <th className="px-1 py-0 text-right" title="Average direct sale price that day -- click to jump to that day's sales receipt">SP</th>
+                            {!isService && <th className="px-1 py-0 text-right text-purple-600" title="Cost: ACP (VCP + that bill's share of expenses). VCP shows in brackets when it differs">Cost</th>}
+              {!isGmcItem && !isService && showTrade && <th className="px-1 py-0 text-left" title="Trade-off records for this date">Trade-Off</th>}
               {showAliasCol && <th className="px-1 py-0 text-left">Alias</th>}
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100 text-[12px]">
+          <tbody className="divide-y divide-gray-100 text-[14px]">
             {displayedRows!.map((row, ri) => {
               const lossVal = row.loss !== null ? row.loss * sp : null
               const matchingTradeOffs = tradeOffRecords?.filter(r => r.count_date === row.date) ?? []
@@ -1282,7 +1284,7 @@ export function ItemDetail({ item, groups, allItems, currentAliases, currentMatc
                       </button>
                     ) : shortItemDate(row.date)}
                   </td>
-                  {!isService && !isGmcItem && <td className="px-1 py-0 text-right text-blue-600">
+                  {!isService && !isGmcItem && showBL && <td className="px-1 py-0 text-right text-blue-600">
                     {row.bills_breakdown && row.bills_breakdown.length > 0 ? (
                       <div className="space-y-0.5">
                         {row.bills_breakdown.map((bill, idx) => (
@@ -1305,7 +1307,7 @@ export function ItemDetail({ item, groups, allItems, currentAliases, currentMatc
                         className="hover:underline">{fmtQs(row.wic_qty)}</button>
                     ) : fmtQs(row.wic_qty)}
                   </td>
-                  {!isService && !isGmcItem && <td className="px-1 py-0 text-right text-gray-600">
+                  {!isService && !isGmcItem && showGMC && <td className="px-1 py-0 text-right text-gray-600">
                     {row.gmc_qty && (onReceiptClick || onDateClick) ? (
                       <button onClick={() => row.gmc_receipt_id != null && onReceiptClick ? onReceiptClick(row.gmc_receipt_id) : onDateClick!(row.date, item.item_name)}
                         className="hover:underline">{fmtQs(row.gmc_qty)}</button>
@@ -1322,31 +1324,25 @@ export function ItemDetail({ item, groups, allItems, currentAliases, currentMatc
                       onCancel={() => setCountEditId(null)}
                       onDelete={() => countEditId != null && deleteCountEdit(countEditId, countEditQty, row.date)}
                       onNavigate={onCountClick} />
-                  </td>}
-                  {!isService && <td className="px-1 py-0 text-right font-semibold whitespace-nowrap">
-                    {row.loss === null ? <span className="text-gray-300">—</span>
+                    {row.loss !== null && <span className="ml-1 font-semibold">{row.loss === null ? null
                       : row.loss > 0.001 ? <span className="text-red-500">-{fmtN(row.loss)} <span className="font-normal">(₵{fmtN(lossVal ?? 0)})</span></span>
                       : row.loss < -0.001 ? <span className="text-green-600">+{fmtN(Math.abs(row.loss))} <span className="font-normal">(₵{fmtN(Math.abs(lossVal ?? 0))})</span></span>
-                      : <span className="text-gray-400">0</span>}
+                      : <span className="text-gray-400">0</span>}</span>}
                   </td>}
                   <td className="px-1 py-0 text-right text-blue-500">
                     {row.sell_price && onDateClick ? (
                       <button onClick={() => onDateClick(row.date, item.item_name)} className="hover:underline">{fmtQs(row.sell_price)}</button>
                     ) : fmtQs(row.sell_price)}
                   </td>
-                  {!isService && (
-                    <td className="px-1 py-0 text-right text-gray-500">
-                      <VcpCell vcp={row.vcp} billId={row.vcp_bill_id} onBillClick={onBillClick} jump={vcpJumps.get(row.date)} onConfirmJump={row.vcp_bill_id != null ? () => confirmVcpJump(row.vcp_bill_id!) : undefined} />
-                    </td>
-                  )}
-                  {!isService && <td className="px-1 py-0 text-right text-purple-700">
+                                    {!isService && <td className="px-1 py-0 text-right text-purple-700">
                     {row.acp != null ? (
                       row.vcp_bill_id != null && onBillClick ? (
                         <button onClick={() => onBillClick(row.vcp_bill_id!)} className="hover:underline">{formatACP(row.acp)}</button>
                       ) : formatACP(row.acp)
                     ) : <span className="text-gray-300">—</span>}
+                    {(vcpJumps.get(row.date) || (row.vcp != null && row.acp != null && Math.abs(Number(row.vcp) - Number(row.acp)) >= 0.01)) && <span className="ml-0.5 text-[11px] text-gray-500">(<VcpCell vcp={row.vcp} billId={row.vcp_bill_id} onBillClick={onBillClick} jump={vcpJumps.get(row.date)} onConfirmJump={row.vcp_bill_id != null ? () => confirmVcpJump(row.vcp_bill_id!) : undefined} />)</span>}
                   </td>}
-                  {!isGmcItem && !isService && <td className="px-1 py-0 text-left text-gray-600 text-[12px]">
+                  {!isGmcItem && !isService && showTrade && <td className="px-1 py-0 text-left text-gray-600 text-[12px]">
                     {matchingTradeOffs.length > 0 ? (
                       <div className="space-y-0.5">
                         {matchingTradeOffs.map(rec => {
@@ -1378,12 +1374,12 @@ export function ItemDetail({ item, groups, allItems, currentAliases, currentMatc
             })}
           </tbody>
           <tfoot>
-            <tr className="border-t-2 border-gray-300 bg-gray-50 font-bold text-[12px]">
+            <tr className="border-t-2 border-gray-300 bg-gray-50 font-bold text-[13px]">
               <td className="pl-1 pr-1 py-0 text-gray-600 sticky left-0 z-10 bg-gray-50 border-r border-gray-200">Total</td>
               {isService ? <td colSpan={2 + (showAliasCol ? 1 : 0)} /> : <>
-                <td colSpan={isGmcItem ? 4 : 5} />
+                <td colSpan={(isGmcItem ? 1 : showBL ? 1 : 0) + 1 + (!isGmcItem && showGMC ? 1 : 0) + 1} />
                 <td className={`${lgCls} whitespace-nowrap`}>{totalLoss > 0.001 ? `-${fmtN(totalLoss)} (₵${fmtN(totalCost)})` : totalLoss < -0.001 ? `+${fmtN(Math.abs(totalLoss))} (₵${fmtN(Math.abs(totalCost))})` : '0'}</td>
-                <td colSpan={3 + (isGmcItem ? 0 : 1) + (showAliasCol ? 1 : 0)} />
+                <td colSpan={2 + (!isGmcItem && showTrade ? 1 : 0) + (showAliasCol ? 1 : 0)} />
               </>}
             </tr>
           </tfoot>
