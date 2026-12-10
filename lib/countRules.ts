@@ -229,8 +229,22 @@ export async function requiredDailyItemIds(): Promise<{ id: number; name: string
 // the packs of any blocking-chain item in that list (also not yet counted
 // today) -- so the daily list itself shows the pack lines, not just a
 // prompt after saving the singles side.
+// The opening (before-work) count list is a setting on each item: "Count every: Daily" (count_cadence_days = 1), set on Live's
+// "About the item" page. The original ten singles (DAILY_ITEM_IDS) stay on it while their own interval is left on Automatic;
+// giving one of them any other interval takes it off.
+export async function openingCountItemIds(): Promise<number[]> {
+  await ensureCountCadenceColumns()
+  const rows = await sql`
+    SELECT id FROM items
+    WHERE COALESCE(count_excluded, false) = false AND COALESCE(product_type, 'goods') <> 'service'
+      AND (status IS NULL OR LOWER(status) <> 'inactive')
+      AND (count_cadence_days = 1 OR (id = ANY(${DAILY_ITEM_IDS}) AND count_cadence_days IS NULL))
+  ` as { id: number }[]
+  return rows.map(r => Number(r.id))
+}
+
 export async function outstandingDailyItems() {
-  const dailyRows = (await itemRows(DAILY_ITEM_IDS))
+  const dailyRows = (await itemRows(await openingCountItemIds()))
     .filter(r => !EXCLUDED_DAILY_SINGLE_NAMES.some(p => p.test(String(r.item_name))))
 
   const blockingIds = await blockingPackDailyIds()

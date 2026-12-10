@@ -1,5 +1,5 @@
 import sql from '@/lib/db'
-import { DAILY_ITEM_IDS, ensureCountCadenceColumns } from '@/lib/countRules'
+import { openingCountItemIds, ensureCountCadenceColumns } from '@/lib/countRules'
 import { getGmcTargetSohMap } from '@/lib/gmcStock'
 import { NextResponse } from 'next/server'
 
@@ -36,6 +36,7 @@ export async function GET() {
   }
 
   await ensureCountCadenceColumns()
+  const openingIds = await openingCountItemIds()   // the opening (Daily) count list is counted there, not here
   const rows = await sql`
     WITH gmc_items AS (
       SELECT DISTINCT srl.item_id
@@ -81,7 +82,7 @@ export async function GET() {
     LEFT JOIN recent r ON r.item_id = s.item_id
     LEFT JOIN last_bill lb ON lb.item_id = s.item_id
     WHERE s.item_id IN (SELECT item_id FROM gmc_items)
-      AND s.item_id <> ALL(${DAILY_ITEM_IDS})
+      AND s.item_id <> ALL(${openingIds})
       AND s.item_name NOT ILIKE 'old stop%'
       AND s.item_name NOT ILIKE 'old- stop%'
       AND s.cf_group IS DISTINCT FROM 'Large Format'

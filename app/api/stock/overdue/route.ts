@@ -1,5 +1,5 @@
 import sql from '@/lib/db'
-import { DAILY_ITEM_IDS, ensureCountCadenceColumns } from '@/lib/countRules'
+import { openingCountItemIds, ensureCountCadenceColumns } from '@/lib/countRules'
 import { NextResponse } from 'next/server'
 
 let cachedOverdue: any = null
@@ -26,6 +26,7 @@ export async function GET() {
   }
 
   await ensureCountCadenceColumns()
+  const openingIds = await openingCountItemIds()   // the opening (Daily) count list is counted there, not here
   const rows = await sql`
     WITH ranked AS (
       SELECT item_id, count_date::date AS d, quantity_counted,
@@ -81,7 +82,7 @@ export async function GET() {
         THEN 30 ELSE 15
       END) AS days
     ) cad
-    WHERE s.item_id <> ALL(${DAILY_ITEM_IDS})
+    WHERE s.item_id <> ALL(${openingIds})
       AND s.item_name NOT ILIKE 'old stop%'
       AND s.item_name NOT ILIKE 'old- stop%'
       AND s.item_name NOT ILIKE 'service%'
