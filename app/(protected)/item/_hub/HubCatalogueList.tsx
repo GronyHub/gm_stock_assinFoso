@@ -252,7 +252,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     { key: 'gmcstock', kind: 'flag', label: 'GMC low', test: r => has(r, 'GMC STOCK') },
     { key: 'pack', kind: 'flag', label: 'Pack', test: r => has(r, 'USAGE EXCEEDS PACK') },
     { key: 'dead', kind: 'info', label: 'Dead', test: r => r.item.product_type !== 'service' && r.soh > 0 && (r.lastsold == null || r.lastsold > 60) },
-    { key: 'nophoto', kind: 'info', label: 'No photo', test: r => !r.photo },
+    { key: 'nophoto', kind: 'flag', label: 'No photo', test: r => !r.photo },
     { key: 'short', kind: 'info', label: 'Low stock', test: r => r.daysleft != null && r.daysleft < 14 },
     { key: 'any', kind: 'flag', label: 'Any', test: r => r.flags.length > 0 },
   ]
@@ -352,9 +352,16 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     ...STORY.slice(1).map((s2, i) => ({ title: s2.title, line: PAGE_HELP[i + 1].line, keys: s2.keys as string[], how: PAGE_HELP[i + 1].how })),
   ], [countMode])
   const COUNT_KEYS = ['due', 'neg', 'over90', 'never']
+  // What each "Show" filter means (the ⓘ in the list).
+  const ABOUT: Record<string, string> = {
+    loss: 'Items that were counted short at some time (stock that went missing). Most loss first. The Manager reviews these.',
+    dead: 'In stock, but not sold for over 60 days, or never sold. Decide with the Manager: sell it, discount it, or write it off.',
+    short: 'Stock will run out in under 14 days at the item\'s average sales rate. Time to order.',
+    gmcstock: 'Stock kept for use in the shop (GMC) that is running low.',
+  }
   const chips: EngineChip<Row>[] = FILTERS.filter(f => countMode ? COUNT_KEYS.includes(f.key) : !COUNT_KEYS.includes(f.key)).map(f => {
     const fx = countMode ? undefined : FIX[f.key]
-    return { key: f.key, label: f.label, level: 'items', kind: f.kind, test: f.test, sort: FIX_SORT[f.key] ?? (f.key === 'neg' ? { key: 'soh', dir: 1 } : f.key === 'over90' ? { key: 'dueorder', dir: -1 } : undefined),
+    return { key: f.key, label: f.label, level: 'items', kind: f.kind, about: ABOUT[f.key], test: f.test, sort: FIX_SORT[f.key] ?? (f.key === 'neg' ? { key: 'soh', dir: 1 } : f.key === 'over90' ? { key: 'dueorder', dir: -1 } : undefined),
       fix: fx ? { title: fx.title, line: fx.line, keys: fx.keys.map(k => (k === 'why' ? 'why_' + f.key : k)) as string[], how: fx.how } : undefined }
   })
 
