@@ -131,6 +131,9 @@ const FIX: Record<string, FixDef> = {
   neg: { title: 'Below zero', line: 'The books say less than nothing is on the shelf. Type what is there and tap ✓.', keys: ['soh', 'cntin', 'days', 'lastcnt'], how: [{ what: 'Stk', text: 'Below zero is impossible on a real shelf: a sale, bill or count is wrong or missing.' }] },
   over90: { title: 'Not counted for 90 days', line: 'Type what is on the shelf and tap ✓, or tap a row for its Count tab.', keys: ['soh', 'cntin', 'days', 'lastcnt', 'interval'], how: [{ what: 'Counted', text: 'The date it was last counted.' }] },
   never: { title: 'Never counted', line: 'Type what is on the shelf and tap ✓, or tap a row for its Count tab.', keys: ['soh', 'cntin', 'interval'], how: [{ what: 'Every', text: 'How often it should be counted.' }] },
+  grpok: { title: 'Is the group right?', line: 'Look at each item\'s group. Change it if wrong, or tap ✔ if right.', keys: ['egrp', 'ptype'], how: [{ what: 'Group', text: 'Tap to change it.' }] },
+  spok: { title: 'Is the price right?', line: 'Check each selling price is today\'s price. Change it if wrong, or tap ✔ if right.', keys: ['esp', 'acp', 'margin'], how: [{ what: 'SP', text: 'Tap to change it.' }] },
+  acpeq: { title: 'Cost has no shared expenses', line: 'ACP equals VCP: no transport or other shared cost was added to the latest bill. Add it on the bill, or tap ✔ if there was none.', keys: ['vcpval', 'acp', 'sp'], how: [{ what: 'ACP', text: 'The bill cost plus its share of the bill\'s expenses.' }] },
   unkqty: { title: 'Quantity not recorded', line: 'A sale or bill for this item has no quantity. Open the ledger and enter it.', keys: ['soh', 'netq'], how: [{ what: 'Stk', text: 'Stock is off until the missing quantity is recorded.' }] },
   nophoto: { title: 'Add photos', line: 'Tap the 📷 to add a photo. The best sellers are first.', keys: ['sold90', 'soh'], how: [{ what: 'Sold 90d', text: 'Units sold in the last 90 days: photograph the busiest items first.' }] },
   short: { title: 'Running out', line: 'Under 14 days of stock at the average rate. Tell Joe to reorder.', keys: ['soh', 'avgmo', 'daysleft'], how: [{ what: 'Left', text: 'Days the stock will last.' }] },
@@ -260,7 +263,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const confRows = (confRaw?.rows ?? confRaw?.data?.rows ?? []) as { item_id: number; kind: string; signature: string; at?: string; by?: string; note?: string }[]
   const confMap = new Map(confRows.map(c => [`${c.item_id}|${c.kind}`, c.signature]))
   const confAt = new Map(confRows.map(c => [`${c.item_id}|${c.kind}`, String(c.at ?? '').slice(0, 10)]))
-  const sigOf = (kind: string, r: Row) => kind === 'vcp' ? `${r.vcp}|${r.vcplast ?? ''}` : kind === 'loss' ? String(Math.round(r.loss * 100)) : kind === 'dead' || kind === 'short' ? String(Math.round(r.soh * 100)) : `${r.why ?? ''}|${r.flags.join(',')}`
+  const sigOf = (kind: string, r: Row) => kind === 'grpok' ? r.grp : kind === 'spok' ? String(r.item.selling_price) : kind === 'acpeq' ? `${r.acp}|${r.item.cost_price}` : kind === 'vcp' ? `${r.vcp}|${r.vcplast ?? ''}` : kind === 'loss' ? String(Math.round(r.loss * 100)) : kind === 'dead' || kind === 'short' ? String(Math.round(r.soh * 100)) : `${r.why ?? ''}|${r.flags.join(',')}`
   const confirmed = (kind: string, r: Row) => confMap.get(`${r.item.id}|${kind}`) === sigOf(kind, r)
   const FILTERS: { key: string; label: string; kind: 'flag' | 'info'; test: (r: Row) => boolean }[] = [
     { key: 'due', kind: 'flag', label: 'To count', test: r => r.due || has(r, 'NEGATIVE STOCK') },   // to count: due or overdue, plus anything below zero (the Count page only)
@@ -285,6 +288,9 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     { key: 'gmcstock', kind: 'flag', label: 'GMC low', test: r => has(r, 'GMC STOCK') },
     { key: 'pack', kind: 'flag', label: 'Pack', test: r => has(r, 'USAGE EXCEEDS PACK') },
     { key: 'dead', kind: 'flag', label: 'Dead', test: r => r.item.product_type !== 'service' && r.soh > 0 && (r.lastsold == null || r.lastsold > 60) },
+    { key: 'grpok', kind: 'flag', label: 'Group right', test: r => !!r.grp },
+    { key: 'spok', kind: 'flag', label: 'Price right', test: r => r.sp > 0 },
+    { key: 'acpeq', kind: 'flag', label: 'ACP = VCP', test: r => r.item.product_type !== 'service' && r.acp > 0 && Math.abs(r.acp - Number(r.item.cost_price ?? 0)) < 0.005 },
     { key: 'unkqty', kind: 'flag', label: 'Unknown qty', test: r => h.liveUnknownQtyIds.has(r.item.id) },
     { key: 'nophoto', kind: 'flag', label: 'No photo', test: r => !r.photo },
     { key: 'short', kind: 'flag', label: 'Low stock', test: r => r.daysleft != null && r.daysleft < 14 },

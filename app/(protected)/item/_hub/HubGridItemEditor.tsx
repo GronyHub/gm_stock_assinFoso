@@ -258,7 +258,7 @@ function ItemToFix({ h, item }: { h: HubCtx; item: NonNullable<HubCtx['liveAllIt
   const all = noPhoto ? [...labels, 'NO PHOTO'] : labels
   const { data: cr } = useJson<{ rows?: { item_id: number; kind: string; note: string; by: string; at: string }[]; data?: { rows?: { item_id: number; kind: string; note: string; by: string; at: string }[] } }>('/api/item-confirmations', {})
   const mine = (cr?.rows ?? cr?.data?.rows ?? []).filter(c => c.item_id === item.id)
-  const KIND: Record<string, string> = { vcp: 'VCP jump', loss: 'Loss', review: 'Review', dup: 'Duplicates', dead: 'Dead stock', short: 'Low stock' }
+  const KIND: Record<string, string> = { vcp: 'VCP jump', loss: 'Loss', review: 'Review', dup: 'Duplicates', dead: 'Dead stock', short: 'Low stock', grpok: 'Group right', spok: 'Price right', acpeq: 'ACP = VCP' }
   const confirmedBox = mine.length > 0 ? (
     <div className="border-b border-gray-200 bg-sky-50 px-3 py-1.5">
       <p className="text-[11px] font-extrabold uppercase text-sky-800">Confirmed checks · {mine.length}</p>

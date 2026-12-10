@@ -6,7 +6,7 @@ import { NextRequest } from 'next/server'
 
 // "How to fix it" text for each fix task ("<listKey>|<chipKey>" -> text), written by the owner. Everyone reads it in the To do list.
 // Check tasks ("look and confirm", not a fault) are a setting too: check_tasks, a list of "<listKey>|<chipKey>". PATCH { key, check: true|false } switches one.
-const DEFAULT_CHECKS = ['live|vcp', 'live|loss', 'live|review', 'live|dup', 'live|dead', 'live|short']
+const DEFAULT_CHECKS = ['live|vcp', 'live|loss', 'live|review', 'live|dup', 'live|dead', 'live|short', 'live|grpok', 'live|spok', 'live|acpeq']
 // GET -> { howto: { key: text } }.  PATCH { key, text } saves one (empty text removes it). Owner only.
 export async function GET() {
   const { error } = await requireAuth()
