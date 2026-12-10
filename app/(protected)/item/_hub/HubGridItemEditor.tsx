@@ -2,7 +2,6 @@
 import { useEffect, useState } from 'react'
 import { isOwnerLevel } from '@/lib/roles'
 import PageGuide from '@/components/PageGuide'
-import { ItemEditForm } from '../_components/ItemEditForm'
 import { ItemDetailErrorBoundary } from '../_components/ItemDetailErrorBoundary'
 import ItemCountRecords from '../_components/ItemCountRecords'
 import ItemPicture from '../_components/ItemPicture'
@@ -11,22 +10,15 @@ import { ItemDetailPanel, AliasPicker, MatchPicker, MergeItemPicker, LossTab, fo
 import type { HubCtx } from './useHubState'
 import { useJson } from './HubListKit'
 
-// The item sheet: full screen on a phone, a pop-up from 640px wide. Four tabs so nothing is one long scroll:
-// Overview (the facts), Stock (count, backdate a sale, history), Links (aliases, services used, merge, barcodes), Photo.
-type Tab = 'details' | 'count' | 'ledger'
-const TABS: { key: Tab; label: string }[] = [
-  { key: 'ledger', label: 'Ledger' },
-  { key: 'count', label: 'Count' },
-  { key: 'details', label: 'Details' },
-]
+// Item 360: the item on one screen, no tabs. What is to fix, the ledger, then folded sections (a past sale, count records, aliases and services used,
+// barcodes, photo). The item's details are edited in the Live list's columns ("About the item"); ✎ Edit keeps rename, aliases, services used, merge and delete.
 
 export default function HubGridItemEditor({ h }: { h: HubCtx }) {
-  const [tab, setTab] = useState<Tab>('ledger')
   const [showBackdate, setShowBackdate] = useState(false)   // backdating a sale is rare: folded until asked for
   const [showAliases, setShowAliases] = useState(false)
   const { liveCountStatus, openEditGridItem, isOwnerOrJoe: seesMoney, items, groups, session, liveAllItems, liveEditingGridItemId, setLiveEditingGridItemId, liveGridEditSaleTapRef, liveGridEditQtyInputRef, liveGridEditLoading, liveGridEditError, liveGridEditAliases, setLiveGridEditAliases, liveGridEditMatches, setLiveGridEditMatches, liveGridEditRelationsOpen, setLiveGridEditRelationsOpen, liveGridEditConfirmDelete, setLiveGridEditConfirmDelete, liveGridEditDeleting, liveGridEditDeleteError, setLiveGridEditDeleteError, liveGridEditCountQty, setLiveGridEditCountQty, liveGridEditCountError, liveGridEditCountSaving, liveQty, setLiveQty, livePrice, setLivePrice, liveSaving, liveTapStatus, liveTapTime, setLiveTapTime, setLiveTapTimeTouched, liveEditForm, setLiveEditForm, liveEditCurrentCountInterval, liveEditCurrentSoh, liveEditSaving, showToast, liveOverdueItems, liveGmcItemIds, recordTap, liveEditGroups, liveEditAllItemsList, deleteGridEditItem, recordCountFromModal, saveConversionTargetOnly, saveGridEditItem, liveGridEditStartTab, setLiveGridEditStartTab } = h
-  // A different item opens on its Ledger (Count when sent from a due count, Details when opened from a tile's photo strip).
-  useEffect(() => { setTab(liveGridEditStartTab === 'count' ? 'count' : liveGridEditStartTab === 'photo' ? 'details' : 'ledger'); setLiveGridEditStartTab('overview'); setShowAliases(false) }, [liveEditingGridItemId])
+  // A different item always opens at the top (what to fix, then the ledger).
+  useEffect(() => { setLiveGridEditStartTab('overview'); setShowAliases(false) }, [liveEditingGridItemId])
   return (<>{liveEditingGridItemId != null && (() => {
             const editItem = liveAllItems.find(i => i.id === liveEditingGridItemId)
             const ownerLevel = isOwnerLevel(session?.user as any)
@@ -63,108 +55,18 @@ export default function HubGridItemEditor({ h }: { h: HubCtx }) {
                       <button type="button" onClick={() => setLiveEditingGridItemId(null)} aria-label="Close"
                         className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-full text-xl font-light text-gray-500 hover:bg-gray-100 hover:text-gray-700 sm:flex">×</button>
                     </div>
-                    <div role="tablist" aria-label="Item sections" className="flex">
-                      {TABS.map(t => (
-                        <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}
-                          className={`flex-1 border-b-2 px-2 py-3 text-sm font-semibold transition ${tab === t.key ? 'border-blue-600 text-blue-700' : 'border-transparent text-gray-500 hover:text-gray-800'}`}>
-                          {t.label}
-                        </button>
-                      ))}
-                    </div>
                   </div>
                   {ready && editItem && <ItemToFix h={h} item={editItem} />}
-                  <div className="overflow-y-auto" role="tabpanel">
-                    {/* ── Overview: the facts ── */}
-                    {tab === 'details' && (
-                      <div className="border-b border-gray-200">
-                        {liveGridEditLoading ? (
-                          <p className="py-4 text-center text-sm text-gray-500">Loading…</p>
-                        ) : editItem ? (
-                          <ItemEditForm
-                            form={liveEditForm}
-                            onChange={setLiveEditForm}
-                            groups={liveEditGroups}
-                            itemId={editItem.id}
-                            isService={editItem.product_type === 'service'}
-                            allItems={liveEditAllItemsList}
-                            size="compact"
-                            currentCountInterval={liveEditCurrentCountInterval}
-                            currentSoh={liveEditCurrentSoh}
-                            acp={editItem.acp_price}
-                            onConversionTargetSave={saveConversionTargetOnly}
-                            hideGmcTick
-                            editMode={liveGridEditRelationsOpen}
-                            onEditModeChange={setLiveGridEditRelationsOpen}
-                            hideEditButton
-                          />
-                        ) : (
-                          <p className="py-4 text-center text-sm text-red-600">Item not found</p>
-                        )}
-                        {liveGridEditError && (
-                          <div className="mx-2 mb-2 rounded border border-red-200 bg-red-50 px-2 py-1.5 text-sm font-medium text-red-600">
-                            {liveGridEditError}
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* ── Stock: count now, backdate a sale, history ── */}
-                    {(tab === 'count' || tab === 'ledger') && ready && editItem && (() => {
-                      const overdueItem = liveOverdueItems.find(i => i.item_id === editItem.id)
-                      const currentCount = overdueItem ? Math.ceil(Number(overdueItem.calculated_soh)) : null
-                      return (
-                        <div>
-                          {tab === 'count' && (<>
-                          <div className="border-b border-gray-200 px-3 py-3">
-                            {overdueItem ? (
-                              <>
-                                <p className="mb-2 text-sm font-medium text-red-600">
-                                  ⚠ Count overdue{overdueItem.days_overdue != null ? ` (${overdueItem.days_overdue}d)` : ' (never counted)'} · system expects {currentCount}
-                                </p>
-                                <div className="flex items-center gap-2">
-                                  <input
-                                    type="number" inputMode="decimal" min="0" step="1"
-                                    value={liveGridEditCountQty}
-                                    onChange={e => setLiveGridEditCountQty(e.target.value)}
-                                    placeholder="Qty"
-                                    className="w-24 rounded border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900 outline-none focus:ring-2 focus:ring-red-400"
-                                    disabled={liveGridEditCountSaving}
-                                  />
-                                  <button type="button" onClick={() => recordCountFromModal()} disabled={!liveGridEditCountQty || liveGridEditCountSaving}
-                                    className="shrink-0 rounded bg-red-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-50">
-                                    {liveGridEditCountSaving ? 'Saving…' : 'Save Count'}
-                                  </button>
-                                </div>
-                              </>
-                            ) : (
-                              <>
-                                <p className="mb-2 text-sm font-semibold text-gray-700">Count now <span className="font-normal text-gray-500">· off-cycle · current count {currentCount ?? '—'}</span></p>
-                                <div className="flex items-center gap-2">
-                                  <input
-                                    type="number" inputMode="decimal" min="0" step="1"
-                                    value={liveGridEditCountQty}
-                                    onChange={e => setLiveGridEditCountQty(e.target.value)}
-                                    placeholder="Qty"
-                                    className="w-24 rounded border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900 outline-none focus:ring-2 focus:ring-blue-400"
-                                    disabled={liveGridEditCountSaving}
-                                  />
-                                  <button type="button" onClick={() => recordCountFromModal()} disabled={!liveGridEditCountQty || liveGridEditCountSaving}
-                                    className="shrink-0 rounded bg-gray-700 px-3 py-2 text-sm font-semibold text-white transition hover:bg-gray-800 disabled:opacity-50">
-                                    {liveGridEditCountSaving ? 'Recording…' : 'Record'}
-                                  </button>
-                                </div>
-                              </>
-                            )}
-                            {liveGridEditCountError && <p className="mt-1 text-sm text-red-600">{liveGridEditCountError}</p>}
-                            {(() => {
-                              // The next item that is due for a count (the most overdue first), so counting runs in a sequence without going back to a list.
-                              const todo = [...liveCountStatus.entries()].filter(([id]) => id !== editItem.id).sort((a, b) => (b[1].level === 'overdue' ? 1 : 0) - (a[1].level === 'overdue' ? 1 : 0) || (b[1].days_overdue ?? 0) - (a[1].days_overdue ?? 0))
-                              if (todo.length === 0) return <p className="mt-2 text-[13px] font-semibold text-green-700">Nothing else is due for a count.</p>
-                              const [nid, st] = todo[0], nm = liveAllItems.find(i => i.id === nid)?.name ?? 'next item'
-                              return <button type="button" onClick={() => { setLiveGridEditStartTab('count'); openEditGridItem(nid) }} className="mt-2 flex w-full items-center justify-between gap-2 rounded-lg bg-blue-50 px-3 py-2 text-left text-[13px] font-bold text-blue-800"><span className="min-w-0 truncate">Next to count: {nm}</span><span className="shrink-0 text-[12px] font-semibold text-blue-600">{st.label} · {todo.length} left →</span></button>
-                            })()}
-                          </div>
-
+                  <div className="overflow-y-auto">
+                    {liveGridEditError && <div className="mx-2 my-2 rounded border border-red-200 bg-red-50 px-2 py-1.5 text-sm font-medium text-red-600">{liveGridEditError}</div>}
+                    {ready && editItem && (
+                      <div>
+                        <div className="bg-gray-50">
+                          {/* Wraps the WHOLE panel: a crash anywhere in ItemDetailPanel's body was blanking this entire page instead of just this section. */}
+                          <ItemDetailErrorBoundary>
+                            <ItemDetailPanel itemId={editItem.id} onItemGone={() => setLiveEditingGridItemId(null)} showRelationsEditor={false} hidePicture hideBarcodes />
+                          </ItemDetailErrorBoundary>
+                        </div>
                           <div ref={liveGridEditSaleTapRef} className="border-b border-gray-200 px-3 py-3">
                             <button type="button" onClick={() => setShowBackdate(o => !o)} className="flex w-full items-center justify-between text-left"><span className="text-sm font-semibold text-gray-700">Backdate a sale <span className="font-normal text-gray-400">· only if it wasn&apos;t tapped on the item card</span></span><span className="text-gray-400">{showBackdate ? '▾' : '▸'}</span></button>
                             {showBackdate && (<>
@@ -215,25 +117,12 @@ export default function HubGridItemEditor({ h }: { h: HubCtx }) {
                             </div>
                             </>)}
                           </div>
+                        <Fold title="Count records"><ItemCountRecords itemId={editItem.id} canEdit={!!seesMoney} canDelete={isOwnerLevel(session?.user as never)} /></Fold>
+                      </div>
+                    )}
 
-                          <ItemCountRecords itemId={editItem.id} canEdit={!!seesMoney} canDelete={isOwnerLevel(session?.user as never)} />
-                          </>)}
-
-                          {tab === 'ledger' && (
-                          <div className="bg-gray-50">
-                            {/* Wraps the WHOLE panel, not just LossTab's own inner boundary: a crash anywhere in
-                                ItemDetailPanel's body was blanking this entire page instead of just this section. */}
-                            <ItemDetailErrorBoundary>
-                              <ItemDetailPanel itemId={editItem.id} onItemGone={() => setLiveEditingGridItemId(null)} showRelationsEditor={false} hidePicture hideBarcodes />
-                            </ItemDetailErrorBoundary>
-                          </div>
-                          )}
-                        </div>
-                      )
-                    })()}
-
-                    {/* ── Links: aliases, services used (goods used), merge, delete, barcodes ── */}
-                    {tab === 'details' && ready && editItem && (
+                    {/* ── Links: aliases, services used (goods used); in ✎ Edit also merge and delete ── */}
+                    {ready && editItem && (
                       <div>
                         <div className="border-b border-gray-200 bg-gray-50 px-3 py-3">
                           {!liveGridEditRelationsOpen ? (
@@ -344,19 +233,16 @@ export default function HubGridItemEditor({ h }: { h: HubCtx }) {
                             </div>
                           )}
                         </div>
-                        <ItemBarcodes itemId={editItem.id} canUnlink={ownerLevel} />
+                        <Fold title="Barcodes"><ItemBarcodes itemId={editItem.id} canUnlink={ownerLevel} /></Fold>
                       </div>
                     )}
 
                     {/* ── Photo ── */}
-                    {tab === 'details' && ready && editItem && (
-                      <ItemPicture itemId={editItem.id} name={editItem.name} group={(editItem as { cf_group?: string | null }).cf_group ?? null} />
+                    {ready && editItem && (
+                      <Fold title={(editItem as { image_url?: string | null }).image_url ? 'Photo' : 'Photo: none yet'}><ItemPicture itemId={editItem.id} name={editItem.name} group={(editItem as { cf_group?: string | null }).cf_group ?? null} /></Fold>
                     )}
 
-                    {/* Loading / missing for the tabs that need the item */}
-                    {tab !== 'details' && !ready && (
-                      <p className="py-6 text-center text-sm text-gray-500">{liveGridEditLoading ? 'Loading…' : 'Item not found'}</p>
-                    )}
+                    {!ready && <p className="py-6 text-center text-sm text-gray-500">{liveGridEditLoading ? 'Loading…' : 'Item not found'}</p>}
                     <div className="h-[max(1.5rem,env(safe-area-inset-bottom))]" />
                   </div>
                 </div>
@@ -384,5 +270,18 @@ function ItemToFix({ h, item }: { h: HubCtx; item: NonNullable<HubCtx['liveAllIt
       <p className="text-[11px] font-extrabold uppercase text-red-700">To fix on this item · {all.length}</p>
       <div className="mt-1 flex flex-wrap gap-1">{all.map((l, i) => <span key={i} className="rounded-full bg-white px-2 py-0.5 text-[12px] font-semibold text-red-800 ring-1 ring-red-200">{l.toLowerCase().replace(/^./, c => c.toUpperCase())}</span>)}</div>
     </div></>
+  )
+}
+
+// One folded section of Item 360: a title row that opens and closes what is under it.
+function Fold({ title, children }: { title: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="border-b border-gray-200">
+      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="flex w-full items-center justify-between px-3 py-2.5 text-left text-sm font-semibold text-gray-800">
+        <span>{title}</span><span className="text-gray-400">{open ? '▾' : '▸'}</span>
+      </button>
+      {open && <div>{children}</div>}
+    </div>
   )
 }

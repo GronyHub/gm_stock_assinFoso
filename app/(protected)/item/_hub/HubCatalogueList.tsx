@@ -19,7 +19,7 @@ import { InlineField, patchRecord, useJson, dropJson } from './HubListKit'
 // (Count tab for a due count, Ledger tab for losses and cost problems).
 type SortKey = 'name' | 'soh' | 'days' | 'lastsold' | 'avgmo' | 'daysleft' | 'acp' | 'sp' | 'margin' | 'netc' | 'flcost' | 'vcp' | 'below' | 'missing' | 'review'
   | 'netq' | 'tied' | 'lastcnt' | 'interval' | 'grp' | 'vcplast' | 'belowlast' | 'flagtext' | 'why' | 'sold90' | 'dueorder'
-  | 'ptype' | 'vcpval' | 'unit' | 'upp' | 'tunit' | 'gmc' | 'packof'
+  | 'ptype' | 'vcpval' | 'unit' | 'upp' | 'tunit' | 'gmc' | 'packof' | 'cntin' | 'egrp' | 'esp' | 'eint'
 type Row = {
   item: HubCtx['liveSortedCatalogueItems'][number]
   soh: number; acp: number; sp: number; days: number | null; overdue: boolean; due: boolean; loss: number
@@ -56,6 +56,10 @@ const COLS: Record<Exclude<SortKey, 'name'>, { label: string; w: number; tip: st
   belowlast: { label: 'Last', w: 56, tip: 'Date it last sold at or under cost' },
   flagtext: { label: 'Fix tasks', w: 150, tip: 'What is to fix on this item' },
   dueorder: { label: '', w: 0, tip: '' },
+  cntin: { label: 'Count', w: 108, tip: 'Type what you counted on the shelf, then tap ✓' },
+  egrp: { label: 'Group', w: 110, tip: 'Group: tap to change' },
+  esp: { label: 'SP', w: 70, tip: 'Selling price: tap to change' },
+  eint: { label: 'Count every', w: 96, tip: 'How often it is counted: tap to change' },
   ptype: { label: 'Type', w: 60, tip: 'Good or service' },
   vcpval: { label: 'VCP', w: 64, tip: 'Cost price (VCP): the latest bill cost' },
   unit: { label: 'Unit', w: 64, tip: 'Unit name' },
@@ -69,10 +73,10 @@ const COLS: Record<Exclude<SortKey, 'name'>, { label: string; w: number; tip: st
 const STORY: { title: string; keys: Exclude<SortKey, 'name'>[] }[] = [
   { title: 'Sell it', keys: [] },
   { title: 'Is it selling?', keys: ['sold90', 'lastsold', 'avgmo'] },
-  { title: 'Do we have it?', keys: ['soh', 'daysleft', 'days'] },
+  { title: 'Do we have it?', keys: ['soh', 'cntin', 'daysleft', 'days'] },
   { title: 'Are we making money?', keys: ['acp', 'sp', 'margin', 'netc'] },
   { title: "What's wrong?", keys: ['flcost', 'vcp', 'below', 'missing', 'review'] },
-  { title: 'About the item', keys: ['grp', 'ptype', 'sp', 'vcpval', 'acp', 'unit', 'upp', 'tunit', 'gmc', 'packof', 'interval'] },
+  { title: 'About the item', keys: ['egrp', 'ptype', 'esp', 'vcpval', 'acp', 'unit', 'upp', 'tunit', 'gmc', 'packof', 'eint'] },
 ]
 
 // One line of instruction per page, and the "how" behind each figure (opened with the ⓘ button).
@@ -102,15 +106,16 @@ const PAGE_HELP: { line: string; how: { what: string; text: string }[] }[] = [
     { what: 'Below', text: 'Days the item sold at or under cost. Open the ledger and see which days.' },
     { what: 'Missing', text: 'No selling price, no cost price or no group. Open Details and fill it in.' },
     { what: 'Review', text: 'An unidentified old-ledger item. Joe confirms it in the Alias Wide page.' } ] },
-  { line: 'The item details, one column each. Tap a row and Details to change them.', how: [
+  { line: 'The item details, one column each. Tap a value to change it.', how: [
     { what: 'Type', text: 'Good (kept in stock) or service.' },
     { what: 'VCP, ACP', text: 'VCP is the latest bill cost; ACP is the adjusted cost used for profit.' },
     { what: 'Unit, Per pack, Time/unit', text: 'How the item is sold and how long each unit takes.' },
     { what: 'GMC type, From pack', text: 'Stock kept for use in the shop, and the pack an item is made from.' },
-    { what: 'Every', text: 'How often it is counted.' } ] },
+    { what: 'Count every', text: 'How often it is counted. Not counted asks why, and only works when the stock is 0.' },
+    { what: 'Changing', text: 'Tap a value to change it; it saves straight away. VCP and ACP come from the bills and cannot be typed.' } ] },
 ]
 // Option C: tapping a filter chip adds a "Fix it" page right after Sell it, with only the columns that help fix that flag.
-type FixDef = { title: string; line: string; keys: (Exclude<SortKey, 'name'> | 'cntin')[]; how: { what: string; text: string }[] }
+type FixDef = { title: string; line: string; keys: Exclude<SortKey, 'name'>[]; how: { what: string; text: string }[] }
 const FIX: Record<string, FixDef> = {
   nosp: { title: 'No selling price', line: 'Tap a row, set the selling price in Details, and it drops off the list.', keys: ['sp'], how: [{ what: 'SP', text: 'A red "none" means there is no selling price. Open the item (Details tab) and set it.' }] },
   nocp: { title: 'No cost price', line: 'Tap a row, set the cost price in Details (or add the bill), and it drops off the list.', keys: ['acp'], how: [{ what: 'ACP', text: 'A red "none" means there is no cost price. Open the item (Details tab) and set it.' }] },
@@ -334,6 +339,9 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     }
     return null
   }
+  const GMC_LABEL: Record<string, string> = { '': 'None', gmc: 'GMC only', service_using_gmc: 'Service using a GMC', service_no_gmc: 'Service, no GMC', pack_to_gmc: 'Pack to GMC' }
+  const CADENCE: [string, string][] = [['auto', 'Automatic'], ['1', 'Daily'], ['3', 'Every 3 days'], ['7', 'Every 7 days'], ['15', 'Every 15 days'], ['30', 'Every 30 days'], ['45', 'Every 45 days'], ['x', 'Not counted…']]
+  const packOptions: [string, string][] = useMemo(() => liveSortedCatalogueItems.filter(i => i.product_type !== 'service').map(i => [String(i.id), i.name] as [string, string]).sort((a, b) => a[1].localeCompare(b[1])), [liveSortedCatalogueItems])
   const statCell = (key: string, r: Row): ReactNode => {
     const item = r.item, goods = item.product_type !== 'service'
     switch (key) {
@@ -358,7 +366,20 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
       case 'grp': return r.grp ? <span className="block truncate text-gray-700">{r.grp}</span> : <InlineField kind="select" placeholder="group?" options={groupOptions} save={v => saveItem(item.id, { cf_group: v })} />
       case 'vcplast': return r.vcplast ? <span className="text-gray-700">{shortDate(r.vcplast)}</span> : '—'
       case 'belowlast': return r.belowlast ? <span className="text-gray-700">{shortDate(r.belowlast)}</span> : '—'
-      case 'ptype': case 'vcpval': case 'unit': case 'upp': case 'tunit': case 'gmc': case 'packof': { const v = infoVal(key, r); return v == null || v === '' ? dash : <span className="block truncate text-gray-700">{key === 'vcpval' ? formatPrice(Number(v)) : key === 'tunit' ? `${v}s` : String(v)}</span> }
+      case 'egrp': return <EditCell kind="select" value={r.grp ?? ''} shown={r.grp || 'none'} options={[['', 'No group'], ...groupOptions]} save={v => saveItem(item.id, { cf_group: v || null })} />
+      case 'esp': return <EditCell kind="number" value={String(item.selling_price ?? '')} shown={r.sp > 0 ? formatPrice(item.selling_price) : 'none'} save={v => saveItem(item.id, { selling_rate: Number(v) })} />
+      case 'ptype': return <EditCell kind="select" value={goods ? 'goods' : 'service'} shown={goods ? 'Good' : 'Service'} options={[['goods', 'Good'], ['service', 'Service']]} save={v => saveItem(item.id, { product_type: v })} />
+      case 'unit': return <EditCell kind="text" value={String(infoVal('unit', r) ?? '')} shown={String(infoVal('unit', r) ?? '—')} save={v => saveItem(item.id, { unit_name: v || null })} />
+      case 'upp': return <EditCell kind="number" value={String((item as { units_per_pack?: unknown }).units_per_pack ?? '')} shown={String(infoVal('upp', r) ?? '—')} save={v => saveItem(item.id, { units_per_pack: v === '' ? null : Number(v) })} />
+      case 'tunit': return <EditCell kind="number" value={String(infoVal('tunit', r) ?? '')} shown={infoVal('tunit', r) == null ? '—' : `${infoVal('tunit', r)}s`} save={v => saveItem(item.id, { unit_time_seconds: v === '' ? null : Number(v) })} />
+      case 'gmc': return <EditCell kind="select" value={String(infoVal('gmc', r) ?? '')} shown={GMC_LABEL[String(infoVal('gmc', r) ?? '')] ?? '—'} options={Object.entries(GMC_LABEL) as [string, string][]} save={v => saveItem(item.id, { gmc_type: v })} />
+      case 'packof': return <EditCell kind="select" value={String((item as { derived_from_item_id?: unknown }).derived_from_item_id ?? '')} shown={String(infoVal('packof', r) ?? '—')} options={[['', 'Not from a pack'], ...packOptions]} save={v => saveItem(item.id, { derived_from_item_id: v ? Number(v) : null })} />
+      case 'eint': return !goods ? '—' : <EditCell kind="select" value="" shown={r.interval || 'auto'} options={CADENCE} save={v => {
+        if (v === 'x') { const why = window.prompt(`Why is "${item.name}" not counted?`, ''); if (!why) return Promise.resolve('A reason is needed.'); return saveItem(item.id, { count_excluded: true, count_excluded_reason: why }) }
+        return saveItem(item.id, { count_excluded: false, count_cadence_days: v === 'auto' ? null : Number(v) })
+      }} />
+      case 'cntin': return null
+      case 'vcpval': { const v = infoVal(key, r); return v == null || v === '' ? dash : <span className="block truncate text-gray-700" title="From the latest bill">{formatPrice(Number(v))}</span> }
       case 'sold90': return r.sold90 > 0 ? <span className="font-semibold text-blue-700">{r.sold90 > 999 ? '999+' : r.sold90}</span> : dash
       case 'flagtext': return <span className="block truncate text-left text-[11px] text-orange-800" title={r.flagtext}>{r.flagtext || '—'}</span>
       default:
@@ -371,6 +392,9 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   }
   const sortVal = (key: string, r: Row): number | string | null => {
     if (INFO_KEYS.includes(key)) return infoVal(key, r)
+    if (key === 'egrp') return r.grp ?? ''
+    if (key === 'esp') return r.sp
+    if (key === 'eint') return r.interval ?? ''
     if (key.startsWith('why_')) return null
     const raw = (r as unknown as Record<string, unknown>)[key]
     return typeof raw === 'boolean' ? Number(raw) : (raw as number | string | null | undefined) ?? null
@@ -575,7 +599,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
         leftCell={leftCell} cols={cols} pages={pages} chips={chips} levelLabels={{ items: 'ITEMS' }} extrasLabel="ELSEWHERE" extras={EXTRAS} chipsOneLine
         customHeader={customHeader} customCell={customCell}
         rowProps={r => pressProps(r.item.id)} rowFill={r => (liveSelectedIds.includes(r.item.id) ? 'bg-green-100' : undefined)}
-        chipGroups={countMode ? undefined : [{ title: 'Counts: count the shelf', keys: COUNT_KEYS }]} onFilterChange={k => { liveFilterRef.current = k }} onRowClick={r => { setLiveGridEditStartTab(COUNT_KEYS.includes(liveFilterRef.current) ? 'count' : 'overview'); openEditGridItem(r.item.id) }}
+        chipGroups={countMode ? undefined : [{ title: 'Counts: count the shelf', keys: COUNT_KEYS }]} onFilterChange={k => { liveFilterRef.current = k }} onRowClick={r => { setLiveGridEditStartTab('overview'); openEditGridItem(r.item.id) }}
         edgeClass={r => (r.overdue ? 'border-l-red-500' : r.due ? 'border-l-amber-400' : r.flags.length ? 'border-l-orange-400' : 'border-l-transparent')}
         topSlot={topSlot} titleExtra={countMode ? (<><PageGuide page="counts" /><button type="button" onClick={() => { setRecMode('manual'); setRecordsOpen(true); setTimeout(() => window.dispatchEvent(new CustomEvent('open-manual-count')), 500) }} className="chip-sm shrink-0 rounded-full bg-blue-600 px-2.5 py-0.5 text-[11px] font-bold text-white">＋ Manual count</button></>) : titleExtra} controlRef={ctl} startFilter={countMode ? 'due' : undefined} hideAllChip={countMode}
         emptyText="No items match this filter." />
@@ -602,3 +626,22 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   )
 }
 const FIX_SORT: Record<string, { key: string; dir: 1 | -1 }> = { nophoto: { key: 'sold90', dir: -1 }, due: { key: 'dueorder', dir: -1 }, cost: { key: 'margin', dir: 1 }, gain: { key: 'netc', dir: 1 }, loss: { key: 'netc', dir: -1 }, vcp: { key: 'vcp', dir: -1 }, below: { key: 'below', dir: -1 }, dead: { key: 'tied', dir: -1 }, short: { key: 'daysleft', dir: 1 } }
+
+// A value in a list cell that changes in place: tap it, change it, and it saves (a list choice saves at once; typed text saves on ✓ or Enter).
+function EditCell({ kind, value, shown, options, save }: { kind: 'text' | 'number' | 'select'; value: string; shown: string; options?: [string, string][]; save: (v: string) => Promise<string | null> }) {
+  const [edit, setEdit] = useState(false)
+  const [v, setV] = useState(value)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const go = async (val: string) => { setBusy(true); setErr(''); const e = await save(val); setBusy(false); if (e) setErr(e); else setEdit(false) }
+  if (!edit) return <button type="button" onClick={e => { e.stopPropagation(); setV(value); setEdit(true) }} className="block w-full truncate rounded px-0.5 text-left text-gray-800 underline decoration-dotted decoration-gray-300 underline-offset-2">{shown}{err && <span className="text-red-600" title={err}> !</span>}</button>
+  return (
+    <span onClick={e => e.stopPropagation()} className="flex w-full min-w-0 items-center gap-0.5">
+      {kind === 'select'
+        ? <select autoFocus value={v} disabled={busy} onChange={e => { setV(e.target.value); void go(e.target.value) }} onBlur={() => !busy && setEdit(false)} className="!min-h-0 h-6 min-w-0 flex-1 rounded border border-blue-400 bg-white px-0.5 text-[11px]">{!options?.some(o => o[0] === v) && <option value={v}>{shown}</option>}{(options ?? []).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        : <><input autoFocus type={kind} inputMode={kind === 'number' ? 'decimal' : undefined} value={v} disabled={busy} onChange={e => setV(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void go(v); if (e.key === 'Escape') setEdit(false) }} className="!min-h-0 h-6 min-w-0 flex-1 rounded border border-blue-400 bg-white px-1 text-[11px]" />
+          <button type="button" disabled={busy} onClick={() => void go(v)} className="!min-h-0 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-green-600 p-0 text-[11px] font-bold text-white disabled:opacity-40">✓</button></>}
+      {err && <span className="shrink-0 text-[10px] text-red-600" title={err}>!</span>}
+    </span>
+  )
+}
