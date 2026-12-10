@@ -264,7 +264,6 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     ...h.liveSaleFlagList.filter(f => f.key === 'unknownQty' || f.key.startsWith('alias_')).map(f => ({ key: 'x:' + f.key, label: f.label, n: f.n, go: () => { h.pickLossView('items'); h.pickLiveFlag(f.value) } })),
     { key: 'x:losses', label: 'Losses', n: h.lossByDateFlagsCount, go: () => h.goLossSubView('loss_by_date') },
     { key: 'x:staff_times', label: 'Team: Times', n: h.staffTimesFlagsCount, go: () => h.pickLossView('teamTimes') },
-    { key: 'x:dress', label: 'Team: Dress', n: h.dressFlagsCount, go: () => h.pickLossView('staff_dress' as never) },
   ]
   const ctl = useRef<((k: string) => void) | null>(null)   // lets the Today strip set the active chip
   useEffect(() => { const f = (e: Event) => { const k = String((e as CustomEvent).detail ?? ''); if (k === 'due' && !countModeRef.current) { h.openCountList(); return } ctl.current?.(k) }; window.addEventListener('live-chip', f); return () => window.removeEventListener('live-chip', f) }, [])

@@ -5,7 +5,7 @@ import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './
 import { c0, dash, how, useJson } from './HubListKit'
 
 // The team as one list (the Waiting page's Everyone view): one row per person. Pages: who is in, behaviour (points and lateness), the last 30 days (hours, days, sales). Tap a person to open them.
-type P = { name: string; in: string | null; out: string | null; onBreak: boolean; workedToday: number; minutes: number; days: number; points: number; pilot: number; pending: number; late: number; absent: number; sales: number }
+type P = { name: string; in: string | null; out: string | null; onBreak: boolean; workedToday: number; minutes: number; days: number; points: number; pilot: number; pending: number; late: number; absent: number; sales: number; shirtOverdue: boolean; openDays: number }
 const nm = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const hm = (m: number) => (m <= 0 ? '0' : m >= 60 ? `${Math.floor(m / 60)}h${Math.round(m % 60) ? ` ${Math.round(m % 60)}m` : ''}` : `${Math.round(m)}m`)
 const state = (r: P) => (!r.in ? 'Not in' : r.out ? 'Out' : r.onBreak ? 'On break' : 'Working')
@@ -22,6 +22,8 @@ const COLS: Record<string, EngineCol<P>> = {
   hours: { label: 'Hours', w: 52, tip: 'Hours worked in the last 30 days, not counting breaks', render: r => <span className="text-gray-800">{hm(r.minutes)}</span>, sort: r => r.minutes },
   days: { label: 'Days', w: 44, tip: 'Days worked in the last 30 days', render: r => <span className="text-gray-800">{r.days}</span>, sort: r => r.days },
   sales: { label: 'Sales', w: 64, tip: 'Sales tapped in the last 30 days', render: r => (r.sales > 0 ? <span className="font-semibold text-blue-700">{c0(r.sales)}</span> : dash), sort: r => r.sales },
+  shirt: { align: 'left', label: 'T-shirt', w: 90, tip: 'Their company T-shirt is overdue', render: r => (r.shirtOverdue ? <span className="font-bold text-red-600">Overdue</span> : dash), sort: r => (r.shirtOverdue ? 1 : 0) },
+  open: { label: 'Open days', w: 66, tip: 'Past days they clocked in and never clocked out', render: r => (r.openDays > 0 ? <span className="font-bold text-red-600">{r.openDays}</span> : dash), sort: r => r.openDays },
   nopoints: { label: 'Points', w: 52, tip: 'Penalty points that count', render: r => flag(r.points >= 10), sort: r => r.points },
 }
 const PAGES: EnginePage[] = [
@@ -37,6 +39,8 @@ const CHIPS: EngineChip<P>[] = [
   { key: 'points', kind: 'flag', label: 'Points', test: r => r.points > 0, sort: { key: 'points', dir: -1 }, fix: fix('People with points', 'Most points first.', ['points', 'pilot', 'late', 'absent']) },
   { key: 'late', kind: 'flag', label: 'Late', test: r => r.late > 0, sort: { key: 'late', dir: -1 }, fix: fix('Late without reporting', 'Last 30 days, most first.', ['late', 'absent', 'points']) },
   { key: 'absent', kind: 'flag', label: 'Absent', test: r => r.absent > 0, sort: { key: 'absent', dir: -1 }, fix: fix('Absent without reporting', 'Last 30 days, most first.', ['absent', 'late', 'points']) },
+  { key: 'shirt', kind: 'flag', label: 'T-shirt overdue', test: r => r.shirtOverdue, fix: fix('Company T-shirt overdue', 'They have not got their company T-shirt by the date given.', ['shirt', 'state']) },
+  { key: 'openclock', kind: 'flag', label: 'Clock left open', test: r => r.openDays > 0, sort: { key: 'open', dir: -1 }, fix: fix('Clocked in, never clocked out', 'Past days to close, most first.', ['open', 'state']) },
 ]
 
 export default function HubTeamList() {
