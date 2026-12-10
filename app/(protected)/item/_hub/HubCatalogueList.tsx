@@ -232,7 +232,9 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const { data: confRaw, reload: reloadConf } = useJson<{ rows?: { item_id: number; kind: string; signature: string }[]; data?: { rows?: { item_id: number; kind: string; signature: string }[] } }>('/api/item-confirmations', {})
   const { data: howRaw } = useJson<{ checks?: string[]; data?: { checks?: string[] } }>('/api/fix-howto', {})
   const checkKinds = (howRaw?.checks ?? howRaw?.data?.checks ?? []).filter(k => k.startsWith('live|')).map(k => k.slice(5))
-  const confMap = new Map((confRaw?.rows ?? confRaw?.data?.rows ?? []).map(c => [`${c.item_id}|${c.kind}`, c.signature]))
+  const confRows = (confRaw?.rows ?? confRaw?.data?.rows ?? []) as { item_id: number; kind: string; signature: string; at?: string; by?: string; note?: string }[]
+  const confMap = new Map(confRows.map(c => [`${c.item_id}|${c.kind}`, c.signature]))
+  const confAt = new Map(confRows.map(c => [`${c.item_id}|${c.kind}`, String(c.at ?? '').slice(0, 10)]))
   const sigOf = (kind: string, r: Row) => kind === 'vcp' ? `${r.vcp}|${r.vcplast ?? ''}` : kind === 'loss' ? String(Math.round(r.loss * 100)) : kind === 'dead' || kind === 'short' ? String(Math.round(r.soh * 100)) : `${r.why ?? ''}|${r.flags.join(',')}`
   const confirmed = (kind: string, r: Row) => confMap.get(`${r.item.id}|${kind}`) === sigOf(kind, r)
   const FILTERS: { key: string; label: string; kind: 'flag' | 'info'; test: (r: Row) => boolean }[] = [
@@ -345,6 +347,12 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     const o: Record<string, EngineCol<Row>> = {}
     for (const [k, c] of Object.entries(COLS)) o[k] = { label: c.label, w: c.w, tip: c.tip, render: r => statCell(k, r), sort: r => sortVal(k, r) }
     for (const k of Object.keys(WHY_PATTERN)) o['why_' + k] = { label: 'What is wrong', w: 200, tip: 'The detail of this fix task on the item', render: r => statCell('why_' + k, r) }
+    for (const k of checkKinds) {
+      const nm = FILTERS.find(f => f.key === k)?.label ?? k
+      o['cf_' + k] = { label: nm, w: 78, tip: `${nm}: the date the Manager last confirmed it fine. "back" means something new happened after that, so it needs another look.`,
+        render: r => { const at = confAt.get(`${r.item.id}|${k}`); if (!at) return <span className="text-gray-300">—</span>; return confirmed(k, r) ? <span className="font-semibold text-green-700">{at.slice(5)}</span> : <span className="font-bold text-red-600">back</span> },
+        sort: r => confAt.get(`${r.item.id}|${k}`) ?? '' }
+    }
     o.ok = { label: 'Looked', w: 96, tip: 'Looked at it and it is fine: it stays off the list until something new happens to this item', render: r => {
       const todo = FILTERS.filter(f => checkKinds.includes(f.key) && f.test(r) && !confirmed(f.key, r))
       if (todo.length === 0) return <span className="text-gray-300">—</span>
@@ -364,7 +372,8 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   ] : [
     { title: STORY[0].title, line: PAGE_HELP[0].line, keys: [], how: PAGE_HELP[0].how, custom: true },
     ...STORY.slice(1).map((s2, i) => ({ title: s2.title, line: PAGE_HELP[i + 1].line, keys: s2.keys as string[], how: PAGE_HELP[i + 1].how })),
-  ], [countMode])
+    ...(checkKinds.length > 0 ? [{ title: 'Confirmed checks', line: checkKinds.map(k => { const f = FILTERS.find(x => x.key === k); const base = f ? rows.filter(f.test).length : 0; const ok = f ? rows.filter(r => f.test(r) && confirmed(k, r)).length : 0; return `${f?.label ?? k} ${ok}/${base}` }).join(' · '), keys: checkKinds.map(k => 'cf_' + k) as string[], how: [{ what: 'Date', text: 'When the Manager last confirmed this check fine on that item (month-day).' }, { what: 'back', text: 'Something new happened after the confirmation, so it needs another look.' }, { what: 'Line above', text: 'Confirmed over flagged: how far through each check the Manager is.' }] }] : []),
+  ], [countMode, rows, confRows.length, checkKinds.join(',')])
   const COUNT_KEYS = ['due', 'neg', 'over90', 'never']
   // What each "Show" filter means (the ⓘ in the list).
   const ABOUT: Record<string, string> = {
