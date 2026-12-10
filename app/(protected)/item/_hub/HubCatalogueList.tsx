@@ -11,7 +11,7 @@ import { useFeatures } from '@/lib/useFeatures'
 import CustomerBox from '../_components/CustomerBox'
 import { formatPrice, itemAttentionFlags, shortCountInterval } from './hubShared'
 import type { HubCtx } from './useHubState'
-import { InlineField, patchRecord } from './HubListKit'
+import { InlineField, patchRecord, useJson, dropJson } from './HubListKit'
 
 // List view of the Live items: one row per item under shared column headers, for reviewing and fixing flags.
 // Each row also has the same Qty / Price / Who? boxes and green tick as a tile, so selling works here too.
@@ -120,7 +120,6 @@ FIX.alias = WHY('Aliases to check', 'Tap the item and confirm the alias points t
 FIX.notes = WHY('Ledger notes to read', 'Tap the item, read its old-ledger notes, then mark them reviewed.')
 FIX.gmcstock = WHY('GMC stock', 'The pack or sheet stock behind this service is low or empty. Tell Joe to restock.')
 FIX.pack = WHY('Pack usage over what was given', 'Count the packs to find a shortage, or a pack that was opened but never tapped in.')
-FIX.any = { title: "Everything marked to fix", line: 'Tap a row to open the item and fix what is listed.', keys: ['flagtext'], how: [{ what: 'Fix tasks', text: 'Everything that is wrong with each item.' }] }
 const WHY_PATTERN: Record<string, string> = { review: 'NEEDS REVIEW', dup: 'DUPLICATE', unlinked: 'UNLINKED', svc: 'SERVICE VIOLATION', empty: 'EMPTY DATA', alias: 'ALIAS NEEDS CHECK', notes: 'LEDGER NOTES', gmcstock: 'GMC STOCK', pack: 'USAGE EXCEEDS PACK' }
 // A flag law's key to the list's filter chip, so a "Today" chip lands on the right rows.
 const FLAG_TO_FILTER: Record<string, string> = { needs_review: 'review', cost_gte_sp: 'cost', neg_soh: 'due', vcp_jump: 'vcp', no_sp: 'nosp', no_cp: 'nocp', no_group: 'nogrp', to_count: 'due', net_loss: 'loss', empty_row: 'empty', net_gain: 'gain', service_violation: 'svc', duplicates: 'dup', unlinked_named: 'unlinked', low_confidence_alias: 'alias', prezoho_notes: 'notes', gmc_overage: 'pack' }
@@ -229,12 +228,19 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const rows: Row[] = useMemo(() => (countMode ? allRows.filter(r => r.item.product_type !== 'service' && (r.due || r.soh < 0 || r.flags.some(f => f.includes('NEGATIVE STOCK')))) : allRows), [allRows, countMode])
 
   const has = (r: Row, s: string) => r.flags.some(f => f.includes(s))
+  // "Looked, it is fine": a check the Manager has confirmed stays off the list until something new happens to that item (its signature changes).
+  const { data: confRaw, reload: reloadConf } = useJson<{ rows?: { item_id: number; kind: string; signature: string }[]; data?: { rows?: { item_id: number; kind: string; signature: string }[] } }>('/api/item-confirmations', {})
+  const { data: howRaw } = useJson<{ checks?: string[]; data?: { checks?: string[] } }>('/api/fix-howto', {})
+  const checkKinds = (howRaw?.checks ?? howRaw?.data?.checks ?? []).filter(k => k.startsWith('live|')).map(k => k.slice(5))
+  const confMap = new Map((confRaw?.rows ?? confRaw?.data?.rows ?? []).map(c => [`${c.item_id}|${c.kind}`, c.signature]))
+  const sigOf = (kind: string, r: Row) => kind === 'vcp' ? `${r.vcp}|${r.vcplast ?? ''}` : kind === 'loss' ? String(Math.round(r.loss * 100)) : kind === 'dead' || kind === 'short' ? String(Math.round(r.soh * 100)) : `${r.why ?? ''}|${r.flags.join(',')}`
+  const confirmed = (kind: string, r: Row) => confMap.get(`${r.item.id}|${kind}`) === sigOf(kind, r)
   const FILTERS: { key: string; label: string; kind: 'flag' | 'info'; test: (r: Row) => boolean }[] = [
     { key: 'due', kind: 'flag', label: 'To count', test: r => r.due || has(r, 'NEGATIVE STOCK') },   // to count: due or overdue, plus anything below zero (the Count page only)
     { key: 'neg', kind: 'flag', label: 'Negative', test: r => has(r, 'NEGATIVE STOCK') || r.soh < 0 },
     { key: 'over90', kind: 'flag', label: 'Over 90d', test: r => r.days != null && r.days >= 90 },
     { key: 'never', kind: 'flag', label: 'Never counted', test: r => r.due && !r.lastcnt },
-    { key: 'loss', kind: 'info', label: 'Loss', test: r => r.loss > 0 },
+    { key: 'loss', kind: 'flag', label: 'Loss', test: r => r.loss > 0 },
     { key: 'cost', kind: 'flag', label: 'Cost≥SP', test: r => has(r, 'ACP > SP') },
     { key: 'below', kind: 'flag', label: 'Below cost', test: r => has(r, 'SOLD BELOW COST') },
     { key: 'vcp', kind: 'flag', label: 'VCP ↑', test: r => has(r, 'VCP JUMP') },
@@ -251,10 +257,9 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     { key: 'notes', kind: 'flag', label: 'Notes', test: r => has(r, 'LEDGER NOTES') },
     { key: 'gmcstock', kind: 'flag', label: 'GMC low', test: r => has(r, 'GMC STOCK') },
     { key: 'pack', kind: 'flag', label: 'Pack', test: r => has(r, 'USAGE EXCEEDS PACK') },
-    { key: 'dead', kind: 'info', label: 'Dead', test: r => r.item.product_type !== 'service' && r.soh > 0 && (r.lastsold == null || r.lastsold > 60) },
+    { key: 'dead', kind: 'flag', label: 'Dead', test: r => r.item.product_type !== 'service' && r.soh > 0 && (r.lastsold == null || r.lastsold > 60) },
     { key: 'nophoto', kind: 'flag', label: 'No photo', test: r => !r.photo },
-    { key: 'short', kind: 'info', label: 'Low stock', test: r => r.daysleft != null && r.daysleft < 14 },
-    { key: 'any', kind: 'flag', label: 'Any', test: r => r.flags.length > 0 },
+    { key: 'short', kind: 'flag', label: 'Low stock', test: r => r.daysleft != null && r.daysleft < 14 },
   ]
   // The flags that are not about one item on this list (the old Flags page rows): tapping one opens the page where it is fixed, with the same count the Flags page showed.
   const vc = h.violationCounts as Record<string, number>
@@ -278,7 +283,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
       const mine = items.filter(i => i.category === 'Flag' || i.category === 'Weekly target')
       setToday(mine.map(i => {
         const fk = i.key.includes('s:flag:') ? i.key.split(':').pop() ?? '' : ''
-        return { key: i.key, title: i.title, done: i.state === 'done' || /done, more are welcome/.test(i.title), filter: fk ? (FLAG_TO_FILTER[fk] ?? 'any') : /count/i.test(i.title) ? 'due' : '' }
+        return { key: i.key, title: i.title, done: i.state === 'done' || /done, more are welcome/.test(i.title), filter: fk ? (FLAG_TO_FILTER[fk] ?? 'all') : /count/i.test(i.title) ? 'due' : '' }
       }))
       setMoreInWaiting(items.filter(i => i.category !== 'Flag' && i.category !== 'Weekly target' && i.state !== 'done' && i.urgency !== 'later').length)
     }).catch(() => {})
@@ -340,6 +345,17 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     const o: Record<string, EngineCol<Row>> = {}
     for (const [k, c] of Object.entries(COLS)) o[k] = { label: c.label, w: c.w, tip: c.tip, render: r => statCell(k, r), sort: r => sortVal(k, r) }
     for (const k of Object.keys(WHY_PATTERN)) o['why_' + k] = { label: 'What is wrong', w: 200, tip: 'The detail of this fix task on the item', render: r => statCell('why_' + k, r) }
+    o.ok = { label: 'Looked', w: 96, tip: 'Looked at it and it is fine: it stays off the list until something new happens to this item', render: r => {
+      const todo = FILTERS.filter(f => checkKinds.includes(f.key) && f.test(r) && !confirmed(f.key, r))
+      if (todo.length === 0) return <span className="text-gray-300">—</span>
+      return <span className="flex flex-wrap gap-0.5" onClick={e => e.stopPropagation()}>{todo.map(f => <button key={f.key} type="button" onClick={async () => {
+        const note = window.prompt(`${f.label}: ${r.item.name}\nLooked, and it is fine. Add a short note (optional):`, '')
+        if (note === null) return
+        const res = await fetch('/api/item-confirmations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ item_id: r.item.id, kind: f.key, signature: sigOf(f.key, r), note }) })
+        if (!res.ok) { const d = await res.json().catch(() => ({})); window.alert((d as { error?: string }).error ?? 'Could not save.'); return }
+        dropJson('/api/item-confirmations'); reloadConf()
+      }} className="rounded-full bg-green-600 px-1.5 py-0 text-[10px] font-bold text-white">✔ {f.label}</button>)}</span>
+    } }
     return o
   })()
   const pages: EnginePage[] = useMemo(() => countMode ? [
@@ -359,8 +375,8 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   }
   const chips: EngineChip<Row>[] = FILTERS.filter(f => countMode ? COUNT_KEYS.includes(f.key) : !COUNT_KEYS.includes(f.key)).map(f => {
     const fx = countMode ? undefined : FIX[f.key]
-    return { key: f.key, label: f.label, level: 'items', kind: f.kind, about: ABOUT[f.key], test: f.test, sort: FIX_SORT[f.key] ?? (f.key === 'neg' ? { key: 'soh', dir: 1 } : f.key === 'over90' ? { key: 'dueorder', dir: -1 } : undefined),
-      fix: fx ? { title: fx.title, line: fx.line, keys: fx.keys.map(k => (k === 'why' ? 'why_' + f.key : k)) as string[], how: fx.how } : undefined }
+    return { key: f.key, label: f.label, level: 'items', kind: f.kind, about: ABOUT[f.key], test: checkKinds.includes(f.key) ? (r: Row) => f.test(r) && !confirmed(f.key, r) : f.test, sort: FIX_SORT[f.key] ?? (f.key === 'neg' ? { key: 'soh', dir: 1 } : f.key === 'over90' ? { key: 'dueorder', dir: -1 } : undefined),
+      fix: fx ? { title: fx.title, line: fx.line, keys: [...fx.keys.map(k => (k === 'why' ? 'why_' + f.key : k)), ...(checkKinds.includes(f.key) ? ['ok'] : [])] as string[], how: fx.how } : undefined }
   })
 
   const boxCls = 'min-w-0 h-5 rounded border border-gray-300 bg-white px-1 py-0 flex items-center gap-0.5 focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-200'

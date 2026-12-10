@@ -5,20 +5,28 @@ import { getSetting, setSetting } from '@/lib/shopSettings'
 import { NextRequest } from 'next/server'
 
 // "How to fix it" text for each fix task ("<listKey>|<chipKey>" -> text), written by the owner. Everyone reads it in the To do list.
+// Check tasks ("look and confirm", not a fault) are a setting too: check_tasks, a list of "<listKey>|<chipKey>". PATCH { key, check: true|false } switches one.
+const DEFAULT_CHECKS = ['live|vcp', 'live|loss', 'live|review', 'live|dup', 'live|dead', 'live|short']
 // GET -> { howto: { key: text } }.  PATCH { key, text } saves one (empty text removes it). Owner only.
 export async function GET() {
   const { error } = await requireAuth()
   if (error) return error
-  try { return success({ howto: await getSetting<Record<string, string>>('fix_howto', {}) }) } catch (e) { return handleError('fix-howto GET', e) }
+  try { return success({ howto: await getSetting<Record<string, string>>('fix_howto', {}), checks: await getSetting<string[]>('check_tasks', DEFAULT_CHECKS) }) } catch (e) { return handleError('fix-howto GET', e) }
 }
 export async function PATCH(req: NextRequest) {
   const { session, error } = await requireAuth()
   if (error) return error
   if (!isOwnerLevel(session.user as never)) return badRequest('Only the owner writes how a fix task is solved.')
   try {
-    const b = await req.json() as { key?: string; text?: string }
+    const b = await req.json() as { key?: string; text?: string; check?: boolean }
     const key = String(b.key ?? '').slice(0, 120)
     if (!key) return badRequest('Which fix task?')
+    if (typeof b.check === 'boolean') {
+      const cur = await getSetting<string[]>('check_tasks', DEFAULT_CHECKS)
+      const next = b.check ? Array.from(new Set([...cur, key])) : cur.filter(k => k !== key)
+      await setSetting('check_tasks', next, actorKey(session.user as never))
+      return success({ ok: true })
+    }
     const all = await getSetting<Record<string, string>>('fix_howto', {})
     const t = String(b.text ?? '').trim().slice(0, 1500)
     if (t) all[key] = t; else delete all[key]
