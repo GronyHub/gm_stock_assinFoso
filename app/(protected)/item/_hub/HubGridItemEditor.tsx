@@ -9,6 +9,7 @@ import ItemPicture from '../_components/ItemPicture'
 import ItemBarcodes from '../_components/ItemBarcodes'
 import { ItemDetailPanel, AliasPicker, MatchPicker, MergeItemPicker, LossTab, formatPrice, itemAttentionFlags, type Item, type Tap } from './hubShared'
 import type { HubCtx } from './useHubState'
+import { useJson } from './HubListKit'
 
 // The item sheet: full screen on a phone, a pop-up from 640px wide. Four tabs so nothing is one long scroll:
 // Overview (the facts), Stock (count, backdate a sale, history), Links (aliases, services used, merge, barcodes), Photo.
@@ -369,11 +370,19 @@ function ItemToFix({ h, item }: { h: HubCtx; item: NonNullable<HubCtx['liveAllIt
   const labels = itemAttentionFlags(item, h.liveDuplicateItemIds, h.liveUnlinkedNamedIds, h.liveServiceViolationIdSet, h.liveNetGainByItemId, h.liveEmptyRowCountByItemId, h.liveSoldBelowCostDatesByItemId, h.liveVcpJumpDatesByItemId, h.liveGmcTargetStock, h.liveGmcOpenOverage, h.liveLowConfidenceAliasIds, h.livePrezohoNotesIds).map(f => f.label.replace(/^[^A-Za-z0-9]+/, '').trim())
   const noPhoto = item.product_type !== 'service' && !(item as { image_url?: string | null }).image_url
   const all = noPhoto ? [...labels, 'NO PHOTO'] : labels
-  if (all.length === 0) return <p className="border-b border-gray-200 bg-green-50 px-3 py-1.5 text-[12px] font-semibold text-green-800">Nothing to fix on this item.</p>
+  const { data: cr } = useJson<{ rows?: { item_id: number; kind: string; note: string; by: string; at: string }[]; data?: { rows?: { item_id: number; kind: string; note: string; by: string; at: string }[] } }>('/api/item-confirmations', {})
+  const mine = (cr?.rows ?? cr?.data?.rows ?? []).filter(c => c.item_id === item.id)
+  const KIND: Record<string, string> = { vcp: 'VCP jump', loss: 'Loss', review: 'Review', dup: 'Duplicates', dead: 'Dead stock', short: 'Low stock' }
+  const confirmedBox = mine.length > 0 ? (
+    <div className="border-b border-gray-200 bg-sky-50 px-3 py-1.5">
+      <p className="text-[11px] font-extrabold uppercase text-sky-800">Confirmed checks · {mine.length}</p>
+      {mine.map(c => <p key={c.kind} className="text-[12px] leading-snug text-gray-700"><b>{KIND[c.kind] ?? c.kind}</b>: fine, {String(c.at).slice(0, 10)} by {c.by}{c.note ? ` (${c.note})` : ''}</p>)}
+    </div>) : null
+  if (all.length === 0) return <>{confirmedBox ?? null}<p className="border-b border-gray-200 bg-green-50 px-3 py-1.5 text-[12px] font-semibold text-green-800">Nothing to fix on this item.</p></>
   return (
-    <div className="border-b border-gray-200 bg-red-50 px-3 py-2">
+    <>{confirmedBox}<div className="border-b border-gray-200 bg-red-50 px-3 py-2">
       <p className="text-[11px] font-extrabold uppercase text-red-700">To fix on this item · {all.length}</p>
       <div className="mt-1 flex flex-wrap gap-1">{all.map((l, i) => <span key={i} className="rounded-full bg-white px-2 py-0.5 text-[12px] font-semibold text-red-800 ring-1 ring-red-200">{l.toLowerCase().replace(/^./, c => c.toUpperCase())}</span>)}</div>
-    </div>
+    </div></>
   )
 }
