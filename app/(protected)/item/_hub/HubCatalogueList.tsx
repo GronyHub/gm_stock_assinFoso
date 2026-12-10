@@ -60,7 +60,7 @@ const COLS: Record<Exclude<SortKey, 'name'>, { label: string; w: number; tip: st
   egrp: { label: 'Group', w: 110, tip: 'Group: tap to change' },
   esp: { label: 'SP', w: 70, tip: 'Selling price: tap to change' },
   eint: { label: 'Count every', w: 96, tip: 'How often it is counted: tap to change' },
-  ptype: { label: 'Type', w: 60, tip: 'Good or service' },
+  ptype: { label: 'Type', w: 70, tip: 'Good or service' },
   vcpval: { label: 'Cost (VCP)', w: 70, tip: 'Cost price (VCP): the latest bill cost' },
   unit: { label: 'Unit', w: 64, tip: 'Unit name' },
   upp: { label: 'Per pack', w: 60, tip: 'Units per pack' },
@@ -244,7 +244,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
       dueorder: soh < 0 && goods ? 1e6 + Math.abs(soh) : (st?.days_overdue ?? -1),
       photo: !!(item as { image_url?: string | null }).image_url, sold90: liveSalesCounts.get(item.id) ?? 0,
       netq: lg?.lgQty ?? 0, tied: goods ? Math.max(0, soh) * acp : 0, lastcnt: liveLastCountDateByItemId.get(item.id) ?? null,
-      interval: item.count_interval ? shortCountInterval(item.count_interval) : '', grp: String((item as { cf_group?: string | null }).cf_group ?? ''),
+      interval: item.count_interval ? shortCountInterval(item.count_interval) : '', grp: String((item as { cf_group?: string | null }).cf_group ?? (item as { group?: string | null }).group ?? ''),
       vcplast: (liveVcpJumpDatesByItemId.get(item.id) ?? []).slice(-1)[0] ?? null, belowlast: (liveSoldBelowCostDatesByItemId.get(item.id) ?? []).slice(-1)[0] ?? null,
       flagtext: flags.map(f => f.replace(/^[^A-Za-z0-9]+/, '').replace(/\(.*$/, '').replace(/:.*$/, '').trim().toLowerCase()).join(' · '),
     }
@@ -380,7 +380,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
         return saveItem(item.id, { count_excluded: false, count_cadence_days: v === 'auto' ? null : Number(v) })
       }} />
       case 'cntin': return null
-      case 'vcpval': { const v = infoVal(key, r); return v == null || v === '' ? dash : <span className="block truncate text-gray-700" title="From the latest bill">{formatPrice(Number(v))}</span> }
+      case 'vcpval': { const v = infoVal(key, r); return v == null || v === '' ? dash : <span className="block truncate text-gray-700" title="From the latest bill">{formatPrice(Math.round(Number(v) * 100) / 100)}</span> }
       case 'sold90': return r.sold90 > 0 ? <span className="font-semibold text-blue-700">{r.sold90 > 999 ? '999+' : r.sold90}</span> : dash
       case 'flagtext': return <span className="block truncate text-left text-[11px] text-orange-800" title={r.flagtext}>{r.flagtext || '—'}</span>
       default:
@@ -404,7 +404,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   // The description the engine draws from.
   const cols: Record<string, EngineCol<Row>> = (() => {   // rebuilt on every draw so the cells always use the latest handlers
     const o: Record<string, EngineCol<Row>> = {}
-    for (const [k, c] of Object.entries(COLS)) o[k] = { label: c.label, w: c.w, tip: c.tip, render: r => statCell(k, r), sort: r => sortVal(k, r) }
+    for (const [k, c] of Object.entries(COLS)) o[k] = { label: c.label, w: c.w, tip: c.tip, align: ['egrp', 'ptype', 'esp', 'unit', 'upp', 'tunit', 'gmc', 'packof', 'eint'].includes(k) ? 'left' as const : undefined, render: r => statCell(k, r), sort: r => sortVal(k, r) }
     for (const k of Object.keys(WHY_PATTERN)) o['why_' + k] = { label: 'What is wrong', w: 200, tip: 'The detail of this fix task on the item', render: r => statCell('why_' + k, r) }
     for (const k of checkKinds) {
       const nm = FILTERS.find(f => f.key === k)?.label ?? k
