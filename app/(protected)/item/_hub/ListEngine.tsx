@@ -51,6 +51,7 @@ export type EngineProps<T> = {
   chips: EngineChip<T>[]
   extras?: EngineExtra[]
   onRowClick?: (r: T) => void
+  onFilterChange?: (key: string) => void   // told which chip is on (for example, so a row tap can open the right tab)
   edgeClass?: (r: T) => string        // a Tailwind border-l colour for the row's left edge
   totalOf?: (rows: T[]) => T | null   // a pinned summary row at the top, built from the rows that are showing (after the chip and any sort)
   leftNames?: [string, string]        // with two-name columns: the two names for the first column's header (for example Day, Sale)
@@ -119,6 +120,8 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const FW = frozenCols.reduce((s, x) => s + x.col.w, 0)
   const W_ALL = W_LEFT + FW
   const [filter, setFilter] = useState('all')
+  const onFilterRef = useRef(props0.onFilterChange); onFilterRef.current = props0.onFilterChange
+  useEffect(() => { onFilterRef.current?.(filter) }, [filter])
   useEffect(() => { if (p.startFilter) setFilter(p.startFilter) }, [p.startFilter]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (p.lockFilter) setFilter(p.lockFilter) }, [p.lockFilter]) // eslint-disable-line react-hooks/exhaustive-deps
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null)
