@@ -43,7 +43,7 @@ export default function HubContentColumn({ h }: { h: HubCtx }) {
                   (see renderCostGteSpTable/renderSoldBelowCostTable). */}
               {plSubView !== 'pl' && (
                 <div className="flex gap-1.5 overflow-x-auto border-b border-gray-200 bg-white px-2 py-1.5" role="tablist" aria-label="Goods loss">
-                  {([['loss_by_date', 'By date'], ['loss_by_items', 'By items'], ['net_loss', 'Net loss'], ['cost_gte_sp', 'Cost ≥ SP'], ['sold_below_cost', 'Sold below cost']] as const).map(([k, l]) => (
+                  {([['loss_by_date', 'By date'], ['loss_by_items', 'By items'], ['net_loss', 'Net loss'], ['cost_gte_sp', 'ACP above SP'], ['sold_below_cost', 'Sold below cost']] as const).map(([k, l]) => (
                     <button key={k} type="button" role="tab" aria-selected={plSubView === k} onClick={() => h.goLossSubView(k as never)} className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-[12px] font-bold ${plSubView === k ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{l}</button>
                   ))}
                 </div>

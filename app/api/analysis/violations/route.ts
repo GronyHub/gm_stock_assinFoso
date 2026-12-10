@@ -36,7 +36,7 @@ export async function GET() {
       { key: 'service_violation', label: 'Service Violations', category: 'Items', count: serviceViolation },
       { key: 'no_cash', label: 'No Cash Counted', category: 'Sales', count: flags?.noCash?.length ?? 0 },
       { key: 'missing_days', label: 'Missing Sales Days', category: 'Sales', count: flags?.missingDays?.length ?? 0 },
-      { key: 'cost_price', label: 'Cost ≥ Selling Price', category: 'Sales', count: flags?.costGteSell?.length ?? 0 },
+      { key: 'cost_price', label: 'ACP above SP', category: 'Sales', count: flags?.costGteSell?.length ?? 0 },
       { key: 'dup_receipt', label: 'Duplicate Receipts', category: 'Sales', count: flags?.dupReceipts?.length ?? 0 },
       { key: 'daily_count', label: 'Daily Count Pending', category: 'Counts', count: Array.isArray(daily) ? daily.length : 0 },
       { key: '15day_count', label: '15-Day Count Overdue', category: 'Counts', count: Array.isArray(overdue) ? overdue.length : 0 },

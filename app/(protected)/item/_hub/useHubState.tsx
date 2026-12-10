@@ -4714,7 +4714,7 @@ async function recordCountFromModal(lossExtra?: LossExtra, gainExtra?: GainExtra
     { value: 'sale:unknownQty', key: 'unknownQty', label: 'Unknown Quantity', n: liveUnknownQtyCount },
     { value: 'sale:gmcOverage', key: 'gmcOverage', label: 'GMC Pack Overage', n: liveGmcOverageCount },
     { value: 'sale:netLoss', key: 'netLoss', label: 'Net Loss', n: liveNetLossCount },
-    { value: 'sale:acpGteSp', key: 'acpGteSp', label: 'Cost ≥ Selling Price', n: liveAcpGteSpCount },
+    { value: 'sale:acpGteSp', key: 'acpGteSp', label: 'ACP above SP', n: liveAcpGteSpCount },
     { value: 'sale:netGain', key: 'netGain', label: 'Net Gain', n: liveNetGainCount },
     { value: 'sale:needsReview', key: 'needsReview', label: 'Needs Review', n: liveNeedsReviewCount },
     { value: 'sale:lowConfidenceAlias', key: 'lowConfidenceAlias', label: 'Alias Needs Check', n: liveLowConfidenceAliasCount },
@@ -5940,7 +5940,7 @@ async function recordCountFromModal(lossExtra?: LossExtra, gainExtra?: GainExtra
         ]
       },
       acpGteSp: {
-        title: '⚖️ Cost ≥ Selling Price',
+        title: '⚖️ ACP above SP',
         description: 'Items whose average cost price is the same as or higher than their selling price, meaning every sale of that item currently loses money.',
         steps: [
           '1. Open the item and check its ACP (Average Cost Price) and Selling Price',
