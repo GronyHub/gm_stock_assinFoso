@@ -110,6 +110,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   }, [props0])
   const W_LEFT = p.leftWidth ?? 150
   const phone = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches   // the slots are for the phone; a wide screen keeps its own toolbar
+  const [howKey, setHowKey] = useState<string | null>(null)   // the fix task whose how-to-fix panel is open
   const [aboutKey, setAboutKey] = useState<string | null>(null)   // the filter whose meaning is open in the Show list
   const [menu, setMenu] = useState<{ key: 'flag' | 'info' | 'views' | 'extras'; top: number } | null>(null)   // the open filter dropdown and where it hangs
   const leadRef = useCallback((el: HTMLDivElement | null) => setSlotEl('lead', el && phone() ? el : null), [])
@@ -228,6 +229,9 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   }, [owner, pageLaws, links]) // eslint-disable-line react-hooks/exhaustive-deps
   // The owner's voice instructions for this page (recorded in Customise this page): a Play button for everyone.
   const { data: voiceRaw } = useJson<{ notes?: Record<string, { url: string }>; data?: { notes?: Record<string, { url: string }> } }>('/api/list-voice', {})
+  const { data: howRaw, reload: reloadHow } = useJson<{ howto?: Record<string, string>; data?: { howto?: Record<string, string> } }>('/api/fix-howto', {})
+  const howto = howRaw?.howto ?? howRaw?.data?.howto ?? {}
+  const voiceNotes = voiceRaw?.notes ?? voiceRaw?.data?.notes ?? {}
   const voice = p.persistKey ? (voiceRaw?.notes ?? voiceRaw?.data?.notes)?.[p.persistKey] : undefined
   const audioEl = useRef<HTMLAudioElement | null>(null)
   const [playing, setPlaying] = useState(false)
@@ -419,7 +423,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
             const chipRows = (list: EngineChip<T>[]) => levels.map(lv => {
               const inLv = list.filter(c => (c.level ?? '_') === lv)
               if (!inLv.length) return null
-              return <div key={lv}>{levels.length > 1 && p.levelLabels?.[lv] && <p className="bg-gray-50 px-3 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500">{p.levelLabels[lv]}</p>}{inLv.map(c => c.kind === 'info' && (c.about || c.fix?.line) ? <div key={c.key} className="border-b border-gray-100"><div className="flex items-stretch"><button type="button" role="option" aria-selected={filter === c.key} onClick={() => { setFilter(filter === c.key ? 'all' : c.key); setMenu(null) }} className={`flex min-h-[34px] min-w-0 flex-1 items-center justify-between gap-2 px-3 py-1 text-left text-[13px] ${filter === c.key ? 'bg-blue-50 font-bold text-blue-800' : 'text-gray-900'}`}><span className="min-w-0 truncate">{c.label}</span><span className="shrink-0 rounded-full bg-gray-100 px-2 text-[12px] font-bold text-gray-700">{count(c) > 999 ? '999+' : count(c)}</span></button><button type="button" aria-label={`What ${c.label} means`} aria-expanded={aboutKey === c.key} onClick={() => setAboutKey(k => (k === c.key ? null : c.key))} className="shrink-0 border-l border-gray-100 px-3 text-[15px]">ⓘ</button></div>{aboutKey === c.key && <p className="bg-sky-50 px-3 py-1.5 text-[12px] leading-snug text-gray-700">{c.about ?? c.fix?.line}</p>}</div> : c.kind === 'flag' && lawCats ? <div key={c.key} className="flex items-stretch border-b border-gray-100"><button type="button" role="option" aria-selected={filter === c.key} onClick={() => { setFilter(filter === c.key ? 'all' : c.key); setMenu(null) }} className={`flex min-h-[34px] min-w-0 flex-1 items-center justify-between gap-2 px-3 py-1 text-left text-[13px] ${filter === c.key ? 'bg-blue-50 font-bold text-blue-800' : 'text-gray-900'}`}><span className="min-w-0 truncate">{c.label}</span>{ownerOfChip(c.key) && <span className="shrink-0 text-[11px] font-semibold text-indigo-700">{ownerOfChip(c.key)}</span>}<span className="shrink-0 rounded-full bg-red-50 px-2 text-[12px] font-bold text-red-700">{count(c) > 999 ? '999+' : count(c)}</span></button><button type="button" aria-label={`About ${c.label}`} title="About this fix task" onClick={() => setLawCard({ law: lawForChip(c.key) ?? null, chip: c })} className={`shrink-0 border-l border-gray-100 px-3 text-[15px] ${lawForChip(c.key) ? '' : 'opacity-40'}`}>ⓘ</button></div> : row(c.key, c.label, count(c), filter === c.key, () => setFilter(filter === c.key ? 'all' : c.key), c.kind === 'flag'))}</div>
+              return <div key={lv}>{levels.length > 1 && p.levelLabels?.[lv] && <p className="bg-gray-50 px-3 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500">{p.levelLabels[lv]}</p>}{inLv.map(c => c.kind === 'info' && (c.about || c.fix?.line) ? <div key={c.key} className="border-b border-gray-100"><div className="flex items-stretch"><button type="button" role="option" aria-selected={filter === c.key} onClick={() => { setFilter(filter === c.key ? 'all' : c.key); setMenu(null) }} className={`flex min-h-[34px] min-w-0 flex-1 items-center justify-between gap-2 px-3 py-1 text-left text-[13px] ${filter === c.key ? 'bg-blue-50 font-bold text-blue-800' : 'text-gray-900'}`}><span className="min-w-0 truncate">{c.label}</span><span className="shrink-0 rounded-full bg-gray-100 px-2 text-[12px] font-bold text-gray-700">{count(c) > 999 ? '999+' : count(c)}</span></button><button type="button" aria-label={`What ${c.label} means`} aria-expanded={aboutKey === c.key} onClick={() => setAboutKey(k => (k === c.key ? null : c.key))} className="shrink-0 border-l border-gray-100 px-3 text-[15px]">ⓘ</button></div>{aboutKey === c.key && <p className="bg-sky-50 px-3 py-1.5 text-[12px] leading-snug text-gray-700">{c.about ?? c.fix?.line}</p>}</div> : c.kind === 'flag' && lawCats ? <div key={c.key} className="border-b border-gray-100"><div className="flex items-stretch"><button type="button" role="option" aria-selected={filter === c.key} onClick={() => { setFilter(filter === c.key ? 'all' : c.key); setMenu(null) }} className={`flex min-h-[34px] min-w-0 flex-1 items-center justify-between gap-2 px-3 py-1 text-left text-[13px] ${filter === c.key ? 'bg-blue-50 font-bold text-blue-800' : 'text-gray-900'}`}><span className="min-w-0 truncate">{c.label}</span>{ownerOfChip(c.key) && <span className="shrink-0 text-[11px] font-semibold text-indigo-700">{ownerOfChip(c.key)}</span>}<span className="shrink-0 rounded-full bg-red-50 px-2 text-[12px] font-bold text-red-700">{count(c) > 999 ? '999+' : count(c)}</span></button><button type="button" aria-label={`About ${c.label}`} title="About this fix task" onClick={() => setLawCard({ law: lawForChip(c.key) ?? null, chip: c })} className={`shrink-0 border-l border-gray-100 px-3 text-[15px] ${lawForChip(c.key) ? '' : 'opacity-40'}`}>ⓘ</button><button type="button" aria-label={`How to fix ${c.label}`} title="How to fix it" aria-expanded={howKey === c.key} onClick={() => setHowKey(k => (k === c.key ? null : c.key))} className={`shrink-0 border-l border-gray-100 px-3 text-[15px] ${voiceNotes[`fix:${p.persistKey}|${c.key}`] ? 'text-red-600' : ''}`}>🛠</button></div>{howKey === c.key && <FixHowPanel k={`fix:${p.persistKey ?? ''}|${c.key}`} textKey={`${p.persistKey ?? ''}|${c.key}`} fallback={c.fix?.line ?? ''} text={howto[`${p.persistKey ?? ''}|${c.key}`]} note={voiceNotes[`fix:${p.persistKey ?? ''}|${c.key}`]?.url} owner={owner} onChanged={() => { reloadHow(); dropJson('/api/list-voice'); window.location.reload() }} onSaved={reloadHow} />}</div> : row(c.key, c.label, count(c), filter === c.key, () => setFilter(filter === c.key ? 'all' : c.key), c.kind === 'flag'))}</div>
             })
             const panel = menu && typeof document !== 'undefined' ? createPortal(
               <div className="fixed inset-0 z-[80]" onClick={() => setMenu(null)}>
@@ -886,6 +890,30 @@ function FlagShell({ title, onClose, card, draft, onSaved }: { title: string; on
         {card}
         {draft && <><p className="pt-1 text-[12px] font-bold uppercase text-green-800">Or write the task for it here</p><LawEditor inline lockType d={draft} tasks={[]} subs={[]} onClose={onClose} onSaved={onSaved} /></>}
       </div>
+    </div>
+  )
+}
+
+
+// "How to fix it" for one fix task, right under its row in the To do list: the owner's text, a ▶ to hear the owner's voice note, and (owner only) editing of both.
+function FixHowPanel({ k, textKey, fallback, text, note, owner, onChanged, onSaved }: { k: string; textKey: string; fallback: string; text?: string; note?: string; owner: boolean; onChanged: () => void; onSaved: () => void }) {
+  const [edit, setEdit] = useState(false)
+  const [draft, setDraft] = useState(text ?? '')
+  const [busy, setBusy] = useState(false)
+  const [playing, setPlaying] = useState(false)
+  const au = useRef<HTMLAudioElement | null>(null)
+  const save = async () => { setBusy(true); await fetch('/api/fix-howto', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: textKey, text: draft }) }); dropJson('/api/fix-howto'); setBusy(false); setEdit(false); onSaved() }
+  const toggle = () => { const a = au.current; if (!a) return; if (playing) { a.pause(); a.currentTime = 0; setPlaying(false) } else { void a.play(); setPlaying(true) } }
+  return (
+    <div className="bg-amber-50 px-3 py-2 text-[12px] leading-snug text-gray-800">
+      <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-amber-800">How to fix it</p>
+      {!edit && <p className="whitespace-pre-line">{text ?? (fallback || (owner ? 'No how-to written yet. Tap Edit to write it.' : 'No how-to written yet.'))}</p>}
+      {edit && <><textarea value={draft} onChange={e => setDraft(e.target.value)} rows={4} placeholder="Say, in a few short steps, how this is fixed." className="w-full rounded-lg border border-gray-300 p-2 text-[13px]" /><div className="mt-1 flex gap-2"><button type="button" disabled={busy} onClick={() => void save()} className="rounded-full bg-blue-600 px-3 py-1 text-[12px] font-bold text-white disabled:opacity-50">Save</button><button type="button" onClick={() => { setEdit(false); setDraft(text ?? '') }} className="rounded-full bg-gray-200 px-3 py-1 text-[12px] font-semibold text-gray-700">Cancel</button></div></>}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        {note && <><audio ref={au} src={note} preload="none" onEnded={() => setPlaying(false)} /><button type="button" onClick={toggle} aria-pressed={playing} className={`rounded-full px-3 py-1 text-[12px] font-bold ${playing ? 'bg-gray-800 text-white' : 'bg-red-600 text-white'}`}>{playing ? '■ Stop' : '▶ Play how to fix it'}</button></>}
+        {owner && !edit && <button type="button" onClick={() => { setDraft(text ?? fallback); setEdit(true) }} className="rounded-full bg-white px-3 py-1 text-[12px] font-semibold text-gray-700 shadow-sm">✎ Edit</button>}
+      </div>
+      {owner && <VoiceEditor listKey={k} hasVoice={!!note} voiceUrl={note} onChanged={onChanged} />}
     </div>
   )
 }
