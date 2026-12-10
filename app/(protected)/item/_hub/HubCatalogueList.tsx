@@ -42,11 +42,11 @@ const COLS: Record<Exclude<SortKey, 'name'>, { label: string; w: number; tip: st
   sp: { label: 'SP', w: 84, tip: 'Selling price' },
   margin: { label: 'Margin', w: 56, tip: 'Selling price minus cost, as a share of the selling price' },
   netc: { label: 'Net ₵', w: 66, tip: 'Net loss (red) or gain (green) in cedis -- same as the ledger badge' },
-  flcost: { label: 'Cost', w: 46, tip: 'Fix task: cost at or above the selling price' },
-  vcp: { label: 'VCP', w: 44, tip: 'Fix task: number of VCP jumps (20%+ cost rises)' },
-  below: { label: 'Below', w: 48, tip: 'Fix task: days sold at or under cost' },
-  missing: { label: 'Missing', w: 56, tip: 'Fix task: no selling price, no cost price or no group' },
-  review: { label: 'Review', w: 52, tip: 'Fix task: item needs review' },
+  flcost: { label: 'Cost ≥ SP', w: 58, tip: 'Fix task: cost at or above the selling price' },
+  vcp: { label: 'VCP jumps', w: 58, tip: 'Fix task: number of VCP jumps (20%+ cost rises)' },
+  below: { label: 'Under cost', w: 60, tip: 'Fix task: days sold at or under cost' },
+  missing: { label: 'Missing info', w: 64, tip: 'Fix task: no selling price, no cost price or no group' },
+  review: { label: 'Needs review', w: 64, tip: 'Fix task: item needs review' },
   netq: { label: 'Net qty', w: 56, tip: 'Net loss (red) or gain (green) in units' },
   tied: { label: 'Tied ₵', w: 60, tip: 'Cedis of stock sitting on the shelf (stock times cost)' },
   lastcnt: { label: 'Counted', w: 62, tip: 'Date of the last count' },
@@ -61,7 +61,7 @@ const COLS: Record<Exclude<SortKey, 'name'>, { label: string; w: number; tip: st
   esp: { label: 'SP', w: 70, tip: 'Selling price: tap to change' },
   eint: { label: 'Count every', w: 96, tip: 'How often it is counted: tap to change' },
   ptype: { label: 'Type', w: 60, tip: 'Good or service' },
-  vcpval: { label: 'VCP', w: 64, tip: 'Cost price (VCP): the latest bill cost' },
+  vcpval: { label: 'Cost (VCP)', w: 70, tip: 'Cost price (VCP): the latest bill cost' },
   unit: { label: 'Unit', w: 64, tip: 'Unit name' },
   upp: { label: 'Per pack', w: 60, tip: 'Units per pack' },
   tunit: { label: 'Time/unit', w: 66, tip: 'Time each unit takes' },
@@ -76,7 +76,8 @@ const STORY: { title: string; keys: Exclude<SortKey, 'name'>[] }[] = [
   { title: 'Do we have it?', keys: ['soh', 'cntin', 'daysleft', 'days'] },
   { title: 'Are we making money?', keys: ['acp', 'sp', 'margin', 'netc'] },
   { title: "What's wrong?", keys: ['flcost', 'vcp', 'below', 'missing', 'review'] },
-  { title: 'About the item', keys: ['egrp', 'ptype', 'esp', 'vcpval', 'acp', 'unit', 'upp', 'tunit', 'gmc', 'packof', 'eint'] },
+  { title: 'About the item', keys: ['egrp', 'ptype', 'esp', 'vcpval', 'acp', 'eint'] },
+  { title: 'Units and packs', keys: ['unit', 'upp', 'tunit', 'gmc', 'packof'] },
 ]
 
 // One line of instruction per page, and the "how" behind each figure (opened with the ⓘ button).
@@ -106,13 +107,13 @@ const PAGE_HELP: { line: string; how: { what: string; text: string }[] }[] = [
     { what: 'Below', text: 'Days the item sold at or under cost. Open the ledger and see which days.' },
     { what: 'Missing', text: 'No selling price, no cost price or no group. Open Details and fill it in.' },
     { what: 'Review', text: 'An unidentified old-ledger item. Joe confirms it in the Alias Wide page.' } ] },
-  { line: 'The item details, one column each. Tap a value to change it.', how: [
+  { line: 'Group, type, prices and how often it is counted. Tap a value to change it.', how: [
     { what: 'Type', text: 'Good (kept in stock) or service.' },
-    { what: 'VCP, ACP', text: 'VCP is the latest bill cost; ACP is the adjusted cost used for profit.' },
-    { what: 'Unit, Per pack, Time/unit', text: 'How the item is sold and how long each unit takes.' },
-    { what: 'GMC type, From pack', text: 'Stock kept for use in the shop, and the pack an item is made from.' },
-    { what: 'Count every', text: 'How often it is counted. Not counted asks why, and only works when the stock is 0.' },
-    { what: 'Changing', text: 'Tap a value to change it; it saves straight away. VCP and ACP come from the bills and cannot be typed.' } ] },
+    { what: 'Cost (VCP), ACP', text: 'VCP is the latest bill cost; ACP adds that bill\'s shared expenses. Both come from the bills and cannot be typed.' },
+    { what: 'Count every', text: 'How often it is counted. Daily puts it on the morning count. Not counted asks why, and only works when the stock is 0.' } ] },
+  { line: 'How the item is sold and stored. Tap a value to change it.', how: [
+    { what: 'Unit, Per pack, Time/unit', text: 'The unit name, how many units are in a pack, and how long each unit takes.' },
+    { what: 'GMC type, From pack', text: 'Stock kept for use in the shop, and the pack an item is made from.' } ] },
 ]
 // Option C: tapping a filter chip adds a "Fix it" page right after Sell it, with only the columns that help fix that flag.
 type FixDef = { title: string; line: string; keys: Exclude<SortKey, 'name'>[]; how: { what: string; text: string }[] }
@@ -407,7 +408,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     for (const k of Object.keys(WHY_PATTERN)) o['why_' + k] = { label: 'What is wrong', w: 200, tip: 'The detail of this fix task on the item', render: r => statCell('why_' + k, r) }
     for (const k of checkKinds) {
       const nm = FILTERS.find(f => f.key === k)?.label ?? k
-      o['cf_' + k] = { label: nm, w: 78, tip: `${nm}: the date the Manager last confirmed it fine. "back" means something new happened after that, so it needs another look.`,
+      o['cf_' + k] = { label: `${nm} ✔`, w: 78, tip: `${nm}: the date the Manager last confirmed it fine. "back" means something new happened after that, so it needs another look.`,
         render: r => { const at = confAt.get(`${r.item.id}|${k}`); if (!at) return <span className="text-gray-300">—</span>; return confirmed(k, r) ? <span className="font-semibold text-green-700">{at.slice(5)}</span> : <span className="font-bold text-red-600">back</span> },
         sort: r => confAt.get(`${r.item.id}|${k}`) ?? '' }
     }
@@ -439,8 +440,8 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     { title: 'Last counts', line: 'When each was last counted and how often it should be.', keys: ['soh', 'days', 'lastcnt', 'interval'], how: [{ what: 'Cnt', text: 'Days the count is overdue.' }, { what: 'Counted', text: 'The date it was last counted.' }, { what: 'Every', text: 'How often it should be counted.' }] },
   ] : [
     { title: STORY[0].title, line: PAGE_HELP[0].line, keys: [], how: PAGE_HELP[0].how, custom: true },
-    ...STORY.slice(1).map((s2, i) => ({ title: s2.title, line: PAGE_HELP[i + 1].line, keys: s2.keys as string[], how: PAGE_HELP[i + 1].how })),
-    ...(checkKinds.length > 0 ? [{ title: 'Confirmed checks', line: checkKinds.map(k => { const f = FILTERS.find(x => x.key === k); const base = f ? rows.filter(f.test).length : 0; const ok = f ? rows.filter(r => f.test(r) && confirmed(k, r)).length : 0; return `${f?.label ?? k} ${ok}/${base}` }).join(' · '), keys: checkKinds.map(k => 'cf_' + k) as string[], how: [{ what: 'Date', text: 'When the Manager last confirmed this check fine on that item (month-day).' }, { what: 'back', text: 'Something new happened after the confirmation, so it needs another look.' }, { what: 'Line above', text: 'Confirmed over flagged: how far through each check the Manager is.' }] }] : []),
+    ...STORY.slice(1).map((s2, i) => ({ title: s2.title, line: PAGE_HELP[i + 1].line, keys: s2.keys as string[], how: PAGE_HELP[i + 1].how, wide: s2.keys.reduce((a, k) => a + (COLS[k]?.w ?? 50), 0) > 300 })),
+    ...(checkKinds.length > 0 ? [{ wide: true, title: 'Confirmed checks', line: checkKinds.map(k => { const f = FILTERS.find(x => x.key === k); const base = f ? rows.filter(f.test).length : 0; const ok = f ? rows.filter(r => f.test(r) && confirmed(k, r)).length : 0; return `${f?.label ?? k} ${ok}/${base}` }).join(' · '), keys: checkKinds.map(k => 'cf_' + k) as string[], how: [{ what: 'Date', text: 'When the Manager last confirmed this check fine on that item (month-day).' }, { what: 'back', text: 'Something new happened after the confirmation, so it needs another look.' }, { what: 'Line above', text: 'Confirmed over flagged: how far through each check the Manager is.' }] }] : []),
   ], [countMode, rows, confRows.length, checkKinds.join(',')])
   const COUNT_KEYS = ['due', 'neg', 'over90', 'never']
   const liveFilterRef = useRef('all')   // the chip that is on: a row tapped from a count task opens the item on its Count tab
