@@ -19,6 +19,7 @@ import { InlineField, patchRecord, useJson, dropJson } from './HubListKit'
 // (Count tab for a due count, Ledger tab for losses and cost problems).
 type SortKey = 'name' | 'soh' | 'days' | 'lastsold' | 'avgmo' | 'daysleft' | 'acp' | 'sp' | 'margin' | 'netc' | 'flcost' | 'vcp' | 'below' | 'missing' | 'review'
   | 'netq' | 'tied' | 'lastcnt' | 'interval' | 'grp' | 'vcplast' | 'belowlast' | 'flagtext' | 'why' | 'sold90' | 'dueorder'
+  | 'ptype' | 'vcpval' | 'unit' | 'upp' | 'tunit' | 'gmc' | 'packof'
 type Row = {
   item: HubCtx['liveSortedCatalogueItems'][number]
   soh: number; acp: number; sp: number; days: number | null; overdue: boolean; due: boolean; loss: number
@@ -55,6 +56,13 @@ const COLS: Record<Exclude<SortKey, 'name'>, { label: string; w: number; tip: st
   belowlast: { label: 'Last', w: 56, tip: 'Date it last sold at or under cost' },
   flagtext: { label: 'Fix tasks', w: 150, tip: 'What is to fix on this item' },
   dueorder: { label: '', w: 0, tip: '' },
+  ptype: { label: 'Type', w: 60, tip: 'Good or service' },
+  vcpval: { label: 'VCP', w: 64, tip: 'Cost price (VCP): the latest bill cost' },
+  unit: { label: 'Unit', w: 64, tip: 'Unit name' },
+  upp: { label: 'Per pack', w: 60, tip: 'Units per pack' },
+  tunit: { label: 'Time/unit', w: 66, tip: 'Time each unit takes' },
+  gmc: { label: 'GMC type', w: 80, tip: 'GMC type: stock kept for use in the shop' },
+  packof: { label: 'From pack', w: 120, tip: 'The pack this item is derived from' },
   sold90: { label: 'Sold 90d', w: 70, tip: 'Units sold through Live in the last 90 days (the old blue badge)' },
   why: { label: 'What is wrong', w: 200, tip: 'The detail of this fix task on the item' },
 }
@@ -64,6 +72,7 @@ const STORY: { title: string; keys: Exclude<SortKey, 'name'>[] }[] = [
   { title: 'Do we have it?', keys: ['soh', 'daysleft', 'days'] },
   { title: 'Are we making money?', keys: ['acp', 'sp', 'margin', 'netc'] },
   { title: "What's wrong?", keys: ['flcost', 'vcp', 'below', 'missing', 'review'] },
+  { title: 'About the item', keys: ['grp', 'ptype', 'sp', 'vcpval', 'acp', 'unit', 'upp', 'tunit', 'gmc', 'packof', 'interval'] },
 ]
 
 // One line of instruction per page, and the "how" behind each figure (opened with the ⓘ button).
@@ -93,6 +102,12 @@ const PAGE_HELP: { line: string; how: { what: string; text: string }[] }[] = [
     { what: 'Below', text: 'Days the item sold at or under cost. Open the ledger and see which days.' },
     { what: 'Missing', text: 'No selling price, no cost price or no group. Open Details and fill it in.' },
     { what: 'Review', text: 'An unidentified old-ledger item. Joe confirms it in the Alias Wide page.' } ] },
+  { line: 'The item details, one column each. Tap a row and Details to change them.', how: [
+    { what: 'Type', text: 'Good (kept in stock) or service.' },
+    { what: 'VCP, ACP', text: 'VCP is the latest bill cost; ACP is the adjusted cost used for profit.' },
+    { what: 'Unit, Per pack, Time/unit', text: 'How the item is sold and how long each unit takes.' },
+    { what: 'GMC type, From pack', text: 'Stock kept for use in the shop, and the pack an item is made from.' },
+    { what: 'Every', text: 'How often it is counted.' } ] },
 ]
 // Option C: tapping a filter chip adds a "Fix it" page right after Sell it, with only the columns that help fix that flag.
 type FixDef = { title: string; line: string; keys: (Exclude<SortKey, 'name'> | 'cntin')[]; how: { what: string; text: string }[] }
@@ -304,6 +319,21 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   // A missing price or group is typed or chosen in the row itself (the item's other fields are left as they are), and the list reads the item again.
   const saveItem = async (id: number, body: Record<string, unknown>) => { const e = await patchRecord(`/api/items/${id}`, body, [], 'PUT'); if (!e) await h.loadLiveItems(1); return e }
   const groupOptions: [string, string][] = (h.liveGroups as string[]).map(g => [g, g])
+  // The item's own details (the Details tab), as columns on the "About the item" page.
+  const INFO_KEYS = ['ptype', 'vcpval', 'unit', 'upp', 'tunit', 'gmc', 'packof']
+  const infoVal = (key: string, r: Row): string | number | null => {
+    const it = r.item as unknown as Record<string, unknown>
+    switch (key) {
+      case 'ptype': return it.product_type === 'service' ? 'Service' : 'Good'
+      case 'vcpval': return it.cost_price == null ? null : Number(it.cost_price)
+      case 'unit': return (it.unit_name as string) || null
+      case 'upp': { const n = Number(it.units_per_pack); return it.derived_from_item_id || n > 1 ? n : null }
+      case 'tunit': return it.unit_time_seconds == null ? null : Number(it.unit_time_seconds)
+      case 'gmc': return (it.gmc_type as string) || null
+      case 'packof': return (it.derived_from_name as string) || null
+    }
+    return null
+  }
   const statCell = (key: string, r: Row): ReactNode => {
     const item = r.item, goods = item.product_type !== 'service'
     switch (key) {
@@ -328,6 +358,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
       case 'grp': return r.grp ? <span className="block truncate text-gray-700">{r.grp}</span> : <InlineField kind="select" placeholder="group?" options={groupOptions} save={v => saveItem(item.id, { cf_group: v })} />
       case 'vcplast': return r.vcplast ? <span className="text-gray-700">{shortDate(r.vcplast)}</span> : '—'
       case 'belowlast': return r.belowlast ? <span className="text-gray-700">{shortDate(r.belowlast)}</span> : '—'
+      case 'ptype': case 'vcpval': case 'unit': case 'upp': case 'tunit': case 'gmc': case 'packof': { const v = infoVal(key, r); return v == null || v === '' ? dash : <span className="block truncate text-gray-700">{key === 'vcpval' ? formatPrice(Number(v)) : key === 'tunit' ? `${v}s` : String(v)}</span> }
       case 'sold90': return r.sold90 > 0 ? <span className="font-semibold text-blue-700">{r.sold90 > 999 ? '999+' : r.sold90}</span> : dash
       case 'flagtext': return <span className="block truncate text-left text-[11px] text-orange-800" title={r.flagtext}>{r.flagtext || '—'}</span>
       default:
@@ -339,6 +370,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     }
   }
   const sortVal = (key: string, r: Row): number | string | null => {
+    if (INFO_KEYS.includes(key)) return infoVal(key, r)
     if (key.startsWith('why_')) return null
     const raw = (r as unknown as Record<string, unknown>)[key]
     return typeof raw === 'boolean' ? Number(raw) : (raw as number | string | null | undefined) ?? null

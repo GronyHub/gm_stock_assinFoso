@@ -46,12 +46,13 @@ export async function GET(req: NextRequest) {
              target.canonical_name AS converts_to_name,
              i.derived_from_item_id,
              COALESCE(i.units_per_pack, 1) AS units_per_pack,
-             i.unit_time_seconds, img.image_url,
+             i.unit_time_seconds, img.image_url, img.unit_name, pack.canonical_name AS derived_from_name,
              COALESCE(i.needs_review, false) AS needs_review,
              NOW() AS updated_at
       FROM active_items i
       LEFT JOIN item_stock_summary s ON s.item_id = i.id
       LEFT JOIN items target ON target.id = i.converts_to_item_id
+      LEFT JOIN items pack ON pack.id = i.derived_from_item_id
       -- active_items is a view frozen at its creation (SELECT * expanded then), so newer columns such as image_url are
       -- read from the items table itself.
       LEFT JOIN items img ON img.id = i.id
@@ -91,6 +92,7 @@ export async function GET(req: NextRequest) {
                NOW() AS updated_at
         FROM items i
         LEFT JOIN items target ON target.id = i.converts_to_item_id
+      LEFT JOIN items pack ON pack.id = i.derived_from_item_id
         WHERE (i.status IS NULL OR LOWER(i.status) NOT IN ('inactive','service'))
         ORDER BY i.canonical_name
         LIMIT ${limit}
