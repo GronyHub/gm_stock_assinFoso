@@ -251,9 +251,10 @@ export default function HubFilterBar({ h }: { h: HubCtx }) {
                     <button type="button" onClick={() => { go(); setSheet(false) }} className={`block w-full border-b border-gray-100 px-2 py-1.5 text-left text-[12px] ${on ? 'bg-blue-50 font-bold text-blue-800' : 'text-gray-800'}`}>{on ? '✓ ' : ''}{label}</button>
                   )
                   const Head = ({ t }: { t: string }) => <div className="bg-gray-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-red-600">{t}</div>
-                  const flags = liveSaleFilterFlags.filter(f => !f.key.startsWith('flag_')).map(f => ({ label: `${f.label} (${f.count})`, v: f.key.startsWith('interval_') ? `interval:${f.label}` : f.key }))
-                  const views = [{ label: 'Alias Wide Table', v: 'view:aliasWide' }, { label: 'Service Matches', v: 'view:serviceMatches' }, { label: 'GMC Packs', v: 'view:gmcPacks' }, ...(isOwnerOrJoe ? [{ label: '+ New Item', v: 'view:newItem' }] : [])]
-                  const gmc = [{ label: 'GMC: None', v: 'gmc:none' }, { label: 'GMC only', v: 'gmc:gmc' }, { label: 'Service only', v: 'gmc:service_no_gmc' }, { label: 'Pack → GMC', v: 'gmc:pack_to_gmc' }, { label: 'Service uses GMC', v: 'gmc:service_using_gmc' }]
+                  // Stock slices (not faults: the faults are in the To do list). Loss and Gain are To do tasks now, and GMC type is a column on "Units and packs".
+                  const STOCK: Record<string, string> = { count_0: 'Out of stock', count_1: 'Only 1 left' }
+                  const stock = liveSaleFilterFlags.filter(f => STOCK[f.key]).map(f => ({ label: `${STOCK[f.key]} (${f.count})`, v: f.key }))
+                  const views = [...(isOwnerOrJoe ? [{ label: '+ New Item', v: 'view:newItem' }] : []), { label: 'Alias Wide Table', v: 'view:aliasWide' }, { label: 'Service Matches', v: 'view:serviceMatches' }, { label: 'GMC Packs', v: 'view:gmcPacks' }]
                   const row = (list: { label: string; v: string }[]) => <div className="flex flex-col">{list.map(o => <Opt key={o.v} label={o.label} on={curFilter === o.v} go={() => applyFilter(o.v)} />)}</div>
                   return (<>
                     {filterOn && <button type="button" onClick={() => { setLiveProductTypeFilter('all'); setLiveGroupFilter(null); applyFilter(''); setSheet(false) }} className="block w-full border-b border-gray-100 bg-red-50 px-2 py-1.5 text-left text-[12px] font-semibold text-red-700">Clear all filters</button>}
@@ -261,9 +262,8 @@ export default function HubFilterBar({ h }: { h: HubCtx }) {
                     <div className="flex flex-col">{([['all', 'All'], ['goods', 'Goods'], ['services', 'Services']] as const).map(([k, l]) => <Opt key={k} label={l} on={liveProductTypeFilter === k} go={() => setLiveProductTypeFilter(k)} />)}</div>
                     <Head t="Groups" />
                     <div className="flex flex-col">{liveGroups.map(g => <Opt key={g} label={g} on={liveGroupFilter === g} go={() => setLiveGroupFilter(liveGroupFilter === g ? null : g)} />)}</div>
-                    {flags.length > 0 && (<><Head t="Fix tasks" />{row(flags)}</>)}
-                    <Head t="Views" />{row(views)}
-                    <Head t="GMC types" />{row(gmc)}
+                    {stock.length > 0 && (<><Head t="Stock" />{row(stock)}</>)}
+                    <Head t="Tools" />{row(views)}
                     <Head t="More" />
                     <div className="flex flex-col">
                       <Opt label="Help guide" on={false} go={() => openEmbed('/how-to')} />
