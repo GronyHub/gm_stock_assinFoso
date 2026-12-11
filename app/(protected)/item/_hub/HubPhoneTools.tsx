@@ -24,10 +24,10 @@ export function HubPhoneCamera({ h }: { h: HubCtx }) {
   )
 }
 
-export default function HubPhoneTools({ h }: { h: HubCtx }) {
+export default function HubPhoneTools({ h, plain }: { h: HubCtx; plain?: boolean }) {
   const { setVoiceSaleText, setVoiceSaleSignal, embedRef, voiceDests } = h
   return (
-    <GlobalMic inline frame={embedRef} dests={voiceDests}
+    <GlobalMic inline plain={plain} frame={embedRef} dests={voiceDests}
       onVoiceSale={onLiveNow(h) ? (t: string) => { setVoiceSaleText(t); setVoiceSaleSignal(n => n + 1) } : undefined} />
   )
 }

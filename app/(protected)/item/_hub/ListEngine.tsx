@@ -414,7 +414,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const help = pages[pageIdx]
 
   return (
-    <div className="bg-white">
+    <div className="bg-white" style={{ paddingBottom: 'var(--live-search-h, 0px)' }}>
       <div className="sticky top-0 z-20 bg-white">
         {p.topSlot}
         {!p.lockFilter && !lawsPage && <div className={chipSlot ? 'hidden' : 'border-b border-gray-200 px-2 py-1'}>

@@ -6027,7 +6027,7 @@ async function recordCountFromModal(lossExtra?: LossExtra, gainExtra?: GainExtra
             }}
             placeholder={compact ? (cameraSlot ? 'Search…' : 'Search item…') : 'Search & pick item…'}
             className={`border focus:outline-none focus:ring-1 w-full ${cameraSlot ? 'pr-14' : 'pr-7'} ${
-              compact ? 'text-[12px] px-2 py-1 rounded-md bg-white' : 'text-sm px-3 py-1.5 w-32 sm:w-48 rounded-lg'
+              compact ? `text-[14px] px-2 py-1.5 rounded-md bg-white ${cameraSlot ? 'pr-24' : ''}` : 'text-sm px-3 py-1.5 w-32 sm:w-48 rounded-lg'
             } ${
               livePickedItemId !== null
                 ? 'border-green-400 bg-green-50 focus:ring-green-400'
@@ -6035,7 +6035,7 @@ async function recordCountFromModal(lossExtra?: LossExtra, gainExtra?: GainExtra
             }`}
           />
           {compact && cameraSlot && (
-            <span className={`absolute top-1/2 -translate-y-1/2 ${(liveItemPickerQuery || livePickedItemId !== null) ? 'right-6' : 'right-1'}`}>{cameraSlot}</span>
+            <span className={`absolute top-1/2 -translate-y-1/2 ${(liveItemPickerQuery || livePickedItemId !== null) ? 'right-7' : 'right-1'}`}>{cameraSlot}</span>
           )}
           {(liveItemPickerQuery || livePickedItemId !== null) && (
             <span

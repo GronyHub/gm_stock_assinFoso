@@ -1,6 +1,6 @@
 'use client'
 import HubPhoneTools, { HubPhoneCamera } from './HubPhoneTools'
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import PageToolbar from '@/lib/pageToolbar'
 import PageGuide from '@/components/PageGuide'
 import { CountsTab, COMPACT_SELECT_CLS, COMPACT_SELECT_STYLE, type Item } from './hubShared'
@@ -236,9 +236,9 @@ export default function HubFilterBar({ h }: { h: HubCtx }) {
                     )}
                     {/* Live's All and To do chips are drawn here (ListEngine portals them into this slot) */}
                     <div id="live-chip-slot" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto" />
-                    {(lossView === 'sales' || lossView === 'items') && <HubPhoneTools h={h} />}
                   </div>
-                  {(lossView === 'sales' || lossView === 'items') && <div className="mt-1 flex w-full items-center">{renderLiveSearchControls(true, <HubPhoneCamera h={h} />, true)}</div>}
+                  {/* The search bar sits at the bottom of the screen, just above the menu: the camera and the microphone are inside it. */}
+                  {(lossView === 'sales' || lossView === 'items') && <BottomSearch>{renderLiveSearchControls(true, <span className="flex items-center gap-1"><HubPhoneTools h={h} plain /><HubPhoneCamera h={h} /></span>, true)}</BottomSearch>}
                 </div>
               )}
             </div>
@@ -275,4 +275,16 @@ export default function HubFilterBar({ h }: { h: HubCtx }) {
               </div>
             </div>
           )}</>)
+}
+
+// Live's search bar, fixed just above the bottom menu; it tells the list how much room to leave under the last row.
+function BottomSearch({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    const el = ref.current; if (!el) return
+    const set = () => document.documentElement.style.setProperty('--live-search-h', `${el.offsetHeight}px`); set()
+    const ro = new ResizeObserver(set); ro.observe(el)
+    return () => { ro.disconnect(); document.documentElement.style.setProperty('--live-search-h', '0px') }
+  }, [])
+  return <div ref={ref} className="fixed inset-x-0 z-30 flex items-center border-t border-gray-200 bg-white px-2 py-1 shadow-[0_-2px_6px_rgba(0,0,0,0.06)] sm:hidden" style={{ bottom: 'var(--tabs-h, 52px)' }}>{children}</div>
 }

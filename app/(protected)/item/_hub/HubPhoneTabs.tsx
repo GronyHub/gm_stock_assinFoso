@@ -47,6 +47,8 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
   // Keep the page you are on in view when the row first shows and when you move between pages.
   const rowRef = useRef<HTMLElement | null>(null)
   const activeKey = tabs.find(t => t.active)?.key
+  // The bar's height, so things that sit just above it (Live's search bar) know where to stand.
+  useEffect(() => { const el = rowRef.current; if (!el) return; const set = () => document.documentElement.style.setProperty('--tabs-h', `${el.offsetHeight}px`); set(); const ro = new ResizeObserver(set); ro.observe(el); return () => ro.disconnect() }, [])
   useEffect(() => { rowRef.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ inline: 'center', block: 'nearest' }) }, [activeKey])
   if (framed) return null
   return (<>
