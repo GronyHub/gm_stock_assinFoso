@@ -681,9 +681,12 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
   const [busy, setBusy] = useState(false)
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD(p => ({ ...p, [k]: v }))
   async function save() {
-    if (!d.violations.some(v => v.text.trim())) { setErr(`Add at least one line: what exactly breaks this ${noun === 'rule' ? 'rule' : 'task'}.`); return }
+    // A scheduled task that is simply not done on its day needs no wording from you: the app uses "not done on its day, 1 point, recorded by the app" unless you write your own line.
+    const lines = d.violations.filter(v => v.text.trim())
+    if (!lines.length && d.law_type === 'recurring') lines.push({ text: 'The task is not done on its day', points: '1', by: 'app' })
+    if (!lines.length) { setErr(`Add at least one line: what exactly breaks this ${noun === 'rule' ? 'rule' : 'task'}.`); return }
     setBusy(true); setErr('')
-    const r = await fetch(d.id ? `/api/page-laws/${d.id}` : '/api/page-laws', { method: d.id ? 'PUT' : 'POST', headers: json, body: JSON.stringify({ ...d, title: d.title.trim(), minutes: Number(d.minutes) || null, violations: d.violations.filter(v => v.text.trim()).map(v => ({ text: v.text, points: v.points === '0' ? 0 : Number(v.points) || 1, by: v.by, how: v.how, chapter: v.chapter, record: v.record, dismissal: v.dismissal })) }) })
+    const r = await fetch(d.id ? `/api/page-laws/${d.id}` : '/api/page-laws', { method: d.id ? 'PUT' : 'POST', headers: json, body: JSON.stringify({ ...d, title: d.title.trim(), minutes: Number(d.minutes) || null, violations: lines.map(v => ({ text: v.text, points: v.points === '0' ? 0 : Number(v.points) || 1, by: v.by, how: v.how, chapter: v.chapter, record: v.record, dismissal: v.dismissal })) }) })
     const j = await r.json().catch(() => ({}))
     setBusy(false)
     if (!r.ok) { setErr(j.error ?? 'Could not save'); return }
@@ -737,8 +740,15 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
             <div><label className={lab}>Who does it</label><select value={d.assignment} onChange={e => set('assignment', e.target.value)} className={inp}>{ASSIGNMENTS.filter(a => a.key !== 'all').map(a => <option key={a.key} value={a.key}>{a.label}</option>)}</select>
               <p className="mt-0.5 text-[12px] text-gray-500">If it is left undone at day end, the point goes to these people only.</p></div>
             <div><label className={lab}>How staff prove it</label><select value={d.proof} onChange={e => set('proof', e.target.value)} className={inp}>{PROOFS.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}</select></div>
+            {d.proof === 'daily_counts' && <div className="space-y-1 rounded-xl bg-sky-50 p-2 text-[12px] leading-snug text-sky-900">
+              <p><b>What staff must do:</b> count every item that is set to be counted every day. Nobody ticks this task: the app marks it done when the last of those items is counted.</p>
+              <p><b>Which items:</b> the ones whose <i>Count every</i> is <b>Daily</b>. Set it on Live, the About the item page, Count every column. Leave an item out by giving it another interval or choosing Not counted.</p>
+              <p><b>Which days:</b> tick the days above. Leave them empty for every day.</p>
+              <p><b>Who:</b> choose &quot;The Opener (first in)&quot; under Who does it: the first person to clock in is held to it. The Manager is never held back.</p>
+              <p><b>Hold back the clock-in:</b> choose &quot;Must be done before clocking in&quot; below. Counting does not need a clock-in.</p>
+            </div>}
             <div><label className={lab}>If it is not done: the clock-in</label><select value={gate} onChange={e => setGate(e.target.value)} className={inp}><option value="none">Nothing happens to the clock-in</option><option value="missed">Missed it: no clock-in until it is done</option><option value="before">Must be done before clocking in</option></select>
-              <p className="mt-0.5 text-[12px] text-gray-500">The person can tick this task without being clocked in, so it can always be cleared. The Manager and the owner are never held back. Works for daily tasks given to the Opener or to everyone.</p></div>
+              <p className="mt-0.5 text-[12px] text-gray-500">A person held back can do the task without being clocked in, so it can always be cleared. The Manager and the owner are never held back. Works for daily tasks given to the Opener (the first person to clock in).</p></div>
             <label className="col-span-full flex items-start gap-2 rounded-xl bg-amber-50 p-2 text-sm"><input type="checkbox" checked={d.needs_confirm} onChange={e => set('needs_confirm', e.target.checked)} className="mt-0.5 h-5 w-5" /><span><b>A supervisor must confirm it was done.</b> After the task is ticked, Joe confirms it (you confirm Joe&apos;s). If he says it was not done, it goes back to waiting, with no point.</span></label>
           </div>
         )}
@@ -772,8 +782,8 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
             const setV = (patch: Record<string, unknown>) => set('violations', d.violations.map((x, j) => j === i ? { ...x, ...patch } : x))
             return (
               <div key={i} className="space-y-1 rounded-lg border border-red-200 bg-white/70 p-1.5">
-                <label className={lab}>Violation {i + 1}: what breaks the law</label>
-                <input value={v.text} onChange={e => setV({ text: e.target.value })} placeholder="For example: a sale is not recorded the same day" className={inp} />
+                <label className={lab}>Line {i + 1}: what counts as {['standing', 'app'].includes(d.law_type) ? 'breaking it' : 'not doing it'}</label>
+                <input value={v.text} onChange={e => setV({ text: e.target.value })} placeholder={d.law_type === 'recurring' ? 'For example: the daily counts are not done before work starts (leave empty: not done on its day)' : 'For example: a sale is not recorded the same day'} className={inp} />
                 <div className="flex flex-wrap items-end gap-1">
                   <div><label className={lab}>Points</label><input type="number" min={0} max={20} value={v.points} onChange={e => setV({ points: e.target.value })} className={inp + ' w-16'} title="Points" /></div>
                   <div className="min-w-[8rem] flex-1"><label className={lab}>Recorded by</label><select value={v.by} onChange={e => setV({ by: e.target.value })} className={inp}><option value="manager">Manager logs it</option><option value="app">The app checks it</option></select></div>

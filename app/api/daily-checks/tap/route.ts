@@ -34,6 +34,13 @@ export async function POST(req: NextRequest) {
     const id = Number(b.tile_id)
     const [t] = await sql`SELECT id, title, minutes, kind, log_category, needs_photo, section, assignment, needs_confirm FROM daily_check_tiles WHERE id = ${id} AND active`
     if (!t) return badRequest('Unknown tile.')
+    {   // a task the app checks itself (all the Daily-count items counted): nobody ticks it by hand
+      const auto = await (await import('@/lib/autoTiles')).syncDailyCountTiles().catch(() => null)
+      if (auto && auto.tiles.includes(id)) {
+        if (auto.left.length) return badRequest(`Count the Daily items first: ${auto.left.length} left (${auto.left.slice(0, 5).join(', ')}${auto.left.length > 5 ? '…' : ''}). The app marks this done when they are all counted.`)
+        return success({ ok: true, auto: true })
+      }
+    }
     // Anyone clocked in may do a tile that is not named for them (it counts as done for the day); only a tile reserved for the managers needs a manager.
     if (t.assignment === 'managers' && !isOwnerLevel(session.user as never) && !isManagerName(actorKey(session.user as never))) return badRequest('This one is for the manager. Ask Joe or Bino.')
     const actor = getActorName(session)

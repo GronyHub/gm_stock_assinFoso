@@ -59,4 +59,5 @@ export const CATEGORY_KEYWORDS: Record<string, string> = {
 export const PROOFS = [
   { key: 'tick', label: 'Tick when done' }, { key: 'photo', label: 'Photo and note' },
   { key: 'question', label: 'Question: all good or report a problem' }, { key: 'persons', label: 'Tick each person at work' },
+  { key: 'daily_counts', label: 'The app checks it: every Daily-count item is counted' },
 ] as const
