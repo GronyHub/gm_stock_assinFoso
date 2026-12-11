@@ -703,7 +703,7 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
   const nounPlain = kind ?? 'task or rule'
   const body = (<>
         <p className="text-base font-bold">{d.id ? `Edit ${nounPlain}` : `New ${nounPlain}`}</p>
-        <div><label className={lab}>Who is it for?</label><select value={d.audience} onChange={e => set('audience', e.target.value)} className={inp}><option value="staff">All staff</option><option value="managers">Managers and owners only</option></select></div>
+        {['standing', 'app'].includes(d.law_type) && <div><label className={lab}>Who must keep it?</label><select value={d.audience} onChange={e => set('audience', e.target.value)} className={inp}><option value="staff">All staff</option><option value="managers">Managers and owners only</option></select></div>}
         <div><label className={lab}>Remind staff of what happens if it is {['standing', 'app'].includes(d.law_type) ? 'broken' : 'not done'}</label><select value={d.reminder} onChange={e => set('reminder', e.target.value)} className={inp}><option value="none">No reminder</option><option value="login">After login, before work starts</option><option value="first_sale">After the first sale of the day, and again at mid-day</option></select></div>
         <div><label className={lab}>The {nounPlain} (shown everywhere)</label><textarea value={d.text} onChange={e => set('text', e.target.value)} rows={4} className={inp} /></div>
         <div><label className={lab}>Short name (shown in the lists; optional)</label><input value={d.title} onChange={e => set('title', e.target.value.slice(0, 80))} placeholder="For example: Count 30 items a week" className={inp} /></div>
