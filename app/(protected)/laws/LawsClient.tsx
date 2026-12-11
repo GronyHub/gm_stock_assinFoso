@@ -714,8 +714,7 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
         <div className="grid grid-cols-2 gap-2">
           <div><label className={lab}>Category (optional)</label><select value={d.category} onChange={e => set('category', e.target.value)} className={inp}><option value="" disabled>Choose…</option>{LAW_CATEGORIES.map(c => <option key={c.key}>{c.key}</option>)}</select></div>
           <div><label className={lab}>Subcategory</label><input list="law-subs" value={d.subcategory} onChange={e => set('subcategory', e.target.value)} className={inp} /><datalist id="law-subs">{subs.map(s => <option key={s} value={s} />)}</datalist></div>
-        </div></details>
-        </div>
+        </div></div></details>
         {lockType ? <p className="rounded-xl bg-teal-50 p-2 text-[12px] font-semibold text-teal-900">A fix task: it is made of the rows the app marks to fix. Write what staff must do, the points if it is missed, and what exactly breaks it.</p> : (() => {
           const isTask = ['recurring', 'target', 'flag'].includes(d.law_type)
           const helpOf = (k: string) => LAW_TYPES.find(t => t.key === k)?.help ?? ''
