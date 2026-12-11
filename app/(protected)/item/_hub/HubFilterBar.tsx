@@ -254,7 +254,7 @@ export default function HubFilterBar({ h }: { h: HubCtx }) {
                   // Stock slices (not faults: the faults are in the To do list). Loss and Gain are To do tasks now, and GMC type is a column on "Units and packs".
                   const STOCK: Record<string, string> = { count_0: 'Out of stock', count_1: 'Only 1 left' }
                   const stock = liveSaleFilterFlags.filter(f => STOCK[f.key]).map(f => ({ label: `${STOCK[f.key]} (${f.count})`, v: f.key }))
-                  const views = [...(isOwnerOrJoe ? [{ label: '+ New Item', v: 'view:newItem' }] : []), { label: 'Alias Wide Table', v: 'view:aliasWide' }, { label: 'Service Matches', v: 'view:serviceMatches' }, { label: 'GMC Packs', v: 'view:gmcPacks' }]
+                  const views = [...(isOwnerOrJoe ? [{ label: '🔒 + New Item', v: 'view:newItem' }] : []), { label: 'Alias Wide Table', v: 'view:aliasWide' }, { label: 'Service Matches', v: 'view:serviceMatches' }, { label: 'GMC Packs', v: 'view:gmcPacks' }]
                   const row = (list: { label: string; v: string }[]) => <div className="flex flex-col">{list.map(o => <Opt key={o.v} label={o.label} on={curFilter === o.v} go={() => applyFilter(o.v)} />)}</div>
                   return (<>
                     {filterOn && <button type="button" onClick={() => { setLiveProductTypeFilter('all'); setLiveGroupFilter(null); applyFilter(''); setSheet(false) }} className="block w-full border-b border-gray-100 bg-red-50 px-2 py-1.5 text-left text-[12px] font-semibold text-red-700">Clear all filters</button>}

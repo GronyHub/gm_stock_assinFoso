@@ -18,7 +18,7 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
   // A thin line starts each chapter. (The top row and the green Cash button are gone: Live is the first of the sell tabs.)
   const page = (go: () => void) => () => { h.setShop(null); h.setPersonal(null); h.setEmbedUrl(null); go() }
   const here = (on: unknown) => !moreOpen && !!on
-  type Tab = { key: string; badge?: number; urgent?: boolean; icon: string; label: string; active: boolean; go: () => void; line?: boolean }
+  type Tab = { key: string; lock?: boolean; badge?: number; urgent?: boolean; icon: string; label: string; active: boolean; go: () => void; line?: boolean }
   const tabs: Tab[] = [
     { key: 'waiting', badge: myDayUrgent > 0 ? myDayUrgent : myDayBadge, urgent: myDayUrgent > 0, icon: '⏳', label: 'Waiting', active: !moreOpen && ((!!shop && shop.tab === 'todo') || paneActive(lossView === 'teamTimes')), go: () => openShop('todo') },
     { key: 'done', icon: '✔', label: 'Done', active: !moreOpen && ((!!shop && shop.tab === 'home') || paneActive(lossView === 'home')), go: () => openShop('home') },
@@ -28,10 +28,10 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
       { key: 'log', icon: '📈', label: 'Sales Log', active: here(paneActive((modeActive('log') && h.logLens === 'sales') || lossView === 'dailySummary')), go: page(() => { h.setLogLens('sales'); goItemsMode('log') }) },
       { key: 'customers', icon: '👥', label: 'Customers', active: here(paneActive(lossView === 'customers')), go: page(() => jumpToCustomersTab()) },
       ...(isOwnerOrJoe ? [
-        { key: 'vendors', icon: '🏭', label: 'Vendors', active: here(paneActive(lossView === 'vendors')), go: page(() => pickLossView('vendors')), line: true },
-        { key: 'orders', icon: '📦', label: 'Orders', active: here(paneActive(modeActive('bills') && h.liveBillsShowPurchaseOrders) || paneActive(lossView === 'purchaseOrders')), go: page(() => { goItemsMode('bills'); h.selectLiveBillsRadio('purchase_orders') }) },
-        { key: 'bills', icon: '📥', label: 'Bills', active: here(paneActive(modeActive('bills')) && !h.liveBillsShowPurchaseOrders), go: page(() => { goItemsMode('bills'); h.selectLiveBillsRadio('all') }) },
-        { key: 'expenses', icon: '💸', label: 'Non Prop. Exp.', active: here(paneActive(modeActive('expenses') || lossView === 'expenseOrders')), go: page(() => goItemsMode('expenses')) },
+        { key: 'vendors', lock: true, icon: '🏭', label: 'Vendors', active: here(paneActive(lossView === 'vendors')), go: page(() => pickLossView('vendors')), line: true },
+        { key: 'orders', lock: true, icon: '📦', label: 'Orders', active: here(paneActive(modeActive('bills') && h.liveBillsShowPurchaseOrders) || paneActive(lossView === 'purchaseOrders')), go: page(() => { goItemsMode('bills'); h.selectLiveBillsRadio('purchase_orders') }) },
+        { key: 'bills', lock: true, icon: '📥', label: 'Bills', active: here(paneActive(modeActive('bills')) && !h.liveBillsShowPurchaseOrders), go: page(() => { goItemsMode('bills'); h.selectLiveBillsRadio('all') }) },
+        { key: 'expenses', lock: true, icon: '💸', label: 'Non Prop. Exp.', active: here(paneActive(modeActive('expenses') || lossView === 'expenseOrders')), go: page(() => goItemsMode('expenses')) },
       ] : []),
       { key: 'properties', icon: '🏠', label: 'Prop. Exp.', active: here(paneActive(lossView === 'properties')), go: page(() => pickLossView('properties')) },
       { key: 'cash', icon: '🏦', label: 'Cash left', active: here(paneActive((modeActive('log') && h.logLens === 'cash') || lossView === 'cab')), go: page(() => { h.setLogLens('cash'); goItemsMode('log') }), line: true },
@@ -67,7 +67,7 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
           onClick={() => { h.setLiveEditingGridItemId(null); t.go(); onNavigate() }}
           className={`relative flex min-h-[44px] min-w-[56px] flex-none flex-col items-center justify-center gap-0 px-1 text-[10px] font-bold ${t.line ? 'border-l border-gray-300' : ''} ${t.active ? 'bg-blue-50 text-blue-700' : 'text-gray-600'}`}>
           {t.active && <span className="absolute inset-x-3 top-0 h-[3px] rounded-b bg-blue-600" aria-hidden="true" />}
-          <span className="relative text-[15px] leading-none" aria-hidden="true">{t.icon}{(t.badge ?? 0) > 0 && <span className={`absolute -right-3 -top-2 min-w-[16px] rounded-full px-1 text-center text-[10px] font-bold text-white ${t.urgent ? 'bg-red-600' : 'bg-amber-500'}`}>{t.badge}</span>}</span>
+          <span className="relative text-[15px] leading-none" aria-hidden="true">{t.icon}{t.lock && <span className="absolute -left-2.5 -top-1.5 text-[9px]" title="Managers and owners only: staff do not see this">🔒</span>}{(t.badge ?? 0) > 0 && <span className={`absolute -right-3 -top-2 min-w-[16px] rounded-full px-1 text-center text-[10px] font-bold text-white ${t.urgent ? 'bg-red-600' : 'bg-amber-500'}`}>{t.badge}</span>}</span>
           <span className="whitespace-nowrap">{t.label}</span>
         </button>
       ))}
