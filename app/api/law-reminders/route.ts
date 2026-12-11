@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
     await ensureCompanyLaws(); await ensure()
     const me = actorKey(user as any), day = today()
     if (req.nextUrl.searchParams.get('summary')) {
-      const laws = await sql`SELECT id, reminder, audience FROM page_laws WHERE status = 'live' AND law_type = 'standing' AND reminder <> 'none'`
+      const laws = await sql`SELECT id, reminder, audience FROM page_laws WHERE status = 'live' AND law_type IN ('standing', 'app', 'flag', 'target') AND reminder <> 'none'`
       const conf = await sql`SELECT staff, law_id FROM law_reminder_confirms WHERE day = ${day}`
       const rconf = await sql`SELECT staff, law_id FROM law_reminder_repeats WHERE day = ${day}`
       const out = SIGNERS.map(n => {
@@ -40,7 +40,7 @@ export async function GET(req: NextRequest) {
     }
     if (!SIGNERS.includes(me)) return success({ stage: null })
     const mgr = isManagerName(me)
-    const laws = await sql`SELECT id, code, title, reminder, violations FROM page_laws WHERE status = 'live' AND law_type = 'standing' AND reminder <> 'none' AND (audience <> 'managers' OR ${mgr}) ORDER BY id`
+    const laws = await sql`SELECT id, code, title, reminder, violations FROM page_laws WHERE status = 'live' AND law_type IN ('standing', 'app', 'flag', 'target') AND reminder <> 'none' AND (audience <> 'managers' OR ${mgr}) ORDER BY id`
     const done = new Set((await sql`SELECT law_id FROM law_reminder_confirms WHERE day = ${day} AND staff = ${me}`).map(r => Number(r.law_id)))
     const pick = (st: string) => laws.filter(l => l.reminder === st && !done.has(Number(l.id))).map(l => ({ id: Number(l.id), code: l.code, title: l.title, violation: parseViolations(l.violations)[0]?.text ?? '' }))
     const login = pick('login')
