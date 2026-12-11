@@ -230,40 +230,42 @@ export default function HubFilterBar({ h }: { h: HubCtx }) {
                   repeated here. */}
               {!isDesktop && !h.countPage && showControls && liveMode === 'sale' && (
                 <div className="px-2 py-1 border-b border-green-700">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    {(lossView === 'sales' || lossView === 'items') && (
+                  <div className="flex items-center gap-1.5">
+{(lossView === 'sales' || lossView === 'items') && (
                       <button type="button" onClick={() => setSheet(true)} aria-label="Filters" className={`relative shrink-0 rounded-md border px-2 py-1 text-[12px] font-semibold ${filterOn ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-gray-300 bg-white text-gray-800'}`}>Filter ▾{filterOn && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-red-500" />}</button>
                     )}
+                    {/* Live's All and To do chips are drawn here (ListEngine portals them into this slot) */}
+                    <div id="live-chip-slot" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto" />
                     {(lossView === 'sales' || lossView === 'items') && <HubPhoneTools h={h} />}
-                    {(lossView === 'sales' || lossView === 'items') && <div className="order-last flex w-full basis-full items-center">{renderLiveSearchControls(true, <HubPhoneCamera h={h} />)}</div>}
                   </div>
+                  {(lossView === 'sales' || lossView === 'items') && <div className="mt-1 flex w-full items-center">{renderLiveSearchControls(true, <HubPhoneCamera h={h} />, lossView === 'items')}</div>}
                 </div>
               )}
             </div>
           )}
           {sheet && !isDesktop && (
             <div className="fixed inset-0 z-[70]" onClick={() => setSheet(false)}>
-              <div className="absolute inset-x-2 top-[3.2rem] max-h-[70vh] overflow-y-auto rounded-xl border border-gray-300 bg-white p-1 shadow-xl" onClick={e => e.stopPropagation()}>
+              <div className="absolute inset-x-2 top-[3.2rem] max-h-[70vh] overflow-y-auto rounded-xl border border-gray-300 bg-white shadow-xl sm:w-80" onClick={e => e.stopPropagation()}>
                 {(() => {
                   const Opt = ({ label, on, go }: { label: string; on: boolean; go: () => void }) => (
-                    <button type="button" onClick={() => { go(); setSheet(false) }} className={`rounded-md border px-2 py-1 text-[13px] ${on ? 'border-blue-600 bg-blue-600 font-bold text-white' : 'border-gray-300 bg-white text-gray-800'}`}>{label}</button>
+                    <button type="button" onClick={() => { go(); setSheet(false) }} className={`block w-full border-b border-gray-100 px-2 py-1.5 text-left text-[12px] ${on ? 'bg-blue-50 font-bold text-blue-800' : 'text-gray-800'}`}>{on ? '✓ ' : ''}{label}</button>
                   )
-                  const Head = ({ t }: { t: string }) => <div className="px-1 pb-0.5 pt-2 text-[11px] font-bold uppercase tracking-wide text-gray-500">{t}</div>
+                  const Head = ({ t }: { t: string }) => <div className="bg-gray-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-red-600">{t}</div>
                   const flags = liveSaleFilterFlags.filter(f => !f.key.startsWith('flag_')).map(f => ({ label: `${f.label} (${f.count})`, v: f.key.startsWith('interval_') ? `interval:${f.label}` : f.key }))
                   const views = [{ label: 'Alias Wide Table', v: 'view:aliasWide' }, { label: 'Service Matches', v: 'view:serviceMatches' }, { label: 'GMC Packs', v: 'view:gmcPacks' }, ...(isOwnerOrJoe ? [{ label: '+ New Item', v: 'view:newItem' }] : [])]
                   const gmc = [{ label: 'GMC: None', v: 'gmc:none' }, { label: 'GMC only', v: 'gmc:gmc' }, { label: 'Service only', v: 'gmc:service_no_gmc' }, { label: 'Pack → GMC', v: 'gmc:pack_to_gmc' }, { label: 'Service uses GMC', v: 'gmc:service_using_gmc' }]
-                  const row = (list: { label: string; v: string }[]) => <div className="flex flex-wrap gap-1">{list.map(o => <Opt key={o.v} label={o.label} on={curFilter === o.v} go={() => applyFilter(o.v)} />)}</div>
+                  const row = (list: { label: string; v: string }[]) => <div className="flex flex-col">{list.map(o => <Opt key={o.v} label={o.label} on={curFilter === o.v} go={() => applyFilter(o.v)} />)}</div>
                   return (<>
-                    {filterOn && <button type="button" onClick={() => { setLiveProductTypeFilter('all'); setLiveGroupFilter(null); applyFilter(''); setSheet(false) }} className="mb-1 w-full rounded-md bg-red-50 px-2 py-1 text-[13px] font-semibold text-red-700">Clear all filters</button>}
+                    {filterOn && <button type="button" onClick={() => { setLiveProductTypeFilter('all'); setLiveGroupFilter(null); applyFilter(''); setSheet(false) }} className="block w-full border-b border-gray-100 bg-red-50 px-2 py-1.5 text-left text-[12px] font-semibold text-red-700">Clear all filters</button>}
                     <Head t="Type" />
-                    <div className="flex flex-wrap gap-1">{([['all', 'All'], ['goods', 'Goods'], ['services', 'Services']] as const).map(([k, l]) => <Opt key={k} label={l} on={liveProductTypeFilter === k} go={() => setLiveProductTypeFilter(k)} />)}</div>
+                    <div className="flex flex-col">{([['all', 'All'], ['goods', 'Goods'], ['services', 'Services']] as const).map(([k, l]) => <Opt key={k} label={l} on={liveProductTypeFilter === k} go={() => setLiveProductTypeFilter(k)} />)}</div>
                     <Head t="Groups" />
-                    <div className="flex flex-wrap gap-1">{liveGroups.map(g => <Opt key={g} label={g} on={liveGroupFilter === g} go={() => setLiveGroupFilter(liveGroupFilter === g ? null : g)} />)}</div>
+                    <div className="flex flex-col">{liveGroups.map(g => <Opt key={g} label={g} on={liveGroupFilter === g} go={() => setLiveGroupFilter(liveGroupFilter === g ? null : g)} />)}</div>
                     {flags.length > 0 && (<><Head t="Fix tasks" />{row(flags)}</>)}
                     <Head t="Views" />{row(views)}
                     <Head t="GMC types" />{row(gmc)}
                     <Head t="More" />
-                    <div className="flex flex-wrap gap-1">
+                    <div className="flex flex-col">
                       <Opt label="Help guide" on={false} go={() => openEmbed('/how-to')} />
                       <Opt label="Arrange item order" on={false} go={() => setLiveSortOrderModalOpen(true)} />
                       {liveMode === 'sale' && <PageGuide page="sale" />}

@@ -52,6 +52,7 @@ export type EngineProps<T> = {
   extras?: EngineExtra[]
   onRowClick?: (r: T) => void
   chipGroups?: { title: string; keys: string[] }[]   // fix tasks shown under their own red header in the To do list, above the other fix tasks
+  chipsSlotId?: string                   // draw the All / To do chips inside this element (e.g. on the page's filter line) instead of their own band
   onShownRows?: (rows: T[]) => void       // told the rows as shown (filter, search and sort applied), e.g. so a card can step to the next row
   onFilterChange?: (key: string) => void   // told which chip is on (for example, so a row tap can open the right tab)
   edgeClass?: (r: T) => string        // a Tailwind border-l colour for the row's left edge
@@ -123,6 +124,8 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const FW = frozenCols.reduce((s, x) => s + x.col.w, 0)
   const W_ALL = W_LEFT + FW
   const [filter, setFilter] = useState('all')
+  const [chipSlot, setChipSlot] = useState<HTMLElement | null>(null)
+  useEffect(() => { const id = props0.chipsSlotId; if (!id) return; const find = () => setChipSlot(document.getElementById(id)); find(); const t = setInterval(find, 1000); return () => clearInterval(t) }, [props0.chipsSlotId])
   const onFilterRef = useRef(props0.onFilterChange); onFilterRef.current = props0.onFilterChange
   useEffect(() => { onFilterRef.current?.(filter) }, [filter])
   useEffect(() => { if (p.startFilter) setFilter(p.startFilter) }, [p.startFilter]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -413,7 +416,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
     <div className="bg-white">
       <div className="sticky top-0 z-20 bg-white">
         {p.topSlot}
-        {!p.lockFilter && !lawsPage && <div className="border-b border-gray-200 px-2 py-1">
+        {!p.lockFilter && !lawsPage && <div className={chipSlot ? 'hidden' : 'border-b border-gray-200 px-2 py-1'}>
           {(() => {
             // The chips are four dropdowns: Flags, Info, Views (switch the whole list) and Elsewhere (open another page). The biggest flag stays beside them as a chip.
             const flags = chipsOf('flag'), infos = chipsOf('info')
@@ -421,14 +424,15 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
             const count = (c: EngineChip<T>) => everyRow.filter(c.test).length
             const flagTotal = flags.reduce((a, c) => a + count(c), 0)
             const activeFlag = flags.find(c => c.key === filter) ?? (negOf && activeBase ? activeBase : undefined), activeInfo = infos.find(c => c.key === filter)
-            const allBtn = p.hideAllChip ? null : <button type="button" onClick={() => { setView(null); setFilter('all') }} className={`${CHIP} ${filter === 'all' && !view ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>All {p.rows.length}</button>
+            const allBtn = p.hideAllChip ? null : <button type="button" onClick={() => { setView(null); setFilter('all') }} className={`${chipSlot ? 'chip-sm shrink-0 whitespace-nowrap rounded-full border px-3 text-[14px] font-bold leading-[28px]' : CHIP} ${filter === 'all' && !view ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>All {p.rows.length}</button>
             const chipBtn = (c: EngineChip<T>) => {
               const n = count(c), on = filter === c.key
               return <button key={c.key} type="button" onClick={() => setFilter(on ? 'all' : c.key)} className={`${CHIP} ${on ? 'border-amber-600 bg-amber-600 text-white' : 'border-amber-400 bg-amber-50 text-amber-900'}`}><span className="mr-px text-[9px]" aria-hidden="true">🚩</span>{c.label} {n}</button>
             }
+            const CH = chipSlot ? 'chip-sm shrink-0 whitespace-nowrap rounded-full border px-3 text-[14px] font-bold leading-[28px]' : CHIP
             const openBtn = (key: 'flag' | 'info' | 'views' | 'extras', label: ReactNode, active: boolean, tone: 'amber' | 'sky' | 'slate' | 'red', title: string) => (
               <button type="button" aria-haspopup="listbox" aria-expanded={menu?.key === key} title={title} onClick={ev => { const r = ev.currentTarget.getBoundingClientRect(); setMenu(m => (m?.key === key ? null : { key, top: r.bottom + 4 })) }}
-                className={`${CHIP} ${active ? (tone === 'amber' ? 'border-amber-600 bg-amber-600 text-white' : tone === 'sky' ? 'border-sky-700 bg-sky-700 text-white' : tone === 'red' ? 'border-red-600 bg-red-600 text-white' : 'border-slate-700 bg-slate-700 text-white') : tone === 'amber' ? 'border-amber-400 bg-amber-50 text-amber-900' : tone === 'sky' ? 'border-sky-300 bg-sky-50 text-sky-900' : tone === 'red' ? 'border-red-300 bg-red-50 text-red-900' : 'border-slate-300 bg-white text-slate-700'}`}>{label} ▾</button>
+                className={`${CH} ${active ? (tone === 'amber' ? 'border-amber-600 bg-amber-600 text-white' : tone === 'sky' ? 'border-sky-700 bg-sky-700 text-white' : tone === 'red' ? 'border-red-600 bg-red-600 text-white' : 'border-slate-700 bg-slate-700 text-white') : tone === 'amber' ? 'border-amber-400 bg-amber-50 text-amber-900' : tone === 'sky' ? 'border-sky-300 bg-sky-50 text-sky-900' : tone === 'red' ? 'border-red-300 bg-red-50 text-red-900' : 'border-slate-300 bg-white text-slate-700'}`}>{label} ▾</button>
             )
             const levels = Array.from(new Set(p.chips.map(c => c.level ?? '_')))
             const row = (key: string, text: ReactNode, n: number | null, on: boolean, go: () => void, red?: boolean) => (
@@ -450,8 +454,8 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
                   {menu.key === 'extras' && shownExtras.map(x => row(x.key, <><span className="mr-1 text-[10px]" aria-hidden="true">🚩</span>{x.label}</>, x.n, false, x.go, true))}
                 </div>
               </div>, document.body) : null
-            return (
-              <div className="flex items-center gap-1 overflow-x-auto" role="group" aria-label="Filter rows">
+            const rowEl = (
+              <div className={`flex items-center overflow-x-auto ${chipSlot ? 'gap-1.5' : 'gap-1'}`} role="group" aria-label="Filter rows">
                 {p.slots && <div ref={leadRef} className="flex shrink-0 items-center gap-1" />}
                 {allBtn}
                 {(flags.length > 0 || taskLaws.length > 0) && openBtn('flag', activeFlag ? <>🚩 {activeFlag.label} {count(activeFlag)}</> : <>✅ To do {flagTotal > 999 ? '999+' : flagTotal}</>, !!activeFlag, 'amber', 'Every fix task on this page, with how many rows each has')}
@@ -464,6 +468,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
                 {panel}
               </div>
             )
+            return chipSlot ? createPortal(rowEl, chipSlot) : rowEl
           })()}
         </div>}
         {!lawsPage && <div className="flex items-center justify-between gap-2 bg-slate-800 px-3 py-1 text-white">

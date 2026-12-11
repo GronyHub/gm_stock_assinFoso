@@ -6002,7 +6002,7 @@ async function recordCountFromModal(lossExtra?: LossExtra, gainExtra?: GainExtra
   // liveMode check the way the original LiveSaleForm's searchControlsNode
   // did (it was one shared function reachable from a slot the host could
   // in principle request from any mode).
-  function renderLiveSearchControls(compact: boolean, cameraSlot?: React.ReactNode) {
+  function renderLiveSearchControls(compact: boolean, cameraSlot?: React.ReactNode, noModes?: boolean) {
     const pickedItem = livePickedItemId !== null ? liveAllItems.find(i => i.id === livePickedItemId) : null
     const displayValue = pickedItem ? pickedItem.name : liveItemPickerQuery
     return (
@@ -6065,7 +6065,7 @@ async function recordCountFromModal(lossExtra?: LossExtra, gainExtra?: GainExtra
             {compact ? '✕ Item' : 'Clear Item'}
           </button>
         )}
-        {!inCountTab && (<>
+        {!inCountTab && !noModes && (<>
         <button
           type="button"
           onClick={() => setLiveSaleType(t => t === 'WIC' ? 'GMC' : 'WIC')}
@@ -6108,6 +6108,18 @@ async function recordCountFromModal(lossExtra?: LossExtra, gainExtra?: GainExtra
         </>)}
       </>
     )
+  }
+
+  // WIC/GMC, MI, Job and Analytics as small round buttons on the list's dark title bar (phone), the same size as its other icons.
+  function renderLiveModeIcons() {
+    if (inCountTab) return null
+    const ic = 'chip-xs flex h-5 shrink-0 items-center justify-center rounded-full border px-1.5 text-[10px] font-bold leading-none'
+    return (<>
+      <button type="button" onClick={() => setLiveSaleType(t => t === 'WIC' ? 'GMC' : 'WIC')} title="Tap to switch between WIC and GMC" className={`${ic} ${liveSaleType === 'GMC' ? 'border-purple-300 bg-purple-600 text-white' : 'border-white bg-blue-600 text-white'}`}>{liveSaleType}</button>
+      <button type="button" disabled={liveSaleType === 'GMC'} onClick={() => setMiOn(v => !v)} title="MI: several items for one customer, one receipt" aria-pressed={miOn} className={`${ic} disabled:opacity-40 ${miOn ? 'border-green-300 bg-green-600 text-white' : 'border-white/50 text-white'}`}>MI{miOn && miLines.length ? ` ${miLines.length}` : ''}</button>
+      <button type="button" onClick={() => openEmbed('/pending-jobs?new=1')} title="Pending job: a customer leaves a job" className={`${ic} relative border-white/50 text-white`}>🧾{pendingJobsBadge > 0 && <span className="absolute -right-1.5 -top-1.5 rounded-full bg-red-600 px-1 text-[9px] leading-3 text-white">{pendingJobsBadge}</span>}</button>
+      <button type="button" onClick={() => setSaleModeShowAnalytics(a => !a)} title="Analytics" aria-pressed={saleModeShowAnalytics} className={`${ic} ${saleModeShowAnalytics ? 'border-white bg-white text-slate-800' : 'border-white/50 text-white'}`}>📊</button>
+    </>)
   }
 
   // Sale mode's own item-grid filter (Loss/Gain/Low SOH/count interval, see
@@ -6507,6 +6519,7 @@ async function recordCountFromModal(lossExtra?: LossExtra, gainExtra?: GainExtra
     setPersonal,
     manageGroup,
     openCountList,
+    renderLiveModeIcons,
     countPage,
     setCountPage,
     setManageGroup,
