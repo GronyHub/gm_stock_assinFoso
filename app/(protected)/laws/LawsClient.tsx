@@ -780,8 +780,8 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType }: {
         </div>
         <div><label className={lab}>{['standing', 'app'].includes(d.law_type) ? 'Do (one per line, optional)' : 'Steps to do it (one per line, optional)'}</label><textarea value={d.dos} onChange={e => set('dos', e.target.value)} rows={3} className={inp} /></div>
         {['standing', 'app'].includes(d.law_type) && <div><label className={lab}>Don&apos;t (one per line, optional)</label><textarea value={d.donts} onChange={e => set('donts', e.target.value)} rows={3} className={inp} /></div>}
-        {err && <p className="text-sm text-red-600">{err}</p>}
         <div className={`sticky bottom-0 z-10 border-t border-gray-200 bg-white pb-3 pt-2 ${inline ? '' : '-mx-4 -mb-8 px-4'}`}>
+          {err && <p className="pb-1.5 text-sm font-semibold text-red-600">{err}</p>}
           <button type="button" disabled={busy || !d.text.trim() || !d.category} onClick={() => void save()} className="w-full rounded-xl bg-green-600 py-3 text-base font-bold text-white disabled:opacity-40">{busy ? 'Saving…' : 'Save task or rule'}</button>
           <button type="button" onClick={onClose} className="w-full py-2 text-sm font-semibold text-gray-500">Cancel</button>
         </div>
