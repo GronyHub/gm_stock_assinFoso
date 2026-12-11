@@ -151,6 +151,8 @@ FIX.gmcstock = WHY('GMC stock', 'The pack or sheet stock behind this service is 
 FIX.pack = WHY('Pack usage over what was given', 'Count the packs to find a shortage, or a pack that was opened but never tapped in.')
 const WHY_PATTERN: Record<string, string> = { review: 'NEEDS REVIEW', dup: 'DUPLICATE', unlinked: 'UNLINKED', svc: 'SERVICE VIOLATION', empty: 'EMPTY DATA', alias: 'ALIAS NEEDS CHECK', notes: 'LEDGER NOTES', gmcstock: 'GMC STOCK', pack: 'USAGE EXCEEDS PACK' }
 // A flag law's key to the list's filter chip, so a "Today" chip lands on the right rows.
+// A fix task and the check that goes with it: its "to confirm" side in the To do list (No group <-> Group right).
+const PAIR: Record<string, string> = { nogrp: 'grpok', nosp: 'spok' }
 // A fix-task rule's flag key -> the Live chip whose ⓘ card shows it.
 const LAW_TO_CHIP: Record<string, string> = { needs_review: 'review', cost_gte_sp: 'cost', neg_soh: 'due', vcp_jump: 'vcp', no_sp: 'nosp', no_cp: 'nocp', no_group: 'nogrp', to_count: 'due', empty_row: 'empty', net_gain: 'gain', service_violation: 'svc', duplicates: 'dup', unlinked_named: 'unlinked', prezoho_notes: 'notes', gmc_overage: 'pack', alias_flagged: 'alias' }
 const FLAG_TO_FILTER: Record<string, string> = { needs_review: 'review', cost_gte_sp: 'cost', neg_soh: 'due', vcp_jump: 'vcp', no_sp: 'nosp', no_cp: 'nocp', no_group: 'nogrp', to_count: 'due', net_loss: 'loss', empty_row: 'empty', net_gain: 'gain', service_violation: 'svc', duplicates: 'dup', unlinked_named: 'unlinked', low_confidence_alias: 'alias', prezoho_notes: 'notes', gmc_overage: 'pack' }
@@ -464,7 +466,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   // On Live, Negative / Over 90d / Never counted are not separate tasks: they are rows of To count.
   const chips: EngineChip<Row>[] = FILTERS.filter(f => countMode ? COUNT_KEYS.includes(f.key) : !['neg', 'over90', 'never'].includes(f.key)).map(f => {
     const fx = countMode ? undefined : FIX[f.key]
-    return { key: f.key, label: f.label, level: 'items', kind: f.kind, about: ABOUT[f.key], tool: f.key === 'due' ? { icon: '📋', label: 'Count records and history', onClick: () => { setRecMode('list'); setRecordsOpen(true) } } : undefined, test: checkKinds.includes(f.key) ? (r: Row) => f.test(r) && !confirmed(f.key, r) : f.test, sort: FIX_SORT[f.key] ?? (f.key === 'neg' ? { key: 'soh', dir: 1 } : f.key === 'over90' ? { key: 'dueorder', dir: -1 } : undefined),
+    return { key: f.key, label: f.label, level: 'items', kind: f.kind, about: ABOUT[f.key], pair: PAIR[f.key], hideRow: f.key === 'grpok' || f.key === 'spok', tool: f.key === 'due' ? { icon: '📋', label: 'Count records and history', onClick: () => { setRecMode('list'); setRecordsOpen(true) } } : undefined, test: checkKinds.includes(f.key) ? (r: Row) => f.test(r) && !confirmed(f.key, r) : f.test, sort: FIX_SORT[f.key] ?? (f.key === 'neg' ? { key: 'soh', dir: 1 } : f.key === 'over90' ? { key: 'dueorder', dir: -1 } : undefined),
       fix: fx ? { title: fx.title, line: fx.line, keys: [...fx.keys.map(k => (k === 'why' ? 'why_' + f.key : k)), ...(checkKinds.includes(f.key) ? ['ok'] : [])] as string[], how: fx.how } : undefined }
   })
 
