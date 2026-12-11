@@ -34,6 +34,12 @@ export async function POST(req: NextRequest) {
     const id = Number(b.tile_id)
     const [t] = await sql`SELECT id, title, minutes, kind, log_category, needs_photo, section, assignment, needs_confirm FROM daily_check_tiles WHERE id = ${id} AND active`
     if (!t) return badRequest('Unknown tile.')
+    {   // a task tied to the rows of a fix task: the app marks it done when the rows are cleared
+      const at = await import('@/lib/autoTiles')
+      const [lw] = await sql`SELECT id FROM page_laws WHERE tile_id = ${id} AND status = 'live' LIMIT 1`.catch(() => [undefined as unknown as { id: number }])
+      const act = lw ? (await at.activitySettings().catch(() => ({} as Record<string, import('@/lib/autoTiles').Activity>)))[String(lw.id)] : undefined
+      if (act) { await at.syncActivityTiles().catch(() => null); const [have] = await sql`SELECT 1 FROM daily_check_events WHERE tile_id = ${id} AND day = ${dayKey(new Date())} AND value = 'Done' LIMIT 1`; if (have) return success({ ok: true, auto: true }); return badRequest(act.done === 'n' ? `Work through the rows: the app marks this done when ${act.n || 1} rows are cleared today.` : 'Work through the rows: the app marks this done when every row is cleared.') }
+    }
     {   // a task the app checks itself (all the Daily-count items counted): nobody ticks it by hand
       const auto = await (await import('@/lib/autoTiles')).syncDailyCountTiles().catch(() => null)
       if (auto && auto.tiles.includes(id)) {

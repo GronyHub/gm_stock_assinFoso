@@ -50,6 +50,7 @@ export default function DailyChecklistClient({ canManage, embedded = false, extr
   const [today, setToday] = useState('')
   const [dayStart, setDayStart] = useState<number | null>(null)
   const [clockedIn, setClockedIn] = useState(true)
+  const [acts, setActs] = useState<Record<string, { key: string; done: string; n?: number }>>({})   // tasks tied to the rows of a fix task
   const [gated, setGated] = useState<number[]>([])   // tasks holding this person's clock-in back: they may be ticked before clocking in
   const [present, setPresent] = useState<string[]>([])
   const [roles, setRoles] = useState<{ opener: string | null; closer: string | null }>({ opener: null, closer: null })
@@ -93,7 +94,7 @@ export default function DailyChecklistClient({ canManage, embedded = false, extr
       try {
         const r = await fetch(`/api/daily-checks${d ? `?day=${d}` : ''}`, { cache: 'no-store' })
         const j = await r.json()
-        if (r.ok && Array.isArray(j.tiles)) { setTiles(j.tiles); setDuties(Array.isArray(j.duties) ? j.duties : []); setEvents(j.events); setToday(j.today); setDay(j.day); setDayStart(typeof j.dayStart === 'number' ? j.dayStart : null); setClockedIn(j.clockedIn !== false); setGated(Array.isArray(j.gated) ? j.gated : []); setPresent(Array.isArray(j.present) ? j.present : []); setRoles({ opener: j.opener ?? null, closer: j.closer ?? null }); setAdhoc(Array.isArray(j.adhoc) ? j.adhoc : []); setError(''); return }
+        if (r.ok && Array.isArray(j.tiles)) { setTiles(j.tiles); setDuties(Array.isArray(j.duties) ? j.duties : []); setEvents(j.events); setToday(j.today); setDay(j.day); setDayStart(typeof j.dayStart === 'number' ? j.dayStart : null); setClockedIn(j.clockedIn !== false); setGated(Array.isArray(j.gated) ? j.gated : []); setActs(j.activities && typeof j.activities === 'object' ? j.activities : {}); setPresent(Array.isArray(j.present) ? j.present : []); setRoles({ opener: j.opener ?? null, closer: j.closer ?? null }); setAdhoc(Array.isArray(j.adhoc) ? j.adhoc : []); setError(''); return }
       } catch { /* retry */ }
       await new Promise(r => setTimeout(r, 700 * (i + 1)))
     }
@@ -122,6 +123,8 @@ export default function DailyChecklistClient({ canManage, embedded = false, extr
 
   async function tap(t: CheckTile) {
     if (locked && !gated.includes(t.id)) { flash('Clock in first.'); return }
+    const act = t.law_id ? acts[String(t.law_id)] : undefined
+    if (act) { window.postMessage({ type: 'open-flag', key: act.key }, window.location.origin); flash(act.done === 'n' ? `Opened the rows: done when ${act.n || 1} are cleared today.` : 'Opened the rows: done when every row is cleared.'); return }
     if (t.kind !== 'tap') { setSheet(t); return }
     try {
       const r = await fetch('/api/daily-checks/tap', { method: 'POST', headers: json, body: JSON.stringify({ tile_id: t.id }) })

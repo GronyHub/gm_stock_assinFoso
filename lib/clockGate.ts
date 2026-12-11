@@ -20,7 +20,7 @@ export async function pendingGates(who0: string, isFirst: boolean): Promise<Gate
     FROM page_laws l JOIN daily_check_tiles t ON t.id = l.tile_id WHERE l.id = ANY(${ids}) AND l.status = 'live' AND t.active` as unknown as { id: number; label: string; tile_id: number; days: string | null; frequency: string; assignment: string }[]
   if (!rows.length) return []
   const today = dayKey()
-  await (await import('@/lib/autoTiles')).syncDailyCountTiles().catch(() => null)
+  { const at = await import('@/lib/autoTiles'); await at.syncDailyCountTiles().catch(() => null); await at.syncActivityTiles().catch(() => null) }
   const ev = await sql`SELECT tile_id, day::text AS day FROM daily_check_events WHERE tile_id = ANY(${rows.map(r => r.tile_id)}) AND value = 'Done' AND day >= ${addDays(today, -14)}` as unknown as { tile_id: number; day: string }[]
   const done = new Set(ev.map(e => `${e.tile_id}|${e.day.slice(0, 10)}`))
   const out: Gated[] = []

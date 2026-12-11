@@ -675,15 +675,18 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
 
 function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kind }: { d: Draft; subs: string[]; tasks: { id: number; text: string }[]; onClose: () => void; onSaved: (m: string) => void; inline?: boolean; lockType?: boolean; kind?: 'task' | 'rule' }) {   // kind: opened from the Tasks section or from the Rules list: only that kind is offered
   const [d, setD] = useState<Draft>(start)
+  const [act, setAct] = useState<{ key: string; done: string; n: string }>({ key: '', done: 'cleared', n: '5' })   // the rows of a fix task this scheduled task is about (setting task_activity)
+  const [penalty, setPenalty] = useState(() => !(start.violations.length > 0 && start.violations.every(v => String(v.points) === '0')))   // does missing it cost points? (a clock-in hold needs none)
   const [gate, setGate] = useState('none')   // does this scheduled task hold the clock-in back? (setting clock_gate)
-  useEffect(() => { if (!start.id) return; void fetch('/api/catchup?all=1', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const g = (j?.gates ?? j?.data?.gates ?? {})[String(start.id)]; if (g) setGate(g) }).catch(() => {}) }, [start.id])
+  useEffect(() => { if (!start.id) return; void fetch('/api/catchup?all=1', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const g = (j?.gates ?? j?.data?.gates ?? {})[String(start.id)]; if (g) setGate(g); const a = (j?.activities ?? j?.data?.activities ?? {})[String(start.id)]; if (a) setAct({ key: a.key, done: a.done, n: String(a.n ?? 5) }) }).catch(() => {}) }, [start.id])
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD(p => ({ ...p, [k]: v }))
   async function save() {
     // A scheduled task that is simply not done on its day needs no wording from you: the app uses "not done on its day, 1 point, recorded by the app" unless you write your own line.
     const lines = d.violations.filter(v => v.text.trim())
-    if (!lines.length && d.law_type === 'recurring') lines.push({ text: 'The task is not done on its day', points: '1', by: 'app' })
+    if (!lines.length && d.law_type === 'recurring') lines.push({ text: 'The task is not done on its day', points: penalty ? '1' : '0', by: 'app' })
+    if (d.law_type === 'recurring' && !penalty) for (const v of lines) v.points = '0'
     if (!lines.length) { setErr(`Add at least one line: what exactly breaks this ${noun === 'rule' ? 'rule' : 'task'}.`); return }
     setBusy(true); setErr('')
     const r = await fetch(d.id ? `/api/page-laws/${d.id}` : '/api/page-laws', { method: d.id ? 'PUT' : 'POST', headers: json, body: JSON.stringify({ ...d, title: d.title.trim(), minutes: Number(d.minutes) || null, violations: lines.map(v => ({ text: v.text, points: v.points === '0' ? 0 : Number(v.points) || 1, by: v.by, how: v.how, chapter: v.chapter, record: v.record, dismissal: v.dismissal })) }) })
@@ -692,6 +695,7 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
     if (!r.ok) { setErr(j.error ?? 'Could not save'); return }
     const lawId = d.id ?? j.id ?? j.data?.id
     if (lawId) await fetch('/api/catchup', { method: 'PATCH', headers: json, body: JSON.stringify({ gate: { lawId, mode: d.law_type === 'recurring' ? gate : 'none' } }) }).catch(() => {})
+    if (lawId) await fetch('/api/catchup', { method: 'PATCH', headers: json, body: JSON.stringify({ activity: { lawId, key: d.law_type === 'recurring' ? act.key : '', done: act.done, n: Number(act.n) || 1 } }) }).catch(() => {})
     onSaved(d.id ? 'Task or rule saved' : 'Task or rule added')
   }
   const recurring = d.law_type === 'recurring'
@@ -747,8 +751,19 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
               <p><b>Who:</b> choose &quot;The Opener (first in)&quot; under Who does it: the first person to clock in is held to it. The Manager is never held back.</p>
               <p><b>Hold back the clock-in:</b> choose &quot;Must be done before clocking in&quot; below. Counting does not need a clock-in.</p>
             </div>}
+            <div className="space-y-1 rounded-xl border border-teal-200 bg-teal-50 p-2">
+              <label className={lab}>What staff work on (optional)</label>
+              <select value={act.key} onChange={e => setAct(a => ({ ...a, key: e.target.value }))} className={inp}><option value="">Nothing special: they tick it</option>{FLAGS.map(f => <option key={f.key} value={f.key}>{f.label} ({FLAG_PAGES[f.page] ?? f.page})</option>)}</select>
+              {act.key && <>
+                <p className="text-[12px] leading-snug text-teal-900">Tapping the task opens that fix task&apos;s rows, with the columns needed to fix them. Nobody ticks it: the app marks it done.</p>
+                <label className={lab}>It counts as done when</label>
+                <select value={act.done} onChange={e => setAct(a => ({ ...a, done: e.target.value }))} className={inp}><option value="cleared">Every row of it is cleared</option><option value="n">At least this many rows are cleared today</option></select>
+                {act.done === 'n' && <input type="number" min={1} max={500} value={act.n} onChange={e => setAct(a => ({ ...a, n: e.target.value }))} className={inp} />}
+              </>}
+            </div>
             <div><label className={lab}>If it is not done: the clock-in</label><select value={gate} onChange={e => setGate(e.target.value)} className={inp}><option value="none">Nothing happens to the clock-in</option><option value="missed">Missed it: no clock-in until it is done</option><option value="before">Must be done before clocking in</option></select>
               <p className="mt-0.5 text-[12px] text-gray-500">A person held back can do the task without being clocked in, so it can always be cleared. The Manager and the owner are never held back. Works for daily tasks given to the Opener (the first person to clock in).</p></div>
+            <label className="flex items-start gap-2 rounded-xl bg-gray-50 p-2 text-[13px] text-gray-800"><input type="checkbox" checked={penalty} onChange={e => setPenalty(e.target.checked)} className="mt-0.5 h-4 w-4" /><span><b>Missing it costs penalty points.</b> Untick it when the clock-in hold is the only consequence: the lines below then carry no points.</span></label>
             <label className="col-span-full flex items-start gap-2 rounded-xl bg-amber-50 p-2 text-sm"><input type="checkbox" checked={d.needs_confirm} onChange={e => set('needs_confirm', e.target.checked)} className="mt-0.5 h-5 w-5" /><span><b>A supervisor must confirm it was done.</b> After the task is ticked, Joe confirms it (you confirm Joe&apos;s). If he says it was not done, it goes back to waiting, with no point.</span></label>
           </div>
         )}
