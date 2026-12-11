@@ -724,11 +724,11 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
         {fix && <div><label className={lab}>How to fix it (shows under the task in the To do list)</label><textarea value={howText} onChange={e => setHowText(e.target.value)} rows={3} placeholder={fix.fallback || 'Say, in a few short steps, how this is done.'} className={inp} /></div>}
         {fix && <label className="flex items-start gap-2 rounded-xl bg-gray-50 p-2 text-[13px] text-gray-800"><input type="checkbox" checked={mgrOnly} onChange={e => setMgrOnly(e.target.checked)} className="mt-0.5 h-4 w-4" /><span><b>🔒 Only managers and owners see this task.</b> Staff do not see it in the To do list.</span></label>}
         {fix?.showCheck && <label className="flex items-start gap-2 rounded-xl bg-gray-50 p-2 text-[13px] text-gray-800"><input type="checkbox" checked={isCheck} onChange={e => setIsCheck(e.target.checked)} className="mt-0.5 h-4 w-4" /><span><b>This is a check, not a fault.</b> The Manager looks, then confirms &quot;fine&quot;. It sits in the Checks group.</span></label>}
-        <details className="rounded-xl bg-gray-50 p-2"><summary className="cursor-pointer text-[12px] font-bold text-gray-600">Category (optional: only groups it on the Laws page)</summary><div className="mt-2">
+        <div className="rounded-xl bg-gray-50 p-2"><p className="mb-1 text-[12px] font-bold text-gray-600">Category (optional: only groups it on the Laws page)</p><div>
         <div className="grid grid-cols-2 gap-2">
           <div><label className={lab}>Category (optional)</label><select value={d.category} onChange={e => set('category', e.target.value)} className={inp}><option value="" disabled>Choose…</option>{LAW_CATEGORIES.map(c => <option key={c.key}>{c.key}</option>)}</select></div>
           <div><label className={lab}>Subcategory</label><input list="law-subs" value={d.subcategory} onChange={e => set('subcategory', e.target.value)} className={inp} /><datalist id="law-subs">{subs.map(s => <option key={s} value={s} />)}</datalist></div>
-        </div></div></details>
+        </div></div></div>
         {lockType ? <p className="rounded-xl bg-teal-50 p-2 text-[12px] font-semibold text-teal-900">A fix task: it is made of the rows the app marks to fix. Write what staff must do, the points if it is missed, and what exactly breaks it.</p> : (() => {
           const isTask = ['recurring', 'target', 'flag'].includes(d.law_type)
           const helpOf = (k: string) => LAW_TYPES.find(t => t.key === k)?.help ?? ''
