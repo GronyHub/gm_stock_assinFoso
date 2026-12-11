@@ -6018,6 +6018,8 @@ async function recordCountFromModal(lossExtra?: LossExtra, gainExtra?: GainExtra
               } else {
                 setLiveItemPickerQuery(e.target.value)
               }
+              // The search bar sits at the bottom on a phone: bring the list's top (header and the first matches) back into view as the list shrinks.
+              if (compact && cameraSlot) requestAnimationFrame(() => window.scrollTo({ top: 0 }))
             }}
             onFocus={() => {
               if (pickedItem) {
@@ -6026,8 +6028,8 @@ async function recordCountFromModal(lossExtra?: LossExtra, gainExtra?: GainExtra
               }
             }}
             placeholder={compact ? (cameraSlot ? 'Search…' : 'Search item…') : 'Search & pick item…'}
-            className={`border focus:outline-none focus:ring-1 w-full ${cameraSlot ? 'pr-14' : 'pr-7'} ${
-              compact ? `text-[14px] px-2 py-1.5 rounded-md bg-white ${cameraSlot ? 'pr-24' : ''}` : 'text-sm px-3 py-1.5 w-32 sm:w-48 rounded-lg'
+            className={`border focus:outline-none focus:ring-1 w-full ${cameraSlot ? 'pr-24' : 'pr-7'} ${
+              compact ? 'text-[14px] pl-2 py-1.5 rounded-md bg-white' : 'text-sm px-3 py-1.5 w-32 sm:w-48 rounded-lg'
             } ${
               livePickedItemId !== null
                 ? 'border-green-400 bg-green-50 focus:ring-green-400'
