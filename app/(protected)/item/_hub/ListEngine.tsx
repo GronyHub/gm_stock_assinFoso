@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { setSlotEl } from '@/lib/engineSlots'
-import { peekPendingLaw } from '@/lib/pendingLaw'
+import { peekPendingLaw, clearPendingLaw } from '@/lib/pendingLaw'
 import { LAW_AREAS, lawInArea } from '@/lib/lawAreas'
 import { parseViolations } from '@/lib/lawViolations'
 import { setPendingLaw } from '@/lib/pendingLaw'
@@ -54,6 +54,8 @@ export type EngineProps<T> = {
   extras?: EngineExtra[]
   onRowClick?: (r: T) => void
   chipGroups?: { title: string; keys: string[] }[]   // fix tasks shown under their own red header in the To do list, above the other fix tasks
+  noLawsPage?: boolean                    // no swipe-right tasks-and-rules page: a link to one of its rules opens that rule's card instead
+  flagKeyMap?: Record<string, string>     // a fix-task rule's flag key -> this list's chip key, so the chip's ⓘ card shows its rule
   chipsSlotId?: string                   // draw the All / To do chips inside this element (e.g. on the page's filter line) instead of their own band
   onShownRows?: (rows: T[]) => void       // told the rows as shown (filter, search and sort applied), e.g. so a card can step to the next row
   onFilterChange?: (key: string) => void   // told which chip is on (for example, so a row tap can open the right tab)
@@ -144,7 +146,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   useEffect(() => { if (!lawsPage) return; document.documentElement.dataset.lawsOpen = '1'; return () => { delete document.documentElement.dataset.lawsOpen } }, [lawsPage])
   // A link to one of this page's laws: open the laws page as soon as the list is here.
   useEffect(() => {
-    const check = () => { const pl = peekPendingLaw(); if (pl && p.lawsArea && p.lawsArea.split(',').includes(pl.area)) { setLawsPageState(true); try { window.scrollTo({ left: 0, top: window.scrollY }) } catch { /* ignore */ } } }
+    const check = () => { const pl = peekPendingLaw(); if (pl && p.lawsArea && p.lawsArea.split(',').includes(pl.area) && p.noLawsPage) { clearPendingLaw(); if (pl.lawId) void fetch(`/api/page-laws?id=${pl.lawId}`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then((d: unknown) => { const arr = Array.isArray(d) ? d : (d as { data?: unknown })?.data; const l = Array.isArray(arr) ? arr[0] : null; if (l) setDetailLaw(l as FullLaw) }).catch(() => {}); return } if (pl && p.lawsArea && p.lawsArea.split(',').includes(pl.area)) { setLawsPageState(true); try { window.scrollTo({ left: 0, top: window.scrollY }) } catch { /* ignore */ } } }
     check(); window.addEventListener('pending-law', check); return () => window.removeEventListener('pending-law', check)
   }, [p.lawsArea])
   const [sideOn, setSideOn] = useState(false)   // the page to the right of the list (p.sidePage) is showing, in the place of the laws
@@ -196,7 +198,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const pageLaws = useMemo(() => (Array.isArray(pageLawsRaw) && lawCats ? pageLawsRaw : []).filter(l => l.status === 'live' && lawAreaList.some(a => lawInArea(a, l))), [pageLawsRaw, lawCats]) // eslint-disable-line react-hooks/exhaustive-deps
   const { data: linkRaw, reload: reloadLinks } = useJson<{ links?: Record<string, number>; data?: { links?: Record<string, number> } }>('/api/flag-law-links', {})
   const links = linkRaw?.links ?? linkRaw?.data?.links ?? {}
-  const lawForChip = (chipKey: string): FullLaw | undefined => { const id = links[`${p.persistKey ?? ''}|${chipKey}`]; return (id ? pageLaws.find(l => l.id === id) : undefined) ?? pageLaws.find(l => l.law_type === 'flag' && l.flag_key === chipKey) }
+  const lawForChip = (chipKey: string): FullLaw | undefined => { const id = links[`${p.persistKey ?? ''}|${chipKey}`]; return (id ? pageLaws.find(l => l.id === id) : undefined) ?? pageLaws.find(l => l.law_type === 'flag' && (l.flag_key === chipKey || (!!l.flag_key && p.flagKeyMap?.[l.flag_key] === chipKey))) }
   // Who is responsible: flags and tasks belong to a POSITION (CEO, Manager, Opener, Closer); the name beside it is whoever holds the position (the Opener and the Closer come from today's rota).
   type OwnData = { owners?: Record<string, string>; shares?: Record<string, string[]>; holders?: { ceo: string[]; manager: string[] }; onDuty?: { opener: string | null; closer: string | null }; me?: string[]; managers?: string[]; staff?: string[] }
   const { data: ownRaw, reload: reloadOwners } = useJson<OwnData & { data?: OwnData }>('/api/flag-owners', {})
@@ -489,7 +491,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
             {(p.menuItems ?? []).map(m => <button key={m.label} type="button" onClick={m.onClick} aria-label={m.label} title={m.label} aria-pressed={m.on} className={`chip-xs flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white/50 p-0 text-[10px] leading-none ${m.on ? 'bg-white text-slate-800' : ''}`}>{m.icon ?? m.label.slice(0, 2)}</button>)}
             <button type="button" onClick={() => setHelpOpen(true)} aria-label="How this page works" title="How this page works" className="chip-xs flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white/50 p-0 text-[10px] leading-none font-bold">i</button>
           </span>
-          <span className="flex shrink-0 items-center gap-0.5" aria-label={`Page ${pageIdx + 1} of ${pages.length}`}>{p.lawsArea && <span aria-hidden="true" className={`h-1 rounded-full ${lawsPage ? 'w-3 bg-amber-300' : 'w-1 bg-amber-300/60'}`} />}{pages.map((_, i) => <span key={i} aria-hidden="true" className={`h-1 rounded-full ${!lawsPage && i === pageIdx ? 'w-3 bg-white' : 'w-1 bg-white/40'}`} />)}{p.sidePage && <span aria-hidden="true" className="h-1 w-1 rounded-full bg-sky-300/70" />}</span>
+          <span className="flex shrink-0 items-center gap-0.5" aria-label={`Page ${pageIdx + 1} of ${pages.length}`}>{p.lawsArea && !p.noLawsPage && <span aria-hidden="true" className={`h-1 rounded-full ${lawsPage ? 'w-3 bg-amber-300' : 'w-1 bg-amber-300/60'}`} />}{pages.map((_, i) => <span key={i} aria-hidden="true" className={`h-1 rounded-full ${!lawsPage && i === pageIdx ? 'w-3 bg-white' : 'w-1 bg-white/40'}`} />)}{p.sidePage && <span aria-hidden="true" className="h-1 w-1 rounded-full bg-sky-300/70" />}</span>
         </div>}
         {p.searchText && !lawsPage && <div className="relative border-b border-gray-200 bg-white px-2 py-0.5"><input value={q} onChange={ev => setQ(ev.target.value)} placeholder="Search this list…" aria-label="Search this list" className="!min-h-0 h-6 w-full rounded-md border border-gray-300 bg-gray-50 px-2 pr-6 text-[12px] focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-400" />{q && <button type="button" onClick={() => setQ('')} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 text-[12px] text-gray-400">✕</button>}</div>}
         {!lawsPage && <div className="flex border-b border-gray-200 bg-gray-50">
@@ -526,7 +528,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
       )}
       {!lawsPage && <div className="flex">
         {/* The frozen columns never scroll, so a swipe to the right on them is what opens the laws; the scrolling columns only ever scroll. */}
-        <div className="shrink-0" style={{ width: W_ALL }} onTouchStart={ev => { drag.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, done: false } }} onTouchMove={ev => { const d = drag.current; if (!d || d.done || !(p.lawsArea || p.onFrozenSwipe || p.sidePage)) return; const dx = ev.touches[0].clientX - d.x, dy = Math.abs(ev.touches[0].clientY - d.y); if (dy >= 30) return; if (dx > 60) { d.done = true; if (p.lawsArea) setLawsPage(true); else p.onFrozenSwipe?.(1) } else if (dx < -60) { d.done = true; if (p.sidePage) openSide(); else p.onFrozenSwipe?.(-1) } }} onTouchEnd={() => { drag.current = null }}>
+        <div className="shrink-0" style={{ width: W_ALL }} onTouchStart={ev => { drag.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, done: false } }} onTouchMove={ev => { const d = drag.current; if (!d || d.done || !(p.lawsArea || p.onFrozenSwipe || p.sidePage)) return; const dx = ev.touches[0].clientX - d.x, dy = Math.abs(ev.touches[0].clientY - d.y); if (dy >= 30) return; if (dx > 60) { d.done = true; if (p.lawsArea && !p.noLawsPage) setLawsPage(true); else p.onFrozenSwipe?.(1) } else if (dx < -60) { d.done = true; if (p.sidePage) openSide(); else p.onFrozenSwipe?.(-1) } }} onTouchEnd={() => { drag.current = null }}>
           {visible.slice(0, shown).map(({ row: r, depth }, i) => (
             <div key={p.rowKey(r)} onClick={() => rowTap(r)} {...(p.rowProps?.(r) ?? {})} style={p.rowHeight ? { height: p.rowHeight(r, pages[pageIdx]?.keys ?? [], pageW) } : undefined} className={`flex ${p.rowHeight ? '' : 'h-6'} cursor-pointer select-none items-center border-b border-slate-200 border-l-4 text-[11px] [-webkit-touch-callout:none] active:bg-blue-100 ${p.edgeClass?.(r) ?? 'border-l-transparent'} ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
               {frozenCols.length === 0
