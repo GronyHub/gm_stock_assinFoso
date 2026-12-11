@@ -77,7 +77,7 @@ export default function TaskRuleCard({ law: l0, onClose, onChanged, extra, fix }
           <button type="button" onClick={() => { if (QUICK.has(l.law_type)) setQuick(q => !q); else void import('../../laws/LawsClient').then(m => setDraft(m.lawToDraft(l))) }} className={`${btn} ${quick ? 'bg-blue-600 text-white' : 'bg-blue-50 text-blue-700'}`}>✎ Edit</button>
           <button type="button" onClick={() => void del()} className={`${btn} bg-red-50 text-red-700`}>🗑 Delete</button>
         </div>}
-        {mgr && quick && QUICK.has(l.law_type) && <QuickEdit l={l} fix={fix} onSaved={m => { setMsg(m); setQuick(false); void refresh(); fix?.onSaved() }} />}
+        {mgr && quick && QUICK.has(l.law_type) && <QuickEdit onFull={() => void import('../../laws/LawsClient').then(m => setDraft(m.lawToDraft(l)))} l={l} fix={fix} onSaved={m => { setMsg(m); setQuick(false); void refresh(); fix?.onSaved() }} />}
         <p className="text-[12px] font-bold uppercase text-gray-500">{TYPE[l.law_type] ?? l.law_type}{l.subcategory ? ` · ${l.subcategory}` : ''}{Number(l.points) ? ` · ${l.points} pt` : ''}</p>
         <p className="whitespace-pre-line text-[13px] text-gray-900">{l.text}</p>
         {(l.law_type === 'recurring' || l.law_type === 'target') && <p className="text-[12px] text-gray-700">🗓 {scheduleText(l as never) || (l.law_type === 'target' ? 'Every week (Monday to Sunday)' : 'Schedule not set yet')} · {l.assignment && l.assignment !== 'all' ? `For: ${l.assignment}.` : 'Anyone on shift.'}{l.kept ? ` ${l.kept.of > 0 ? `Kept ${l.kept.done} of the last ${l.kept.of} working days${l.kept.missed_last ? ' (missed yesterday)' : ''}.` : l.kept.last ? `Last done on ${l.kept.last}.` : 'Not done in the last two weeks.'}` : ''}</p>}
@@ -111,7 +111,7 @@ export default function TaskRuleCard({ law: l0, onClose, onChanged, extra, fix }
 }
 
 // The short editor of a fix task, weekly target or rule, inside its card: only what is edited in practice, and one Save button.
-function QuickEdit({ l, fix, onSaved }: { l: FullLaw; fix?: FixEdit; onSaved: (m: string) => void }) {
+function QuickEdit({ l, fix, onSaved, onFull }: { l: FullLaw; fix?: FixEdit; onSaved: (m: string) => void; onFull: () => void }) {
   type V = { text: string; points: string; by: string; how?: string; chapter?: string; record?: string; dismissal?: boolean }
   const [text, setText] = useState(l.text)
   const [short, setShort] = useState(l.title ?? '')
@@ -119,6 +119,9 @@ function QuickEdit({ l, fix, onSaved }: { l: FullLaw; fix?: FixEdit; onSaved: (m
   const [donts, setDonts] = useState(l.donts ?? '')
   const [vs, setVs] = useState<V[]>(() => parseViolations(l.violations).map(v => ({ text: v.text, points: String(v.points), by: v.by, how: v.how, chapter: v.chapter, record: v.record, dismissal: v.dismissal })))
   const [reminder, setReminder] = useState(l.reminder ?? 'none')
+  const [audience, setAudience] = useState(l.audience ?? 'staff')
+  const [appChecks, setAppChecks] = useState(l.law_type === 'app')
+  const [notV, setNotV] = useState(l.not_violation ?? '')
   const [howText, setHowText] = useState(fix?.howText ?? '')
   const [isCheck, setIsCheck] = useState(!!fix?.isCheck)
   const [mgrOnly, setMgrOnly] = useState(!!fix?.managersOnly)
@@ -138,7 +141,7 @@ function QuickEdit({ l, fix, onSaved }: { l: FullLaw; fix?: FixEdit; onSaved: (m
     try {
       const m = await import('../../laws/LawsClient')
       const base = m.lawToDraft(l)
-      const body = { ...base, text: text.trim(), dos: steps, donts, reminder, assignment: l.assignment ?? base.assignment, title: short.trim(), target_n: tn, target_from: tfrom, target_scale: tscale, flag_per_day: perDay,
+      const body = { ...base, law_type: rule ? (appChecks ? 'app' : 'standing') : base.law_type, audience: rule ? audience : base.audience, not_violation: rule ? notV : base.not_violation, text: text.trim(), dos: steps, donts, reminder, assignment: l.assignment ?? base.assignment, title: short.trim(), target_n: tn, target_from: tfrom, target_scale: tscale, flag_per_day: perDay,
         minutes: Number(base.minutes) || null,
         violations: vs.filter(v => v.text.trim()).map(v => ({ text: v.text, points: v.points === '0' ? 0 : Number(v.points) || 1, by: v.by, how: v.how, chapter: v.chapter, record: v.record, dismissal: v.dismissal })) }
       const r = await fetch(`/api/page-laws/${l.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -175,6 +178,9 @@ function QuickEdit({ l, fix, onSaved }: { l: FullLaw; fix?: FixEdit; onSaved: (m
           </div>))}
         <button type="button" onClick={() => setVs(a => [...a, { text: '', points: '1', by: 'manager' }])} className="rounded-full bg-white px-3 py-1 text-[12px] font-bold text-blue-700 ring-1 ring-blue-200">＋ Add a line</button>
       </div>
+      {rule && <div><label className={lab}>Who must keep it?</label><select value={audience} onChange={e => setAudience(e.target.value)} className={inp}><option value="staff">All staff</option><option value="managers">Managers and owners only</option></select></div>}
+      {rule && <label className="flex items-start gap-2 text-[13px] text-gray-800"><input type="checkbox" checked={appChecks} onChange={e => setAppChecks(e.target.checked)} className="mt-0.5 h-4 w-4" /><span><b>The app checks this itself</b> and shows what is wrong.</span></label>}
+      {rule && <div><label className={lab}>Not a breach (optional)</label><input value={notV} onChange={e => setNotV(e.target.value)} className={inp} /></div>}
       {l.law_type === 'target' && <div className="grid grid-cols-2 gap-2">
         <div><label className={lab}>The number each week</label><input type="number" min={1} value={tn} onChange={e => setTn(e.target.value)} className={inp} /></div>
         <div><label className={lab}>First week (a Monday)</label><input type="date" value={tfrom} onChange={e => setTfrom(e.target.value)} className={inp} /></div>
@@ -186,6 +192,7 @@ function QuickEdit({ l, fix, onSaved }: { l: FullLaw; fix?: FixEdit; onSaved: (m
         <select value={reminder} onChange={e => setReminder(e.target.value)} className={inp}><option value="none">No reminder</option><option value="login">After login, before work starts</option><option value="first_sale">After the first sale of the day, and again at mid-day</option></select>
       </div>
       {fix && <label className="flex items-start gap-2 text-[13px] text-gray-800"><input type="checkbox" checked={mgrOnly} onChange={e => setMgrOnly(e.target.checked)} className="mt-0.5 h-4 w-4" /><span><b>🔒 Only managers and owners see this task.</b> Staff do not see it in the To do list.</span></label>}
+      <button type="button" onClick={onFull} className="w-full rounded-lg bg-gray-100 py-2 text-[12px] font-bold text-gray-700">More settings: open the full form</button>
       {fix?.showCheck && <label className="flex items-start gap-2 text-[13px] text-gray-800"><input type="checkbox" checked={isCheck} onChange={e => setIsCheck(e.target.checked)} className="mt-0.5 h-4 w-4" /><span><b>This is a check, not a fault.</b> The Manager looks, then confirms &quot;fine&quot;. It sits in the Checks group.</span></label>}
       <div className="sticky bottom-0 -mx-2.5 -mb-2.5 border-t border-blue-200 bg-white px-2.5 py-2">
         {err && <p className="pb-1.5 text-[12px] font-semibold text-red-600">{err}</p>}

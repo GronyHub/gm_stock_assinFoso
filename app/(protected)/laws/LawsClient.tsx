@@ -688,6 +688,7 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
     // A scheduled task that is simply not done on its day needs no wording from you: the app uses "not done on its day, 1 point, recorded by the app" unless you write your own line.
     const lines = d.violations.filter(v => v.text.trim())
     if (!lines.length && d.law_type === 'recurring') lines.push({ text: 'The task is not done on its day', points: penalty ? '1' : '0', by: 'app' })
+    if (!lines.length && d.law_type === 'flag') lines.push({ text: 'Rows are left open on this fix task', points: '1', by: 'app' })
     if (d.law_type === 'recurring' && !penalty) for (const v of lines) v.points = '0'
     if (!lines.length) { setErr(`Add at least one line: what exactly breaks this ${noun === 'rule' ? 'rule' : 'task'}.`); return }
     setBusy(true); setErr('')
@@ -702,7 +703,7 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
   }
   const recurring = d.law_type === 'recurring'
   const noun = kind ?? (['standing', 'app'].includes(d.law_type) ? 'rule' : 'task')   // the word the form uses; before the choice is made it still says both
-  const nounPlain = kind ?? 'task or rule'
+  const nounPlain = kind ?? (d.id ? noun : 'task or rule')
   const body = (<>
         <p className="text-base font-bold">{d.id ? `Edit ${nounPlain}` : `New ${nounPlain}`}</p>
         {['standing', 'app'].includes(d.law_type) && <div><label className={lab}>Who must keep it?</label><select value={d.audience} onChange={e => set('audience', e.target.value)} className={inp}><option value="staff">All staff</option><option value="managers">Managers and owners only</option></select></div>}
