@@ -114,6 +114,7 @@ export default function TaskRuleCard({ law: l0, onClose, onChanged, extra, fix }
 function QuickEdit({ l, fix, onSaved }: { l: FullLaw; fix?: FixEdit; onSaved: (m: string) => void }) {
   type V = { text: string; points: string; by: string; how?: string; chapter?: string; record?: string; dismissal?: boolean }
   const [text, setText] = useState(l.text)
+  const [short, setShort] = useState(l.title ?? '')
   const [steps, setSteps] = useState(l.dos ?? '')
   const [donts, setDonts] = useState(l.donts ?? '')
   const [vs, setVs] = useState<V[]>(() => parseViolations(l.violations).map(v => ({ text: v.text, points: String(v.points), by: v.by, how: v.how, chapter: v.chapter, record: v.record, dismissal: v.dismissal })))
@@ -136,7 +137,7 @@ function QuickEdit({ l, fix, onSaved }: { l: FullLaw; fix?: FixEdit; onSaved: (m
     try {
       const m = await import('../../laws/LawsClient')
       const base = m.lawToDraft(l)
-      const body = { ...base, text: text.trim(), dos: steps, donts, reminder, assignment: l.assignment ?? base.assignment, title: l.title ?? '', target_n: tn, target_from: tfrom, target_scale: tscale, flag_per_day: perDay,
+      const body = { ...base, text: text.trim(), dos: steps, donts, reminder, assignment: l.assignment ?? base.assignment, title: short.trim(), target_n: tn, target_from: tfrom, target_scale: tscale, flag_per_day: perDay,
         minutes: Number(base.minutes) || null,
         violations: vs.filter(v => v.text.trim()).map(v => ({ text: v.text, points: v.points === '0' ? 0 : Number(v.points) || 1, by: v.by, how: v.how, chapter: v.chapter, record: v.record, dismissal: v.dismissal })) }
       const r = await fetch(`/api/page-laws/${l.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -155,6 +156,7 @@ function QuickEdit({ l, fix, onSaved }: { l: FullLaw; fix?: FixEdit; onSaved: (m
     <div className="space-y-2 rounded-xl border border-blue-200 bg-blue-50/40 p-2.5">
       {fix && <div><label className={lab}>How to fix it (shows under the task in the To do list)</label><textarea value={howText} onChange={e => setHowText(e.target.value)} rows={3} placeholder={fix.fallback || 'Say, in a few short steps, how this is done.'} className={inp} /></div>}
       <div><label className={lab}>{rule ? 'The rule' : 'The task'} (shown everywhere)</label><textarea value={text} onChange={e => setText(e.target.value)} rows={4} className={inp} /></div>
+      <div><label className={lab}>Short name (shown in the lists; optional)</label><input value={short} onChange={e => setShort(e.target.value.slice(0, 80))} placeholder="For example: Count 30 items a week" className={inp} /></div>
       <div><label className={lab}>{rule ? 'Do (one per line)' : 'Steps (one per line)'}</label><textarea value={steps} onChange={e => setSteps(e.target.value)} rows={3} className={inp} /></div>
       {rule && <div><label className={lab}>Do not (one per line)</label><textarea value={donts} onChange={e => setDonts(e.target.value)} rows={2} className={inp} /></div>}
       <div>
@@ -182,9 +184,9 @@ function QuickEdit({ l, fix, onSaved }: { l: FullLaw; fix?: FixEdit; onSaved: (m
         <select value={reminder} onChange={e => setReminder(e.target.value)} className={inp}><option value="none">No reminder</option><option value="login">After login, before work starts</option><option value="first_sale">After the first sale of the day, and again at mid-day</option></select>
       </div>
       {fix?.showCheck && <label className="flex items-start gap-2 text-[13px] text-gray-800"><input type="checkbox" checked={isCheck} onChange={e => setIsCheck(e.target.checked)} className="mt-0.5 h-4 w-4" /><span><b>This is a check, not a fault.</b> The Manager looks, then confirms &quot;fine&quot;. It sits in the Checks group.</span></label>}
-      {err && <p className="text-[12px] font-semibold text-red-600">{err}</p>}
-      <div className="sticky bottom-0 -mx-2.5 -mb-2.5 flex gap-2 border-t border-blue-200 bg-white px-2.5 py-2">
-        <button type="button" disabled={busy} onClick={() => void save()} className="flex-1 rounded-xl bg-blue-600 py-2.5 text-[14px] font-bold text-white disabled:opacity-50">{busy ? 'Saving…' : 'Save changes'}</button>
+      <div className="sticky bottom-0 -mx-2.5 -mb-2.5 border-t border-blue-200 bg-white px-2.5 py-2">
+        {err && <p className="pb-1.5 text-[12px] font-semibold text-red-600">{err}</p>}
+        <button type="button" disabled={busy} onClick={() => void save()} className="w-full rounded-xl bg-blue-600 py-2.5 text-[14px] font-bold text-white disabled:opacity-50">{busy ? 'Saving…' : 'Save changes'}</button>
       </div>
     </div>
   )
