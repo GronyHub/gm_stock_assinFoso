@@ -238,7 +238,7 @@ export default function HubFilterBar({ h }: { h: HubCtx }) {
                     <div id="live-chip-slot" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto" />
                     {(lossView === 'sales' || lossView === 'items') && <HubPhoneTools h={h} />}
                   </div>
-                  {(lossView === 'sales' || lossView === 'items') && <div className="mt-1 flex w-full items-center">{renderLiveSearchControls(true, <HubPhoneCamera h={h} />, lossView === 'items')}</div>}
+                  {(lossView === 'sales' || lossView === 'items') && <div className="mt-1 flex w-full items-center">{renderLiveSearchControls(true, <HubPhoneCamera h={h} />, true)}</div>}
                 </div>
               )}
             </div>
