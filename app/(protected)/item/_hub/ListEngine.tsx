@@ -780,12 +780,17 @@ function VoiceEditor({ listKey, hasVoice, voiceUrl, onChanged }: { listKey: stri
 }
 
 // A flag's law as a short card over the list: what the law says, what to do, what breaks it and the points, and the state of the flag. The owner can link another law to the flag (a shop setting).
-function FlagLawCard({ embedded, catchupOn, onCatchup, posNow, shareNow, posText, onPos, onShare, historyKey, onMine, onNewLaw, onEditLaw, law, chipLabel, openCount, owner, choices, onClose, onShow, onFull, onLink }: { embedded?: boolean; catchupOn: boolean; onCatchup?: (on: boolean) => void; posNow: string; shareNow: string[]; posText: (pos: string) => string; onPos?: (p: string | null) => void; onShare?: (list: string[]) => void; historyKey: string; onMine?: () => void; onNewLaw?: () => void; onEditLaw?: () => void; law: FullLaw | null; chipLabel?: string; openCount: number | null; owner: boolean; choices: FullLaw[]; onClose: () => void; onShow?: () => void; onFull?: () => void; onLink?: (id: number | null) => void }) {
+function FlagLawCard({ embedded, catchupOn, onCatchup, posNow, shareNow, posText, onPos: onPos0, onShare: onShare0, historyKey, onMine, onNewLaw, onEditLaw, law, chipLabel, openCount, owner, choices, onClose, onShow, onFull, onLink }: { embedded?: boolean; catchupOn: boolean; onCatchup?: (on: boolean) => void; posNow: string; shareNow: string[]; posText: (pos: string) => string; onPos?: (p: string | null) => void; onShare?: (list: string[]) => void; historyKey: string; onMine?: () => void; onNewLaw?: () => void; onEditLaw?: () => void; law: FullLaw | null; chipLabel?: string; openCount: number | null; owner: boolean; choices: FullLaw[]; onClose: () => void; onShow?: () => void; onFull?: () => void; onLink?: (id: number | null) => void }) {
+  const [saved, setSaved] = useState(false)   // a change here is saved at once: say so
+  const flash = () => { setSaved(true); setTimeout(() => setSaved(false), 3000) }
+  const onPos = onPos0 ? (v: string | null) => { onPos0(v); flash() } : undefined
+  const onShare = onShare0 ? (v: string[]) => { onShare0(v); flash() } : undefined
   const vs = law ? parseViolations(law.violations) : []
   const [pick, setPick] = useState(false)
   const [mode, setMode] = useState<'none' | 'one' | 'split' | null>(null)   // which of the three choices is open
   const TYPE: Record<string, string> = { recurring: 'Task', standing: 'Rule', app: 'App', flag: 'Fix task', target: 'Weekly target' }
   const controls = (<>
+        {saved && <p className="rounded-lg bg-green-100 px-3 py-1.5 text-[13px] font-bold text-green-800">✓ Saved. This change is already in effect.</p>}
         {(onPos || onShare) && (() => {
           const POS = ['ceo', 'manager', 'opener', 'closer'] as const
           const LBL: Record<string, string> = { ceo: 'CEO', manager: 'Manager', opener: 'Opener', closer: 'Closer' }

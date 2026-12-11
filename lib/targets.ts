@@ -1,4 +1,6 @@
 import sql from '@/lib/db'
+import { getSetting } from '@/lib/shopSettings'
+import { isManagerName } from '@/lib/signers'
 import { addPoint, ensurePenalties } from '@/lib/penalties'
 import { parseViolations } from '@/lib/lawViolations'
 import { addDays, dayKey, weekStart } from '@/lib/dailyChecksShared'
@@ -58,8 +60,11 @@ export const label = (l: Law) => (l.title && l.title.trim()) || l.text.split(/[.
 export async function targetLaws(): Promise<Law[]> {
   return await sql`SELECT id, text, title, target_measure, target_n, target_scale, target_from, target_ref, violations, points FROM page_laws WHERE law_type = 'target' AND status = 'live' AND target_measure IS NOT NULL AND target_n IS NOT NULL ORDER BY id` as unknown as Law[]
 }
+// The people a weekly target (and the catch-up lock) applies to: every active staff member except the CEO and the Managers (the owner's choice: "the manager is not part of any of the target tasks").
 export async function staffNames(): Promise<string[]> {
-  return (await sql`SELECT LOWER(username) AS u FROM app_users WHERE active IS NOT FALSE AND role NOT IN ('owner', 'children_manager')` as unknown as { u: string }[]).map(r => r.u)
+  const h = await getSetting<{ ceo: string[]; manager: string[] }>('position_holders', { ceo: ['grony'], manager: ['joe'] })
+  const all = (await sql`SELECT LOWER(username) AS u FROM app_users WHERE active IS NOT FALSE AND role NOT IN ('owner', 'children_manager')` as unknown as { u: string }[]).map(r => r.u)
+  return all.filter(n => !isManagerName(n) && !(h.ceo ?? []).includes(n) && !(h.manager ?? []).includes(n))
 }
 
 // Where each person stands this week on every live target (Today tiles and the login reminder). Kept for a few minutes.
