@@ -152,7 +152,7 @@ FIX.pack = WHY('Pack usage over what was given', 'Count the packs to find a shor
 const WHY_PATTERN: Record<string, string> = { review: 'NEEDS REVIEW', dup: 'DUPLICATE', unlinked: 'UNLINKED', svc: 'SERVICE VIOLATION', empty: 'EMPTY DATA', alias: 'ALIAS NEEDS CHECK', notes: 'LEDGER NOTES', gmcstock: 'GMC STOCK', pack: 'USAGE EXCEEDS PACK' }
 // A flag law's key to the list's filter chip, so a "Today" chip lands on the right rows.
 // A fix-task rule's flag key -> the Live chip whose ⓘ card shows it.
-const LAW_TO_CHIP: Record<string, string> = { needs_review: 'review', cost_gte_sp: 'cost', neg_soh: 'neg', vcp_jump: 'vcp', no_sp: 'nosp', no_cp: 'nocp', no_group: 'nogrp', to_count: 'due', empty_row: 'empty', net_gain: 'gain', service_violation: 'svc', duplicates: 'dup', unlinked_named: 'unlinked', prezoho_notes: 'notes', gmc_overage: 'pack', alias_flagged: 'alias' }
+const LAW_TO_CHIP: Record<string, string> = { needs_review: 'review', cost_gte_sp: 'cost', neg_soh: 'due', vcp_jump: 'vcp', no_sp: 'nosp', no_cp: 'nocp', no_group: 'nogrp', to_count: 'due', empty_row: 'empty', net_gain: 'gain', service_violation: 'svc', duplicates: 'dup', unlinked_named: 'unlinked', prezoho_notes: 'notes', gmc_overage: 'pack', alias_flagged: 'alias' }
 const FLAG_TO_FILTER: Record<string, string> = { needs_review: 'review', cost_gte_sp: 'cost', neg_soh: 'due', vcp_jump: 'vcp', no_sp: 'nosp', no_cp: 'nocp', no_group: 'nogrp', to_count: 'due', net_loss: 'loss', empty_row: 'empty', net_gain: 'gain', service_violation: 'svc', duplicates: 'dup', unlinked_named: 'unlinked', low_confidence_alias: 'alias', prezoho_notes: 'notes', gmc_overage: 'pack' }
 
 // The Live page's second page: the sales analytics, and the stock analytics (what is slow, what it is worth, what is at zero, what sells least).
@@ -461,7 +461,8 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     short: 'Stock will run out in under 14 days at the item\'s average sales rate. Time to order.',
     gmcstock: 'Stock kept for use in the shop (GMC) that is running low.',
   }
-  const chips: EngineChip<Row>[] = FILTERS.filter(f => !countMode || COUNT_KEYS.includes(f.key)).map(f => {
+  // On Live, Negative / Over 90d / Never counted are not separate tasks: they are rows of To count.
+  const chips: EngineChip<Row>[] = FILTERS.filter(f => countMode ? COUNT_KEYS.includes(f.key) : !['neg', 'over90', 'never'].includes(f.key)).map(f => {
     const fx = countMode ? undefined : FIX[f.key]
     return { key: f.key, label: f.label, level: 'items', kind: f.kind, about: ABOUT[f.key], tool: f.key === 'due' ? { icon: '📋', label: 'Count records and history', onClick: () => { setRecMode('list'); setRecordsOpen(true) } } : undefined, test: checkKinds.includes(f.key) ? (r: Row) => f.test(r) && !confirmed(f.key, r) : f.test, sort: FIX_SORT[f.key] ?? (f.key === 'neg' ? { key: 'soh', dir: 1 } : f.key === 'over90' ? { key: 'dueorder', dir: -1 } : undefined),
       fix: fx ? { title: fx.title, line: fx.line, keys: [...fx.keys.map(k => (k === 'why' ? 'why_' + f.key : k)), ...(checkKinds.includes(f.key) ? ['ok'] : [])] as string[], how: fx.how } : undefined }
@@ -607,7 +608,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
         noLawsPage={!countMode} flagKeyMap={LAW_TO_CHIP} chipsSlotId={countMode ? undefined : 'live-chip-slot'} menuItems={[{ label: picsOn ? 'Hide item pictures' : 'Show item pictures', icon: '🖼', on: picsOn, onClick: togglePics }]} leftCell={leftCell} cols={cols} pages={pages} chips={chips} levelLabels={{ items: 'ITEMS' }} extrasLabel="ELSEWHERE" extras={EXTRAS} chipsOneLine
         customHeader={customHeader} customCell={customCell}
         rowProps={r => pressProps(r.item.id)} rowFill={r => (liveSelectedIds.includes(r.item.id) ? 'bg-green-100' : undefined)}
-        chipGroups={countMode ? undefined : [{ title: 'Counts: count the shelf', keys: COUNT_KEYS }]} onShownRows={rs => { liveOrder.ids = rs.map(r => r.item.id) }} onFilterChange={k => { liveFilterRef.current = k }} onRowClick={r => { setLiveGridEditStartTab('overview'); openEditGridItem(r.item.id) }}
+        chipGroups={countMode ? undefined : [{ title: 'Counts: count the shelf', keys: ['due'] }]} onShownRows={rs => { liveOrder.ids = rs.map(r => r.item.id) }} onFilterChange={k => { liveFilterRef.current = k }} onRowClick={r => { setLiveGridEditStartTab('overview'); openEditGridItem(r.item.id) }}
         edgeClass={r => (r.overdue ? 'border-l-red-500' : r.due ? 'border-l-amber-400' : r.flags.length ? 'border-l-orange-400' : 'border-l-transparent')}
         topSlot={topSlot} titleExtra={countMode ? (<><PageGuide page="counts" /><button type="button" onClick={() => { setRecMode('manual'); setRecordsOpen(true); setTimeout(() => window.dispatchEvent(new CustomEvent('open-manual-count')), 500) }} className="chip-sm shrink-0 rounded-full bg-blue-600 px-2.5 py-0.5 text-[11px] font-bold text-white">＋ Manual count</button></>) : titleExtra} controlRef={ctl} startFilter={countMode ? 'due' : undefined} hideAllChip={countMode}
         emptyText="No items match this filter." />
