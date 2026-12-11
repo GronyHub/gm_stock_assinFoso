@@ -916,10 +916,12 @@ function RulesWindow({ owner, linkedFix, laws, areaKeys, who, onClose, onLaw }: 
 function CatchUpSettings({ part }: { part: 'lock' | 'opener' | 'po' }) {
   const { data: raw, reload } = useJson<{ all?: { who: string; items: { label: string; left: number; unit: string }[] }[]; blockClockIn?: boolean; poRequireCounted?: boolean; openerNeedsCounts?: boolean; data?: { all?: { who: string; items: { label: string; left: number; unit: string }[] }[]; blockClockIn?: boolean; poRequireCounted?: boolean; openerNeedsCounts?: boolean } }>('/api/catchup?all=1', {})
   const d = raw?.all ? raw : raw?.data
-  const send = async (body: Record<string, unknown>) => { await fetch('/api/catchup', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); dropJson('/api/catchup?all=1'); reload() }
+  const [saved, setSaved] = useState(false)
+  const send = async (body: Record<string, unknown>) => { await fetch('/api/catchup', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); dropJson('/api/catchup?all=1'); reload(); setSaved(true); setTimeout(() => setSaved(false), 3000) }
   if (!d) return null
   return (
     <div className="mt-3 space-y-2 rounded-xl border border-gray-200 bg-gray-50 p-3">
+      {saved && <p className="rounded-lg bg-green-100 px-3 py-1 text-[12px] font-bold text-green-800">✓ Saved. It is already in effect.</p>}
       <p className="text-[13px] font-bold text-gray-900">🔒 {part === 'po' ? 'Ordering rule' : part === 'opener' ? 'Morning count rule' : 'Catch-up rule'} · managers and owners only</p>
       {part === 'lock' && <>
       <label className="flex items-start gap-3 text-[13px] text-gray-800"><input type="checkbox" checked={d.blockClockIn !== false} onChange={e => void send({ blockClockIn: e.target.checked })} className="mt-0.5 h-5 w-5" /><span><b>Someone who has not caught up cannot clock in</b><span className="block text-[12px] text-gray-500">Switch a target on from its card in the To do list (&quot;Finish it before using the app&quot;).</span></span></label>
@@ -988,11 +990,13 @@ function HoldersEditor() {
   const d = raw?.holders ? raw : raw?.data
   const [open, setOpen] = useState(false)
   const holders = d?.holders, managers = d?.managers ?? []
-  const set = async (h: { ceo: string[]; manager: string[] }) => { await fetch('/api/flag-owners', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ holders: h }) }); dropJson('/api/flag-owners'); reload() }
+  const [saved, setSaved] = useState(false)
+  const set = async (h: { ceo: string[]; manager: string[] }) => { await fetch('/api/flag-owners', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ holders: h }) }); dropJson('/api/flag-owners'); reload(); setSaved(true); setTimeout(() => setSaved(false), 3000) }
   return (
     <div className="mt-2 rounded-xl border border-gray-200 bg-gray-50 p-2">
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="flex w-full items-center justify-between text-left text-[13px] font-semibold text-indigo-700"><span>🔒 👤 Change who holds these positions</span><span>{open ? '▾' : '▸'}</span></button>
       {open && holders && <div className="mt-1.5 space-y-1.5">
+        {saved && <p className="rounded-lg bg-green-100 px-3 py-1 text-[12px] font-bold text-green-800">✓ Saved. It is already in effect.</p>}
         <p className="text-[12px] text-gray-500">The Opener is the first to clock in each day; the Closer is the one the rota names (or, if none, the last to clock out). Choose who is the CEO and who is a Manager (for every page).</p>
         {(['ceo', 'manager'] as const).map(pos => <div key={pos}><p className="text-[12px] font-semibold text-gray-700">{pos === 'ceo' ? 'CEO' : 'Manager'}</p><div className="flex flex-wrap gap-1.5">{managers.map(m => { const on = holders[pos].includes(m); return <button key={m} type="button" aria-pressed={on} onClick={() => void set({ ...holders, [pos]: on ? holders[pos].filter(x => x !== m) : [...holders[pos], m] })} className={`rounded-full px-3 py-1 text-[12px] font-bold ${on ? 'bg-indigo-600 text-white' : 'bg-white text-gray-700 ring-1 ring-gray-300'}`}>{on ? '✓ ' : ''}{m.charAt(0).toUpperCase() + m.slice(1)}</button> })}</div></div>)}
       </div>}
@@ -1005,12 +1009,13 @@ function BelowDays() {
   const { data: raw, reload } = useJson<{ belowDays?: number; data?: { belowDays?: number } }>('/api/fix-howto', {})
   const cur = raw?.belowDays ?? raw?.data?.belowDays ?? 30
   const [v, setV] = useState('')
-  const save = async () => { const n = Number(v); if (!n) return; await fetch('/api/fix-howto', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: 'below', belowDays: n }) }); dropJson('/api/fix-howto'); reload(); setV('') }
+  const [ok, setOk] = useState(false)
+  const save = async () => { const n = Number(v); if (!n) return; await fetch('/api/fix-howto', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: 'below', belowDays: n }) }); dropJson('/api/fix-howto'); reload(); setV(''); setOk(true); setTimeout(() => setOk(false), 3000) }
   return (
     <div className="mt-2 space-y-1 rounded-xl border border-gray-200 bg-gray-50 p-3 text-[13px]">
       <p className="font-bold text-gray-900">🔒 How far back to look · owners only</p>
       <p className="text-[12px] text-gray-500">Now: the last {cur} days. Older below-cost days stay in each item's Item 360. A change shows within a few minutes.</p>
-      <div className="flex items-center gap-2"><input type="number" inputMode="numeric" min={1} value={v} placeholder={String(cur)} onChange={e => setV(e.target.value)} className="w-24 rounded border border-gray-300 px-2 py-1" /><span>days</span><button type="button" onClick={() => void save()} className="rounded-full bg-blue-600 px-3 py-1 text-[12px] font-bold text-white">Save</button></div>
+      <div className="flex items-center gap-2"><input type="number" inputMode="numeric" min={1} value={v} placeholder={String(cur)} onChange={e => setV(e.target.value)} className="w-24 rounded border border-gray-300 px-2 py-1" /><span>days</span><button type="button" onClick={() => void save()} className="rounded-full bg-blue-600 px-3 py-1 text-[12px] font-bold text-white">Save</button>{ok && <span className="text-[12px] font-bold text-green-700">✓ Saved</span>}</div>
     </div>
   )
 }
