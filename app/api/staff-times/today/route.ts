@@ -160,6 +160,12 @@ export async function POST(req: NextRequest) {
     if (msg) return badRequest(msg)
     const cu = await (await import('@/lib/catchup')).catchupClockInMessage(String(sessionUser?.username ?? sessionUser?.name ?? '')).catch(() => null)   // last week's targets not finished yet
     if (cu) return badRequest(cu)
+    // A scheduled task that holds the clock-in back until it is done (the task's "If it is not done" setting).
+    {
+      const firstIn = (await sql`SELECT 1 FROM staff_times WHERE work_date = ${new Date().toISOString().slice(0, 10)} AND actual_in IS NOT NULL AND staff_name <> '__shop_open__' LIMIT 1`).length === 0
+      const gm = await (await import('@/lib/clockGate')).clockGateMessage(String(sessionUser?.username ?? sessionUser?.name ?? ''), firstIn).catch(() => null)
+      if (gm) return badRequest(gm)
+    }
     // Setting (Customise this page, Catch-up and ordering rules): the first person in today (the Opener) cannot clock in until every daily-count item is counted.
     if (await getSetting<boolean>('opener_needs_counts', false)) {
       const dayNow = new Date().toISOString().slice(0, 10)

@@ -50,6 +50,7 @@ export default function DailyChecklistClient({ canManage, embedded = false, extr
   const [today, setToday] = useState('')
   const [dayStart, setDayStart] = useState<number | null>(null)
   const [clockedIn, setClockedIn] = useState(true)
+  const [gated, setGated] = useState<number[]>([])   // tasks holding this person's clock-in back: they may be ticked before clocking in
   const [present, setPresent] = useState<string[]>([])
   const [roles, setRoles] = useState<{ opener: string | null; closer: string | null }>({ opener: null, closer: null })
   const [adhoc, setAdhoc] = useState<Adhoc[]>([])
@@ -92,7 +93,7 @@ export default function DailyChecklistClient({ canManage, embedded = false, extr
       try {
         const r = await fetch(`/api/daily-checks${d ? `?day=${d}` : ''}`, { cache: 'no-store' })
         const j = await r.json()
-        if (r.ok && Array.isArray(j.tiles)) { setTiles(j.tiles); setDuties(Array.isArray(j.duties) ? j.duties : []); setEvents(j.events); setToday(j.today); setDay(j.day); setDayStart(typeof j.dayStart === 'number' ? j.dayStart : null); setClockedIn(j.clockedIn !== false); setPresent(Array.isArray(j.present) ? j.present : []); setRoles({ opener: j.opener ?? null, closer: j.closer ?? null }); setAdhoc(Array.isArray(j.adhoc) ? j.adhoc : []); setError(''); return }
+        if (r.ok && Array.isArray(j.tiles)) { setTiles(j.tiles); setDuties(Array.isArray(j.duties) ? j.duties : []); setEvents(j.events); setToday(j.today); setDay(j.day); setDayStart(typeof j.dayStart === 'number' ? j.dayStart : null); setClockedIn(j.clockedIn !== false); setGated(Array.isArray(j.gated) ? j.gated : []); setPresent(Array.isArray(j.present) ? j.present : []); setRoles({ opener: j.opener ?? null, closer: j.closer ?? null }); setAdhoc(Array.isArray(j.adhoc) ? j.adhoc : []); setError(''); return }
       } catch { /* retry */ }
       await new Promise(r => setTimeout(r, 700 * (i + 1)))
     }
@@ -120,7 +121,7 @@ export default function DailyChecklistClient({ canManage, embedded = false, extr
   const visible = useMemo(() => tiles.filter(t => !day || appliesOn(t, day)), [tiles, day])
 
   async function tap(t: CheckTile) {
-    if (locked) { flash('Clock in first.'); return }
+    if (locked && !gated.includes(t.id)) { flash('Clock in first.'); return }
     if (t.kind !== 'tap') { setSheet(t); return }
     try {
       const r = await fetch('/api/daily-checks/tap', { method: 'POST', headers: json, body: JSON.stringify({ tile_id: t.id }) })
@@ -276,8 +277,8 @@ export default function DailyChecklistClient({ canManage, embedded = false, extr
         )
       })()}
       {sheet && (sheet.kind === 'properties'
-        ? <PropsSheet t={sheet} ev={latest(sheet)} isToday={isToday && !locked} canEdit={canEdit} onClose={() => setSheet(null)} onSaved={m => { flash(m); void load(day) }} />
-        : <TileSheet t={sheet} ev={latest(sheet)} isToday={isToday && !locked} canEdit={canEdit} present={present} onClose={() => setSheet(null)} onSaved={m => { flash(m); void load(day) }} />)}
+        ? <PropsSheet t={sheet} ev={latest(sheet)} isToday={isToday && (!locked || gated.includes(sheet.id))} canEdit={canEdit} onClose={() => setSheet(null)} onSaved={m => { flash(m); void load(day) }} />
+        : <TileSheet t={sheet} ev={latest(sheet)} isToday={isToday && (!locked || gated.includes(sheet.id))} canEdit={canEdit} present={present} onClose={() => setSheet(null)} onSaved={m => { flash(m); void load(day) }} />)}
       {logging && <AdhocForm onClose={() => setLogging(false)} onSaved={m => { flash(m); setLogging(false); void load(day) }} />}
       {reporting && <DayReport day={day ?? today} onClose={() => setReporting(false)} />}
       {toast && <div className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-gray-900 px-4 py-2 text-sm text-white">{toast}</div>}

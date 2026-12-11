@@ -36,9 +36,10 @@ export async function GET(req: NextRequest) {
     const clock = await getClockState(today)
     const me = actorKey(session.user as any)
     const exempt = (session.user as { role?: string })?.role === 'owner'
+    const gated = exempt ? [] : await (async () => { const g = await import('@/lib/clockGate'); const first = (clock.present ?? []).length === 0; return (await g.pendingGates(me, first)).map(x => x.tileId) })().catch(() => [] as number[])
     // Who each task falls on and how it stands, from the same calculation Waiting for me reads.
     const duties = await allDutiesForDate(day, dutyViewer(session.user as never))
-    return success({ day, today, tiles, duties, events, adhoc, dayStart: clock.dayStart, clockedIn: exempt || clock.present.includes(me), exempt, present: clock.present, opener: clock.opener, closer: clock.lastOut })
+    return success({ day, today, tiles, duties, events, adhoc, dayStart: clock.dayStart, clockedIn: exempt || clock.present.includes(me), gated, exempt, present: clock.present, opener: clock.opener, closer: clock.lastOut })
   } catch (e) { return handleError('daily-checks GET', e) }
 }
 

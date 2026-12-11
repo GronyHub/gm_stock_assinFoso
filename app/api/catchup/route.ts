@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
     if (isOwnerLevel(session.user as never) && req.nextUrl.searchParams.get('all') === '1') {
       const locked: { who: string; items: typeof items }[] = []
       for (const w of await staffNames()) { const d = await debtOf(w); if (d.length) locked.push({ who: w, items: d }) }
-      body.all = locked; body.laws = st.laws; body.poRequireCounted = await getSetting<boolean>('po_require_counted', true); body.openerNeedsCounts = await getSetting<boolean>('opener_needs_counts', false)
+      body.all = locked; body.laws = st.laws; body.poRequireCounted = await getSetting<boolean>('po_require_counted', true); body.openerNeedsCounts = await getSetting<boolean>('opener_needs_counts', false); body.gates = await getSetting<Record<string, string>>('clock_gate', {})
     }
     return success(body)
   } catch (e) { return handleError('catchup GET', e) }
@@ -35,6 +35,11 @@ export async function PATCH(req: NextRequest) {
       await setSetting('catchup_laws', b.on ? Array.from(new Set([...cur, id])) : cur.filter(x => x !== id), by)
     }
     if (typeof b.blockClockIn === 'boolean') await setSetting('catchup_block_clock_in', b.blockClockIn, by)
+    if (b.gate && Number.isInteger(Number(b.gate.lawId))) {   // a scheduled task that holds the clock-in back: 'missed' | 'before' | anything else removes it
+      const g = await getSetting<Record<string, string>>('clock_gate', {}), id = String(Number(b.gate.lawId))
+      if (b.gate.mode === 'missed' || b.gate.mode === 'before') g[id] = b.gate.mode; else delete g[id]
+      await setSetting('clock_gate', g, by)
+    }
     if (typeof b.openerNeedsCounts === 'boolean') await setSetting('opener_needs_counts', b.openerNeedsCounts, by)
     if (typeof b.poRequireCounted === 'boolean') await setSetting('po_require_counted', b.poRequireCounted, by)
     if (b.unlock) { const u = await getSetting<Record<string, string>>('catchup_unlocked', {}); u[String(b.unlock).toLowerCase()] = weekStart(dayKey()); await setSetting('catchup_unlocked', u, by) }

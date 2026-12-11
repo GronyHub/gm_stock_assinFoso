@@ -675,6 +675,8 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
 
 function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType }: { d: Draft; subs: string[]; tasks: { id: number; text: string }[]; onClose: () => void; onSaved: (m: string) => void; inline?: boolean; lockType?: boolean }) {
   const [d, setD] = useState<Draft>(start)
+  const [gate, setGate] = useState('none')   // does this scheduled task hold the clock-in back? (setting clock_gate)
+  useEffect(() => { if (!start.id) return; void fetch('/api/catchup?all=1', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const g = (j?.gates ?? j?.data?.gates ?? {})[String(start.id)]; if (g) setGate(g) }).catch(() => {}) }, [start.id])
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD(p => ({ ...p, [k]: v }))
@@ -684,7 +686,10 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType }: {
     const r = await fetch(d.id ? `/api/page-laws/${d.id}` : '/api/page-laws', { method: d.id ? 'PUT' : 'POST', headers: json, body: JSON.stringify({ ...d, title: d.title.trim(), minutes: Number(d.minutes) || null, violations: d.violations.filter(v => v.text.trim()).map(v => ({ text: v.text, points: v.points === '0' ? 0 : Number(v.points) || 1, by: v.by, how: v.how, chapter: v.chapter, record: v.record, dismissal: v.dismissal })) }) })
     const j = await r.json().catch(() => ({}))
     setBusy(false)
-    if (!r.ok) setErr(j.error ?? 'Could not save'); else onSaved(d.id ? 'Task or rule saved' : 'Task or rule added')
+    if (!r.ok) { setErr(j.error ?? 'Could not save'); return }
+    const lawId = d.id ?? j.id ?? j.data?.id
+    if (lawId) await fetch('/api/catchup', { method: 'PATCH', headers: json, body: JSON.stringify({ gate: { lawId, mode: d.law_type === 'recurring' ? gate : 'none' } }) }).catch(() => {})
+    onSaved(d.id ? 'Task or rule saved' : 'Task or rule added')
   }
   const recurring = d.law_type === 'recurring'
   const body = (<>
@@ -730,6 +735,8 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType }: {
             <div><label className={lab}>Who does it</label><select value={d.assignment} onChange={e => set('assignment', e.target.value)} className={inp}>{ASSIGNMENTS.filter(a => a.key !== 'all').map(a => <option key={a.key} value={a.key}>{a.label}</option>)}</select>
               <p className="mt-0.5 text-[12px] text-gray-500">If it is left undone at day end, the point goes to these people only.</p></div>
             <div><label className={lab}>How staff prove it</label><select value={d.proof} onChange={e => set('proof', e.target.value)} className={inp}>{PROOFS.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}</select></div>
+            <div><label className={lab}>If it is not done: the clock-in</label><select value={gate} onChange={e => setGate(e.target.value)} className={inp}><option value="none">Nothing happens to the clock-in</option><option value="missed">Missed it: no clock-in until it is done</option><option value="before">Must be done before clocking in</option></select>
+              <p className="mt-0.5 text-[12px] text-gray-500">The person can tick this task without being clocked in, so it can always be cleared. The Manager and the owner are never held back. Works for daily tasks given to the Opener or to everyone.</p></div>
             <label className="col-span-full flex items-start gap-2 rounded-xl bg-amber-50 p-2 text-sm"><input type="checkbox" checked={d.needs_confirm} onChange={e => set('needs_confirm', e.target.checked)} className="mt-0.5 h-5 w-5" /><span><b>A supervisor must confirm it was done.</b> After the task is ticked, Joe confirms it (you confirm Joe&apos;s). If he says it was not done, it goes back to waiting, with no point.</span></label>
           </div>
         )}
