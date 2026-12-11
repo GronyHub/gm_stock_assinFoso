@@ -208,7 +208,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const holderOf = (pos: string): string => { const h = pos === 'opener' ? own?.onDuty?.opener : pos === 'closer' ? own?.onDuty?.closer : (own?.holders?.[pos as 'ceo' | 'manager'] ?? []).join(' / '); return h ? h.split(' / ').map(nameCap).join(' / ') : '' }
   const posText = (pos: string) => `${POS_LABEL[pos] ?? pos}${holderOf(pos) ? ' ' + holderOf(pos) : ''}`
   const ownerOfChip = (chipKey: string): string | null => { const sh = own?.shares?.[`${p.persistKey ?? ''}|${chipKey}`]; if (sh && (sh.length > 1 || sh[0] === 'staff')) return sh.map(x => POS_LABEL[x] ?? x).join(' · '); const o = own?.owners?.[`${p.persistKey ?? ''}|${chipKey}`]; return o ? posText(o) : null }
-  const whoOfLaw = (l: FullLaw): string => { const a = l.assignment; if (a === 'opener' || a === 'closer') return posText(a); if (a === 'managers') return posText('manager'); if (!a || a === 'all') return 'All'; return nameCap(a) }
+  const whoOfLaw = (l: FullLaw): string => { const a = l.assignment; if (a === 'opener' || a === 'closer') return posText(a); if (a === 'managers') return posText('manager'); if (a === 'ceo') return posText('ceo'); if (a === 'staff') return 'Staff on shift'; if (a === 'everyone') return 'Everyone'; if (a && a.startsWith('person:')) return nameCap(a.slice(7)); if (!a || a === 'all') return 'All'; return nameCap(a) }
   // The "share each" target: a flag's open rows are split between positions; "mine" is the share of the position(s) I hold today.
   const sharePos = (chipKey: string): string[] => own?.shares?.[`${p.persistKey ?? ''}|${chipKey}`] ?? []
   // Each weekly target's progress: my own figure ("3 of 5"), and for the owner and managers how many people are behind.

@@ -5,7 +5,7 @@ import { CATEGORY_KEYWORDS, DAY_CODES, DAY_NAMES, LAW_CATEGORIES, LAW_FREQUENCIE
 import CustomerServiceCode from '../item/_components/CustomerServiceCode'
 import CategoryTraining, { hasTraining, useQuizMine } from './CategoryTraining'
 import GuideVideo from '@/components/GuideVideo'
-import { ASSIGNMENTS } from '@/lib/assignment'
+import { ASSIGNMENTS, assignmentLabel } from '@/lib/assignment'
 import { TARGET_MEASURES } from '@/lib/targetMeasures'
 import { FLAGS, FLAG_PAGES } from '@/lib/flagRegistry'
 import { LAW_AREAS, lawInArea, areaForCategory, type LawArea } from '@/lib/lawAreas'
@@ -272,7 +272,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
             })()}
             {l.law_type === 'recurring' ? (<>
               <p className={`text-[12px] font-semibold leading-snug ${sched.startsWith('No schedule') ? 'text-amber-800' : 'text-indigo-800'}`}>🗓 {sched || 'Schedule not set yet'}</p>
-              <p className="text-[12px] leading-snug text-gray-800">{l.assignment && l.assignment !== 'all' ? `Done by ${ASSIGNMENTS.find(a => a.key === l.assignment)?.label.toLowerCase() ?? l.assignment}.` : l.audience === 'managers' ? 'A manager does it.' : 'Anyone on shift.'} {({ tick: 'Taps to confirm it is done.', photo: 'Takes a photo and writes a note.', question: 'Answers All good, or Report a problem.', persons: 'Ticks each person at work.' } as Record<string, string>)[l.proof ?? 'tick'] ?? 'Taps to confirm it is done.'} {l.tile_id ? <a href="/standards" className="font-bold text-green-800 underline">Open tile</a> : <span className="text-gray-500">(Tile appears once approved.)</span>}</p>
+              <p className="text-[12px] leading-snug text-gray-800">{l.assignment && l.assignment !== 'all' ? `Done by ${assignmentLabel(l.assignment).toLowerCase()}.` : l.audience === 'managers' ? 'A manager does it.' : 'Anyone on shift.'} {({ tick: 'Taps to confirm it is done.', photo: 'Takes a photo and writes a note.', question: 'Answers All good, or Report a problem.', persons: 'Ticks each person at work.' } as Record<string, string>)[l.proof ?? 'tick'] ?? 'Taps to confirm it is done.'} {l.tile_id ? <a href="/standards" className="font-bold text-green-800 underline">Open tile</a> : <span className="text-gray-500">(Tile appears once approved.)</span>}</p>
               {l.tile_id && l.kept && <p className="text-[12px] font-semibold leading-snug text-gray-800">{l.kept.of > 0 ? `Kept ${l.kept.done} of the last ${l.kept.of} working days${l.kept.missed_last ? ' (missed yesterday)' : ''}.` : l.kept.last ? `Last done on ${l.kept.last}.` : 'Not done in the last two weeks.'}</p>}
             </>) : l.law_type === 'app' ? (
               <p className="text-[12px] leading-snug text-gray-800">⚙ The app enforces it itself.</p>
@@ -465,7 +465,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
                   {embed ? list.map(l => {
                     const ds = (l.days ?? '').split(',').map(x => x.trim()).filter(Boolean)
                     const days = l.law_type === 'standing' ? 'Always' : l.law_type === 'app' ? 'Always' : l.law_type === 'flag' ? 'Every working day' : l.law_type === 'target' ? 'Every week (Mon to Sun)' : l.frequency === 'weekly' ? `Every ${ds.map(d => DAY_NAMES[d]).join(' and ') || 'week'}` : l.frequency === 'monthly' || l.frequency === 'yearly' ? (l.month_day ? `Day ${l.month_day} of the ${l.frequency === 'yearly' ? 'year' : 'month'}` : l.frequency === 'yearly' ? 'Every year' : 'Every month') : ds.length === 0 || ds.length >= 7 ? 'Every day' : ds.map(d => DAY_NAMES[d].slice(0, 3)).join(', ')
-                    const who = l.assignment && l.assignment !== 'all' ? (ASSIGNMENTS.find(a => a.key === l.assignment)?.label ?? l.assignment) : l.audience === 'managers' ? 'A manager' : 'Anyone on shift'
+                    const who = l.assignment && l.assignment !== 'all' ? assignmentLabel(l.assignment) : l.audience === 'managers' ? 'A manager' : 'Anyone on shift'
                     return (
                     <div key={l.id} id={`law-${l.id}`} className={`grid grid-cols-[minmax(0,1.3fr)_minmax(0,0.95fr)_minmax(0,0.95fr)_minmax(0,0.95fr)] sm:grid-cols-[minmax(0,1.6fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,1.8fr)] gap-2 rounded-lg border p-2 ${l.status === 'draft' ? 'border-amber-300 bg-amber-50' : 'border-gray-200 bg-white'}`}>
                       <div className="min-w-0">
@@ -677,6 +677,8 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
   const [d, setD] = useState<Draft>(start)
   const [act, setAct] = useState<{ key: string; done: string; n: string }>({ key: '', done: 'cleared', n: '5' })   // the rows of a fix task this scheduled task is about (setting task_activity)
   const [penalty, setPenalty] = useState(() => !(start.violations.length > 0 && start.violations.every(v => String(v.points) === '0')))   // does missing it cost points? (a clock-in hold needs none)
+  const [people, setPeople] = useState<string[]>([])   // names to choose from for "One named person"
+  useEffect(() => { void fetch('/api/flag-owners', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const d0 = j?.owners ? j : j?.data; setPeople(Array.from(new Set([...(d0?.managers ?? []), ...(d0?.staff ?? [])] as string[]))) }).catch(() => {}) }, [])
   const [gate, setGate] = useState('none')   // does this scheduled task hold the clock-in back? (setting clock_gate)
   useEffect(() => { if (!start.id) return; void fetch('/api/catchup?all=1', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const g = (j?.gates ?? j?.data?.gates ?? {})[String(start.id)]; if (g) setGate(g); const a = (j?.activities ?? j?.data?.activities ?? {})[String(start.id)]; if (a) setAct({ key: a.key, done: a.done, n: String(a.n ?? 5) }) }).catch(() => {}) }, [start.id])
   const [err, setErr] = useState('')
@@ -741,7 +743,8 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
               <div><label className={lab}>Minutes</label><input type="number" min={1} max={240} value={d.minutes} onChange={e => set('minutes', e.target.value)} className={inp} /></div>
             </div>
             {d.frequency === 'monthly' && <div><label className={lab}>Day of the month (1 to 31)</label><input type="number" min={1} max={31} value={d.month_day} onChange={e => set('month_day', e.target.value)} placeholder="for example 15" className={inp} /><p className="mt-0.5 text-[12px] text-gray-500">Shown on that date in Waiting for team. A short month uses its last day. Empty = sometime in the month.</p></div>}
-            <div><label className={lab}>Who does it</label><select value={d.assignment} onChange={e => set('assignment', e.target.value)} className={inp}>{ASSIGNMENTS.filter(a => a.key !== 'all').map(a => <option key={a.key} value={a.key}>{a.label}</option>)}</select>
+            <div><label className={lab}>Who does it</label><select value={d.assignment.startsWith('person:') ? 'person' : d.assignment} onChange={e => set('assignment', e.target.value === 'person' ? `person:${people[0] ?? ''}` : e.target.value)} className={inp}>{ASSIGNMENTS.filter(a => a.key !== 'all').map(a => <option key={a.key} value={a.key}>{a.label}</option>)}</select>
+              {d.assignment.startsWith('person:') && <select value={d.assignment.slice(7)} onChange={e => set('assignment', `person:${e.target.value}`)} className={inp + ' mt-1.5'} aria-label="Which person">{people.map(n => <option key={n} value={n}>{n.charAt(0).toUpperCase() + n.slice(1)}</option>)}</select>}
               <p className="mt-0.5 text-[12px] text-gray-500">If it is left undone at day end, the point goes to these people only.</p></div>
             <div><label className={lab}>How staff prove it</label><select value={d.proof} onChange={e => set('proof', e.target.value)} className={inp}>{PROOFS.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}</select></div>
             {d.proof === 'daily_counts' && <div className="space-y-1 rounded-xl bg-sky-50 p-2 text-[12px] leading-snug text-sky-900">

@@ -55,7 +55,7 @@ export async function dutiesForDate(date: string): Promise<Duty[]> {
   for (const t of tiles) {
     if (!due.has(t.id)) continue
     const a = !t.assignment || t.assignment === 'all' ? 'managers' : t.assignment, d = due.get(t.id)!
-    const owner = a === 'opener' ? clock.opener : a === 'closer' ? clock.lastOut : a === 'managers' ? 'joe' : allocatedTo(t.id, d, clock, shifts)
+    const owner = a === 'opener' ? clock.opener : a === 'closer' ? clock.lastOut : a === 'managers' ? 'joe' : a === 'ceo' ? 'grony' : a.startsWith('person:') ? a.slice(7) : allocatedTo(t.id, d, clock, shifts)
     const role: Duty['role'] = a === 'opener' ? 'Opener' : a === 'closer' ? 'Closer' : a === 'managers' ? 'Joe' : null
     const ev = latest.get(t.id)
     const reasoned = !!ev && ev.value === 'Not done' && !!ev.note && ev.note.trim().length >= 4 && !ev.extra?.overruled
@@ -274,7 +274,7 @@ export async function otherDuties(date: string, includeManagerLaws: boolean): Pr
       const own = t.time && /^[0-2]\d:[0-5]\d$/.test(t.time) ? Number(t.time.slice(0, 2)) * 60 + Number(t.time.slice(3)) : null
       const nowM = new Date().getUTCHours() * 60 + new Date().getUTCMinutes()
       out.push({ kind: 'periodic', key: `p${t.id}`, id: t.id, title: t.title, time: t.time ?? t.frequency, due: own ?? 23 * 60, shown: own ?? undefined, role: a === 'opener' ? 'Opener' : a === 'closer' ? 'Closer' : a === 'managers' ? 'Joe' : null,
-        owner: a === 'opener' ? (future ? rr?.opener ?? null : openerNow ?? rr?.opener ?? null) : a === 'closer' ? rr?.closer ?? null : a === 'managers' ? 'joe' : null, category: t.category, lawType: t.law_type, lawId: t.law_id,
+        owner: a === 'opener' ? (future ? rr?.opener ?? null : openerNow ?? rr?.opener ?? null) : a === 'closer' ? rr?.closer ?? null : a === 'managers' ? 'joe' : a === 'ceo' ? 'grony' : a.startsWith('person:') ? a.slice(7) : null, category: t.category, lawType: t.law_type, lawId: t.law_id,
         state: future ? 'plan' : doneNow ? 'done' : isToday ? (own == null ? 'now' : nowM - own >= 15 ? 'late' : nowM >= own ? 'now' : 'later') : 'miss', by: doneNow ? ev!.recorded_by : undefined, note: t.frequency === 'monthly' && !t.month_day ? 'Sometime this month' : null })
     }
   } catch { /* leave out */ }
