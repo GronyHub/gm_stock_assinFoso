@@ -61,7 +61,7 @@ export default function TaskRuleCard({ law: l0, onClose, onChanged, extra, fix }
   const [msg, setMsg] = useState('')
   const media = !!area && !!(area.guide || (area.training && hasTraining(area.training))) && vs.some(v => v.chapter)
   const refresh = async () => { onChanged?.(); try { const r = await fetch(`/api/page-laws?id=${l.id}`, { cache: 'no-store' }); const d = await r.json(); const row = (Array.isArray(d) ? d : d?.data ?? [])[0]; if (row) setL(row as FullLaw) } catch { /* keep what we have */ } }
-  const del = async () => { if (!confirm('Delete this task or rule?')) return; const r = await fetch(`/api/page-laws/${l.id}`, { method: 'DELETE' }); if (r.ok) { onChanged?.(); onClose() } else setMsg('Could not delete.') }
+  const del = async () => { if (!confirm(`Delete this ${l.law_type === 'standing' || l.law_type === 'app' ? 'rule' : 'task'}?`)) return; const r = await fetch(`/api/page-laws/${l.id}`, { method: 'DELETE' }); if (r.ok) { onChanged?.(); onClose() } else setMsg('Could not delete.') }
   const approve = async () => { const r = await fetch('/api/page-laws/approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: l.id }) }); if (r.ok) { setMsg('Approved.'); void refresh() } else setMsg('Could not approve.') }
   const toggleCatchup = async (on: boolean) => { await fetch('/api/catchup', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lawId: l.id, on }) }); dropJson('/api/catchup?all=1'); reloadCu() }
   const btn = 'rounded-lg px-3 py-1.5 text-[13px] font-bold'

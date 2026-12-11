@@ -673,7 +673,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
   )
 }
 
-function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType }: { d: Draft; subs: string[]; tasks: { id: number; text: string }[]; onClose: () => void; onSaved: (m: string) => void; inline?: boolean; lockType?: boolean }) {
+function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kind }: { d: Draft; subs: string[]; tasks: { id: number; text: string }[]; onClose: () => void; onSaved: (m: string) => void; inline?: boolean; lockType?: boolean; kind?: 'task' | 'rule' }) {   // kind: opened from the Tasks section or from the Rules list: only that kind is offered
   const [d, setD] = useState<Draft>(start)
   const [gate, setGate] = useState('none')   // does this scheduled task hold the clock-in back? (setting clock_gate)
   useEffect(() => { if (!start.id) return; void fetch('/api/catchup?all=1', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const g = (j?.gates ?? j?.data?.gates ?? {})[String(start.id)]; if (g) setGate(g) }).catch(() => {}) }, [start.id])
@@ -681,7 +681,7 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType }: {
   const [busy, setBusy] = useState(false)
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD(p => ({ ...p, [k]: v }))
   async function save() {
-    if (!d.violations.some(v => v.text.trim())) { setErr('Add at least one violation: what exactly breaks this task or rule.'); return }
+    if (!d.violations.some(v => v.text.trim())) { setErr(`Add at least one line: what exactly breaks this ${noun === 'rule' ? 'rule' : 'task'}.`); return }
     setBusy(true); setErr('')
     const r = await fetch(d.id ? `/api/page-laws/${d.id}` : '/api/page-laws', { method: d.id ? 'PUT' : 'POST', headers: json, body: JSON.stringify({ ...d, title: d.title.trim(), minutes: Number(d.minutes) || null, violations: d.violations.filter(v => v.text.trim()).map(v => ({ text: v.text, points: v.points === '0' ? 0 : Number(v.points) || 1, by: v.by, how: v.how, chapter: v.chapter, record: v.record, dismissal: v.dismissal })) }) })
     const j = await r.json().catch(() => ({}))
@@ -692,11 +692,13 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType }: {
     onSaved(d.id ? 'Task or rule saved' : 'Task or rule added')
   }
   const recurring = d.law_type === 'recurring'
+  const noun = kind ?? (['standing', 'app'].includes(d.law_type) ? 'rule' : 'task')   // the word the form uses; before the choice is made it still says both
+  const nounPlain = kind ?? 'task or rule'
   const body = (<>
-        <p className="text-base font-bold">{d.id ? 'Edit task or rule' : 'New task or rule'}</p>
+        <p className="text-base font-bold">{d.id ? `Edit ${nounPlain}` : `New ${nounPlain}`}</p>
         <div><label className={lab}>Who is it for?</label><select value={d.audience} onChange={e => set('audience', e.target.value)} className={inp}><option value="staff">All staff</option><option value="managers">Managers and owners only</option></select></div>
         <div><label className={lab}>Remind staff of what happens if it is {['standing', 'app'].includes(d.law_type) ? 'broken' : 'not done'}</label><select value={d.reminder} onChange={e => set('reminder', e.target.value)} className={inp}><option value="none">No reminder</option><option value="login">After login, before work starts</option><option value="first_sale">After the first sale of the day, and again at mid-day</option></select></div>
-        <div><label className={lab}>The task or rule (shown everywhere, and on the task)</label><textarea value={d.text} onChange={e => set('text', e.target.value)} rows={4} className={inp} /></div>
+        <div><label className={lab}>The {nounPlain} (shown everywhere)</label><textarea value={d.text} onChange={e => set('text', e.target.value)} rows={4} className={inp} /></div>
         <div><label className={lab}>Short name (shown in the lists; optional)</label><input value={d.title} onChange={e => set('title', e.target.value.slice(0, 80))} placeholder="For example: Count 30 items a week" className={inp} /></div>
         <div className="grid grid-cols-2 gap-2">
           <div><label className={lab}>Category (required)</label><select value={d.category} onChange={e => set('category', e.target.value)} className={inp}><option value="" disabled>Choose…</option>{LAW_CATEGORIES.map(c => <option key={c.key}>{c.key}</option>)}</select></div>
@@ -708,11 +710,11 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType }: {
           const big = (on: boolean) => `rounded-xl border p-2 text-left ${on ? 'border-blue-500 bg-blue-50' : 'border-gray-200'}`
           return (
             <div className="space-y-2">
-              <div><label className={lab}>Is it a task or a rule?</label>
+              {!kind && <div><label className={lab}>Is it a task or a rule?</label>
                 <div className="grid grid-cols-2 gap-2">
                   <button type="button" aria-pressed={isTask} onClick={() => { if (!isTask) set('law_type', 'recurring') }} className={big(isTask)}><b className="block text-sm">Task</b><span className="text-[12px] text-gray-600">Something to do. It can be finished.</span></button>
                   <button type="button" aria-pressed={!isTask} onClick={() => { if (isTask) set('law_type', 'standing') }} className={big(!isTask)}><b className="block text-sm">Rule</b><span className="text-[12px] text-gray-600">Always applies. It is kept or broken.</span></button>
-                </div></div>
+                </div></div>}
               {isTask ? (
                 <div><label className={lab}>How is it done?</label>
                   <div className="space-y-1">{([['recurring', 'On a schedule', 'Every day, or on the days you choose. It becomes a tile in Waiting.'], ['target', 'A number each week', 'Each staff member reaches the number, counted by the app.'], ['flag', 'Fix the rows marked to fix', 'Made of the rows the app marks to fix, with a number to fix each day.']] as const).map(([k, title, line]) => (
@@ -789,7 +791,7 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType }: {
         {['standing', 'app'].includes(d.law_type) && <div><label className={lab}>Don&apos;t (one per line, optional)</label><textarea value={d.donts} onChange={e => set('donts', e.target.value)} rows={3} className={inp} /></div>}
         <div className={`sticky bottom-0 z-10 border-t border-gray-200 bg-white pb-3 pt-2 ${inline ? '' : '-mx-4 -mb-8 px-4'}`}>
           {err && <p className="pb-1.5 text-sm font-semibold text-red-600">{err}</p>}
-          <button type="button" disabled={busy || !d.text.trim() || !d.category} onClick={() => void save()} className="w-full rounded-xl bg-green-600 py-3 text-base font-bold text-white disabled:opacity-40">{busy ? 'Saving…' : 'Save task or rule'}</button>
+          <button type="button" disabled={busy || !d.text.trim() || !d.category} onClick={() => void save()} className="w-full rounded-xl bg-green-600 py-3 text-base font-bold text-white disabled:opacity-40">{busy ? 'Saving…' : `Save ${nounPlain}`}</button>
           <button type="button" onClick={onClose} className="w-full py-2 text-sm font-semibold text-gray-500">Cancel</button>
         </div>
   </>)
