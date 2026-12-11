@@ -3,6 +3,7 @@ import { matchDest, type Dest } from '@/lib/voiceCommands'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CATEGORY_KEYWORDS, DAY_CODES, DAY_NAMES, LAW_CATEGORIES, LAW_FREQUENCIES, LAW_TYPES, PROOFS, UNCATEGORISED, scheduleText } from '@/lib/lawCategories'
 import CustomerServiceCode from '../item/_components/CustomerServiceCode'
+import { dropJson } from '../item/_hub/HubListKit'
 import CategoryTraining, { hasTraining, useQuizMine } from './CategoryTraining'
 import GuideVideo from '@/components/GuideVideo'
 import { ASSIGNMENTS, assignmentLabel } from '@/lib/assignment'
@@ -673,7 +674,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
   )
 }
 
-function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kind }: { d: Draft; subs: string[]; tasks: { id: number; text: string }[]; onClose: () => void; onSaved: (m: string) => void; inline?: boolean; lockType?: boolean; kind?: 'task' | 'rule' }) {   // kind: opened from the Tasks section or from the Rules list: only that kind is offered
+function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kind, fix }: { fix?: { textKey: string; howText?: string; fallback: string; isCheck: boolean; showCheck: boolean; managersOnly?: boolean; onSaved: () => void }; d: Draft; subs: string[]; tasks: { id: number; text: string }[]; onClose: () => void; onSaved: (m: string) => void; inline?: boolean; lockType?: boolean; kind?: 'task' | 'rule' }) {   // kind: opened from the Tasks section or from the Rules list: only that kind is offered
   const [d, setD] = useState<Draft>(start)
   const [act, setAct] = useState<{ key: string; done: string; n: string }>({ key: '', done: 'cleared', n: '5' })   // the rows of a fix task this scheduled task is about (setting task_activity)
   const [penalty, setPenalty] = useState(() => !(start.violations.length > 0 && start.violations.every(v => String(v.points) === '0')))   // does missing it cost points? (a clock-in hold needs none)
@@ -681,6 +682,9 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
   useEffect(() => { void fetch('/api/flag-owners', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const d0 = j?.owners ? j : j?.data; setPeople(Array.from(new Set([...(d0?.managers ?? []), ...(d0?.staff ?? [])] as string[]))) }).catch(() => {}) }, [])
   const [gate, setGate] = useState('none')   // does this scheduled task hold the clock-in back? (setting clock_gate)
   useEffect(() => { if (!start.id) return; void fetch('/api/catchup?all=1', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const g = (j?.gates ?? j?.data?.gates ?? {})[String(start.id)]; if (g) setGate(g); const a = (j?.activities ?? j?.data?.activities ?? {})[String(start.id)]; if (a) setAct({ key: a.key, done: a.done, n: String(a.n ?? 5) }) }).catch(() => {}) }, [start.id])
+  const [howText, setHowText] = useState(fix?.howText ?? '')   // fix tasks only: the 'how to fix it' text, the check switch and the managers-only switch
+  const [isCheck, setIsCheck] = useState(!!fix?.isCheck)
+  const [mgrOnly, setMgrOnly] = useState(!!fix?.managersOnly)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD(p => ({ ...p, [k]: v }))
@@ -697,6 +701,13 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
     setBusy(false)
     if (!r.ok) { setErr(j.error ?? 'Could not save'); return }
     const lawId = d.id ?? j.id ?? j.data?.id
+    if (fix) {
+      const patch = (b: object) => fetch('/api/fix-howto', { method: 'PATCH', headers: json, body: JSON.stringify({ key: fix.textKey, ...b }) })
+      if (howText.trim() !== (fix.howText ?? '').trim()) await patch({ text: howText })
+      if (mgrOnly !== !!fix.managersOnly) await patch({ managersOnly: mgrOnly })
+      if (isCheck !== fix.isCheck) await patch({ check: isCheck })
+      dropJson('/api/fix-howto'); fix.onSaved()
+    }
     if (lawId) await fetch('/api/catchup', { method: 'PATCH', headers: json, body: JSON.stringify({ gate: { lawId, mode: d.law_type === 'recurring' ? gate : 'none' } }) }).catch(() => {})
     if (lawId) await fetch('/api/catchup', { method: 'PATCH', headers: json, body: JSON.stringify({ activity: { lawId, key: d.law_type === 'recurring' ? act.key : '', done: act.done, n: Number(act.n) || 1 } }) }).catch(() => {})
     onSaved(d.id ? 'Task or rule saved' : 'Task or rule added')
@@ -710,6 +721,9 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
         <div><label className={lab}>Remind staff of what happens if it is {['standing', 'app'].includes(d.law_type) ? 'broken' : 'not done'}</label><select value={d.reminder} onChange={e => set('reminder', e.target.value)} className={inp}><option value="none">No reminder</option><option value="login">After login, before work starts</option><option value="first_sale">After the first sale of the day, and again at mid-day</option></select></div>
         <div><label className={lab}>The {nounPlain} (shown everywhere)</label><textarea value={d.text} onChange={e => set('text', e.target.value)} rows={4} className={inp} /></div>
         <div><label className={lab}>Short name (shown in the lists; optional)</label><input value={d.title} onChange={e => set('title', e.target.value.slice(0, 80))} placeholder="For example: Count 30 items a week" className={inp} /></div>
+        {fix && <div><label className={lab}>How to fix it (shows under the task in the To do list)</label><textarea value={howText} onChange={e => setHowText(e.target.value)} rows={3} placeholder={fix.fallback || 'Say, in a few short steps, how this is done.'} className={inp} /></div>}
+        {fix && <label className="flex items-start gap-2 rounded-xl bg-gray-50 p-2 text-[13px] text-gray-800"><input type="checkbox" checked={mgrOnly} onChange={e => setMgrOnly(e.target.checked)} className="mt-0.5 h-4 w-4" /><span><b>🔒 Only managers and owners see this task.</b> Staff do not see it in the To do list.</span></label>}
+        {fix?.showCheck && <label className="flex items-start gap-2 rounded-xl bg-gray-50 p-2 text-[13px] text-gray-800"><input type="checkbox" checked={isCheck} onChange={e => setIsCheck(e.target.checked)} className="mt-0.5 h-4 w-4" /><span><b>This is a check, not a fault.</b> The Manager looks, then confirms &quot;fine&quot;. It sits in the Checks group.</span></label>}
         <details className="rounded-xl bg-gray-50 p-2"><summary className="cursor-pointer text-[12px] font-bold text-gray-600">Category (optional: only groups it on the Laws page)</summary><div className="mt-2">
         <div className="grid grid-cols-2 gap-2">
           <div><label className={lab}>Category (optional)</label><select value={d.category} onChange={e => set('category', e.target.value)} className={inp}><option value="" disabled>Choose…</option>{LAW_CATEGORIES.map(c => <option key={c.key}>{c.key}</option>)}</select></div>
