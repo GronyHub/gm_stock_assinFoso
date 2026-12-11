@@ -269,10 +269,10 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const sigOf = (kind: string, r: Row) => kind === 'grpok' ? r.grp : kind === 'spok' ? String(r.item.selling_price) : kind === 'acpeq' ? `${r.acp}|${r.item.cost_price}` : kind === 'vcp' ? `${r.vcp}|${r.vcplast ?? ''}` : kind === 'loss' ? String(Math.round(r.loss * 100)) : kind === 'dead' || kind === 'short' ? String(Math.round(r.soh * 100)) : `${r.why ?? ''}|${r.flags.join(',')}`
   const confirmed = (kind: string, r: Row) => confMap.get(`${r.item.id}|${kind}`) === sigOf(kind, r)
   const FILTERS: { key: string; label: string; kind: 'flag' | 'info'; test: (r: Row) => boolean }[] = [
-    { key: 'due', kind: 'flag', label: 'To count', test: r => r.due || has(r, 'NEGATIVE STOCK') },   // to count: due or overdue, plus anything below zero (the Count page only)
-    { key: 'neg', kind: 'flag', label: 'Negative', test: r => has(r, 'NEGATIVE STOCK') || r.soh < 0 },
-    { key: 'over90', kind: 'flag', label: 'Over 90d', test: r => r.days != null && r.days >= 90 },
-    { key: 'never', kind: 'flag', label: 'Never counted', test: r => r.due && !r.lastcnt },
+    { key: 'due', kind: 'flag', label: 'To count', test: r => r.item.product_type !== 'service' && (r.due || has(r, 'NEGATIVE STOCK')) },   // to count: due or overdue, plus anything below zero (the Count page only)
+    { key: 'neg', kind: 'flag', label: 'Negative', test: r => r.item.product_type !== 'service' && (has(r, 'NEGATIVE STOCK') || r.soh < 0) },
+    { key: 'over90', kind: 'flag', label: 'Over 90d', test: r => r.item.product_type !== 'service' && r.days != null && r.days >= 90 },
+    { key: 'never', kind: 'flag', label: 'Never counted', test: r => r.item.product_type !== 'service' && r.due && !r.lastcnt },
     { key: 'loss', kind: 'flag', label: 'Loss', test: r => r.loss > 0 },
     { key: 'cost', kind: 'flag', label: 'ACP above SP', test: r => has(r, 'ACP > SP') },
     { key: 'below', kind: 'flag', label: 'Below cost', test: r => has(r, 'SOLD BELOW COST') },
