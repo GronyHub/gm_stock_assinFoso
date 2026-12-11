@@ -571,6 +571,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
             <dl className="space-y-2">
               {help?.how.map(h2 => <div key={h2.what} className="rounded-lg bg-gray-50 px-3 py-2"><dt className="text-[13px] font-bold text-blue-700">{h2.what}</dt><dd className="text-[13px] text-gray-700">{h2.text}</dd></div>)}
             </dl>
+            {pageLaws.filter(l => l.law_type === 'info').map(l => <div key={l.id} className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3"><p className="text-[13px] font-bold text-gray-900">{l.title || 'Good to know'}</p><p className="whitespace-pre-line text-[13px] text-gray-700">{l.text}</p></div>)}
             {owner && p.persistKey === 'orders' && <CatchUpSettings part="po" />}
             {owner && p.persistKey === 'live' && <BelowDays />}
             {owner && p.persistKey && <CustomiseSheet pages={p.pages} cols={p.cols as Record<string, EngineCol<unknown>>} layout={layout} listKey={p.persistKey} onSaved={() => { dropJson('/api/list-layouts'); setHelpOpen(false); window.location.reload() }} onVoiceChanged={() => { dropJson('/api/list-voice'); window.location.reload() }} hasVoice={!!voice} voiceUrl={voice?.url} />}
@@ -968,7 +969,7 @@ function HoldersEditor() {
     <div className="mt-2 rounded-xl border border-gray-200 bg-gray-50 p-2">
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="flex w-full items-center justify-between text-left text-[13px] font-semibold text-indigo-700"><span>👤 Change who holds these positions</span><span>{open ? '▾' : '▸'}</span></button>
       {open && holders && <div className="mt-1.5 space-y-1.5">
-        <p className="text-[12px] text-gray-500">The Opener and the Closer come from the rota each day. Choose who is the CEO and who is a Manager (for every page).</p>
+        <p className="text-[12px] text-gray-500">The Opener is the first to clock in each day; the Closer is the one the rota names (or, if none, the last to clock out). Choose who is the CEO and who is a Manager (for every page).</p>
         {(['ceo', 'manager'] as const).map(pos => <div key={pos}><p className="text-[12px] font-semibold text-gray-700">{pos === 'ceo' ? 'CEO' : 'Manager'}</p><div className="flex flex-wrap gap-1.5">{managers.map(m => { const on = holders[pos].includes(m); return <button key={m} type="button" aria-pressed={on} onClick={() => void set({ ...holders, [pos]: on ? holders[pos].filter(x => x !== m) : [...holders[pos], m] })} className={`rounded-full px-3 py-1 text-[12px] font-bold ${on ? 'bg-indigo-600 text-white' : 'bg-white text-gray-700 ring-1 ring-gray-300'}`}>{on ? '✓ ' : ''}{m.charAt(0).toUpperCase() + m.slice(1)}</button> })}</div></div>)}
       </div>}
     </div>

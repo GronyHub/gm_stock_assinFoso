@@ -310,7 +310,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
                   {ch && <button type="button" onClick={() => seek(ch.t)} className="mt-1 rounded-full bg-indigo-600 px-1.5 py-0.5 text-[12px] font-bold text-white">▶ {fmtTime(ch.t)}</button>}
                 </div>
                 <div data-lbl="If it is broken" className="space-y-1 border-t border-gray-200 p-1.5">
-                  <span className="inline-block rounded-full bg-red-600 px-1.5 py-0.5 text-[12px] font-extrabold text-white">{v.dismissal ? 'DISMISSAL' : shared ? '⚖ 1' : v.points === 0 ? 'no penalty' : `⚖ ${v.points}`}</span>
+                  <span className="inline-block rounded-full bg-red-600 px-1.5 py-0.5 text-[12px] font-extrabold text-white">{v.dismissal ? 'INSTANT DISMISSAL' : shared ? '⚖ 1' : v.points === 0 ? 'no penalty' : `⚖ ${v.points}`}</span>
                   {shared && <span className="ml-1 text-[12px] leading-tight text-gray-500">to whoever it falls on, if left undone at day end (at most 3 a day)</span>}
                   {!FILLER.test(v.text) && <p className="text-[12px] leading-snug text-gray-900">{v.text}</p>}
                   <p className="text-[12px] leading-snug text-gray-600">{v.record ?? (shared ? 'Added by the app if left undone at day end.' : v.by === 'app' || l.law_type === 'app' ? 'Checked by the app.' : 'A manager logs it.')}</p>

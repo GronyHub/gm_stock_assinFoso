@@ -85,7 +85,7 @@ export default function TaskRuleCard({ law: l0, onClose, onChanged, extra }: { l
         {vs.length === 0 ? <p className="rounded-lg bg-amber-50 p-2 text-[12px] font-semibold text-amber-800">No violation lines yet.{mgr ? ' Edit it and add what exactly breaks it.' : ''}</p> : (
           <div className="divide-y divide-gray-100 rounded-xl border border-red-100 bg-red-50/40">{vs.map((v, i) => (
             <div key={i} className="flex items-start gap-2 px-2.5 py-1.5">
-              <div className="min-w-0 flex-1"><p className="text-[13px] text-gray-900">{v.text}</p><p className="text-[11px] font-semibold text-red-700">{v.dismissal ? 'Dismissal' : v.points === 0 ? 'No penalty' : `⚖ ${v.points} point${v.points === 1 ? '' : 's'}`} · {v.by === 'app' ? 'the app records it' : 'a manager records it'}{v.record ? ` · ${v.record}` : ''}</p>{v.how && <p className="text-[11px] text-gray-600">{v.how}</p>}</div>
+              <div className="min-w-0 flex-1"><p className="text-[13px] text-gray-900">{v.text}</p><p className="text-[11px] font-semibold text-red-700">{v.dismissal ? 'Instant dismissal' : v.points === 0 ? 'No penalty' : `⚖ ${v.points} point${v.points === 1 ? '' : 's'}`} · {v.by === 'app' ? 'the app records it' : 'a manager records it'}{v.record ? ` · ${v.record}` : ''}</p>{v.how && <p className="text-[11px] text-gray-600">{v.how}</p>}</div>
               {mgr && v.by !== 'app' && <button type="button" onClick={() => setLogFor({ law: l, vi: i })} className="shrink-0 rounded-lg bg-red-600 px-2.5 py-1 text-[12px] font-bold text-white">Log</button>}
             </div>))}</div>)}
         <p className="text-[11px] text-gray-500">{tiersText()}</p>
