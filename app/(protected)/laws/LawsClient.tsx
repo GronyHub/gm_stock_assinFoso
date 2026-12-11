@@ -710,9 +710,11 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
         <div><label className={lab}>Remind staff of what happens if it is {['standing', 'app'].includes(d.law_type) ? 'broken' : 'not done'}</label><select value={d.reminder} onChange={e => set('reminder', e.target.value)} className={inp}><option value="none">No reminder</option><option value="login">After login, before work starts</option><option value="first_sale">After the first sale of the day, and again at mid-day</option></select></div>
         <div><label className={lab}>The {nounPlain} (shown everywhere)</label><textarea value={d.text} onChange={e => set('text', e.target.value)} rows={4} className={inp} /></div>
         <div><label className={lab}>Short name (shown in the lists; optional)</label><input value={d.title} onChange={e => set('title', e.target.value.slice(0, 80))} placeholder="For example: Count 30 items a week" className={inp} /></div>
+        <details className="rounded-xl bg-gray-50 p-2"><summary className="cursor-pointer text-[12px] font-bold text-gray-600">Category (optional: only groups it on the Laws page)</summary><div className="mt-2">
         <div className="grid grid-cols-2 gap-2">
-          <div><label className={lab}>Category (required)</label><select value={d.category} onChange={e => set('category', e.target.value)} className={inp}><option value="" disabled>Choose…</option>{LAW_CATEGORIES.map(c => <option key={c.key}>{c.key}</option>)}</select></div>
+          <div><label className={lab}>Category (optional)</label><select value={d.category} onChange={e => set('category', e.target.value)} className={inp}><option value="" disabled>Choose…</option>{LAW_CATEGORIES.map(c => <option key={c.key}>{c.key}</option>)}</select></div>
           <div><label className={lab}>Subcategory</label><input list="law-subs" value={d.subcategory} onChange={e => set('subcategory', e.target.value)} className={inp} /><datalist id="law-subs">{subs.map(s => <option key={s} value={s} />)}</datalist></div>
+        </div></details>
         </div>
         {lockType ? <p className="rounded-xl bg-teal-50 p-2 text-[12px] font-semibold text-teal-900">A fix task: it is made of the rows the app marks to fix. Write what staff must do, the points if it is missed, and what exactly breaks it.</p> : (() => {
           const isTask = ['recurring', 'target', 'flag'].includes(d.law_type)
@@ -820,7 +822,7 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
         {['standing', 'app'].includes(d.law_type) && <div><label className={lab}>Don&apos;t (one per line, optional)</label><textarea value={d.donts} onChange={e => set('donts', e.target.value)} rows={3} className={inp} /></div>}
         <div className={`sticky bottom-0 z-10 border-t border-gray-200 bg-white pb-3 pt-2 ${inline ? '' : '-mx-4 -mb-8 px-4'}`}>
           {err && <p className="pb-1.5 text-sm font-semibold text-red-600">{err}</p>}
-          <button type="button" disabled={busy || !d.text.trim() || !d.category} onClick={() => void save()} className="w-full rounded-xl bg-green-600 py-3 text-base font-bold text-white disabled:opacity-40">{busy ? 'Saving…' : `Save ${nounPlain}`}</button>
+          <button type="button" disabled={busy || !d.text.trim()} onClick={() => void save()} className="w-full rounded-xl bg-green-600 py-3 text-base font-bold text-white disabled:opacity-40">{busy ? 'Saving…' : `Save ${nounPlain}`}</button>
           <button type="button" onClick={onClose} className="w-full py-2 text-sm font-semibold text-gray-500">Cancel</button>
         </div>
   </>)
