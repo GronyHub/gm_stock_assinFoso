@@ -24,7 +24,7 @@ const cap = (t: string | null | undefined) => (t ? t.charAt(0).toUpperCase() + t
 const TYPE: Record<string, string> = { recurring: 'Task', standing: 'Rule', app: 'Rule checked by the app', flag: 'Fix task', target: 'Weekly task' }
 const sec = 'rounded-xl border border-gray-200 bg-gray-50 px-2 py-1'
 const QUICK = new Set(['flag', 'target', 'standing', 'app'])
-export type FixEdit = { textKey: string; howText?: string; fallback: string; isCheck: boolean; showCheck: boolean; onSaved: () => void }
+export type FixEdit = { textKey: string; howText?: string; fallback: string; isCheck: boolean; showCheck: boolean; managersOnly?: boolean; onSaved: () => void }
 export default function TaskRuleCard({ law: l0, onClose, onChanged, extra, fix }: { law: FullLaw; onClose: () => void; onChanged?: () => void; extra?: ReactNode; fix?: FixEdit }) {   // extra: controls that belong to where the card was opened from (a fix task's position, share and history)
   const { data: session } = useSession()
   const mgr = isOwnerLevel(session?.user as never)
@@ -121,6 +121,7 @@ function QuickEdit({ l, fix, onSaved }: { l: FullLaw; fix?: FixEdit; onSaved: (m
   const [reminder, setReminder] = useState(l.reminder ?? 'none')
   const [howText, setHowText] = useState(fix?.howText ?? '')
   const [isCheck, setIsCheck] = useState(!!fix?.isCheck)
+  const [mgrOnly, setMgrOnly] = useState(!!fix?.managersOnly)
   const [tn, setTn] = useState(l.target_n != null ? String(Number(l.target_n)) : '')
   const [tfrom, setTfrom] = useState(l.target_from ?? '')
   const [tscale, setTscale] = useState(l.target_scale !== false)
@@ -144,6 +145,7 @@ function QuickEdit({ l, fix, onSaved }: { l: FullLaw; fix?: FixEdit; onSaved: (m
       if (!r.ok) { const d = await r.json().catch(() => ({})); setErr((d as { error?: string }).error ?? 'Could not save.'); setBusy(false); return }
       if (fix) {
         if (howText.trim() !== (fix.howText ?? '').trim()) await fetch('/api/fix-howto', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: fix.textKey, text: howText }) })
+        if (mgrOnly !== !!fix.managersOnly) await fetch('/api/fix-howto', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: fix.textKey, managersOnly: mgrOnly }) })
         if (isCheck !== fix.isCheck) await fetch('/api/fix-howto', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: fix.textKey, check: isCheck }) })
         dropJson('/api/fix-howto')
       }
@@ -183,6 +185,7 @@ function QuickEdit({ l, fix, onSaved }: { l: FullLaw; fix?: FixEdit; onSaved: (m
         <label className={lab}>Remind staff of what happens if it is {rule ? 'broken' : 'not done'}</label>
         <select value={reminder} onChange={e => setReminder(e.target.value)} className={inp}><option value="none">No reminder</option><option value="login">After login, before work starts</option><option value="first_sale">After the first sale of the day, and again at mid-day</option></select>
       </div>
+      {fix && <label className="flex items-start gap-2 text-[13px] text-gray-800"><input type="checkbox" checked={mgrOnly} onChange={e => setMgrOnly(e.target.checked)} className="mt-0.5 h-4 w-4" /><span><b>🔒 Only managers and owners see this task.</b> Staff do not see it in the To do list.</span></label>}
       {fix?.showCheck && <label className="flex items-start gap-2 text-[13px] text-gray-800"><input type="checkbox" checked={isCheck} onChange={e => setIsCheck(e.target.checked)} className="mt-0.5 h-4 w-4" /><span><b>This is a check, not a fault.</b> The Manager looks, then confirms &quot;fine&quot;. It sits in the Checks group.</span></label>}
       <div className="sticky bottom-0 -mx-2.5 -mb-2.5 border-t border-blue-200 bg-white px-2.5 py-2">
         {err && <p className="pb-1.5 text-[12px] font-semibold text-red-600">{err}</p>}

@@ -11,7 +11,7 @@ const DEFAULT_CHECKS = ['live|vcp', 'live|loss', 'live|review', 'live|dup', 'liv
 export async function GET() {
   const { error } = await requireAuth()
   if (error) return error
-  try { return success({ howto: await getSetting<Record<string, string>>('fix_howto', {}), checks: await getSetting<string[]>('check_tasks', DEFAULT_CHECKS), belowDays: await getSetting<number>('below_cost_days', 30) }) } catch (e) { return handleError('fix-howto GET', e) }
+  try { return success({ howto: await getSetting<Record<string, string>>('fix_howto', {}), checks: await getSetting<string[]>('check_tasks', DEFAULT_CHECKS), belowDays: await getSetting<number>('below_cost_days', 30), managersOnly: await getSetting<string[]>('task_managers_only', []) }) } catch (e) { return handleError('fix-howto GET', e) }
 }
 export async function PATCH(req: NextRequest) {
   const { session, error } = await requireAuth()
@@ -22,6 +22,12 @@ export async function PATCH(req: NextRequest) {
     if (typeof b.belowDays === 'number') { await setSetting('below_cost_days', Math.max(1, Math.min(3650, Math.round(b.belowDays))), actorKey(session.user as never)); return success({ ok: true }) }
     const key = String(b.key ?? '').slice(0, 120)
     if (!key) return badRequest('Which fix task?')
+    if (typeof (b as { managersOnly?: unknown }).managersOnly === 'boolean') {   // a fix task row only managers and owners see (shown to them with a padlock)
+      const cur = await getSetting<string[]>('task_managers_only', [])
+      const next = (b as { managersOnly: boolean }).managersOnly ? Array.from(new Set([...cur, key])) : cur.filter(k => k !== key)
+      await setSetting('task_managers_only', next, actorKey(session.user as never))
+      return success({ ok: true })
+    }
     if (typeof b.check === 'boolean') {
       const cur = await getSetting<string[]>('check_tasks', DEFAULT_CHECKS)
       const next = b.check ? Array.from(new Set([...cur, key])) : cur.filter(k => k !== key)
