@@ -1,5 +1,6 @@
 'use client'
 import { LAW_TO_CHIP } from '@/lib/flagChipMap'
+import { isExcluded, type FixExclusion } from '@/lib/fixExclusions'
 import PageAnalytics from '@/components/PageAnalytics'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import PageGuide from '@/components/PageGuide'
@@ -263,7 +264,10 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const has = (r: Row, s: string) => r.flags.some(f => f.includes(s))
   // "Looked, it is fine": a check the Manager has confirmed stays off the list until something new happens to that item (its signature changes).
   const { data: confRaw, reload: reloadConf } = useJson<{ rows?: { item_id: number; kind: string; signature: string }[]; data?: { rows?: { item_id: number; kind: string; signature: string }[] } }>('/api/item-confirmations', {})
-  const { data: howRaw } = useJson<{ checks?: string[]; data?: { checks?: string[] } }>('/api/fix-howto', {})
+  const { data: howRaw } = useJson<{ checks?: string[]; exclusions?: Record<string, FixExclusion>; data?: { checks?: string[]; exclusions?: Record<string, FixExclusion> } }>('/api/fix-howto', {})
+  const exclusions = howRaw?.exclusions ?? howRaw?.data?.exclusions ?? {}   // setting fix_exclusions: rows each fix task leaves out
+  const exRow = (r: Row) => ({ id: Number(r.item.id), type: String(r.item.product_type ?? 'goods'), gmc: String((r.item as { gmc_type?: string }).gmc_type ?? ''), group: r.grp, soh: r.soh })
+  const leftOut = (chip: string, r: Row) => isExcluded(exclusions[`live|${chip}`], exRow(r))
   const checkKinds = (howRaw?.checks ?? howRaw?.data?.checks ?? []).filter(k => k.startsWith('live|')).map(k => k.slice(5))
   const confRows = (confRaw?.rows ?? confRaw?.data?.rows ?? []) as { item_id: number; kind: string; signature: string; at?: string; by?: string; note?: string }[]
   const confMap = new Map(confRows.map(c => [`${c.item_id}|${c.kind}`, c.signature]))
@@ -447,20 +451,26 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     return o
   })()
   // The Waiting page needs each fix task's open rows, but only this list can work them out (they come from the rows on screen). So the list reports them, once its figures change: the server keeps them for the Waiting pages.
+  const excludeOptions = useMemo(() => ({
+    types: Array.from(new Set(allRows.map(r => String(r.item.product_type ?? 'goods')))).sort(),
+    gmc: Array.from(new Set(allRows.map(r => String((r.item as { gmc_type?: string }).gmc_type ?? '')).filter(Boolean))).sort(),
+    groups: Array.from(new Set(allRows.map(r => r.grp || '(no group)'))).sort(),
+    items: allRows.map(r => ({ id: Number(r.item.id), name: String(r.item.name ?? '') })),
+  }), [allRows])
   const reportedRef = useRef('')
   useEffect(() => {
     if (countMode || !session || allRows.length === 0) return
     const payload: Record<string, { label: string; ids: number[] }> = {}
     for (const f of FILTERS) {
       if (['neg', 'over90', 'never', 'grpok', 'spok', 'due'].includes(f.key)) continue
-      const test = checkKinds.includes(f.key) ? (r: Row) => f.test(r) && !confirmed(f.key, r) : f.test
+      const test = checkKinds.includes(f.key) ? (r: Row) => f.test(r) && !confirmed(f.key, r) && !leftOut(f.key, r) : (r: Row) => f.test(r) && !leftOut(f.key, r)
       payload[f.key] = { label: f.label, ids: allRows.filter(r => test(r)).map(r => Number(r.item.id)).filter(Number.isFinite).sort((a, b) => a - b) }
     }
     const sig = JSON.stringify(Object.entries(payload).map(([k, v]) => [k, v.ids.length, v.ids[0] ?? 0, v.ids[v.ids.length - 1] ?? 0]))
     if (sig === reportedRef.current) return
     const t = setTimeout(() => { reportedRef.current = sig; void fetch('/api/fix-counts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ list: 'live', chips: payload }) }).catch(() => {}) }, 5000)
     return () => clearTimeout(t)
-  }, [allRows, session, countMode, confRows.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [allRows, session, countMode, confRows.length, JSON.stringify(exclusions)]) // eslint-disable-line react-hooks/exhaustive-deps
   const pages: EnginePage[] = useMemo(() => countMode ? [
     { title: 'Count these', line: 'Below-zero items first, then the most overdue. Type what is on the shelf and tap ✓.', keys: [], custom: true, how: [{ what: 'Stk', text: 'What the books say is on the shelf (red when below zero).' }, { what: 'Count', text: 'Type what you counted, then tap ✓ or press Enter. A loss needs a reason; a pack must be counted too.' }] },
     { title: 'Last counts', line: 'When each was last counted and how often it should be.', keys: ['soh', 'days', 'lastcnt', 'interval'], how: [{ what: 'Cnt', text: 'Days the count is overdue.' }, { what: 'Counted', text: 'The date it was last counted.' }, { what: 'Every', text: 'How often it should be counted.' }] },
@@ -481,7 +491,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   // On Live, Negative / Over 90d / Never counted are not separate tasks: they are rows of To count.
   const chips: EngineChip<Row>[] = FILTERS.filter(f => countMode ? COUNT_KEYS.includes(f.key) : !['neg', 'over90', 'never'].includes(f.key)).map(f => {
     const fx = countMode ? undefined : FIX[f.key]
-    return { key: f.key, label: f.label, level: 'items', kind: f.kind, about: ABOUT[f.key], pair: PAIR[f.key], hideRow: f.key === 'grpok' || f.key === 'spok', tool: f.key === 'due' ? { icon: '📋', label: 'Count records and history', onClick: () => { setRecMode('list'); setRecordsOpen(true) } } : undefined, test: checkKinds.includes(f.key) ? (r: Row) => f.test(r) && !confirmed(f.key, r) : f.test, sort: FIX_SORT[f.key] ?? (f.key === 'neg' ? { key: 'soh', dir: 1 } : f.key === 'over90' ? { key: 'dueorder', dir: -1 } : undefined),
+    return { key: f.key, label: f.label, level: 'items', kind: f.kind, about: ABOUT[f.key], pair: PAIR[f.key], hideRow: f.key === 'grpok' || f.key === 'spok', tool: f.key === 'due' ? { icon: '📋', label: 'Count records and history', onClick: () => { setRecMode('list'); setRecordsOpen(true) } } : undefined, test: checkKinds.includes(f.key) ? (r: Row) => f.test(r) && !confirmed(f.key, r) && !leftOut(f.key, r) : (r: Row) => f.test(r) && !leftOut(f.key, r), sort: FIX_SORT[f.key] ?? (f.key === 'neg' ? { key: 'soh', dir: 1 } : f.key === 'over90' ? { key: 'dueorder', dir: -1 } : undefined),
       fix: fx ? { title: fx.title, line: fx.line, keys: [...fx.keys.map(k => (k === 'why' ? 'why_' + f.key : k)), ...(checkKinds.includes(f.key) ? ['ok'] : [])] as string[], how: fx.how } : undefined }
   })
 
@@ -621,7 +631,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
 
   return (
     <div className="col-span-2 sm:col-span-3 md:col-span-6">
-      <ListEngine<Row> lawsArea={countMode ? "counts" : "items,counts"} sidePage={countMode ? { label: 'Count records and analytics', render: back => <CountSide h={h} back={back} /> } : { label: 'Analytics', render: () => <LiveSide /> }} rows={rows} persistKey="live" rowKey={r => String(r.item.id)} leftHeader="Item" leftWidth={W_NAME} leftSort={r => r.item.name.toLowerCase()}
+      <ListEngine<Row> excludeOptions={excludeOptions} lawsArea={countMode ? "counts" : "items,counts"} sidePage={countMode ? { label: 'Count records and analytics', render: back => <CountSide h={h} back={back} /> } : { label: 'Analytics', render: () => <LiveSide /> }} rows={rows} persistKey="live" rowKey={r => String(r.item.id)} leftHeader="Item" leftWidth={W_NAME} leftSort={r => r.item.name.toLowerCase()}
         noLawsPage={!countMode} flagKeyMap={LAW_TO_CHIP} chipsSlotId={countMode ? undefined : 'live-chip-slot'} menuItems={[{ label: picsOn ? 'Hide item pictures' : 'Show item pictures', icon: '🖼', on: picsOn, onClick: togglePics }]} leftCell={leftCell} cols={cols} pages={pages} chips={chips} levelLabels={{ items: 'ITEMS' }} extrasLabel="ELSEWHERE" extras={EXTRAS} chipsOneLine
         customHeader={customHeader} customCell={customCell}
         rowProps={r => pressProps(r.item.id)} rowFill={r => (liveSelectedIds.includes(r.item.id) ? 'bg-green-100' : undefined)}

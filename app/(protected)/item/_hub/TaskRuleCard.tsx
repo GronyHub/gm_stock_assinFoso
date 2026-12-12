@@ -23,7 +23,7 @@ type Rec = { done: { law_id?: number | null; day: string; recorded_by: string; t
 const cap = (t: string | null | undefined) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : '')
 const TYPE: Record<string, string> = { recurring: 'Task', standing: 'Rule', app: 'Rule checked by the app', flag: 'Fix task', target: 'Weekly task' }
 const sec = 'rounded-xl border border-gray-200 bg-gray-50 px-2 py-1'
-export type FixEdit = { textKey: string; howText?: string; fallback: string; isCheck: boolean; showCheck: boolean; managersOnly?: boolean; showNames?: boolean; cols?: { key: string; label: string; on: boolean }[]; onSaved: () => void }
+export type FixEdit = { textKey: string; howText?: string; fallback: string; isCheck: boolean; showCheck: boolean; managersOnly?: boolean; showNames?: boolean; exclude?: { value: import('@/lib/fixExclusions').FixExclusion; options: import('./ListEngine').ExcludeOptions }; cols?: { key: string; label: string; on: boolean }[]; onSaved: () => void }
 export default function TaskRuleCard({ law: l0, onClose, onChanged, extra, fix }: { law: FullLaw; onClose: () => void; onChanged?: () => void; extra?: ReactNode; fix?: FixEdit }) {   // extra: controls that belong to where the card was opened from (a fix task's position, share and history)
   const { data: session } = useSession()
   const mgr = isOwnerLevel(session?.user as never)

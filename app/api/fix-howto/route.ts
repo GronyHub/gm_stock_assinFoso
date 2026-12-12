@@ -11,7 +11,7 @@ const DEFAULT_CHECKS = ['live|vcp', 'live|loss', 'live|review', 'live|dup', 'liv
 export async function GET() {
   const { error } = await requireAuth()
   if (error) return error
-  try { return success({ howto: await getSetting<Record<string, string>>('fix_howto', {}), checks: await getSetting<string[]>('check_tasks', DEFAULT_CHECKS), belowDays: await getSetting<number>('below_cost_days', 30), cols: await getSetting<Record<string, string[]>>('fix_cols', {}), showNames: await getSetting<string[]>('fix_label_names', []), managersOnly: await getSetting<string[]>('task_managers_only', []) }) } catch (e) { return handleError('fix-howto GET', e) }
+  try { return success({ howto: await getSetting<Record<string, string>>('fix_howto', {}), checks: await getSetting<string[]>('check_tasks', DEFAULT_CHECKS), belowDays: await getSetting<number>('below_cost_days', 30), cols: await getSetting<Record<string, string[]>>('fix_cols', {}), showNames: await getSetting<string[]>('fix_label_names', []), exclusions: await getSetting<Record<string, unknown>>('fix_exclusions', {}), managersOnly: await getSetting<string[]>('task_managers_only', []) }) } catch (e) { return handleError('fix-howto GET', e) }
 }
 export async function PATCH(req: NextRequest) {
   const { session, error } = await requireAuth()
@@ -22,6 +22,16 @@ export async function PATCH(req: NextRequest) {
     if (typeof b.belowDays === 'number') { await setSetting('below_cost_days', Math.max(1, Math.min(3650, Math.round(b.belowDays))), actorKey(session.user as never)); return success({ ok: true }) }
     const key = String(b.key ?? '').slice(0, 120)
     if (!key) return badRequest('Which fix task?')
+    if ('exclude' in (b as object)) {   // the rows this fix task leaves out (lib/fixExclusions); null or empty clears it
+      const e = (b as { exclude?: Record<string, unknown> | null }).exclude
+      const strs = (x: unknown) => (Array.isArray(x) ? x.map(v => String(v).slice(0, 80)).slice(0, 200) : [])
+      const clean = e ? { types: strs(e.types), gmc: strs(e.gmc), groups: strs(e.groups), items: (Array.isArray(e.items) ? e.items : []).map(Number).filter(Number.isInteger).slice(0, 2000),
+        stock: e.stock && typeof e.stock === 'object' && ['lt', 'lte', 'eq', 'gte', 'gt'].includes(String((e.stock as { op?: unknown }).op)) && Number.isFinite(Number((e.stock as { n?: unknown }).n)) ? { op: String((e.stock as { op: string }).op), n: Number((e.stock as { n: unknown }).n) } : null } : null
+      const all = await getSetting<Record<string, unknown>>('fix_exclusions', {})
+      if (clean && (clean.types.length || clean.gmc.length || clean.groups.length || clean.items.length || clean.stock)) all[key] = clean; else delete all[key]
+      await setSetting('fix_exclusions', all, actorKey(session.user as never))
+      return success({ ok: true })
+    }
     if (typeof (b as { showNames?: unknown }).showNames === 'boolean') {   // put the individual names of the people responsible on the fix task's label
       const cur = await getSetting<string[]>('fix_label_names', [])
       await setSetting('fix_label_names', (b as { showNames: boolean }).showNames ? Array.from(new Set([...cur, key])) : cur.filter(k => k !== key), actorKey(session.user as never))

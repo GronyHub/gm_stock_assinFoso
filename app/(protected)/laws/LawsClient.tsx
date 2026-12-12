@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { CATEGORY_KEYWORDS, DAY_CODES, DAY_NAMES, LAW_CATEGORIES, LAW_FREQUENCIES, LAW_TYPES, PROOFS, UNCATEGORISED, scheduleText } from '@/lib/lawCategories'
 import CustomerServiceCode from '../item/_components/CustomerServiceCode'
 import { dropJson } from '../item/_hub/HubListKit'
+import { STOCK_OPS, type FixExclusion } from '@/lib/fixExclusions'
 import CategoryTraining, { hasTraining, useQuizMine } from './CategoryTraining'
 import GuideVideo from '@/components/GuideVideo'
 import { ASSIGNMENTS, assignmentLabel } from '@/lib/assignment'
@@ -674,7 +675,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
   )
 }
 
-function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kind, fix }: { fix?: { textKey: string; howText?: string; fallback: string; isCheck: boolean; showCheck: boolean; managersOnly?: boolean; showNames?: boolean; cols?: { key: string; label: string; on: boolean }[]; onSaved: () => void }; d: Draft; subs: string[]; tasks: { id: number; text: string }[]; onClose: () => void; onSaved: (m: string) => void; inline?: boolean; lockType?: boolean; kind?: 'task' | 'rule' }) {   // kind: opened from the Tasks section or from the Rules list: only that kind is offered
+function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kind, fix }: { fix?: { textKey: string; howText?: string; fallback: string; isCheck: boolean; showCheck: boolean; managersOnly?: boolean; showNames?: boolean; exclude?: { value: FixExclusion; options: { types: string[]; gmc: string[]; groups: string[]; items: { id: number; name: string }[] } }; cols?: { key: string; label: string; on: boolean }[]; onSaved: () => void }; d: Draft; subs: string[]; tasks: { id: number; text: string }[]; onClose: () => void; onSaved: (m: string) => void; inline?: boolean; lockType?: boolean; kind?: 'task' | 'rule' }) {   // kind: opened from the Tasks section or from the Rules list: only that kind is offered
   const [d, setD] = useState<Draft>(start)
   const [act, setAct] = useState<{ key: string; done: string; n: string }>({ key: '', done: 'cleared', n: '5' })   // the rows of a fix task this scheduled task is about (setting task_activity)
   const [penalty, setPenalty] = useState(() => !(start.violations.length > 0 && start.violations.every(v => String(v.points) === '0')))   // does missing it cost points? (a clock-in hold needs none)
@@ -690,6 +691,9 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
   const [isCheck, setIsCheck] = useState(!!fix?.isCheck)
   const [mgrOnly, setMgrOnly] = useState(!!fix?.managersOnly)
   const [showNames, setShowNames] = useState(!!fix?.showNames)
+  const [ex, setEx] = useState<FixExclusion>(() => fix?.exclude?.value ?? {})   // the rows this fix task leaves out
+  const [exQ, setExQ] = useState('')
+  const flip = (k: 'types' | 'gmc' | 'groups', v: string) => setEx(e => { const cur = e[k] ?? []; return { ...e, [k]: cur.includes(v) ? cur.filter(x => x !== v) : [...cur, v] } })
   const [colsOn, setColsOn] = useState<string[]>(() => (fix?.cols ?? []).filter(c => c.on).map(c => c.key))   // the columns this fix task's rows show
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -713,6 +717,7 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
       if (mgrOnly !== !!fix.managersOnly) await patch({ managersOnly: mgrOnly })
       if (isCheck !== fix.isCheck) await patch({ check: isCheck })
       if (showNames !== !!fix.showNames) await patch({ showNames })
+      if (fix.exclude && JSON.stringify(ex) !== JSON.stringify(fix.exclude.value)) await patch({ exclude: ex })
       if (fix.cols && colsOn.join('|') !== fix.cols.filter(c => c.on).map(c => c.key).join('|')) await patch({ cols: colsOn })
       dropJson('/api/fix-howto'); fix.onSaved()
     }
@@ -859,6 +864,20 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
         {['standing', 'app'].includes(d.law_type) && <div><label className={lab}>Don&apos;t (one per line, optional)</label><textarea value={d.donts} onChange={e => set('donts', e.target.value)} rows={3} className={inp} /></div>}
         {fix && <div><label className={lab}>How to fix it (shows under the task in the To do list)</label><textarea value={howText} onChange={e => setHowText(e.target.value)} rows={3} placeholder={fix.fallback || 'Say, in a few short steps, how this is done.'} className={inp} /></div>}
         {fix?.cols && fix.cols.length > 0 && <div><label className={lab}>Columns shown on this task&apos;s rows</label><div className="grid grid-cols-2 gap-1.5">{fix.cols.map(c => { const on = colsOn.includes(c.key); return <label key={c.key} className={`flex items-center gap-2 rounded-lg border px-2 py-1.5 text-[13px] ${on ? 'border-blue-500 bg-blue-50 font-bold text-blue-900' : 'border-gray-200 bg-white text-gray-700'}`}><input type="checkbox" checked={on} onChange={() => setColsOn(a => on ? a.filter(k => k !== c.key) : [...a, c.key])} className="h-4 w-4" />{c.label}</label> })}</div><p className="mt-0.5 text-[12px] text-gray-500">Ticked columns appear, in the order you tick them. Untick all to go back to the standard columns.</p></div>}
+        {fix?.exclude && (() => { const o = fix.exclude.options, chip = (on: boolean) => `rounded-lg px-2.5 py-1.5 text-[12px] font-bold ${on ? 'bg-red-600 text-white' : 'bg-white text-gray-700 ring-1 ring-gray-300'}`, picked = new Set(ex.items ?? []), q = exQ.trim().toLowerCase()
+          return <div className="space-y-2 rounded-xl border border-gray-200 bg-gray-50 p-2.5">
+            <p className="text-[12px] font-bold uppercase text-gray-700">Exclusions: rows this task leaves out</p>
+            <p className="text-[12px] text-gray-500">Tap to leave out. A row that matches any choice below is not part of this task, its count or the staff&apos;s Waiting lines.</p>
+            <div><label className={lab}>Type</label><div className="flex flex-wrap gap-1.5">{o.types.map(t => <button key={t} type="button" onClick={() => flip('types', t)} className={chip(!!ex.types?.includes(t))}>{t}</button>)}</div></div>
+            {o.gmc.length > 0 && <div><label className={lab}>Pack kind</label><div className="flex flex-wrap gap-1.5">{o.gmc.map(t => <button key={t} type="button" onClick={() => flip('gmc', t)} className={chip(!!ex.gmc?.includes(t))}>{t}</button>)}</div></div>}
+            <div><label className={lab}>Group</label><div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">{o.groups.map(t => <button key={t} type="button" onClick={() => flip('groups', t)} className={chip(!!ex.groups?.includes(t))}>{t}</button>)}</div></div>
+            <div><label className={lab}>Stock</label><div className="flex items-center gap-2"><select value={ex.stock ? ex.stock.op : ''} onChange={e => setEx(x => ({ ...x, stock: e.target.value ? { op: e.target.value as 'lt', n: x.stock?.n ?? 0 } : null }))} className={inp}><option value="">No stock rule</option>{STOCK_OPS.map(s0 => <option key={s0.key} value={s0.key}>Leave out stock {s0.label}</option>)}</select>{ex.stock && <input type="number" value={String(ex.stock.n)} onChange={e => setEx(x => ({ ...x, stock: x.stock ? { ...x.stock, n: Number(e.target.value) } : null }))} className={inp + ' w-24'} />}</div></div>
+            <div><label className={lab}>Selected items</label>
+              {picked.size > 0 && <div className="mb-1.5 flex flex-wrap gap-1.5">{o.items.filter(i => picked.has(i.id)).map(i => <button key={i.id} type="button" onClick={() => setEx(x => ({ ...x, items: (x.items ?? []).filter(y => y !== i.id) }))} className="rounded-lg bg-red-600 px-2 py-1 text-[12px] font-bold text-white">{i.name} ✕</button>)}</div>}
+              <input value={exQ} onChange={e => setExQ(e.target.value)} placeholder="Search an item to leave out" className={inp} />
+              {q.length >= 2 && <div className="mt-1 max-h-44 overflow-y-auto rounded-lg border border-gray-200 bg-white">{o.items.filter(i => !picked.has(i.id) && i.name.toLowerCase().includes(q)).slice(0, 30).map(i => <button key={i.id} type="button" onClick={() => { setEx(x => ({ ...x, items: [...(x.items ?? []), i.id] })); setExQ('') }} className="block w-full border-b border-gray-100 px-2 py-1.5 text-left text-[13px] text-gray-800">{i.name}</button>)}</div>}
+            </div>
+          </div> })()}
         {fix && <label className="flex items-start gap-2 rounded-xl bg-gray-50 p-2 text-[13px] text-gray-800"><input type="checkbox" checked={showNames} onChange={e => setShowNames(e.target.checked)} className="mt-0.5 h-4 w-4" /><span><b>Show the individual names on the label.</b> The To do list then names each person responsible (for example &quot;Bino · James&quot;) instead of the position (&quot;All staff&quot;).</span></label>}
         {fix && <label className="flex items-start gap-2 rounded-xl bg-gray-50 p-2 text-[13px] text-gray-800"><input type="checkbox" checked={mgrOnly} onChange={e => setMgrOnly(e.target.checked)} className="mt-0.5 h-4 w-4" /><span><b>🔒 Only managers and owners see this task.</b> Staff do not see it in the To do list.</span></label>}
         {fix?.showCheck && <label className="flex items-start gap-2 rounded-xl bg-gray-50 p-2 text-[13px] text-gray-800"><input type="checkbox" checked={isCheck} onChange={e => setIsCheck(e.target.checked)} className="mt-0.5 h-4 w-4" /><span><b>This is a check, not a fault.</b> The Manager looks, then confirms &quot;fine&quot;. It sits in the Checks group.</span></label>}

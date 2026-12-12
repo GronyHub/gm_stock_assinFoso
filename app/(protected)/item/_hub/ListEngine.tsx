@@ -8,6 +8,8 @@ import { parseViolations } from '@/lib/lawViolations'
 import { scheduleText } from '@/lib/lawCategories'
 import { setPendingLaw } from '@/lib/pendingLaw'
 import { takeChip } from '@/lib/pendingChip'
+import type { FixExclusion } from '@/lib/fixExclusions'
+export type ExcludeOptions = { types: string[]; gmc: string[]; groups: string[]; items: { id: number; name: string }[] }
 import type { FullLaw } from '../../laws/LawsClient'
 import HubLawsList from './HubLawsList'
 import { hasTraining } from '../../laws/CategoryTraining'
@@ -56,6 +58,7 @@ export type EngineProps<T> = {
   chips: EngineChip<T>[]
   extras?: EngineExtra[]
   onRowClick?: (r: T) => void
+  excludeOptions?: ExcludeOptions   // what a fix task's Exclusions setting can pick from (types, pack kinds, groups, items)
   chipGroups?: { title: string; keys: string[] }[]   // fix tasks shown under their own red header in the To do list, above the other fix tasks
   noLawsPage?: boolean                    // no swipe-right tasks-and-rules page: a link to one of its rules opens that rule's card instead
   flagKeyMap?: Record<string, string>     // a fix-task rule's flag key -> this list's chip key, so the chip's ⓘ card shows its rule
@@ -271,14 +274,14 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   }, [owner, pageLaws, links]) // eslint-disable-line react-hooks/exhaustive-deps
   // The owner's voice instructions for this page (recorded in Customise this page): a Play button for everyone.
   const { data: voiceRaw } = useJson<{ notes?: Record<string, { url: string }>; data?: { notes?: Record<string, { url: string }> } }>('/api/list-voice', {})
-  const { data: howRaw, reload: reloadHow } = useJson<{ howto?: Record<string, string>; checks?: string[]; managersOnly?: string[]; cols?: Record<string, string[]>; showNames?: string[]; data?: { howto?: Record<string, string>; checks?: string[]; managersOnly?: string[]; cols?: Record<string, string[]>; showNames?: string[] } }>('/api/fix-howto', {})
+  const { data: howRaw, reload: reloadHow } = useJson<{ howto?: Record<string, string>; checks?: string[]; managersOnly?: string[]; cols?: Record<string, string[]>; showNames?: string[]; exclusions?: Record<string, FixExclusion>; data?: { howto?: Record<string, string>; checks?: string[]; managersOnly?: string[]; cols?: Record<string, string[]>; showNames?: string[]; exclusions?: Record<string, FixExclusion> } }>('/api/fix-howto', {})
   const howto = howRaw?.howto ?? howRaw?.data?.howto ?? {}
   const checkSet = howRaw?.checks ?? howRaw?.data?.checks ?? []
   const mgrOnly = howRaw?.managersOnly ?? howRaw?.data?.managersOnly ?? []
   const namesOn = howRaw?.showNames ?? howRaw?.data?.showNames ?? []   // setting fix_label_names: fix tasks whose label names the people, not the position
   const fixColsMap = howRaw?.cols ?? howRaw?.data?.cols ?? {}   // setting fix_cols: the columns each fix task's rows show
   const fixCols = fixPage && active ? fixColsMap[`${p.persistKey ?? ''}|${active.key}`] : undefined
-  const fixEditFor = (c: EngineChip<T>) => ({ textKey: `${p.persistKey ?? ''}|${c.key}`, howText: howto[`${p.persistKey ?? ''}|${c.key}`], fallback: c.fix?.line ?? '', isCheck: isCheck(c.key), showCheck: true, managersOnly: isMgrOnly(c.key), showNames: namesOn.includes(`${p.persistKey ?? ''}|${c.key}`), cols: Object.entries(p.cols as Record<string, EngineCol<unknown>>).filter(([, v]) => v?.label).map(([k, v]) => ({ key: k, label: v.label, on: (fixColsMap[`${p.persistKey ?? ''}|${c.key}`] ?? c.fix?.keys ?? []).includes(k) })), onSaved: reloadHow })
+  const fixEditFor = (c: EngineChip<T>) => ({ textKey: `${p.persistKey ?? ''}|${c.key}`, howText: howto[`${p.persistKey ?? ''}|${c.key}`], fallback: c.fix?.line ?? '', isCheck: isCheck(c.key), showCheck: true, managersOnly: isMgrOnly(c.key), showNames: namesOn.includes(`${p.persistKey ?? ''}|${c.key}`), exclude: p.excludeOptions ? { value: (howRaw?.exclusions ?? howRaw?.data?.exclusions ?? {})[`${p.persistKey ?? ''}|${c.key}`] ?? {}, options: p.excludeOptions } : undefined, cols: Object.entries(p.cols as Record<string, EngineCol<unknown>>).filter(([, v]) => v?.label).map(([k, v]) => ({ key: k, label: v.label, on: (fixColsMap[`${p.persistKey ?? ''}|${c.key}`] ?? c.fix?.keys ?? []).includes(k) })), onSaved: reloadHow })
   const isMgrOnly = (k: string) => mgrOnly.includes(`${p.persistKey ?? ''}|${k}`)
   const grouped = new Set((p.chipGroups ?? []).flatMap(g => g.keys))
   const isCheck = (k: string) => !grouped.has(k) && checkSet.includes(`${p.persistKey ?? ''}|${k}`)
