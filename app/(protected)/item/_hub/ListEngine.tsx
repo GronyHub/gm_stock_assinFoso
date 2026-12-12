@@ -249,10 +249,13 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   }, [owner, pageLaws, links]) // eslint-disable-line react-hooks/exhaustive-deps
   // The owner's voice instructions for this page (recorded in Customise this page): a Play button for everyone.
   const { data: voiceRaw } = useJson<{ notes?: Record<string, { url: string }>; data?: { notes?: Record<string, { url: string }> } }>('/api/list-voice', {})
-  const { data: howRaw, reload: reloadHow } = useJson<{ howto?: Record<string, string>; checks?: string[]; managersOnly?: string[]; data?: { howto?: Record<string, string>; checks?: string[]; managersOnly?: string[] } }>('/api/fix-howto', {})
+  const { data: howRaw, reload: reloadHow } = useJson<{ howto?: Record<string, string>; checks?: string[]; managersOnly?: string[]; cols?: Record<string, string[]>; data?: { howto?: Record<string, string>; checks?: string[]; managersOnly?: string[]; cols?: Record<string, string[]> } }>('/api/fix-howto', {})
   const howto = howRaw?.howto ?? howRaw?.data?.howto ?? {}
   const checkSet = howRaw?.checks ?? howRaw?.data?.checks ?? []
   const mgrOnly = howRaw?.managersOnly ?? howRaw?.data?.managersOnly ?? []
+  const fixColsMap = howRaw?.cols ?? howRaw?.data?.cols ?? {}   // setting fix_cols: the columns each fix task's rows show
+  const fixCols = fixPage && active ? fixColsMap[`${p.persistKey ?? ''}|${active.key}`] : undefined
+  const fixEditFor = (c: EngineChip<T>) => ({ textKey: `${p.persistKey ?? ''}|${c.key}`, howText: howto[`${p.persistKey ?? ''}|${c.key}`], fallback: c.fix?.line ?? '', isCheck: isCheck(c.key), showCheck: true, managersOnly: isMgrOnly(c.key), cols: Object.entries(p.cols as Record<string, EngineCol<unknown>>).filter(([, v]) => v?.label).map(([k, v]) => ({ key: k, label: v.label, on: (fixColsMap[`${p.persistKey ?? ''}|${c.key}`] ?? c.fix?.keys ?? []).includes(k) })), onSaved: reloadHow })
   const isMgrOnly = (k: string) => mgrOnly.includes(`${p.persistKey ?? ''}|${k}`)
   const grouped = new Set((p.chipGroups ?? []).flatMap(g => g.keys))
   const isCheck = (k: string) => !grouped.has(k) && checkSet.includes(`${p.persistKey ?? ''}|${k}`)
@@ -265,13 +268,13 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const [playing, setPlaying] = useState(false)
   const togglePlay = () => { const a = audioEl.current; if (!a) return; if (playing) { a.pause(); a.currentTime = 0; setPlaying(false) } else { void a.play().then(() => setPlaying(true)).catch(() => setPlaying(false)) } }
   const pages = useMemo(() => {
-    if (fixPage) return [fixPage]
+    if (fixPage) return [fixCols ? { ...fixPage, keys: fixCols.filter(k => (p.cols as Record<string, unknown>)[k]) } : fixPage]
     if (!layout) return p.pages
     const hp = new Set(layout.hiddenPages ?? []), hc = new Set(layout.hiddenCols ?? []), ord = layout.order ?? []
     const rank = (t: string) => { const i = ord.indexOf(t); return i < 0 ? 999 : i }
     const out = p.pages.filter(pg => !hp.has(pg.title)).map(pg => (pg.keys.some(k => hc.has(k)) ? { ...pg, keys: pg.keys.filter(k => !hc.has(k)) } : pg)).filter(pg => pg.keys.length > 0 || pg.custom)
     return out.length ? [...out].sort((a, b) => rank(a.title) - rank(b.title)) : p.pages
-  }, [fixPage, p.pages, layout])
+  }, [fixPage, fixCols, p.pages, layout, p.cols])
   // Each column is as wide as its longest figure needs (and its header, shortened when that helps), never wider than its designed width.
   const fit = useMemo(() => {
     const sample: T[] = []
