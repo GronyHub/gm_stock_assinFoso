@@ -436,8 +436,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   ] : [
     { title: STORY[0].title, line: PAGE_HELP[0].line, keys: [], how: PAGE_HELP[0].how, custom: true },
     ...STORY.slice(1).map((s2, i) => ({ title: s2.title, line: PAGE_HELP[i + 1].line, keys: s2.keys as string[], how: PAGE_HELP[i + 1].how, wide: !!s2.wide })),
-    ...(checkKinds.length > 0 ? [{ wide: true, title: 'Confirmed checks', line: checkKinds.map(k => { const f = FILTERS.find(x => x.key === k); const base = f ? rows.filter(f.test).length : 0; const ok = f ? rows.filter(r => f.test(r) && confirmed(k, r)).length : 0; return `${f?.label ?? k} ${ok}/${base}` }).join(' · '), keys: checkKinds.map(k => 'cf_' + k) as string[], how: [{ what: 'Date', text: 'When the Manager last confirmed this check fine on that item (month-day).' }, { what: 'back', text: 'Something new happened after the confirmation, so it needs another look.' }, { what: 'Line above', text: 'Confirmed over flagged: how far through each check the Manager is.' }] }] : []),
-  ], [countMode, rows, confRows.length, checkKinds.join(',')])
+  ], [countMode])
   const COUNT_KEYS = ['due', 'neg', 'over90', 'never']
   const liveFilterRef = useRef('all')   // the chip that is on: a row tapped from a count task opens the item on its Count tab
   // What each "Show" filter means (the ⓘ in the list).
