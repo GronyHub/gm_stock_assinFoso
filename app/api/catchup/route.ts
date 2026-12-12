@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
   try {
     const me = String((session.user as { username?: string }).username ?? '').toLowerCase()
     const items = await debtOf(me), st = await catchupSettings()
-    const body: Record<string, unknown> = { locked: items.length > 0, items, blockClockIn: st.blockClockIn }
+    const body: Record<string, unknown> = { locked: items.length > 0, items, blockClockIn: st.blockClockIn, lockLaws: st.blockClockIn ? st.laws : [], gateModes: await getSetting<Record<string, string>>('clock_gate', {}) }   // lockLaws/gateModes: which tasks hold the clock-in back (everyone may read this: it is shown as a penalty)
     if (isOwnerLevel(session.user as never) && req.nextUrl.searchParams.get('all') === '1') {
       const locked: { who: string; items: typeof items }[] = []
       for (const w of await staffNames()) { const d = await debtOf(w); if (d.length) locked.push({ who: w, items: d }) }
