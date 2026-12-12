@@ -5,6 +5,7 @@ import { getSetting, setSetting } from '@/lib/shopSettings'
 import { rotaRolesFor } from '@/lib/rota'
 import { MANAGERS } from '@/lib/signers'
 import { allStaff } from '@/lib/flagShares'
+import { ensureManagers } from '@/lib/managersLive'
 import { NextRequest } from 'next/server'
 
 // Flags and tasks belong to POSITIONS, not to names: CEO, Manager, Opener, Closer. This holds the three settings behind that:
@@ -44,6 +45,7 @@ export async function PATCH(req: NextRequest) {
     if (b.holders) {
       const clean = (x: unknown) => (Array.isArray(x) ? x.map(v => String(v).toLowerCase()).filter(v => MANAGERS.includes(v)) : [])
       await setSetting('position_holders', { ceo: clean(b.holders.ceo), manager: clean(b.holders.manager) }, by)
+      await ensureManagers(true)
       return success({ ok: true })
     }
     const k = `${String(b.listKey ?? '').slice(0, 80)}|${String(b.chipKey ?? '').slice(0, 80)}`

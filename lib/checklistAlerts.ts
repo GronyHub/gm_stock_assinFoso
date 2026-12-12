@@ -1,7 +1,7 @@
 import { recordPushResults } from '@/lib/pushHealth'
 import sql from './db'
 import { once } from './once'
-import { MANAGERS } from './signers'
+import { managerState } from './signers'
 import { getClockState } from './clockState'
 import { effectiveDue, appliesOn } from './dailyChecksShared'
 import { isShopDay } from './rota'
@@ -124,7 +124,7 @@ export async function checklistAlertsTick(now = new Date()) {
       const mgrTiles = fresh.filter(t => (todaysTiles.find(x => x.id === t.id) as { mgr?: boolean } | undefined)?.mgr), staffTiles = fresh.filter(t => !mgrTiles.includes(t))
       if (stage === 0 || stage === 1) {
         if (staffTiles.length) await send(await presentSubs(day), stage === 0 ? `Checklist: ${staffTiles.length} due now` : `Checklist: ${staffTiles.length} late`, stage === 0 ? names(staffTiles.map(t => t.title)) : `Still not done: ${names(staffTiles.map(t => t.title))}`)
-        if (mgrTiles.length) await pushToUsers(MANAGERS.filter(m => clock.present.includes(m)), stage === 0 ? `Managers: ${mgrTiles.length} due now` : `Managers: ${mgrTiles.length} late`, names(mgrTiles.map(t => t.title)))
+        if (mgrTiles.length) await pushToUsers(managerState.names.filter(m => clock.present.includes(m)), stage === 0 ? `Managers: ${mgrTiles.length} due now` : `Managers: ${mgrTiles.length} late`, names(mgrTiles.map(t => t.title)))
       } else await send(await ownerSubs(), `Checklist: ${fresh.length} not done after 30 minutes`, list)
     } catch (e) { console.error('checklistAlerts send failed:', e instanceof Error ? e.message : String(e)) }
   }

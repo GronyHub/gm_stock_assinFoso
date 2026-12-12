@@ -8,4 +8,7 @@ export const OWNER_SIGNERS = ['grony']
 
 // Managers: the owners and Bino. They see the managers-only laws, fix the flags, and take the managers-only checklist tiles.
 export const MANAGERS = ['grony', 'bino', 'joe']
-export const isManagerName = (n: string | null | undefined) => MANAGERS.includes(String(n ?? '').toLowerCase())
+// MANAGERS above is the list of names the owner may choose from. Who actually is a manager is the owner's setting (Settings > Positions: the CEO and the Managers);
+// the server copies it here (lib/managersLive.ts) so every check follows it. Until the setting has been read, the fixed list stands.
+export const managerState: { names: string[] } = { names: MANAGERS }
+export const isManagerName = (n: string | null | undefined) => managerState.names.includes(String(n ?? '').toLowerCase())
