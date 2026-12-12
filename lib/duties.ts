@@ -207,7 +207,7 @@ export async function personalDuties(): Promise<Duty[]> {
         for (const [w, cnt] of mine) {
           if (cnt <= 0) continue
           if (mo2.includes(k) && !(hold2.ceo ?? []).includes(w) && !(hold2.manager ?? []).includes(w)) continue
-          out.push({ kind: 'standing', key: `s:flag:${w}:${list}-${chip}`, id: -1, title: single ? `${c.label}: ${n} open` : `${c.label}: ${cnt} of the ${n} open rows are yours`, time: '', due: 24 * 60 + 3, owner: w, role: null, category: 'Flag', lawType: 'flag', lawId: null, typeLabel: 'Fix task', state: 'now', count: 0,
+          out.push({ kind: 'standing', key: `s:flag:${w}:${chip}`, id: -1, title: single ? `${c.label}: ${n} open` : `${c.label}: ${cnt} of the ${n} open rows are yours`, time: '', due: 24 * 60 + 3, owner: w, role: null, category: 'Flag', lawType: 'flag', lawId: null, typeLabel: 'Fix task', state: 'now', count: 0,
             detail: `As last counted on the ${list === 'live' ? 'Live list' : 'list'} at ${stamp}. Tap to open ${single ? 'the rows' : 'your rows'} and fix them.` })
         }
       }

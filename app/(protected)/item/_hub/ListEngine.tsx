@@ -7,6 +7,7 @@ import { LAW_AREAS, lawInArea } from '@/lib/lawAreas'
 import { parseViolations } from '@/lib/lawViolations'
 import { scheduleText } from '@/lib/lawCategories'
 import { setPendingLaw } from '@/lib/pendingLaw'
+import { takeChip } from '@/lib/pendingChip'
 import type { FullLaw } from '../../laws/LawsClient'
 import HubLawsList from './HubLawsList'
 import { hasTraining } from '../../laws/CategoryTraining'
@@ -130,6 +131,14 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const FW = frozenCols.reduce((s, x) => s + x.col.w, 0)
   const W_ALL = W_LEFT + FW
   const [filter, setFilter] = useState('all')
+  // A fix task opened from elsewhere (a Waiting tile, the checklist): show its rows. The key may be the chip's own or the flag law's (mapped by flagKeyMap).
+  useEffect(() => {
+    const match = (k: string): string | null => p.chips.some(c => c.key === k) ? k : p.flagKeyMap?.[k] && p.chips.some(c => c.key === p.flagKeyMap![k]) ? p.flagKeyMap[k] : null
+    const first = takeChip(match); if (first) setFilter(first)
+    const on = (e: Event) => { const c = takeChip(match); if (c) setFilter(c); void e }
+    window.addEventListener('engine-chip', on)
+    return () => window.removeEventListener('engine-chip', on)
+  }, [p.chips, p.flagKeyMap]) // eslint-disable-line react-hooks/exhaustive-deps
   const [chipSlot, setChipSlot] = useState<HTMLElement | null>(null)
   useEffect(() => { const id = props0.chipsSlotId; if (!id) return; const find = () => setChipSlot(document.getElementById(id)); find(); const t = setInterval(find, 1000); return () => clearInterval(t) }, [props0.chipsSlotId])
   const onFilterRef = useRef(props0.onFilterChange); onFilterRef.current = props0.onFilterChange

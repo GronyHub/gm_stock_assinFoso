@@ -44,6 +44,7 @@ import { SidePaneToggle, useSidePaneDisplayMode } from '../_components/SidePane'
 import { applyPaneOrder, flattenPaneRuns, type PaneOrderMap } from '../_components/paneOrder'
 import { loading, ExpenseOrdersPanel, ItemDetailPanel, ExpensesTab, CABTab, LossTab, ProfitLossTab, GronyManageContent, VendorsPage, CustomersPage, PurchaseOrdersPage, StaffContent, UKTab, CHTab, ReorderListsPanel, SalesTab, BillsTab, CountsTab, NewBillForm, STAFF_ROSTER, OLD_LOSSVIEW_TO_EXTRA, MANAGE_VIEW_KEYS, CH_VIEW_KEYS, OLD_TAB_TO_VIEW, REPORT_VIEWS, CASH_ITEMS, CASH_VIEW_KEYS, CASH_LABEL, ERROR_VIOLATIONS, VIOLATION_HOME, LOSSVIEW_PILL_KEYS, SALES_FLAG_TYPES, ITEMS_FLAG_TYPES, BILLS_FLAG_TYPES, VALID_TABS, VALID_ADD_FORMS, PANE_ACCENT, fmtN, formatPrice, DEFAULT_ITEM_SORT_ORDER, itemAttentionFlags, type OuterTab, type LossView, type ItemsExtraView, type Item, type LiveItem, type Tap, type ViolationType, type DueItem, type CountRecord, type ItemSortKey, type ItemsInlineExtra, type ShopTab, type LogRec, type LogRecLine } from './hubShared'
 import { useFeatures } from '@/lib/useFeatures'
+import { requestChip } from '@/lib/pendingChip'
 
 // All of the Items hub's state, effects and handlers (they used to sit at the top of the page component). The page and its view blocks read them from the returned object.
 export function useHubState() {
@@ -4743,6 +4744,7 @@ async function recordCountFromModal(lossExtra?: LossExtra, gainExtra?: GainExtra
     setTimeout(() => window.dispatchEvent(new CustomEvent('live-chip', { detail: 'due' })), 500)
   }
   function openFlagByKey(key: string) {
+    requestChip(key)   // the new lists pick the fix task up themselves (lib/pendingChip)
     const v = FLAG_LIVE_VALUE[key]
     if (v) { pickLossView('items'); pickLiveFlag(v); return }
     if (key === 'to_count') { openCountList(); return }
@@ -4754,6 +4756,7 @@ async function recordCountFromModal(lossExtra?: LossExtra, gainExtra?: GainExtra
     if (key === 'unchecked_cab') { goItemsMode('log'); setTimeout(() => openBankConfirm(), 600); return }
     if (['no_staff_times', 'open_clocks', 'missing_closing_reports'].includes(key)) { pickLossView('teamTimes'); return }
     if (key === 'no_advert') { pickLossView('audio_status' as LossView); return }
+    pickLossView('items')   // any other key is a fix task on the Live list
   }
   openFlagRef.current = openFlagByKey
   pickLossRef.current = pickLossView
