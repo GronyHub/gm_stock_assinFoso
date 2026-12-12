@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
     if ((session.user as { role?: string })?.role !== 'owner' && !clock.present.includes(actorKey(session.user as any))) {
       // A task that is holding this person's clock-in back may be ticked before clocking in (otherwise it could never be cleared).
       const peek = await req.clone().json().catch(() => ({})) as { tile_id?: number }
-      const okGate = await (await import('@/lib/clockGate')).canTickBeforeClockIn(actorKey(session.user as any), Number(peek.tile_id)).catch(() => false)
+      const okGate = (await (await import('@/lib/clockGate')).canTickBeforeClockIn(actorKey(session.user as any), Number(peek.tile_id)).catch(() => false)) || (await (await import('@/lib/deadlines')).canTickForDeadline(actorKey(session.user as any), Number(peek.tile_id)).catch(() => false))
       if (!okGate) return badRequest('Clock in first. You can tick tasks only while you are clocked in at the shop.')
     }
     { const msg = await suspendedMessage(actorKey(session.user as any), dayKey()); if ((session.user as { role?: string })?.role !== 'owner' && msg) return badRequest(msg) }

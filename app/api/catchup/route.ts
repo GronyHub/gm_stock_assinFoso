@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
   try {
     const me = String((session.user as { username?: string }).username ?? '').toLowerCase()
     const items = await debtOf(me), st = await catchupSettings()
-    const body: Record<string, unknown> = { locked: items.length > 0, items, blockClockIn: st.blockClockIn, lockLaws: st.blockClockIn ? st.laws : [], gateModes: await getSetting<Record<string, string>>('clock_gate', {}) }   // lockLaws/gateModes: which tasks hold the clock-in back (everyone may read this: it is shown as a penalty)
+    const body: Record<string, unknown> = { locked: items.length > 0, items, blockClockIn: st.blockClockIn, lockLaws: st.blockClockIn ? st.laws : [], gateModes: await getSetting<Record<string, string>>('clock_gate', {}), deadlines: await getSetting<Record<string, unknown>>('task_deadlines', {}) }   // lockLaws/gateModes: which tasks hold the clock-in back (everyone may read this: it is shown as a penalty)
     if (isOwnerLevel(session.user as never) && req.nextUrl.searchParams.get('all') === '1') {
       const locked: { who: string; items: typeof items }[] = []
       for (const w of await staffNames()) { const d = await debtOf(w); if (d.length) locked.push({ who: w, items: d }) }
@@ -45,6 +45,12 @@ export async function PATCH(req: NextRequest) {
       if (b.activity.key && (b.activity.done === 'cleared' || b.activity.done === 'n')) a[id] = { key: String(b.activity.key).slice(0, 60), done: b.activity.done, ...(b.activity.done === 'n' ? { n: Math.max(1, Math.min(500, Math.round(Number(b.activity.n) || 1))) } : {}) }
       else delete a[id]
       await setSetting('task_activity', a, by)
+    }
+    if (b.deadline && Number.isInteger(Number(b.deadline.lawId))) {   // a task's deadline (lib/deadlines)
+      const all = await getSetting<Record<string, { date: string; after: string; from: string }>>('task_deadlines', {}), id = String(Number(b.deadline.lawId))
+      const date = String(b.deadline.date ?? ''), after = ['none', 'late', 'lock'].includes(String(b.deadline.after)) ? String(b.deadline.after) : 'none'
+      if (/^\d{4}-\d{2}-\d{2}$/.test(date)) all[id] = { date, after, from: all[id]?.date === date ? all[id].from : dayKey() }; else delete all[id]
+      await setSetting('task_deadlines', all, by)
     }
     if (typeof b.openerNeedsCounts === 'boolean') await setSetting('opener_needs_counts', b.openerNeedsCounts, by)
     if (typeof b.poRequireCounted === 'boolean') await setSetting('po_require_counted', b.poRequireCounted, by)

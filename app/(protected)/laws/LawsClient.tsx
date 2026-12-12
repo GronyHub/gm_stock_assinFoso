@@ -681,8 +681,9 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
   const [penalty, setPenalty] = useState(() => !(start.violations.length > 0 && start.violations.every(v => String(v.points) === '0')))   // does missing it cost points? (a clock-in hold needs none)
   const [people, setPeople] = useState<string[]>([])   // names to choose from for "One named person"
   useEffect(() => { void fetch('/api/flag-owners', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const d0 = j?.owners ? j : j?.data; setPeople(Array.from(new Set([...(d0?.managers ?? []), ...(d0?.staff ?? [])] as string[]))) }).catch(() => {}) }, [])
+  const [dl, setDl] = useState<{ date: string; after: string }>({ date: '', after: 'none' })   // the task's deadline (setting task_deadlines, lib/deadlines)
   const [gate, setGate] = useState('none')   // does this scheduled task hold the clock-in back? (setting clock_gate)
-  useEffect(() => { if (!start.id) return; void fetch('/api/catchup?all=1', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const g = (j?.gates ?? j?.data?.gates ?? {})[String(start.id)]; if (g) setGate(g); const a = (j?.activities ?? j?.data?.activities ?? {})[String(start.id)]; if (a) setAct({ key: a.key, done: a.done, n: String(a.n ?? 5) }) }).catch(() => {}) }, [start.id])
+  useEffect(() => { if (!start.id) return; void fetch('/api/catchup?all=1', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const g = (j?.gates ?? j?.data?.gates ?? {})[String(start.id)]; if (g) setGate(g); const dl0 = (j?.deadlines ?? j?.data?.deadlines ?? {})[String(start.id)]; if (dl0) setDl({ date: dl0.date ?? '', after: dl0.after ?? 'none' }); const a = (j?.activities ?? j?.data?.activities ?? {})[String(start.id)]; if (a) setAct({ key: a.key, done: a.done, n: String(a.n ?? 5) }) }).catch(() => {}) }, [start.id])
   const [rc, setRc] = useState<Record<string, any>>({})   // this task's reminder options (setting reminder_cfg)
   useEffect(() => { if (!start.id) return; void fetch('/api/law-reminders?cfg=1', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const c = (j?.cfg ?? j?.data?.cfg ?? {})[String(start.id)]; if (c) setRc(c) }).catch(() => {}) }, [start.id])
   const [tpl, setTpl] = useState<Law[]>([])   // New task only: existing tasks to copy the settings from
@@ -721,6 +722,7 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
       if (fix.cols && colsOn.join('|') !== fix.cols.filter(c => c.on).map(c => c.key).join('|')) await patch({ cols: colsOn })
       dropJson('/api/fix-howto'); fix.onSaved()
     }
+    if (lawId && !['standing', 'app'].includes(d.law_type)) await fetch('/api/catchup', { method: 'PATCH', headers: json, body: JSON.stringify({ deadline: { lawId, date: dl.date, after: dl.after } }) }).catch(() => {})
     if (lawId) await fetch('/api/law-reminders', { method: 'PATCH', headers: json, body: JSON.stringify({ lawId, cfg: d.reminder === 'none' ? {} : rc }) }).catch(() => {})
     if (lawId) await fetch('/api/catchup', { method: 'PATCH', headers: json, body: JSON.stringify({ gate: { lawId, mode: d.law_type === 'recurring' ? gate : 'none' } }) }).catch(() => {})
     if (lawId) await fetch('/api/catchup', { method: 'PATCH', headers: json, body: JSON.stringify({ activity: { lawId, key: d.law_type === 'recurring' ? act.key : '', done: act.done, n: Number(act.n) || 1 } }) }).catch(() => {})
@@ -820,6 +822,15 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
             <p className="text-[12px] leading-snug text-indigo-900">Checked by the app on the first working day of the next week. Each person short of it gets the points on the first violation line below. It shows on each person&apos;s Today with their progress. Leave the date empty to start next Monday.{d.target_measure === 'ticks' ? ' Each person ticks every item once, Monday to Sunday; a supervisor confirms each tick. An item not ticked, or sent back, by the end of the week earns the points.' : ''}</p>
           </div>
         )}
+        {!['standing', 'app'].includes(d.law_type) && <div className="space-y-2 rounded-xl border border-rose-200 bg-rose-50/60 p-2.5">
+          <p className="text-[12px] font-bold uppercase text-rose-900">Deadline</p>
+          <div className="grid grid-cols-2 gap-2">
+            <div><label className={lab}>Finish it by (optional)</label><input type="date" value={dl.date} onChange={e => setDl(x => ({ ...x, date: e.target.value }))} className={inp} /></div>
+            <div><label className={lab}>After that day, if not done</label><select value={dl.after} onChange={e => setDl(x => ({ ...x, after: e.target.value }))} className={inp}><option value="none">Nothing happens</option><option value="late">Show it as late</option><option value="lock">No clock-in until it is done</option></select></div>
+          </div>
+          <p className="text-[12px] text-gray-600">{d.law_type === 'target' ? 'Done means each person reached the number for the week of that date.' : d.law_type === 'flag' ? 'Done means no rows are left open (or none of that person\'s share, when the rows are split).' : 'Done means it was ticked on or after the day the deadline was set.'} It shows in red in the To do list and on the Waiting page of each person it is given to, from 2 days before. The CEO and the Managers are never held back. Leave the date empty for no deadline.</p>
+          {dl.date && <button type="button" onClick={() => setDl({ date: '', after: 'none' })} className="rounded-lg bg-white px-3 py-1.5 text-[12px] font-bold text-gray-700 ring-1 ring-gray-300">Remove the deadline</button>}
+        </div>}
         <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/50 p-2.5">
           <p className="text-[12px] font-bold uppercase text-amber-900">Reminder</p>
           <div><label className={lab}>When is staff reminded</label><select value={d.reminder} onChange={e => set('reminder', e.target.value)} className={inp}><option value="none">Never (no reminder)</option><option value="login">After login, before work starts</option><option value="first_sale">After the first sale of the day</option><option value="time">At a set time of the day</option></select></div>

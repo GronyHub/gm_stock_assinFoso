@@ -160,6 +160,8 @@ export async function POST(req: NextRequest) {
     if (msg) return badRequest(msg)
     const cu = await (await import('@/lib/catchup')).catchupClockInMessage(String(sessionUser?.username ?? sessionUser?.name ?? '')).catch(() => null)   // last week's targets not finished yet
     if (cu) return badRequest(cu)
+    const dl = await (await import('@/lib/deadlines')).deadlineClockInMessage(String(sessionUser?.username ?? sessionUser?.name ?? '')).catch(() => null)   // a task's deadline has passed (its "After the deadline" setting)
+    if (dl) return badRequest(dl)
     // A scheduled task that holds the clock-in back until it is done (the task's "If it is not done" setting).
     {
       const firstIn = (await sql`SELECT 1 FROM staff_times WHERE work_date = ${new Date().toISOString().slice(0, 10)} AND actual_in IS NOT NULL AND staff_name <> '__shop_open__' LIMIT 1`).length === 0

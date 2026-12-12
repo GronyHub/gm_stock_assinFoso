@@ -198,9 +198,9 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   // Customise this page: the owner's choice of which swipe pages and columns show, and in what order (shop-wide, /api/list-layouts).
   const { data: session } = useSession()
   const owner = isOwnerLevel(session?.user as never)
-  const { data: cuRaw, reload: reloadCu } = useJson<{ laws?: number[]; lockLaws?: number[]; gateModes?: Record<string, string>; data?: { laws?: number[]; lockLaws?: number[]; gateModes?: Record<string, string> } }>(owner ? '/api/catchup?all=1' : '/api/catchup?none=1', {})
+  const { data: cuRaw, reload: reloadCu } = useJson<{ laws?: number[]; lockLaws?: number[]; gateModes?: Record<string, string>; deadlines?: Record<string, { date: string; after: string }>; data?: { laws?: number[]; lockLaws?: number[]; gateModes?: Record<string, string>; deadlines?: Record<string, { date: string; after: string }> } }>(owner ? '/api/catchup?all=1' : '/api/catchup?none=1', {})
   const catchupLaws = (cuRaw?.laws ?? cuRaw?.data?.laws) ?? []
-  const lockLaws = (cuRaw?.lockLaws ?? cuRaw?.data?.lockLaws) ?? [], gateModes = cuRaw?.gateModes ?? cuRaw?.data?.gateModes ?? {}
+  const lockLaws = (cuRaw?.lockLaws ?? cuRaw?.data?.lockLaws) ?? [], gateModes = cuRaw?.gateModes ?? cuRaw?.data?.gateModes ?? {}, deadlinesAll = cuRaw?.deadlines ?? cuRaw?.data?.deadlines ?? {}
   const { data: layRaw } = useJson<{ layouts?: Record<string, Layout>; data?: { layouts?: Record<string, Layout> } }>('/api/list-layouts', {})
   const layout: Layout | undefined = p.persistKey ? (layRaw?.layouts ?? layRaw?.data?.layouts)?.[p.persistKey] : undefined
   const [custom, setCustom] = useState(false)
@@ -220,7 +220,8 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
     const when = l.law_type === 'target' ? (l.target_n != null && l.target_measure !== 'ticks' ? `${Number(l.target_n)} a week (Mon to Sun)` : 'every week') : l.flag_per_day != null && Number(l.flag_per_day) > 0 ? `at least ${Number(l.flag_per_day)} a day` : (l.law_type === 'recurring' ? scheduleText(l as never) : '')
     const pen = dis ? 'dismissal if not done' : pts > 0 ? `${pts} pt${pts === 1 ? '' : 's'} if not done` : ''
     const gm = gateModes[String(l.id)], lock = lockLaws.includes(l.id) ? '🔒 no clock-in until it is done' : gm === 'missed' ? '🔒 no clock-in if missed until it is done' : gm === 'before' ? '🔒 must be done before clocking in' : ''
-    return [pen && `⚖ ${pen}`, lock, when && `⏱ ${when}`].filter(Boolean).join(' · ')
+    const dl = deadlinesAll[String(l.id)], dlTxt = dl?.date ? `📅 due ${new Date(dl.date + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}${dl.after === 'lock' ? ' · 🔒 no clock-in after it' : ''}${new Date().toISOString().slice(0, 10) > dl.date && dl.after !== 'none' ? ' · LATE' : ''}` : ''
+    return [pen && `⚖ ${pen}`, lock, when && `⏱ ${when}`, dlTxt].filter(Boolean).join(' · ')
   }
   const lawForChip = (chipKey: string): FullLaw | undefined => { const id = links[`${p.persistKey ?? ''}|${chipKey}`]; return (id ? pageLaws.find(l => l.id === id) : undefined) ?? pageLaws.find(l => l.law_type === 'flag' && (l.flag_key === chipKey || (!!l.flag_key && p.flagKeyMap?.[l.flag_key] === chipKey))) }
   // Who is responsible: flags and tasks belong to a POSITION (CEO, Manager, Opener, Closer); the name beside it is whoever holds the position (the Opener and the Closer come from today's rota).

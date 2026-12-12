@@ -212,6 +212,14 @@ export async function personalDuties(): Promise<Duty[]> {
         }
       }
     } catch { /* leave out */ }
+    // Task deadlines (lib/deadlines): due within 2 days, or passed and not done, on the Waiting page of each person the task is given to.
+    try {
+      const dl = await import('./deadlines'), names = await (await import('./targets')).staffNames()
+      for (const w of names) for (const x of await dl.deadlineItems(w)) {
+        out.push({ kind: 'standing', key: `s:deadline:${w}:${x.lawId}`, id: -1, title: `${x.past ? 'Deadline passed' : 'Due'} ${x.date}: ${x.label}`, time: '', due: 24 * 60 + 1, owner: w, role: null, category: 'Deadline', lawType: null, lawId: x.lawId, typeLabel: 'Deadline', state: x.past ? 'late' : 'now', count: 1,
+          detail: x.past ? (x.after === 'lock' ? 'The deadline has passed: you cannot clock in until it is done. You may do it before clocking in.' : 'The deadline has passed. Finish it now.') : `Finish it by ${x.date}.${x.after === 'lock' ? ' After that day you cannot clock in until it is done.' : ''}` })
+      }
+    } catch { /* leave out */ }
   } catch { /* leave out */ }
   try {
     // Weekly targets: each person's progress this week, as a tile on their own Today.
