@@ -6,7 +6,7 @@ import PageAnalytics from '@/components/PageAnalytics'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import PageGuide from '@/components/PageGuide'
 import HubCountRecordsList from './HubCountRecordsList'
-import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
+import ListEngine, { type EngineChip, type EngineCol, type EnginePage, type SortOption } from './ListEngine'
 import { formatACP } from '@/lib/fmtNumber'
 import { thumbUrlOf } from '@/lib/itemThumb'
 import { CountsTab } from './hubShared'
@@ -34,6 +34,20 @@ type Row = {
 }
 
 // The list reads like a story, one swipe page per question. Page 1 is for selling; the rest answer "is it moving?", "are we making money?" and "what's wrong?".
+// The Sort button's choices on Live (the owner switches choices off and picks the opening sort in the page's ⓘ settings).
+const LIVE_SORTS: SortOption[] = [
+  { id: 'az', label: 'A to Z', key: '__left', dir: 1 },
+  { id: 'best', label: 'Best sellers', key: 'sold90', dir: -1 },
+  { id: 'slow', label: 'Slowest sellers', key: 'sold90', dir: 1 },
+  { id: 'recent', label: 'Sold recently', key: 'lastsold', dir: 1 },
+  { id: 'lowstock', label: 'Lowest stock', key: 'soh', dir: 1 },
+  { id: 'daysleft', label: 'Running out soonest', key: 'daysleft', dir: 1 },
+  { id: 'overdue', label: 'Most overdue count', key: 'days', dir: -1 },
+  { id: 'marginhi', label: 'Highest margin', key: 'margin', dir: -1 },
+  { id: 'marginlo', label: 'Lowest margin', key: 'margin', dir: 1 },
+  { id: 'netloss', label: 'Biggest loss', key: 'netc', dir: -1 },
+  { id: 'tied', label: 'Most cash tied up', key: 'tied', dir: -1 },
+]
 const W_NAME_BASE = 148, W_NAME_PIC = 188   // the name column is wider when item pictures are on
 const W_TICK = 32
 
@@ -585,7 +599,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
 
   return (
     <div className="col-span-2 sm:col-span-3 md:col-span-6">
-      <ListEngine<Row> excludeOptions={excludeOptions} lawsArea={countMode ? "counts" : "items,counts"} sidePage={countMode ? { label: 'Count records and analytics', render: back => <CountSide h={h} back={back} /> } : { label: 'Analytics', render: () => <LiveSide /> }} rows={rows} persistKey="live" rowKey={r => String(r.item.id)} leftHeader="Item" leftWidth={W_NAME} leftSort={r => r.item.name.toLowerCase()}
+      <ListEngine<Row> sortOptions={countMode ? undefined : LIVE_SORTS} excludeOptions={excludeOptions} lawsArea={countMode ? "counts" : "items,counts"} sidePage={countMode ? { label: 'Count records and analytics', render: back => <CountSide h={h} back={back} /> } : { label: 'Analytics', render: () => <LiveSide /> }} rows={rows} persistKey="live" rowKey={r => String(r.item.id)} leftHeader="Item" leftWidth={W_NAME} leftSort={r => r.item.name.toLowerCase()}
         noLawsPage={!countMode} flagKeyMap={LAW_TO_CHIP} chipsSlotId={countMode ? undefined : 'live-chip-slot'} menuItems={[{ label: picsOn ? 'Hide item pictures' : 'Show item pictures', icon: '🖼', on: picsOn, onClick: togglePics }]} leftCell={leftCell} cols={cols} pages={pages} chips={chips} levelLabels={{ items: 'ITEMS' }} extrasLabel="ELSEWHERE" extras={EXTRAS} chipsOneLine
         customHeader={customHeader} customCell={customCell}
         rowProps={r => pressProps(r.item.id)} rowFill={r => (liveSelectedIds.includes(r.item.id) ? 'bg-green-100' : undefined)}

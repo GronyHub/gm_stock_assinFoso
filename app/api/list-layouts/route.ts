@@ -6,7 +6,7 @@ import { NextRequest } from 'next/server'
 
 // "Customise this page": which swipe pages and columns each list shows, and in what order. One shop-wide setting everyone's lists follow; the owner changes it.
 // GET -> { layouts: { [listKey]: { order?: string[]; hiddenPages?: string[]; hiddenCols?: string[] } } }.  PATCH { key, layout | null } (null puts the list back to its default).
-type Layout = { order?: string[]; hiddenPages?: string[]; hiddenCols?: string[] }
+type Layout = { order?: string[]; hiddenPages?: string[]; hiddenCols?: string[]; sortHidden?: string[]; sortDefault?: string }
 const strs = (x: unknown) => (Array.isArray(x) ? x.map(v => String(v).slice(0, 80)).slice(0, 80) : [])
 export async function GET() {
   const { error } = await requireAuth()
@@ -23,7 +23,7 @@ export async function PATCH(req: NextRequest) {
     if (!key) return badRequest('Missing list.')
     const all = await getSetting<Record<string, Layout>>('list_layouts', {})
     if (b.layout == null) delete all[key]
-    else all[key] = { order: strs(b.layout.order), hiddenPages: strs(b.layout.hiddenPages), hiddenCols: strs(b.layout.hiddenCols) }
+    else all[key] = { order: strs(b.layout.order), hiddenPages: strs(b.layout.hiddenPages), hiddenCols: strs(b.layout.hiddenCols), sortHidden: strs(b.layout.sortHidden), sortDefault: String(b.layout.sortDefault ?? '').slice(0, 40) }
     await setSetting('list_layouts', all, actorKey(session.user as never))
     return success({ layouts: all })
   } catch (e) { return handleError('list-layouts PATCH', e) }

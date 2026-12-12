@@ -20,7 +20,8 @@ import dynamic from 'next/dynamic'
 const LawEditor = dynamic(() => import('../../laws/LawsClient').then(m => ({ default: m.LawEditor })), { ssr: false, loading: () => <p className="p-6 text-center text-sm text-gray-400">Loading…</p> })
 import { isOwnerLevel } from '@/lib/roles'
 import { dropJson, useJson } from './HubListKit'
-type Layout = { order?: string[]; hiddenPages?: string[]; hiddenCols?: string[] }
+type Layout = { order?: string[]; hiddenPages?: string[]; hiddenCols?: string[]; sortHidden?: string[]; sortDefault?: string }
+export type SortOption = { id: string; label: string; key: string; dir: 1 | -1 }
 
 // The shared list engine: one machine that draws any list the same way, so every page behaves alike and a fix is made once.
 //   Rows under fixed column headers (the first column stays put; the rest swipe page by page), a title strip that says what each page is,
@@ -58,6 +59,7 @@ export type EngineProps<T> = {
   chips: EngineChip<T>[]
   extras?: EngineExtra[]
   onRowClick?: (r: T) => void
+  sortOptions?: SortOption[]   // the Sort ▾ list on the filter line (the owner chooses which show, and the default, in the page's ⓘ settings)
   excludeOptions?: ExcludeOptions   // what a fix task's Exclusions setting can pick from (types, pack kinds, groups, items)
   chipGroups?: { title: string; keys: string[] }[]   // fix tasks shown under their own red header in the To do list, above the other fix tasks
   noLawsPage?: boolean                    // no swipe-right tasks-and-rules page: a link to one of its rules opens that rule's card instead
@@ -203,6 +205,15 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const lockLaws = (cuRaw?.lockLaws ?? cuRaw?.data?.lockLaws) ?? [], gateModes = cuRaw?.gateModes ?? cuRaw?.data?.gateModes ?? {}, deadlinesAll = cuRaw?.deadlines ?? cuRaw?.data?.deadlines ?? {}
   const { data: layRaw } = useJson<{ layouts?: Record<string, Layout>; data?: { layouts?: Record<string, Layout> } }>('/api/list-layouts', {})
   const layout: Layout | undefined = p.persistKey ? (layRaw?.layouts ?? layRaw?.data?.layouts)?.[p.persistKey] : undefined
+  const [sortOpen, setSortOpen] = useState(false)
+  const sortList = (p.sortOptions ?? []).filter(o => !(layout?.sortHidden ?? []).includes(o.id))
+  const defaultSorted = useRef(false)
+  useEffect(() => {   // the owner's default sort, applied once when the list opens (never over a sort already chosen or remembered)
+    if (defaultSorted.current || !layout?.sortDefault) return
+    defaultSorted.current = true
+    const o = (p.sortOptions ?? []).find(x => x.id === layout.sortDefault)
+    if (o) setSort(s0 => s0 ?? { key: o.key, dir: o.dir })
+  }, [layout?.sortDefault]) // eslint-disable-line react-hooks/exhaustive-deps
   const [custom, setCustom] = useState(false)
   // The page's laws, inside its Flags dropdown: each flag has its law (⚖), and the laws that are tasks or rules, not columns, are listed there too.
   const lawAreaList = (p.lawsArea ?? '').split(',').map(k => LAW_AREAS.find(a => a.key === k)).filter((a): a is NonNullable<typeof a> => !!a)
@@ -510,6 +521,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
                 {shownExtras.length > 0 && openBtn('extras', <>{p.extrasLabel ? p.extrasLabel.charAt(0) + p.extrasLabel.slice(1).toLowerCase() : 'Elsewhere'} {shownExtras.length}</>, false, 'red', 'Fix tasks that are fixed on other pages: tap one to open that page')}
                 {p.chipTools}
                 {panel}
+                {sortList.length > 0 && <button type="button" onClick={() => setSortOpen(o => !o)} aria-haspopup="listbox" aria-expanded={sortOpen} className={`chip-sm shrink-0 whitespace-nowrap rounded-full border px-3 text-[14px] font-bold leading-[28px] ${sort ? 'border-blue-500 bg-blue-50 text-blue-800' : 'border-gray-300 bg-white text-gray-700'}`}>↕ {(() => { const o = sortList.find(x => x.key === sort?.key); return o ? `${o.label} ${sort!.dir === o.dir ? '' : '↺'}`.trim() : sort ? 'Sorted' : 'Sort' })()} ▾</button>}
               </div>
             )
             return chipSlot ? createPortal(rowEl, chipSlot) : rowEl
@@ -609,6 +621,15 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
       {lawDraft && <LawEditor kind={lawKind} d={lawDraft} tasks={[]} subs={Array.from(new Set(pageLaws.map(l => l.subcategory).filter(Boolean) as string[]))} onClose={() => { setLawDraft(null); setLawKind(undefined) }} onSaved={() => { setLawDraft(null); setLawKind(undefined); dropJson(`/api/page-laws?cats=${encodeURIComponent(lawCats)}`); reloadLaws(); dropJson('/api/flag-law-links'); reloadLinks() }} />}
       {detailLaw && <TaskRuleCard law={detailLaw} extra={owner && detailLaw.law_type === 'target' ? <CatchUpSettings part="lock" /> : undefined} onClose={() => setDetailLaw(null)} onChanged={() => { dropJson(`/api/page-laws?cats=${encodeURIComponent(lawCats)}`); reloadLaws() }} />}
       {rulesOpen && <RulesWindow owner={owner} linkedFix={new Set(p.chips.filter(c => c.kind === 'flag').map(c => lawForChip(c.key)?.id).filter((x): x is number => !!x))} laws={pageLaws} areaKeys={lawAreaList.map(a => a.key)} who={whoOfLaw} onClose={() => setRulesOpen(false)} onLaw={l => { setRulesOpen(false); setDetailLaw(l) }} />}
+      {sortOpen && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[80]" onClick={() => setSortOpen(false)}>
+          <div role="listbox" aria-label="Sort by" onClick={e => e.stopPropagation()} className="absolute left-2 right-2 top-24 max-h-[70vh] overflow-y-auto rounded-xl border border-gray-200 bg-white shadow-xl">
+            <p className="bg-gray-50 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-gray-500">Sort by · tap again to reverse</p>
+            {sortList.map(o => { const on = sort?.key === o.key, rev = on && sort!.dir !== o.dir
+              return <button key={o.id} type="button" role="option" aria-selected={on} onClick={() => { setSort(on ? { key: o.key, dir: (sort!.dir === 1 ? -1 : 1) as 1 | -1 } : { key: o.key, dir: o.dir }); setSortOpen(false) }} className={`flex min-h-[40px] w-full items-center justify-between gap-2 border-t border-gray-100 px-3 py-1.5 text-left text-[14px] ${on ? 'bg-blue-50 font-bold text-blue-800' : 'text-gray-900'}`}><span>{o.label}</span>{on && <span className="text-[12px]">{rev ? 'reversed ↺' : '✓'}</span>}</button> })}
+            {sort && <button type="button" onClick={() => { setSort(null); setSortOpen(false) }} className="flex min-h-[40px] w-full items-center border-t border-gray-200 px-3 py-1.5 text-left text-[14px] font-semibold text-red-700">Clear the sort</button>}
+          </div>
+        </div>, document.body)}
       {helpOpen && (
         <div className="fixed inset-0 z-[80] flex items-end bg-black/40" onClick={() => setHelpOpen(false)}>
           <div className="max-h-[88vh] w-full overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}>
@@ -622,7 +643,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
             {pageLaws.filter(l => l.law_type === 'info').map(l => <div key={l.id} className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3"><p className="text-[13px] font-bold text-gray-900">{l.title || 'Good to know'}</p><p className="whitespace-pre-line text-[13px] text-gray-700">{l.text}</p></div>)}
             {owner && p.persistKey === 'orders' && <CatchUpSettings part="po" />}
             {owner && p.persistKey === 'live' && <BelowDays />}
-            {owner && p.persistKey && <CustomiseSheet pages={p.pages} cols={p.cols as Record<string, EngineCol<unknown>>} layout={layout} listKey={p.persistKey} onSaved={() => { dropJson('/api/list-layouts'); setHelpOpen(false); window.location.reload() }} onVoiceChanged={() => { dropJson('/api/list-voice'); window.location.reload() }} hasVoice={!!voice} voiceUrl={voice?.url} />}
+            {owner && p.persistKey && <CustomiseSheet sortOptions={p.sortOptions} pages={p.pages} cols={p.cols as Record<string, EngineCol<unknown>>} layout={layout} listKey={p.persistKey} onSaved={() => { dropJson('/api/list-layouts'); setHelpOpen(false); window.location.reload() }} onVoiceChanged={() => { dropJson('/api/list-voice'); window.location.reload() }} hasVoice={!!voice} voiceUrl={voice?.url} />}
           </div>
         </div>
       )}
@@ -632,7 +653,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
 
 // Customise this page: show or hide each swipe page and each column, and move the pages up or down. Saved for the whole shop (owner only); "Back to default" clears it.
 // The owner's page layout (which swipe pages and columns show, and their order) and the page's voice note: inside the i (How this page works) sheet.
-function CustomiseSheet({ pages: pages0, cols, layout, listKey, onSaved, onVoiceChanged, hasVoice, voiceUrl }: { pages: EnginePage[]; cols: Record<string, EngineCol<unknown>>; layout?: Layout; listKey: string; onSaved: () => void; onVoiceChanged: () => void; hasVoice: boolean; voiceUrl?: string }) {
+function CustomiseSheet({ sortOptions, pages: pages0, cols, layout, listKey, onSaved, onVoiceChanged, hasVoice, voiceUrl }: { sortOptions?: SortOption[]; pages: EnginePage[]; cols: Record<string, EngineCol<unknown>>; layout?: Layout; listKey: string; onSaved: () => void; onVoiceChanged: () => void; hasVoice: boolean; voiceUrl?: string }) {
   const pages = pages0.filter(pg => pg.title !== 'Fix tasks')   // the page that opens by itself when a fix task is picked: nothing to choose
   const titles = pages.map(pg => pg.title)
   const ord0 = [...(layout?.order ?? [])].filter(t => titles.includes(t)), rest = titles.filter(t => !ord0.includes(t))
@@ -640,6 +661,8 @@ function CustomiseSheet({ pages: pages0, cols, layout, listKey, onSaved, onVoice
   const [hp, setHp] = useState<Set<string>>(new Set(layout?.hiddenPages ?? []))
   const [hc, setHc] = useState<Set<string>>(new Set(layout?.hiddenCols ?? []))
   const [openT, setOpenT] = useState<string | null>(null)
+  const [sh, setSh] = useState<Set<string>>(new Set(layout?.sortHidden ?? []))   // sort choices the owner switched off
+  const [sd, setSd] = useState(layout?.sortDefault ?? '')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const toggle = (set: Set<string>, setter: (s: Set<string>) => void, k: string) => { const n = new Set(set); if (n.has(k)) n.delete(k); else n.add(k); setter(n) }
@@ -669,10 +692,17 @@ function CustomiseSheet({ pages: pages0, cols, layout, listKey, onSaved, onVoice
               {openT === t && <div className="flex flex-wrap gap-1 border-t border-gray-100 px-2 py-1.5">{pg.keys.map(k => { const c = cols[k], off2 = hc.has(k); return <button key={k} type="button" onClick={() => toggle(hc, setHc, k)} className={`rounded-full px-2.5 py-1 text-[12px] font-semibold ${off2 ? 'bg-gray-100 text-gray-400 line-through' : 'bg-blue-50 text-blue-800'}`}>{off2 ? '' : '✓ '}{c?.label || k}</button> })}</div>}
             </li>) })}
         </ul>
+        {sortOptions && sortOptions.length > 0 && <div className="mt-3 rounded-xl border border-gray-200 p-2.5">
+          <p className="text-[13px] font-bold text-gray-900">↕ Sort choices</p>
+          <p className="mb-1.5 text-[12px] text-gray-500">Tick the choices that show in the Sort button, and pick how the list is sorted when it opens.</p>
+          <div className="grid grid-cols-2 gap-1.5">{sortOptions.map(o => { const off = sh.has(o.id); return <label key={o.id} className={`flex items-center gap-2 rounded-lg border px-2 py-1.5 text-[13px] ${off ? 'border-gray-200 text-gray-400' : 'border-blue-300 bg-blue-50 font-semibold text-blue-900'}`}><input type="checkbox" checked={!off} onChange={() => toggle(sh, setSh, o.id)} className="h-4 w-4" />{o.label}</label> })}</div>
+          <label className="mt-2 block text-[11px] font-bold uppercase text-gray-500">When the list opens, sort by</label>
+          <select value={sd} onChange={e => setSd(e.target.value)} className="mt-0.5 w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-[13px]"><option value="">Not sorted (the app's own order)</option>{sortOptions.filter(o => !sh.has(o.id)).map(o => <option key={o.id} value={o.id}>{o.label}</option>)}</select>
+        </div>}
                 <VoiceEditor listKey={listKey} hasVoice={hasVoice} voiceUrl={voiceUrl} onChanged={onVoiceChanged} />
         {err && <p className="mt-2 text-[12px] font-semibold text-red-600">{err}</p>}
         <div className="mt-3 flex gap-2">
-          <button type="button" disabled={busy} onClick={() => void save({ order, hiddenPages: Array.from(hp), hiddenCols: Array.from(hc) })} className="flex-1 rounded-xl bg-blue-600 py-2.5 text-[14px] font-bold text-white disabled:opacity-50">Save for everyone</button>
+          <button type="button" disabled={busy} onClick={() => void save({ order, hiddenPages: Array.from(hp), hiddenCols: Array.from(hc), sortHidden: Array.from(sh), sortDefault: sd && !sh.has(sd) ? sd : '' })} className="flex-1 rounded-xl bg-blue-600 py-2.5 text-[14px] font-bold text-white disabled:opacity-50">Save for everyone</button>
           <button type="button" disabled={busy} onClick={() => void save(null)} className="rounded-xl bg-gray-100 px-3 py-2.5 text-[13px] font-bold text-gray-700 disabled:opacity-50">Back to default</button>
         </div>
       </div>
