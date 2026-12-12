@@ -423,14 +423,14 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
         render: r => { const at = confAt.get(`${r.item.id}|${k}`); if (!at) return <span className="text-gray-300">—</span>; return confirmed(k, r) ? <span className="font-semibold text-green-700">{at.slice(5)}</span> : <span className="font-bold text-red-600">back</span> },
         sort: r => confAt.get(`${r.item.id}|${k}`) ?? '' }
     }
-    o.cntin = { label: 'Count', w: 108, tip: 'Type what you counted on the shelf, then tap ✓', render: r => {
+    o.cntin = { label: 'Count', w: 112, fixed: true, tip: 'Type what you counted on the shelf, then tap ✓', render: r => {
       const id = r.item.id
       if (r.item.product_type === 'service') return <span className="text-[11px] text-gray-400">service</span>
       return <span className="flex w-full items-center gap-1" onClick={e => e.stopPropagation()}>
-        <label className={`${boxCls} flex-1`}><input type="number" inputMode="decimal" min="0" placeholder="Count" disabled={!session || countBusy === id} value={countVals[id] ?? ''}
+        <label className={`${boxCls} min-w-[58px] flex-1`}><input type="number" inputMode="decimal" min="0" placeholder="Count" disabled={!session || countBusy === id} value={countVals[id] ?? ''}
           onChange={e => setCountVals(prev => ({ ...prev, [id]: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') void saveCount(id) }} className={inpCls} /></label>
         <button type="button" disabled={!session || countBusy === id || (countVals[id] ?? '') === ''} onClick={() => void saveCount(id)} aria-label={`Save the count for ${r.item.name}`}
-          className="!min-h-0 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-green-600 p-0 text-[11px] font-bold leading-none text-white disabled:opacity-30">✓</button>
+          className="!min-h-0 !min-w-0 !h-[22px] !w-[22px] flex shrink-0 grow-0 items-center justify-center rounded-full bg-green-600 p-0 text-[12px] font-bold leading-none text-white disabled:opacity-30">✓</button>
       </span>
     } }
     o.ok = { label: 'Looked', w: 96, tip: 'Looked at it and it is fine: it stays off the list until something new happens to this item', render: r => {

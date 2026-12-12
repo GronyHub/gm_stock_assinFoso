@@ -22,7 +22,8 @@ type Layout = { order?: string[]; hiddenPages?: string[]; hiddenCols?: string[] 
 //   Rows under fixed column headers (the first column stays put; the rest swipe page by page), a title strip that says what each page is,
 //   flag and information chips with counters, a "Fix it" page per chip (only that flag's columns, worst first), sorting by header,
 //   a how-this-page-works sheet. Each list only supplies a description: its rows, its pages, its chips, and what a tap does.
-export type EngineCol<T> = { label: string; w: number; tip?: string; names?: [string, string]; align?: 'left';   // align: a text column reads from the left, header and cells alike
+export type EngineCol<T> = { label: string; w: number; fixed?: boolean;   // fixed: always exactly w wide (an entry box has no text to measure)
+  tip?: string; names?: [string, string]; align?: 'left';   // align: a text column reads from the left, header and cells alike
     // names: a column with two meanings: the day name on a white band, the sale name on a pale blue band
   render: (r: T) => ReactNode; sort?: (r: T) => number | string | null
   from?: { page: string; go: (r: T) => void } }   // from: this figure is made on another page; the header shows ↗ and a tap on a figure opens that page
@@ -290,7 +291,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
       let label = col.label
       const hdrPx = (s: string) => (names ? Math.max(longestWord(names[0]), longestWord(names[1])) : longestWord(s)) * 5.9 + (col.sort ? 9 : 4)
       if (!names && SHORT[col.label] && hdrPx(col.label) > contentPx) label = SHORT[col.label]
-      const w = col.align === 'left' ? col.w : Math.min(col.w, Math.max(26, contentPx, hdrPx(label)))
+      const w = col.align === 'left' || col.fixed ? col.w : Math.min(col.w, Math.max(26, contentPx, hdrPx(label)))
       out[k] = { w, label }
     }
     return out
