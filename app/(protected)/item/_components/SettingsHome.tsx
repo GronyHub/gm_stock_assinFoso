@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { FEATURES } from '@/lib/features'
 import { useFeatures, setFeature } from '@/lib/useFeatures'
+import PositionHolders from './PositionHolders'
 
 export type SettingsLink = { icon: string; label: string; detail?: string; onClick: () => void }
 
@@ -41,6 +42,13 @@ export default function SettingsHome({ canEdit, pages, viewing }: { canEdit: boo
           </div>
         ))}
       </section>
+
+      {canEdit && (
+        <section className="space-y-2">
+          <p className="text-xs font-extrabold uppercase tracking-wide text-gray-500">Positions</p>
+          <PositionHolders />
+        </section>
+      )}
 
       {pages.length > 0 && (
         <section className="space-y-2">
