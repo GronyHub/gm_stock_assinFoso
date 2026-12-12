@@ -399,13 +399,13 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     o.ok = { label: 'Looked', w: 96, tip: 'Looked at it and it is fine: it stays off the list until something new happens to this item', render: r => {
       const todo = FILTERS.filter(f => checkKinds.includes(f.key) && f.test(r) && !confirmed(f.key, r))
       if (todo.length === 0) return <span className="text-gray-300">—</span>
-      return <span className="flex flex-wrap gap-0.5" onClick={e => e.stopPropagation()}>{todo.map(f => <button key={f.key} type="button" onClick={async () => {
+      return <span className="flex flex-nowrap gap-0.5 overflow-hidden" onClick={e => e.stopPropagation()}>{todo.map(f => <button key={f.key} type="button" onClick={async () => {
         const note = window.prompt(`${f.label}: ${r.item.name}\nLooked, and it is fine. Add a short note (optional):`, '')
         if (note === null) return
         const res = await fetch('/api/item-confirmations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ item_id: r.item.id, kind: f.key, signature: sigOf(f.key, r), note }) })
         if (!res.ok) { const d = await res.json().catch(() => ({})); window.alert((d as { error?: string }).error ?? 'Could not save.'); return }
         dropJson('/api/item-confirmations'); reloadConf()
-      }} className="rounded-full bg-green-600 px-1.5 py-0 text-[10px] font-bold text-white">✔ {f.label}</button>)}</span>
+      }} className="!min-h-0 !h-[18px] shrink-0 whitespace-nowrap rounded-full bg-green-600 px-1.5 py-0 text-[10px] font-bold leading-none text-white">✔ {f.label}</button>)}</span>
     } }
     return o
   })()
