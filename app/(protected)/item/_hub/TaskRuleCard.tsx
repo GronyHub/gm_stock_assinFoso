@@ -69,7 +69,7 @@ export default function TaskRuleCard({ law: l0, onClose, onChanged, extra, fix }
       <div className="max-h-[88vh] w-full space-y-2 overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-2"><p className="text-[15px] font-bold text-gray-900">{l.code && <span className="mr-1 rounded bg-[#14213D] px-1 text-[11px] font-extrabold text-white">{l.code}</span>}{l.title || l.text.slice(0, 80)}</p><button type="button" onClick={onClose} className="shrink-0 rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button></div>
         {msg && <p className="rounded-lg bg-gray-900 px-2 py-1 text-[12px] font-semibold text-white">{msg}</p>}
-        {extra}
+        {!mgr && extra}
         {l.status === 'draft' && <p className="rounded-lg bg-amber-50 p-2 text-[12px] font-bold text-amber-800">Draft: not in force yet.{mgr ? ' Read it, edit if needed, then approve.' : ''}</p>}
         {mgr && <div className="flex flex-wrap items-center gap-1.5"><span className="text-[12px]" title="Managers and owners only: staff do not see these buttons">🔒</span>
           {l.status === 'draft' && <button type="button" onClick={() => void approve()} className={`${btn} bg-green-600 text-white`}>✓ Approve</button>}
@@ -93,6 +93,7 @@ export default function TaskRuleCard({ law: l0, onClose, onChanged, extra, fix }
         <p className="text-[11px] text-gray-500">{tiersText()}</p>
         </>}
         {mgr && draft && <LawEditor key={l.id} inline d={draft} fix={fix} kind={l.law_type === 'standing' || l.law_type === 'app' ? 'rule' : l.law_type === 'recurring' ? undefined : 'task'} lockType={l.law_type === 'flag' || l.law_type === 'target'} tasks={[]} subs={[]} onClose={onClose} onSaved={m => { setMsg(m); void refresh() }} />}
+        {mgr && extra}
         {mgr && vs.some(v => v.by !== 'app') && <div className="space-y-1"><p className="text-[11px] font-bold uppercase text-red-700">Log a violation</p>{vs.map((v, i) => v.by !== 'app' ? <div key={i} className="flex items-start gap-2 rounded-xl border border-red-100 bg-red-50/40 px-2.5 py-1.5"><p className="min-w-0 flex-1 text-[13px] text-gray-900">{v.text}</p><button type="button" onClick={() => setLogFor({ law: l, vi: i })} className="shrink-0 rounded-lg bg-red-600 px-2.5 py-1 text-[12px] font-bold text-white">Log</button></div> : null)}</div>}
         {mgr && l.law_type === 'target' && <label className="flex items-start gap-3 rounded-xl bg-red-50 p-3 text-[13px] font-semibold text-gray-800"><input type="checkbox" checked={catchupOn} onChange={e => void toggleCatchup(e.target.checked)} className="mt-0.5 h-5 w-5" /><span>Finish it before using the app<span className="block text-[12px] font-normal text-gray-600">A staff member who misses it cannot clock in on Monday until they have caught up. Managers are not affected.</span></span></label>}
         {why && <details open className={sec}><summary className="cursor-pointer text-[13px] font-bold text-gray-800">Why it exists</summary><div className="space-y-1 pb-1 text-[12px] leading-snug text-gray-800"><p><b>Why:</b> {why.exists}</p><p><b>What it solves:</b> {why.solves}</p><p><b>How it helps:</b> {why.helps}</p><p><b>If it is not done:</b> {why.loss}</p></div></details>}

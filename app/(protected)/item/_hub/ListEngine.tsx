@@ -947,8 +947,8 @@ function FlagShell({ title, onClose, card, draft, onSaved, fix }: { fix?: import
     <div className="fixed inset-0 z-[90] flex items-end bg-black/40" onClick={onClose}>
       <div className="max-h-[90vh] w-full space-y-2 overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-2"><p className="text-[15px] font-bold text-gray-900">ⓘ {title}</p><button type="button" onClick={onClose} className="shrink-0 rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button></div>
+        {draft && <LawEditor inline lockType kind="task" fix={fix} d={draft} tasks={[]} subs={[]} onClose={onClose} onSaved={onSaved} />}
         {card}
-        {draft && <><p className="pt-1 text-[12px] font-bold uppercase text-green-800">Or write the task for it here</p><LawEditor inline lockType kind="task" fix={fix} d={draft} tasks={[]} subs={[]} onClose={onClose} onSaved={onSaved} /></>}
       </div>
     </div>
   )
