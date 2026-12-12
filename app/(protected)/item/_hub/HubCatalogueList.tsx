@@ -186,7 +186,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
 
   // Each item's count interval as the item's own page shows it (its "Count every" setting, or the app's choice when left on automatic).
   const { data: ciRaw } = useJson<Record<string, string>>('/api/items/count-intervals', {})
-  const allRows: Row[] = useMemo(() => liveSortedCatalogueItems.map(item => {
+  const buildRow = (item: (typeof liveSortedCatalogueItems)[number]): Row => {
     const st = liveCountStatus.get(item.id)
     const lg = liveLossByItemId.get(item.id)
     const flags = itemAttentionFlags(item, liveDuplicateItemIds, liveUnlinkedNamedIds, liveServiceViolationIdSet, liveNetGainByItemId, liveEmptyRowCountByItemId, liveSoldBelowCostDatesByItemId, liveVcpJumpDatesByItemId, liveGmcTargetStock, liveGmcOpenOverage, liveLowConfidenceAliasIds, livePrezohoNotesIds).map(f => f.label)
@@ -212,7 +212,10 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
       vcplast: (liveVcpJumpDatesByItemId.get(item.id) ?? []).slice(-1)[0] ?? null, belowlast: (liveSoldBelowCostDatesByItemId.get(item.id) ?? []).slice(-1)[0] ?? null,
       flagtext: flags.map(f => f.replace(/^[^A-Za-z0-9]+/, '').replace(/\(.*$/, '').replace(/:.*$/, '').trim().toLowerCase()).join(' · '),
     }
-  }), [ciRaw, liveSortedCatalogueItems, liveCountStatus, liveLossByItemId, liveSalesCounts, liveLastCountDateByItemId, saleHist, liveDuplicateItemIds, liveUnlinkedNamedIds, liveServiceViolationIdSet, liveNetGainByItemId, liveEmptyRowCountByItemId, liveSoldBelowCostDatesByItemId, liveVcpJumpDatesByItemId, liveGmcTargetStock, liveGmcOpenOverage, liveLowConfidenceAliasIds, livePrezohoNotesIds])
+  }
+  const allRows: Row[] = useMemo(() => liveSortedCatalogueItems.map(buildRow), [ciRaw, liveSortedCatalogueItems, liveCountStatus, liveLossByItemId, liveSalesCounts, liveLastCountDateByItemId, saleHist, liveDuplicateItemIds, liveUnlinkedNamedIds, liveServiceViolationIdSet, liveNetGainByItemId, liveEmptyRowCountByItemId, liveSoldBelowCostDatesByItemId, liveVcpJumpDatesByItemId, liveGmcTargetStock, liveGmcOpenOverage, liveLowConfidenceAliasIds, livePrezohoNotesIds])
+  // Every item's row, before the Filter and the search: the To do list counts these, so a Filter never hides a fix task.
+  const chipRows: Row[] = useMemo(() => (h.liveAllItems.length === liveSortedCatalogueItems.length ? allRows : h.liveAllItems.map(it => buildRow(it as never))), [allRows, h.liveAllItems, liveSortedCatalogueItems.length]) // eslint-disable-line react-hooks/exhaustive-deps
   // The Count page lists only what is to be counted: items due a count, and anything below zero. Never services, never items that are not due.
   const rows: Row[] = useMemo(() => (countMode ? allRows.filter(r => r.item.product_type !== 'service' && (r.due || r.soh < 0 || r.flags.some(f => f.includes('NEGATIVE STOCK')))) : allRows), [allRows, countMode])
 
@@ -587,7 +590,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
 
   return (
     <div className="col-span-2 sm:col-span-3 md:col-span-6">
-      <ListEngine<Row> sortOptions={countMode ? undefined : LIVE_SORTS} excludeOptions={excludeOptions} lawsArea={countMode ? "counts" : "items,counts"} sidePage={countMode ? { label: 'Count records and analytics', render: back => <CountSide h={h} back={back} /> } : { label: 'Analytics', render: () => <LiveSide /> }} rows={rows} persistKey="live" rowKey={r => String(r.item.id)} leftHeader="Item" leftWidth={W_NAME} leftSort={r => r.item.name.toLowerCase()}
+      <ListEngine<Row> chipRows={countMode ? undefined : chipRows} sortOptions={countMode ? undefined : LIVE_SORTS} excludeOptions={excludeOptions} lawsArea={countMode ? "counts" : "items,counts"} sidePage={countMode ? { label: 'Count records and analytics', render: back => <CountSide h={h} back={back} /> } : { label: 'Analytics', render: () => <LiveSide /> }} rows={rows} persistKey="live" rowKey={r => String(r.item.id)} leftHeader="Item" leftWidth={W_NAME} leftSort={r => r.item.name.toLowerCase()}
         noLawsPage={!countMode} flagKeyMap={LAW_TO_CHIP} chipsSlotId={countMode ? undefined : 'live-chip-slot'} menuItems={[{ label: picsOn ? 'Hide item pictures' : 'Show item pictures', icon: '🖼', on: picsOn, onClick: togglePics }]} leftCell={leftCell} cols={cols} pages={pages} chips={chips} levelLabels={{ items: 'ITEMS' }} extrasLabel="ELSEWHERE" extras={EXTRAS} chipsOneLine
         customHeader={customHeader} customCell={customCell}
         rowProps={r => pressProps(r.item.id)} rowFill={r => (liveSelectedIds.includes(r.item.id) ? 'bg-green-100' : undefined)}

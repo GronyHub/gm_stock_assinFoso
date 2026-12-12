@@ -10,6 +10,14 @@ export default function HubFilterBar({ h }: { h: HubCtx }) {
   const { outerTab, group, lossView, search, violation, liveExpanded, liveProductTypeFilter, setLiveProductTypeFilter, liveGroupFilter, setLiveGroupFilter, liveGmcTypeFilter, setLiveGmcTypeFilter, setLiveSortOrderModalOpen, liveMode, itemsPageMode, liveSaleFilter, setLiveSaleFilter, items, liveGroups, openEmbed, showControls, inCountTab, isDesktop, isOwnerOrJoe, liveCurrentView, setLiveCurrentView, liveSalesRadioValue, liveNegSohCount, liveSaleFilterFlags, activeFlagValue, pickLiveFlag, renderCriticalBar, pickSaleFilter, pickSalesView, renderTabSwitcher, renderModeProgressSummary, renderLiveSearchControls } = h
   const [sheet, setSheet] = useState(false)
   const filterOn = liveProductTypeFilter !== 'all' || !!liveGroupFilter || !!liveGmcTypeFilter || !!liveSaleFilter || !!liveCurrentView
+  // The name of what is selected, shown in the Filter box itself.
+  const filterName = [
+    liveProductTypeFilter !== 'all' ? (liveProductTypeFilter === 'services' ? 'Services' : 'Goods') : '',
+    liveGroupFilter ? String(liveGroupFilter) : '',
+    liveGmcTypeFilter ? String(liveGmcTypeFilter) : '',
+    liveSaleFilter ? (liveSaleFilter.kind === 'interval' ? `Every ${liveSaleFilter.label}` : liveSaleFilter.kind === 'flag' ? liveSaleFilter.key.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').trim() : liveSaleFilter.kind === 'loss' ? 'Loss' : liveSaleFilter.kind === 'gain' ? 'Gain' : liveSaleFilter.kind === 'count_0' ? 'Count 0' : 'Count 1') : '',
+    liveCurrentView ? String((liveCurrentView as { key?: string }).key ?? '').replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').trim() : '',
+  ].filter(Boolean).join(' · ')
   const applyFilter = (v: string) => {
                       if (!v) {
                         setLiveSaleFilter(null)
@@ -232,7 +240,7 @@ export default function HubFilterBar({ h }: { h: HubCtx }) {
                 <div className="px-2 py-1 border-b border-green-700">
                   <div className="flex items-center gap-1.5">
 {(lossView === 'sales' || lossView === 'items') && (
-                      <button type="button" onClick={() => setSheet(true)} aria-label="Filters" className={`relative shrink-0 rounded-md border px-2 py-1 text-[12px] font-semibold ${filterOn ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-gray-300 bg-white text-gray-800'}`}>Filter ▾{filterOn && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-red-500" />}</button>
+                      <button type="button" onClick={() => setSheet(true)} aria-label="Filters" className={`relative flex shrink-0 items-center rounded-md border px-2 py-1 text-[12px] font-semibold ${filterOn ? 'max-w-[58%] border-blue-500 bg-blue-50 text-blue-700' : 'border-gray-300 bg-white text-gray-800'}`}><span className="truncate">{filterOn && filterName ? `Filter: ${filterName}` : 'Filter'}</span><span className="ml-1 shrink-0">▾</span>{filterOn && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-red-500" />}</button>
                     )}
                     {/* Live's All and To do chips are drawn here (ListEngine portals them into this slot) */}
                     <div id="live-chip-slot" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto" />
