@@ -142,15 +142,46 @@ export async function personalDuties(): Promise<Duty[]> {
   } catch { /* leave out */ }
   try {
     // Flag laws: while anything is open on a flag, a tile on the manager's Today with the number open.
-    const fl = await sql`SELECT id, flag_key, flag_per_day FROM page_laws WHERE law_type = 'flag' AND status = 'live' AND flag_key IS NOT NULL` as unknown as { id: number; flag_key: string; flag_per_day: string | null }[]
+    const fl = await sql`SELECT id, flag_key, flag_per_day, violations FROM page_laws WHERE law_type = 'flag' AND status = 'live' AND flag_key IS NOT NULL` as unknown as { id: number; flag_key: string; flag_per_day: string | null; violations: string | null }[]
     if (fl.length) {
       const counts = await (await import('./flagCounts')).openFlagCounts(), reg = await import('./flagRegistry'), prog = await (await import('./flagLaws')).flagLawProgress(todayKey).catch(() => ({} as Record<number, { fixed: number; needed: number }>))
+      const { getSetting } = await import('./shopSettings'), { parseViolations } = await import('./lawViolations'), fs = await import('./flagShares')
+      const owners = await getSetting<Record<string, string>>('flag_owners', {}), shares = await getSetting<Record<string, string[]>>('flag_shares', {})
+      const holders = await getSetting<{ ceo: string[]; manager: string[] }>('position_holders', { ceo: ['grony'], manager: ['joe'] })
+      const lockLaws = (await getSetting<boolean>('catchup_block_clock_in', true)) ? await getSetting<number[]>('catchup_laws', []) : [], gates = await getSetting<Record<string, string>>('clock_gate', {})
+      const rr = await rotaRolesFor(todayKey).catch(() => null), staff = await fs.allStaff().catch(() => [] as string[])
+      const openKeys = (await import('./flagLaws').then(m => m.openKeysAll())).keys
+      const links = await getSetting<Record<string, number>>('flag_law_links', {}), mgrOnly = await getSetting<string[]>('task_managers_only', [])
+      // a fix task's settings are stored under "<list>|<chip>": find the chip(s) tied to this law (by link, or by the chip having the flag's own key)
+      const chipOf = (m: Record<string, unknown>, l: { id: number; flag_key: string }) => { const ks = new Set([...Object.entries(links).filter(([, id]) => id === l.id).map(([k]) => k), ...Object.keys(m).filter(k => k.split('|')[1] === l.flag_key)]); for (const k of ks) if (m[k] !== undefined) return m[k]; return undefined }
       for (const l of fl) {
         const f = reg.flagOf(l.flag_key), n = counts[l.flag_key] ?? 0
         if (!f || n <= 0) continue
         const pr = l.flag_per_day ? prog[l.id] : undefined, met = !!pr && pr.fixed >= pr.needed
-        out.push({ kind: 'standing', key: `s:flag:joe:${l.flag_key}`, id: -1, title: `${f.label}: ${n} open${pr ? `, ${pr.fixed} of ${pr.needed} fixed today` : ''}`, time: '', due: 24 * 60 + 3, owner: 'joe', role: null, category: 'Flag', lawType: 'flag', lawId: l.id, typeLabel: 'Flag', state: met ? 'done' : 'now', count: 0,
-          detail: l.flag_per_day ? `Fix at least ${Number(l.flag_per_day)} today${met ? ' (done, more are welcome)' : ''}. Short of it, a point is added at the end of the day. Tap to open the flagged items.` : 'Tap to open the flagged items and fix them.' })
+        const vs = parseViolations(l.violations as never), pts = vs.reduce((m, v) => Math.max(m, v.points || 0), 0), dis = vs.some(v => v.dismissal)
+        const lock = lockLaws.includes(l.id) ? 'no clock-in until it is done' : gates[String(l.id)] === 'missed' ? 'no clock-in if missed until it is done' : gates[String(l.id)] === 'before' ? 'must be done before clocking in' : ''
+        const know = [dis ? 'dismissal if not done' : pts > 0 ? `${pts} pt${pts === 1 ? '' : 's'} if not done` : '', lock, l.flag_per_day ? `at least ${Number(l.flag_per_day)} a day` : ''].filter(Boolean).join(' · ')
+        const base = { kind: 'standing' as const, id: -1, time: '', due: 24 * 60 + 3, role: null, category: 'Flag', lawType: 'flag' as const, lawId: l.id, typeLabel: 'Fix task', count: 0 }
+        const share = chipOf(shares, l) as string[] | undefined, pos = chipOf(owners, l) as string | undefined
+        const positions = share && (share.length > 1 || share[0] === 'staff') ? share : pos ? [pos] : null
+        if (!positions) {   // no position chosen: it stays on the manager's Today, as before
+          out.push({ ...base, key: `s:flag:joe:${l.flag_key}`, title: `${f.label}: ${n} open${pr ? `, ${pr.fixed} of ${pr.needed} fixed today` : ''}`, owner: 'joe', state: met ? 'done' : 'now',
+            detail: l.flag_per_day ? `Fix at least ${Number(l.flag_per_day)} today${met ? ' (done, more are welcome)' : ''}. Short of it, a point is added at the end of the day. Tap to open the flagged items.` : 'Tap to open the flagged items and fix them.' })
+          continue
+        }
+        const slots = fs.slotsOf(positions, staff), rows = fs.orderRows(openKeys[l.flag_key] ?? []), per: Record<string, number> = {}
+        const whoOf = (slot: string): string[] => slot.startsWith('staff:') ? [slot.slice(6)] : slot === 'opener' ? [rr?.opener ?? ''] : slot === 'closer' ? [rr?.closer ?? ''] : (holders[slot as 'ceo' | 'manager'] ?? [])
+        if (positions.length === 1 && positions[0] !== 'staff') slots.forEach(sl => { per[sl] = n })   // one position owns every row
+        else rows.forEach((_, i) => { const sl = slots[i % slots.length]; if (sl) per[sl] = (per[sl] ?? 0) + 1 })
+        const mineOf = new Map<string, number>()
+        for (const sl of slots) for (const w of whoOf(sl)) if (w) mineOf.set(w, (mineOf.get(w) ?? 0) + (per[sl] ?? 0))
+        for (const [w, c] of mineOf) {
+          if (c <= 0) continue
+          if (!(holders.ceo ?? []).includes(w) && !(holders.manager ?? []).includes(w) && (Object.entries(links).some(([k, id]) => id === l.id && mgrOnly.includes(k)) || mgrOnly.some(k => k.split('|')[1] === l.flag_key))) continue   // a managers-only task is not shown to staff
+          const single = positions.length === 1 && positions[0] !== 'staff'
+          out.push({ ...base, key: `s:flag:${w}:${l.flag_key}`, title: single ? `${f.label}: ${n} open${pr ? `, ${pr.fixed} of ${pr.needed} fixed today` : ''}` : `${f.label}: ${c} of the ${n} open rows are yours`, owner: w, state: met ? 'done' : 'now',
+            detail: `${know ? `${know}. ` : ''}${l.flag_per_day ? `Fix at least ${Number(l.flag_per_day)} today${met ? ' (done, more are welcome)' : ''}. ` : ''}Tap to open ${single ? 'the rows' : 'your rows'} and fix them.` })
+        }
       }
     }
   } catch { /* leave out */ }
