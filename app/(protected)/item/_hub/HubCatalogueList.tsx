@@ -35,18 +35,17 @@ type Row = {
 
 // The list reads like a story, one swipe page per question. Page 1 is for selling; the rest answer "is it moving?", "are we making money?" and "what's wrong?".
 // The Sort button's choices on Live (the owner switches choices off and picks the opening sort in the page's ⓘ settings).
-const LIVE_SORTS: SortOption[] = [
-  { id: 'az', label: 'A to Z', key: '__left', dir: 1 },
-  { id: 'best', label: 'Best sellers', key: 'sold90', dir: -1 },
-  { id: 'slow', label: 'Slowest sellers', key: 'sold90', dir: 1 },
-  { id: 'recent', label: 'Sold recently', key: 'lastsold', dir: 1 },
-  { id: 'lowstock', label: 'Lowest stock', key: 'soh', dir: 1 },
-  { id: 'daysleft', label: 'Runs out first', key: 'daysleft', dir: 1 },
-  { id: 'overdue', label: 'Count overdue', key: 'days', dir: -1 },
-  { id: 'marginhi', label: 'Highest margin', key: 'margin', dir: -1 },
-  { id: 'marginlo', label: 'Lowest margin', key: 'margin', dir: 1 },
-  { id: 'netloss', label: 'Biggest loss', key: 'netc', dir: -1 },
-  { id: 'tied', label: 'Cash tied up', key: 'tied', dir: -1 },
+const LIVE_SORTS: SortOption[] = [   // named exactly as the column headings; the hint says what the first tap does
+  { id: 'az', label: 'Item', hint: 'A to Z', key: '__left', dir: 1 },
+  { id: 'sold90', label: 'Sold 90d', hint: 'most first', key: 'sold90', dir: -1 },
+  { id: 'lastsold', label: 'Sold', hint: 'sold most recently first', key: 'lastsold', dir: 1 },
+  { id: 'soh', label: 'Stk', hint: 'lowest first', key: 'soh', dir: 1 },
+  { id: 'acp', label: 'ACP', hint: 'highest first', key: 'acp', dir: -1 },
+  { id: 'margin', label: 'Margin', hint: 'highest first', key: 'margin', dir: -1 },
+  { id: 'netc', label: 'Net ₵', hint: 'biggest loss first', key: 'netc', dir: -1 },
+  { id: 'group', label: 'Group', hint: 'A to Z', key: 'egrp', dir: 1 },
+  { id: 'type', label: 'Type', hint: 'A to Z', key: 'ptype', dir: 1 },
+  { id: 'every', label: 'Count every', hint: 'most often first', key: 'eint', dir: 1 },
 ]
 const W_NAME_BASE = 148, W_NAME_PIC = 188   // the name column is wider when item pictures are on
 const W_TICK = 32
@@ -369,7 +368,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     if (INFO_KEYS.includes(key)) return infoVal(key, r)
     if (key === 'egrp') return r.grp ?? ''
     if (key === 'esp') return r.sp
-    if (key === 'eint') return r.interval ?? ''
+    if (key === 'eint') { const v = r.interval ?? ''; return v === 'DL' ? 1 : v === 'DM' ? 9998 : v === 'NC' ? 9999 : /^\d+D$/.test(v) ? Number(v.slice(0, -1)) : null }
     if (key.startsWith('why_')) return null
     const raw = (r as unknown as Record<string, unknown>)[key]
     return typeof raw === 'boolean' ? Number(raw) : (raw as number | string | null | undefined) ?? null

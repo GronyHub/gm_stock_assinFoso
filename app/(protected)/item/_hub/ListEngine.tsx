@@ -21,7 +21,7 @@ const LawEditor = dynamic(() => import('../../laws/LawsClient').then(m => ({ def
 import { isOwnerLevel } from '@/lib/roles'
 import { dropJson, useJson } from './HubListKit'
 type Layout = { order?: string[]; hiddenPages?: string[]; hiddenCols?: string[]; sortHidden?: string[]; sortDefault?: string; todoAll?: boolean }
-export type SortOption = { id: string; label: string; key: string; dir: 1 | -1 }
+export type SortOption = { id: string; label: string; hint?: string; key: string; dir: 1 | -1 }
 
 // The shared list engine: one machine that draws any list the same way, so every page behaves alike and a fix is made once.
 //   Rows under fixed column headers (the first column stays put; the rest swipe page by page), a title strip that says what each page is,
@@ -549,7 +549,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
                 {shownExtras.length > 0 && openBtn('extras', <>{p.extrasLabel ? p.extrasLabel.charAt(0) + p.extrasLabel.slice(1).toLowerCase() : 'Elsewhere'} {shownExtras.length}</>, false, 'red', 'Fix tasks that are fixed on other pages: tap one to open that page')}
                 {p.chipTools}
                 {panel}
-                {sortList.length > 0 && <button type="button" onClick={() => setSortOpen(o => !o)} aria-haspopup="listbox" aria-expanded={sortOpen} className={`chip-sm max-w-[10.5rem] shrink-0 truncate whitespace-nowrap rounded-full border px-3 text-[14px] font-bold leading-[28px] ${sort ? 'border-blue-500 bg-blue-50 text-blue-800' : 'border-gray-300 bg-white text-gray-700'}`}>↕ {(() => { const o = sortList.find(x => x.key === sort?.key); return o ? `${o.label} ${sort!.dir === o.dir ? '' : '↺'}`.trim() : sort ? 'Sorted' : 'Sort' })()} ▾</button>}
+                {sortList.length > 0 && <button type="button" onClick={() => setSortOpen(o => !o)} aria-haspopup="listbox" aria-expanded={sortOpen} className={`chip-sm max-w-[10.5rem] shrink-0 truncate whitespace-nowrap rounded-full border px-3 text-[14px] font-bold leading-[28px] ${sort ? 'border-blue-500 bg-blue-50 text-blue-800' : 'border-gray-300 bg-white text-gray-700'}`}>↕ {(() => { const o = sortList.find(x => x.key === sort?.key); return o ? `${o.label} ${sort!.dir === -1 ? '▼' : '▲'}` : sort ? 'Sorted' : 'Sort' })()} ▾</button>}
               </div>
             )
             return chipSlot ? createPortal(rowEl, chipSlot) : rowEl
@@ -652,9 +652,9 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
       {sortOpen && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-[80]" onClick={() => setSortOpen(false)}>
           <div role="listbox" aria-label="Sort by" onClick={e => e.stopPropagation()} className="absolute left-2 right-2 top-24 max-h-[70vh] overflow-y-auto rounded-xl border border-gray-200 bg-white shadow-xl">
-            <p className="bg-gray-50 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-gray-500">Sort by · tap again to reverse</p>
-            {sortList.map(o => { const on = sort?.key === o.key, rev = on && sort!.dir !== o.dir
-              return <button key={o.id} type="button" role="option" aria-selected={on} onClick={() => { setSort(on ? { key: o.key, dir: (sort!.dir === 1 ? -1 : 1) as 1 | -1 } : { key: o.key, dir: o.dir }); setSortOpen(false) }} className={`flex min-h-[40px] w-full items-center justify-between gap-2 border-t border-gray-100 px-3 py-1.5 text-left text-[14px] ${on ? 'bg-blue-50 font-bold text-blue-800' : 'text-gray-900'}`}><span>{o.label}</span>{on && <span className="text-[12px]">{rev ? 'reversed ↺' : '✓'}</span>}</button> })}
+            <p className="bg-gray-50 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-gray-500">Sort by a column · tap again to reverse</p>
+            {sortList.map(o => { const on = sort?.key === o.key, d = on ? sort!.dir : o.dir
+              return <button key={o.id} type="button" role="option" aria-selected={on} onClick={() => { setSort(on ? { key: o.key, dir: (sort!.dir === 1 ? -1 : 1) as 1 | -1 } : { key: o.key, dir: o.dir }); setSortOpen(false) }} className={`flex min-h-[40px] w-full items-center justify-between gap-2 border-t border-gray-100 px-3 py-1.5 text-left text-[14px] ${on ? 'bg-blue-50 font-bold text-blue-800' : 'text-gray-900'}`}><span>{o.label}</span><span className="text-[12px] font-normal text-gray-500">{on ? `${d === -1 ? '▼' : '▲'} ${d === o.dir ? (o.hint ?? '') : 'reversed'}` : (o.hint ?? '')}</span></button> })}
             {sort && <button type="button" onClick={() => { setSort(null); setSortOpen(false) }} className="flex min-h-[40px] w-full items-center border-t border-gray-200 px-3 py-1.5 text-left text-[14px] font-semibold text-red-700">Clear the sort</button>}
           </div>
         </div>, document.body)}
