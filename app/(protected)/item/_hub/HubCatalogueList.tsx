@@ -39,9 +39,9 @@ const W_TICK = 32
 
 // One line of instruction per page, and the "how" behind each figure (opened with the ⓘ button).
 const PAGE_HELP: { line: string; how: { what: string; text: string }[] }[] = [
-  { line: 'Type the quantity, check the price, tap the green ✓.', how: [
+  { line: 'Type the quantity, check the Selling Price (SP), tap the green ✓.', how: [
     { what: 'Qty', text: 'How many were sold. It starts at 1.' },
-    { what: 'Price', text: 'The selling price (SP) is filled in. Change it only if the customer really paid a different price: the box turns amber so you can see it is a one-off price for this sale, not the standing price.' },
+    { what: 'Selling Price (SP)', text: 'The selling price (SP) is filled in. Change it only if the customer really paid a different price: the box turns amber so you can see it is a one-off price for this sale, not the standing price.' },
     { what: 'Who?', text: 'The customer, if you know them. Leave it empty otherwise.' },
     { what: '✓', text: 'Records the sale. It turns dark green for a moment so you know it went through. Undo is in the Sales Log.' },
     { what: 'Hold a row', text: 'Hold an item for half a second to select it, then tap others to add them. A bar appears to sell them together or make a job.' } ] },
@@ -252,7 +252,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     { key: 'pack', kind: 'flag', label: 'Pack', test: r => has(r, 'USAGE EXCEEDS PACK') },
     { key: 'dead', kind: 'flag', label: 'Dead', test: r => r.item.product_type !== 'service' && r.soh > 0 && (r.lastsold == null || r.lastsold > 60) },
     { key: 'grpok', kind: 'flag', label: 'Group right', test: r => !!r.grp },
-    { key: 'spok', kind: 'flag', label: 'Price right', test: r => r.sp > 0 },
+    { key: 'spok', kind: 'flag', label: 'SP right', test: r => r.sp > 0 },
     { key: 'acpeq', kind: 'flag', label: 'ACP = VCP', test: r => r.item.product_type !== 'service' && r.acp > 0 && Math.abs(r.acp - Number(r.item.cost_price ?? 0)) < 0.005 },
     { key: 'unkqty', kind: 'flag', label: 'Unknown qty', test: r => h.liveUnknownQtyIds.has(r.item.id) },
     { key: 'nophoto', kind: 'flag', label: 'No photo', test: r => !r.photo },
@@ -491,7 +491,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const customHeader = countMode ? countHeader : (
     <>
       <span className="flex-[0.75] px-0.5 text-[11px] font-bold uppercase text-gray-500">Qty</span>
-      <span className="flex-[1.15] px-0.5 text-[11px] font-bold uppercase text-gray-500" title="The selling price is filled in. Amber means a different price was typed for this sale.">Price</span>
+      <span className="flex-[1.15] px-0.5 text-[11px] font-bold uppercase leading-tight text-gray-500" title="The Selling Price (SP) is filled in. Amber means a different price was typed for this sale.">Selling Price (SP)</span>
       {whoOn && <span className="flex-[0.95] px-0.5 text-[11px] font-bold uppercase text-gray-500">Who</span>}
       <span className="shrink-0" style={{ width: W_TICK }} />
     </>
