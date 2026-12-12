@@ -56,6 +56,7 @@ export default function TaskRuleCard({ law: l0, onClose, onChanged, extra, fix }
   const [logFor, setLogFor] = useState<{ law: FullLaw; vi: number } | null>(null)
   const [quiz, setQuiz] = useState(false)
   const [video, setVideo] = useState(false)
+  useEffect(() => { if (mgr) void import('../../laws/LawsClient').then(m => setDraft(m.lawToDraft(l0))) }, [mgr, l0.id])   // the settings page: the same form as New task, filled in with this task
   const [msg, setMsg] = useState('')
   const media = !!area && !!(area.guide || (area.training && hasTraining(area.training))) && vs.some(v => v.chapter)
   const refresh = async () => { onChanged?.(); try { const r = await fetch(`/api/page-laws?id=${l.id}`, { cache: 'no-store' }); const d = await r.json(); const row = (Array.isArray(d) ? d : d?.data ?? [])[0]; if (row) setL(row as FullLaw) } catch { /* keep what we have */ } }
@@ -72,9 +73,9 @@ export default function TaskRuleCard({ law: l0, onClose, onChanged, extra, fix }
         {l.status === 'draft' && <p className="rounded-lg bg-amber-50 p-2 text-[12px] font-bold text-amber-800">Draft: not in force yet.{mgr ? ' Read it, edit if needed, then approve.' : ''}</p>}
         {mgr && <div className="flex flex-wrap items-center gap-1.5"><span className="text-[12px]" title="Managers and owners only: staff do not see these buttons">🔒</span>
           {l.status === 'draft' && <button type="button" onClick={() => void approve()} className={`${btn} bg-green-600 text-white`}>✓ Approve</button>}
-          <button type="button" onClick={() => void import('../../laws/LawsClient').then(m => setDraft(m.lawToDraft(l)))} className={`${btn} bg-blue-50 text-blue-700`}>✎ Edit</button>
           <button type="button" onClick={() => void del()} className={`${btn} bg-red-50 text-red-700`}>🗑 Delete</button>
         </div>}
+        {!mgr && <>
         <p className="text-[12px] font-bold uppercase text-gray-500">{TYPE[l.law_type] ?? l.law_type}{l.subcategory ? ` · ${l.subcategory}` : ''}{Number(l.points) ? ` · ${l.points} pt` : ''}</p>
         <p className="whitespace-pre-line text-[13px] text-gray-900">{l.text}</p>
         {(l.law_type === 'recurring' || l.law_type === 'target') && <p className="text-[12px] text-gray-700">🗓 {scheduleText(l as never) || (l.law_type === 'target' ? 'Every week (Monday to Sunday)' : 'Schedule not set yet')} · {l.assignment && l.assignment !== 'all' ? `For: ${l.assignment}.` : 'Anyone on shift.'}{l.kept ? ` ${l.kept.of > 0 ? `Kept ${l.kept.done} of the last ${l.kept.of} working days${l.kept.missed_last ? ' (missed yesterday)' : ''}.` : l.kept.last ? `Last done on ${l.kept.last}.` : 'Not done in the last two weeks.'}` : ''}</p>}
@@ -90,6 +91,9 @@ export default function TaskRuleCard({ law: l0, onClose, onChanged, extra, fix }
               {mgr && v.by !== 'app' && <button type="button" onClick={() => setLogFor({ law: l, vi: i })} className="shrink-0 rounded-lg bg-red-600 px-2.5 py-1 text-[12px] font-bold text-white">Log</button>}
             </div>))}</div>)}
         <p className="text-[11px] text-gray-500">{tiersText()}</p>
+        </>}
+        {mgr && draft && <LawEditor key={l.id} inline d={draft} fix={fix} kind={l.law_type === 'standing' || l.law_type === 'app' ? 'rule' : l.law_type === 'recurring' ? undefined : 'task'} lockType={l.law_type === 'flag' || l.law_type === 'target'} tasks={[]} subs={[]} onClose={onClose} onSaved={m => { setMsg(m); void refresh() }} />}
+        {mgr && vs.some(v => v.by !== 'app') && <div className="space-y-1"><p className="text-[11px] font-bold uppercase text-red-700">Log a violation</p>{vs.map((v, i) => v.by !== 'app' ? <div key={i} className="flex items-start gap-2 rounded-xl border border-red-100 bg-red-50/40 px-2.5 py-1.5"><p className="min-w-0 flex-1 text-[13px] text-gray-900">{v.text}</p><button type="button" onClick={() => setLogFor({ law: l, vi: i })} className="shrink-0 rounded-lg bg-red-600 px-2.5 py-1 text-[12px] font-bold text-white">Log</button></div> : null)}</div>}
         {mgr && l.law_type === 'target' && <label className="flex items-start gap-3 rounded-xl bg-red-50 p-3 text-[13px] font-semibold text-gray-800"><input type="checkbox" checked={catchupOn} onChange={e => void toggleCatchup(e.target.checked)} className="mt-0.5 h-5 w-5" /><span>Finish it before using the app<span className="block text-[12px] font-normal text-gray-600">A staff member who misses it cannot clock in on Monday until they have caught up. Managers are not affected.</span></span></label>}
         {why && <details open className={sec}><summary className="cursor-pointer text-[13px] font-bold text-gray-800">Why it exists</summary><div className="space-y-1 pb-1 text-[12px] leading-snug text-gray-800"><p><b>Why:</b> {why.exists}</p><p><b>What it solves:</b> {why.solves}</p><p><b>How it helps:</b> {why.helps}</p><p><b>If it is not done:</b> {why.loss}</p></div></details>}
         <details className={sec}><summary className="cursor-pointer text-[13px] font-bold text-gray-800">Record, last 30 days {rec ? `(${mine.length})` : ''}</summary>{rec === null ? <p className="py-1 text-[12px] text-gray-400">Loading…</p> : mine.length === 0 ? <p className="py-1 text-[12px] text-gray-500">Nothing recorded.</p> : <ul className="space-y-0.5 py-1 text-[12px] text-gray-800">{mine.map((r, i) => <li key={i}>{r.t}</li>)}</ul>}</details>
@@ -99,7 +103,6 @@ export default function TaskRuleCard({ law: l0, onClose, onChanged, extra, fix }
           {media && <button type="button" onClick={() => setVideo(true)} className={`${btn} bg-indigo-50 text-indigo-800`}>🎬 Watch the video</button>}
         </div>
       </div>
-      {draft && <LawEditor d={draft} fix={fix} kind={l.law_type === 'standing' || l.law_type === 'app' ? 'rule' : l.law_type === 'recurring' ? undefined : 'task'} lockType={l.law_type === 'flag' || l.law_type === 'target'} tasks={[]} subs={[]} onClose={() => setDraft(null)} onSaved={m => { setMsg(m); setDraft(null); void refresh() }} />}
       {logFor && <LawLogViolation target={logFor} targets={tg?.targets ?? []} onClose={() => setLogFor(null)} onDone={m => { setMsg(m); setLogFor(null); void refresh() }} />}
       {quiz && <LawQuizSheet law={l} onClose={() => setQuiz(false)} onDone={() => setQuiz(false)} />}
       {video && area && <div className="fixed inset-0 z-[95] flex flex-col bg-white" onClick={e => e.stopPropagation()}><div className="flex shrink-0 items-center justify-between gap-2 border-b border-gray-200 px-3 py-2"><p className="text-[15px] font-bold text-[#14213D]">🎬 {area.label}</p><button type="button" onClick={() => setVideo(false)} className="rounded-lg bg-gray-100 px-3 py-1.5 text-[13px] font-bold text-gray-700">Close</button></div><div className="min-h-0 flex-1 overflow-y-auto"><AreaMedia areaKey={area.key} /></div></div>}
