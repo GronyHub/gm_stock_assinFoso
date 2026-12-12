@@ -59,6 +59,7 @@ export type EngineProps<T> = {
   chips: EngineChip<T>[]
   extras?: EngineExtra[]
   onRowClick?: (r: T) => void
+  rowStrike?: (r: T) => boolean   // rows drawn crossed out across the whole record (the frozen cell does its own)
   chipRows?: T[]   // every row of the list before the Filter and the search: the To do list counts these, so a Filter never hides a fix task (the owner can switch this off in the page's settings)
   sortOptions?: SortOption[]   // the Sort ▾ list on the filter line (the owner chooses which show, and the default, in the page's ⓘ settings)
   excludeOptions?: ExcludeOptions   // what a fix task's Exclusions setting can pick from (types, pack kinds, groups, items)
@@ -593,7 +594,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
         <div ref={wrapEl} onScroll={e => { const sl = e.currentTarget.scrollLeft; if (hdrInner.current) hdrInner.current.style.transform = `translateX(${-sl}px)`; const i = Math.max(0, Math.min(pages.length - 1, Math.max(0, pageXs.reduce((acc, x, k) => (sl + pageW / 3 >= x ? k : acc), 0)))); setPageIdx(q => (q === i ? q : i)) }} className="min-w-0 flex-1 snap-x snap-mandatory overflow-x-auto">
           <div style={{ width: totalW }}>
             {visible.slice(0, shown).map(({ row: r }, i) => (
-              <div key={p.rowKey(r)} onClick={() => rowTap(r)} {...(p.rowProps?.(r) ?? {})} style={p.rowHeight ? { height: p.rowHeight(r, pages[pageIdx]?.keys ?? [], pageW) } : undefined} className={`flex ${p.rowHeight ? '' : 'h-6'} cursor-pointer select-none items-center border-b border-slate-200 text-[11px] tabular-nums [-webkit-touch-callout:none] [&_input]:select-text ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
+              <div key={p.rowKey(r)} onClick={() => rowTap(r)} {...(p.rowProps?.(r) ?? {})} style={p.rowHeight ? { height: p.rowHeight(r, pages[pageIdx]?.keys ?? [], pageW) } : undefined} className={`flex ${p.rowHeight ? '' : 'h-6'} cursor-pointer select-none items-center border-b border-slate-200 text-[11px] tabular-nums [-webkit-touch-callout:none] [&_input]:select-text ${p.rowStrike?.(r) ? '[&_*]:line-through [&_*]:decoration-gray-400 text-gray-400' : ''} ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
                 {laid.map((pg, pi) => (
                   <div key={pi} className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageWs[pi] }}>
                     {pages[pi]?.custom ? p.customCell?.(r) : pg.map(({ key, col, w }) => <span key={key} className={`shrink-0 px-0.5 ${col.align === 'left' ? 'text-left' : 'text-right'}`} style={{ width: w }}>{cell(col, r)}</span>)}
