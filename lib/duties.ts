@@ -185,6 +185,33 @@ export async function personalDuties(): Promise<Duty[]> {
         }
       }
     }
+    // Fix tasks that are only filters on a list (no saved task behind them): built from the last report the list sent (setting fix_rows_cache).
+    try {
+      const { getSetting: gs } = await import('./shopSettings'), fs2 = await import('./flagShares')
+      const cache = await gs<Record<string, Record<string, { label: string; ids: number[]; at: string }>>>('fix_rows_cache', {})
+      const own2 = await gs<Record<string, string>>('flag_owners', {}), sh2 = await gs<Record<string, string[]>>('flag_shares', {}), mo2 = await gs<string[]>('task_managers_only', [])
+      const hold2 = await gs<{ ceo: string[]; manager: string[] }>('position_holders', { ceo: ['grony'], manager: ['joe'] })
+      const rr2 = await rotaRolesFor(todayKey).catch(() => null), staff2 = await fs2.allStaff().catch(() => [] as string[])
+      const covered = new Set((await sql`SELECT flag_key FROM page_laws WHERE law_type = 'flag' AND status = 'live' AND flag_key IS NOT NULL` as unknown as { flag_key: string }[]).map(r => LAW_TO_CHIP[r.flag_key] ?? r.flag_key))
+      const cfgKeys = new Set([...Object.keys(own2), ...Object.keys(sh2)])
+      for (const k of cfgKeys) {
+        const [list, chip] = k.split('|'); const c = cache[list]?.[chip]
+        if (!c || covered.has(chip) || chip === 'due' || !c.ids.length) continue
+        const share = sh2[k], positions = share && (share.length > 1 || share[0] === 'staff') ? share : own2[k] ? [own2[k]] : null
+        if (!positions) continue
+        const slots = fs2.slotsOf(positions, staff2), per: Record<string, number> = {}, n = c.ids.length, single = positions.length === 1 && positions[0] !== 'staff'
+        if (single) slots.forEach(sl => { per[sl] = n }); else c.ids.forEach((_, i) => { const sl = slots[i % slots.length]; if (sl) per[sl] = (per[sl] ?? 0) + 1 })
+        const mine = new Map<string, number>()
+        for (const sl of slots) for (const w of (sl.startsWith('staff:') ? [sl.slice(6)] : sl === 'opener' ? [rr2?.opener ?? ''] : sl === 'closer' ? [rr2?.closer ?? ''] : (hold2[sl as 'ceo' | 'manager'] ?? []))) if (w) mine.set(w, (mine.get(w) ?? 0) + (per[sl] ?? 0))
+        const at = new Date(c.at), stamp = `${String(at.getUTCHours()).padStart(2, '0')}:${String(at.getUTCMinutes()).padStart(2, '0')}`
+        for (const [w, cnt] of mine) {
+          if (cnt <= 0) continue
+          if (mo2.includes(k) && !(hold2.ceo ?? []).includes(w) && !(hold2.manager ?? []).includes(w)) continue
+          out.push({ kind: 'standing', key: `s:flag:${w}:${list}-${chip}`, id: -1, title: single ? `${c.label}: ${n} open` : `${c.label}: ${cnt} of the ${n} open rows are yours`, time: '', due: 24 * 60 + 3, owner: w, role: null, category: 'Flag', lawType: 'flag', lawId: null, typeLabel: 'Fix task', state: 'now', count: 0,
+            detail: `As last counted on the ${list === 'live' ? 'Live list' : 'list'} at ${stamp}. Tap to open ${single ? 'the rows' : 'your rows'} and fix them.` })
+        }
+      }
+    } catch { /* leave out */ }
   } catch { /* leave out */ }
   try {
     // Weekly targets: each person's progress this week, as a tile on their own Today.

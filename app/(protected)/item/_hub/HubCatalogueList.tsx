@@ -446,6 +446,21 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     } }
     return o
   })()
+  // The Waiting page needs each fix task's open rows, but only this list can work them out (they come from the rows on screen). So the list reports them, once its figures change: the server keeps them for the Waiting pages.
+  const reportedRef = useRef('')
+  useEffect(() => {
+    if (countMode || !session || allRows.length === 0) return
+    const payload: Record<string, { label: string; ids: number[] }> = {}
+    for (const f of FILTERS) {
+      if (['neg', 'over90', 'never', 'grpok', 'spok', 'due'].includes(f.key)) continue
+      const test = checkKinds.includes(f.key) ? (r: Row) => f.test(r) && !confirmed(f.key, r) : f.test
+      payload[f.key] = { label: f.label, ids: allRows.filter(r => test(r)).map(r => Number(r.item.id)).filter(Number.isFinite).sort((a, b) => a - b) }
+    }
+    const sig = JSON.stringify(Object.entries(payload).map(([k, v]) => [k, v.ids.length, v.ids[0] ?? 0, v.ids[v.ids.length - 1] ?? 0]))
+    if (sig === reportedRef.current) return
+    const t = setTimeout(() => { reportedRef.current = sig; void fetch('/api/fix-counts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ list: 'live', chips: payload }) }).catch(() => {}) }, 5000)
+    return () => clearTimeout(t)
+  }, [allRows, session, countMode, confRows.length]) // eslint-disable-line react-hooks/exhaustive-deps
   const pages: EnginePage[] = useMemo(() => countMode ? [
     { title: 'Count these', line: 'Below-zero items first, then the most overdue. Type what is on the shelf and tap ✓.', keys: [], custom: true, how: [{ what: 'Stk', text: 'What the books say is on the shelf (red when below zero).' }, { what: 'Count', text: 'Type what you counted, then tap ✓ or press Enter. A loss needs a reason; a pack must be counted too.' }] },
     { title: 'Last counts', line: 'When each was last counted and how often it should be.', keys: ['soh', 'days', 'lastcnt', 'interval'], how: [{ what: 'Cnt', text: 'Days the count is overdue.' }, { what: 'Counted', text: 'The date it was last counted.' }, { what: 'Every', text: 'How often it should be counted.' }] },

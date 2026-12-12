@@ -219,7 +219,8 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const POS_LABEL: Record<string, string> = { ceo: 'CEO', manager: 'Manager', opener: 'Opener', closer: 'Closer', staff: 'All staff' }
   const holderOf = (pos: string): string => { const h = pos === 'opener' ? own?.onDuty?.opener : pos === 'closer' ? own?.onDuty?.closer : (own?.holders?.[pos as 'ceo' | 'manager'] ?? []).join(' / '); return h ? h.split(' / ').map(nameCap).join(' / ') : '' }
   const posText = (pos: string) => `${POS_LABEL[pos] ?? pos}${holderOf(pos) ? ' ' + holderOf(pos) : ''}`
-  const ownerOfChip = (chipKey: string): string | null => { const sh = own?.shares?.[`${p.persistKey ?? ''}|${chipKey}`]; if (sh && (sh.length > 1 || sh[0] === 'staff')) return sh.map(x => POS_LABEL[x] ?? x).join(' · '); const o = own?.owners?.[`${p.persistKey ?? ''}|${chipKey}`]; return o ? posText(o) : null }
+  const namesOf = (pos: string): string[] => pos === 'staff' ? (own?.staff ?? []).map(nameCap) : [holderOf(pos)].filter(Boolean).flatMap(x => x.split(' / '))
+  const ownerOfChip = (chipKey: string): string | null => { const nk = `${p.persistKey ?? ''}|${chipKey}`; if (namesOn.includes(nk)) { const ps = own?.shares?.[nk] && (own.shares[nk].length > 1 || own.shares[nk][0] === 'staff') ? own.shares[nk] : own?.owners?.[nk] ? [own.owners[nk]] : []; const ns = Array.from(new Set(ps.flatMap(namesOf))); if (ns.length) return ns.join(' · ') } const sh = own?.shares?.[`${p.persistKey ?? ''}|${chipKey}`]; if (sh && (sh.length > 1 || sh[0] === 'staff')) return sh.map(x => POS_LABEL[x] ?? x).join(' · '); const o = own?.owners?.[`${p.persistKey ?? ''}|${chipKey}`]; return o ? posText(o) : null }
   const whoOfLaw = (l: FullLaw): string => { const a = l.assignment; if (a === 'opener' || a === 'closer') return posText(a); if (a === 'managers') return posText('manager'); if (a === 'ceo') return posText('ceo'); if (a === 'staff') return 'Staff on shift'; if (a === 'everyone') return 'Everyone'; if (a && a.startsWith('person:')) return nameCap(a.slice(7)); if (!a || a === 'all') return 'All'; return nameCap(a) }
   // The "share each" target: a flag's open rows are split between positions; "mine" is the share of the position(s) I hold today.
   const sharePos = (chipKey: string): string[] => own?.shares?.[`${p.persistKey ?? ''}|${chipKey}`] ?? []
@@ -261,13 +262,14 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   }, [owner, pageLaws, links]) // eslint-disable-line react-hooks/exhaustive-deps
   // The owner's voice instructions for this page (recorded in Customise this page): a Play button for everyone.
   const { data: voiceRaw } = useJson<{ notes?: Record<string, { url: string }>; data?: { notes?: Record<string, { url: string }> } }>('/api/list-voice', {})
-  const { data: howRaw, reload: reloadHow } = useJson<{ howto?: Record<string, string>; checks?: string[]; managersOnly?: string[]; cols?: Record<string, string[]>; data?: { howto?: Record<string, string>; checks?: string[]; managersOnly?: string[]; cols?: Record<string, string[]> } }>('/api/fix-howto', {})
+  const { data: howRaw, reload: reloadHow } = useJson<{ howto?: Record<string, string>; checks?: string[]; managersOnly?: string[]; cols?: Record<string, string[]>; showNames?: string[]; data?: { howto?: Record<string, string>; checks?: string[]; managersOnly?: string[]; cols?: Record<string, string[]>; showNames?: string[] } }>('/api/fix-howto', {})
   const howto = howRaw?.howto ?? howRaw?.data?.howto ?? {}
   const checkSet = howRaw?.checks ?? howRaw?.data?.checks ?? []
   const mgrOnly = howRaw?.managersOnly ?? howRaw?.data?.managersOnly ?? []
+  const namesOn = howRaw?.showNames ?? howRaw?.data?.showNames ?? []   // setting fix_label_names: fix tasks whose label names the people, not the position
   const fixColsMap = howRaw?.cols ?? howRaw?.data?.cols ?? {}   // setting fix_cols: the columns each fix task's rows show
   const fixCols = fixPage && active ? fixColsMap[`${p.persistKey ?? ''}|${active.key}`] : undefined
-  const fixEditFor = (c: EngineChip<T>) => ({ textKey: `${p.persistKey ?? ''}|${c.key}`, howText: howto[`${p.persistKey ?? ''}|${c.key}`], fallback: c.fix?.line ?? '', isCheck: isCheck(c.key), showCheck: true, managersOnly: isMgrOnly(c.key), cols: Object.entries(p.cols as Record<string, EngineCol<unknown>>).filter(([, v]) => v?.label).map(([k, v]) => ({ key: k, label: v.label, on: (fixColsMap[`${p.persistKey ?? ''}|${c.key}`] ?? c.fix?.keys ?? []).includes(k) })), onSaved: reloadHow })
+  const fixEditFor = (c: EngineChip<T>) => ({ textKey: `${p.persistKey ?? ''}|${c.key}`, howText: howto[`${p.persistKey ?? ''}|${c.key}`], fallback: c.fix?.line ?? '', isCheck: isCheck(c.key), showCheck: true, managersOnly: isMgrOnly(c.key), showNames: namesOn.includes(`${p.persistKey ?? ''}|${c.key}`), cols: Object.entries(p.cols as Record<string, EngineCol<unknown>>).filter(([, v]) => v?.label).map(([k, v]) => ({ key: k, label: v.label, on: (fixColsMap[`${p.persistKey ?? ''}|${c.key}`] ?? c.fix?.keys ?? []).includes(k) })), onSaved: reloadHow })
   const isMgrOnly = (k: string) => mgrOnly.includes(`${p.persistKey ?? ''}|${k}`)
   const grouped = new Set((p.chipGroups ?? []).flatMap(g => g.keys))
   const isCheck = (k: string) => !grouped.has(k) && checkSet.includes(`${p.persistKey ?? ''}|${k}`)
