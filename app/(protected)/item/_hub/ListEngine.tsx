@@ -43,7 +43,7 @@ function textOf(n: ReactNode): string {
   return props ? textOf(props.children) : ''
 }
 // A long header is shortened when its column's content is short, so the column can close up.
-const SHORT: Record<string, string> = { Expected: 'Exp', Counted: 'Cnt', Received: 'Rcvd', Ordered: 'Ord', Quantity: 'Qty', Customer: 'Cust', 'Last price': 'Last ₵', Lowest: 'Min', Highest: 'Max', Receipts: 'Rcpts', Receipt: 'Rcpt', WhatsApp: 'WA', 'Gain/loss': '±', Practice: 'Prac', Missing: 'Miss', Expenses: 'Exp', Visits: 'Vis', Status: 'Stat', Location: 'Loc', 'Not done': 'Undone', 'Last done': 'Last', Lines: 'Ln', 'Unit price': 'Unit ₵', Margin: 'Mrg', Stock: 'Stk', Entered: 'By', 'Entered by': 'By' }
+const SHORT: Record<string, string> = { 'ACP above SP': 'ACP>SP', 'VCP jumps': 'VCP ↑', 'Needs review': 'Review', 'Missing info': 'Missing', 'Under cost': 'Below', Expected: 'Exp', Counted: 'Cnt', Received: 'Rcvd', Ordered: 'Ord', Quantity: 'Qty', Customer: 'Cust', 'Last price': 'Last ₵', Lowest: 'Min', Highest: 'Max', Receipts: 'Rcpts', Receipt: 'Rcpt', WhatsApp: 'WA', 'Gain/loss': '±', Practice: 'Prac', Missing: 'Miss', Expenses: 'Exp', Visits: 'Vis', Status: 'Stat', Location: 'Loc', 'Not done': 'Undone', 'Last done': 'Last', Lines: 'Ln', 'Unit price': 'Unit ₵', Margin: 'Mrg', Stock: 'Stk', Entered: 'By', 'Entered by': 'By' }
 
 export type EngineExtra = { key: string; label: string; n: number; go: () => void }
 

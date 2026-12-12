@@ -1,5 +1,6 @@
 'use client'
 import { LAW_TO_CHIP } from '@/lib/flagChipMap'
+import { COLS, STORY } from './liveColumns'
 import { isExcluded, type FixExclusion } from '@/lib/fixExclusions'
 import PageAnalytics from '@/components/PageAnalytics'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -35,53 +36,6 @@ type Row = {
 // The list reads like a story, one swipe page per question. Page 1 is for selling; the rest answer "is it moving?", "are we making money?" and "what's wrong?".
 const W_NAME_BASE = 148, W_NAME_PIC = 188   // the name column is wider when item pictures are on
 const W_TICK = 32
-const COLS: Record<Exclude<SortKey, 'name'>, { label: string; w: number; tip: string }> = {
-  soh: { label: 'Stk', w: 46, tip: 'Stock on hand' },
-  days: { label: 'Cnt', w: 50, tip: 'Count due: days overdue' },
-  lastsold: { label: 'Sold', w: 50, tip: 'Last sold: days since the last sale' },
-  avgmo: { label: 'Avg/mo', w: 52, tip: 'Average units sold per month' },
-  daysleft: { label: 'Left', w: 52, tip: 'Days left: how long the stock will last at the average sales rate' },
-  acp: { label: 'ACP', w: 84, tip: 'Adjusted cost price' },
-  sp: { label: 'SP', w: 84, tip: 'Selling price' },
-  margin: { label: 'Margin', w: 56, tip: 'Selling price minus cost, as a share of the selling price' },
-  netc: { label: 'Net ₵', w: 66, tip: 'Net loss (red) or gain (green) in cedis -- same as the ledger badge' },
-  flcost: { label: 'ACP above SP', w: 64, tip: 'Fix task: cost at or above the selling price' },
-  vcp: { label: 'VCP jumps', w: 58, tip: 'Fix task: number of VCP jumps (20%+ cost rises)' },
-  below: { label: 'Under cost', w: 60, tip: 'Fix task: days sold at or under cost' },
-  missing: { label: 'Missing info', w: 64, tip: 'Fix task: no selling price, no cost price or no group' },
-  review: { label: 'Needs review', w: 64, tip: 'Fix task: item needs review' },
-  netq: { label: 'Net qty', w: 56, tip: 'Net loss (red) or gain (green) in units' },
-  tied: { label: 'Tied ₵', w: 60, tip: 'Cedis of stock sitting on the shelf (stock times cost)' },
-  lastcnt: { label: 'Counted', w: 62, tip: 'Date of the last count' },
-  interval: { label: 'Every', w: 46, tip: 'How often this item should be counted' },
-  grp: { label: 'Group', w: 96, tip: 'The item\'s group' },
-  vcplast: { label: 'Last jump', w: 66, tip: 'Date of the latest VCP jump' },
-  belowlast: { label: 'Last', w: 56, tip: 'Date it last sold at or under cost' },
-  flagtext: { label: 'Fix tasks', w: 150, tip: 'What is to fix on this item' },
-  dueorder: { label: '', w: 0, tip: '' },
-  cntin: { label: 'Count', w: 108, tip: 'Type what you counted on the shelf, then tap ✓' },
-  egrp: { label: 'Group', w: 110, tip: 'Group: tap to change' },
-  esp: { label: 'SP', w: 70, tip: 'Selling price: tap to change' },
-  eint: { label: 'Count every', w: 96, tip: 'How often it is counted: tap to change' },
-  ptype: { label: 'Type', w: 70, tip: 'Good or service' },
-  vcpval: { label: 'Cost (VCP)', w: 70, tip: 'Cost price (VCP): the latest bill cost' },
-  unit: { label: 'Unit', w: 64, tip: 'Unit name' },
-  upp: { label: 'Per pack', w: 60, tip: 'Units per pack' },
-  tunit: { label: 'Time/unit', w: 66, tip: 'Time each unit takes' },
-  gmc: { label: 'GMC type', w: 80, tip: 'GMC type: stock kept for use in the shop' },
-  packof: { label: 'From pack', w: 120, tip: 'The pack this item is derived from' },
-  sold90: { label: 'Sold 90d', w: 70, tip: 'Units sold through Live in the last 90 days (the old blue badge)' },
-  why: { label: 'What is wrong', w: 200, tip: 'The detail of this fix task on the item' },
-}
-const STORY: { title: string; keys: Exclude<SortKey, 'name'>[] }[] = [
-  { title: 'Sell it', keys: [] },
-  { title: 'Is it selling?', keys: ['sold90', 'lastsold', 'avgmo'] },
-  { title: 'Do we have it?', keys: ['soh', 'cntin', 'daysleft', 'days'] },
-  { title: 'Are we making money?', keys: ['acp', 'sp', 'margin', 'netc'] },
-  { title: "What's wrong?", keys: ['flcost', 'vcp', 'below', 'missing', 'review'] },
-  { title: 'About the item', keys: ['egrp', 'ptype', 'esp', 'vcpval', 'acp', 'eint'] },
-  { title: 'Units and packs', keys: ['unit', 'upp', 'tunit', 'gmc', 'packof'] },
-]
 
 // One line of instruction per page, and the "how" behind each figure (opened with the ⓘ button).
 const PAGE_HELP: { line: string; how: { what: string; text: string }[] }[] = [
@@ -91,11 +45,10 @@ const PAGE_HELP: { line: string; how: { what: string; text: string }[] }[] = [
     { what: 'Who?', text: 'The customer, if you know them. Leave it empty otherwise.' },
     { what: '✓', text: 'Records the sale. It turns dark green for a moment so you know it went through. Undo is in the Sales Log.' },
     { what: 'Hold a row', text: 'Hold an item for half a second to select it, then tap others to add them. A bar appears to sell them together or make a job.' } ] },
-  { line: 'Tap a column heading to sort: best sellers first, or slowest.', how: [
-    { what: 'Sold 90d', text: 'Units sold through Live in the last 90 days (the number that used to be the blue badge).' },
+  { line: 'How it sells and what is on the shelf. Tap a heading to sort.', how: [
+    { what: 'Sold 90d', text: 'Units sold through Live in the last 90 days.' },
     { what: 'Sold', text: 'Days since the last sale. Amber after 60 days: dead stock, tell Joe.' },
-    { what: 'Avg/mo', text: 'Average units sold per month.' } ] },
-  { line: 'Tap a red or amber count to count that item now.', how: [
+    { what: 'Avg/mo', text: 'Average units sold per month.' },
     { what: 'Stk', text: 'Stock the system thinks is on the shelf. Red means it is below zero: count it.' },
     { what: 'Left', text: 'How long the stock lasts at the average sales rate. Red under 14 days: tell Joe to reorder.' },
     { what: 'Cnt', text: 'Days a count is overdue. Tap it, count what is on the shelf, and save.' } ] },
@@ -110,11 +63,11 @@ const PAGE_HELP: { line: string; how: { what: string; text: string }[] }[] = [
     { what: 'Below', text: 'Days the item sold at or under cost. Open the ledger and see which days.' },
     { what: 'Missing', text: 'No selling price, no cost price or no group. Open Details and fill it in.' },
     { what: 'Review', text: 'An unidentified old-ledger item. Joe confirms it in the Alias Wide page.' } ] },
-  { line: 'Group, type, prices and how often it is counted. Tap a value to change it.', how: [
-    { what: 'Type', text: 'Good (kept in stock) or service.' },
-    { what: 'Cost (VCP), ACP', text: 'VCP is the latest bill cost; ACP adds that bill\'s shared expenses. Both come from the bills and cannot be typed.' },
-    { what: 'Count every', text: 'How often it is counted. Daily puts it on the morning count. Not counted asks why, and only works when the stock is 0.' } ] },
-  { line: 'How the item is sold and stored. Tap a value to change it.', how: [
+  { line: 'Everything about the item in one row. Tap a value to change it; swipe sideways for more.', how: [
+    { what: 'Group, Type, SP', text: 'The item\'s group, good or service, and the selling price.' },
+    { what: 'Cost (VCP)', text: 'The latest bill cost. It comes from the bills and cannot be typed.' },
+    { what: 'Tied ₵', text: 'Cedis of stock sitting on the shelf (stock times cost).' },
+    { what: 'Count every', text: 'How often it is counted. Daily puts it on the morning count. Not counted asks why, and only works when the stock is 0.' },
     { what: 'Unit, Per pack, Time/unit', text: 'The unit name, how many units are in a pack, and how long each unit takes.' },
     { what: 'GMC type, From pack', text: 'Stock kept for use in the shop, and the pack an item is made from.' } ] },
 ]
@@ -478,7 +431,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     { title: 'Last counts', line: 'When each was last counted and how often it should be.', keys: ['soh', 'days', 'lastcnt', 'interval'], how: [{ what: 'Cnt', text: 'Days the count is overdue.' }, { what: 'Counted', text: 'The date it was last counted.' }, { what: 'Every', text: 'How often it should be counted.' }] },
   ] : [
     { title: STORY[0].title, line: PAGE_HELP[0].line, keys: [], how: PAGE_HELP[0].how, custom: true },
-    ...STORY.slice(1).map((s2, i) => ({ title: s2.title, line: PAGE_HELP[i + 1].line, keys: s2.keys as string[], how: PAGE_HELP[i + 1].how, wide: s2.keys.reduce((a, k) => a + (COLS[k]?.w ?? 50), 0) > 300 })),
+    ...STORY.slice(1).map((s2, i) => ({ title: s2.title, line: PAGE_HELP[i + 1].line, keys: s2.keys as string[], how: PAGE_HELP[i + 1].how, wide: !!s2.wide })),
     ...(checkKinds.length > 0 ? [{ wide: true, title: 'Confirmed checks', line: checkKinds.map(k => { const f = FILTERS.find(x => x.key === k); const base = f ? rows.filter(f.test).length : 0; const ok = f ? rows.filter(r => f.test(r) && confirmed(k, r)).length : 0; return `${f?.label ?? k} ${ok}/${base}` }).join(' · '), keys: checkKinds.map(k => 'cf_' + k) as string[], how: [{ what: 'Date', text: 'When the Manager last confirmed this check fine on that item (month-day).' }, { what: 'back', text: 'Something new happened after the confirmation, so it needs another look.' }, { what: 'Line above', text: 'Confirmed over flagged: how far through each check the Manager is.' }] }] : []),
   ], [countMode, rows, confRows.length, checkKinds.join(',')])
   const COUNT_KEYS = ['due', 'neg', 'over90', 'never']
