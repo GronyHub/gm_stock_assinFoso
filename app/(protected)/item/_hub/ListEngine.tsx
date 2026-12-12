@@ -246,7 +246,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   useEffect(() => {
     if (!owner || !lawCard || lawCard.law || !lawCard.chip) { setInlineDraft(null); return }
     const chip = lawCard.chip, a0 = lawAreaList[0]
-    void import('../../laws/LawsClient').then(m => setInlineDraft({ ...m.lawBlank(a0?.match[0]?.cat ?? ''), law_type: 'flag', flag_key: chip.key, assignment: 'managers', title: chip.label, text: `Fix the "${chip.label}" rows.` }))
+    void import('../../laws/LawsClient').then(m => setInlineDraft({ ...m.lawBlank(a0?.match[0]?.cat ?? ''), law_type: 'flag', flag_key: chip.key, assignment: (() => { const k = `${p.persistKey ?? ''}|${chip.key}`, sh = own?.shares?.[k], o = own?.owners?.[k]; if (sh && sh[0] === 'staff') return 'staff'; return o === 'manager' ? 'managers' : o === 'ceo' || o === 'opener' || o === 'closer' ? o : o ? 'managers' : 'everyone' })(), title: chip.label, text: (chip.about ?? chip.fix?.line ?? '') || `Fix the "${chip.label}" rows.` }))
   }, [owner, lawCard]) // eslint-disable-line react-hooks/exhaustive-deps
   const [rulesOpen, setRulesOpen] = useState(false)
   const [detailLaw, setDetailLaw] = useState<FullLaw | null>(null)   // the shared details card (ⓘ)
