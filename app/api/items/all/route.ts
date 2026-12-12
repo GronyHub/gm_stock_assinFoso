@@ -48,6 +48,7 @@ export async function GET(req: NextRequest) {
              COALESCE(i.units_per_pack, 1) AS units_per_pack,
              i.unit_time_seconds, img.image_url, img.unit_name, pack.canonical_name AS derived_from_name,
              COALESCE(i.needs_review, false) AS needs_review,
+             img.count_cadence_days, COALESCE(img.count_excluded, false) AS count_excluded,
              NOW() AS updated_at
       FROM active_items i
       LEFT JOIN item_stock_summary s ON s.item_id = i.id
@@ -89,6 +90,7 @@ export async function GET(req: NextRequest) {
                COALESCE(i.units_per_pack, 1) AS units_per_pack,
                i.unit_time_seconds,
                COALESCE(i.needs_review, false) AS needs_review,
+               i.count_cadence_days, COALESCE(i.count_excluded, false) AS count_excluded,
                NOW() AS updated_at
         FROM items i
         LEFT JOIN items target ON target.id = i.converts_to_item_id

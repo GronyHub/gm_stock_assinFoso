@@ -231,6 +231,8 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
       .catch(() => {})
   }, [])
 
+  // Each item's count interval as the item's own page shows it (its "Count every" setting, or the app's choice when left on automatic).
+  const { data: ciRaw } = useJson<Record<string, string>>('/api/items/count-intervals', {})
   const allRows: Row[] = useMemo(() => liveSortedCatalogueItems.map(item => {
     const st = liveCountStatus.get(item.id)
     const lg = liveLossByItemId.get(item.id)
@@ -253,11 +255,11 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
       dueorder: soh < 0 && goods ? 1e6 + Math.abs(soh) : (st?.days_overdue ?? -1),
       photo: !!(item as { image_url?: string | null }).image_url, sold90: liveSalesCounts.get(item.id) ?? 0,
       netq: lg?.lgQty ?? 0, tied: goods ? Math.max(0, soh) * acp : 0, lastcnt: liveLastCountDateByItemId.get(item.id) ?? null,
-      interval: item.count_interval ? shortCountInterval(item.count_interval) : '', grp: String((item as { cf_group?: string | null }).cf_group ?? (item as { group?: string | null }).group ?? ''),
+      interval: (item.count_interval ?? ciRaw?.[String(item.id)]) ? shortCountInterval(item.count_interval ?? ciRaw?.[String(item.id)]) : '', grp: String((item as { cf_group?: string | null }).cf_group ?? (item as { group?: string | null }).group ?? ''),
       vcplast: (liveVcpJumpDatesByItemId.get(item.id) ?? []).slice(-1)[0] ?? null, belowlast: (liveSoldBelowCostDatesByItemId.get(item.id) ?? []).slice(-1)[0] ?? null,
       flagtext: flags.map(f => f.replace(/^[^A-Za-z0-9]+/, '').replace(/\(.*$/, '').replace(/:.*$/, '').trim().toLowerCase()).join(' · '),
     }
-  }), [liveSortedCatalogueItems, liveCountStatus, liveLossByItemId, liveSalesCounts, liveLastCountDateByItemId, saleHist, liveDuplicateItemIds, liveUnlinkedNamedIds, liveServiceViolationIdSet, liveNetGainByItemId, liveEmptyRowCountByItemId, liveSoldBelowCostDatesByItemId, liveVcpJumpDatesByItemId, liveGmcTargetStock, liveGmcOpenOverage, liveLowConfidenceAliasIds, livePrezohoNotesIds])
+  }), [ciRaw, liveSortedCatalogueItems, liveCountStatus, liveLossByItemId, liveSalesCounts, liveLastCountDateByItemId, saleHist, liveDuplicateItemIds, liveUnlinkedNamedIds, liveServiceViolationIdSet, liveNetGainByItemId, liveEmptyRowCountByItemId, liveSoldBelowCostDatesByItemId, liveVcpJumpDatesByItemId, liveGmcTargetStock, liveGmcOpenOverage, liveLowConfidenceAliasIds, livePrezohoNotesIds])
   // The Count page lists only what is to be counted: items due a count, and anything below zero. Never services, never items that are not due.
   const rows: Row[] = useMemo(() => (countMode ? allRows.filter(r => r.item.product_type !== 'service' && (r.due || r.soh < 0 || r.flags.some(f => f.includes('NEGATIVE STOCK')))) : allRows), [allRows, countMode])
 
@@ -390,10 +392,10 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
       case 'tunit': return <EditCell kind="number" value={String(infoVal('tunit', r) ?? '')} shown={infoVal('tunit', r) == null ? '—' : `${infoVal('tunit', r)}s`} save={v => saveItem(item.id, { unit_time_seconds: v === '' ? null : Number(v) })} />
       case 'gmc': return <EditCell kind="select" value={String(infoVal('gmc', r) ?? '')} shown={GMC_LABEL[String(infoVal('gmc', r) ?? '')] ?? '—'} options={Object.entries(GMC_LABEL) as [string, string][]} save={v => saveItem(item.id, { gmc_type: v })} />
       case 'packof': return <EditCell kind="select" value={String((item as { derived_from_item_id?: unknown }).derived_from_item_id ?? '')} shown={String(infoVal('packof', r) ?? '—')} options={[['', 'Not from a pack'], ...packOptions]} save={v => saveItem(item.id, { derived_from_item_id: v ? Number(v) : null })} />
-      case 'eint': return !goods ? '—' : <EditCell kind="select" value="" shown={r.interval || 'auto'} options={CADENCE} save={v => {
+      case 'eint': { if (!goods) return '—'; const it2 = item as { count_cadence_days?: number | null; count_excluded?: boolean }, cd = it2.count_cadence_days, cur = it2.count_excluded ? 'x' : cd ? String(cd) : 'auto'; return <EditCell kind="select" value={cur} shown={it2.count_excluded ? 'Not counted' : cd === 1 ? 'Daily' : cd ? `Every ${cd}d` : r.interval ? `auto (${r.interval})` : 'auto'} options={CADENCE.some(([k]) => k === cur) ? CADENCE : [...CADENCE, [cur, `Every ${cur} days`]]} save={v => {
         if (v === 'x') { const why = window.prompt(`Why is "${item.name}" not counted?`, ''); if (!why) return Promise.resolve('A reason is needed.'); return saveItem(item.id, { count_excluded: true, count_excluded_reason: why }) }
         return saveItem(item.id, { count_excluded: false, count_cadence_days: v === 'auto' ? null : Number(v) })
-      }} />
+      }} /> }
       case 'cntin': return null
       case 'vcpval': { const v = infoVal(key, r); return v == null || v === '' ? dash : <span className="block truncate text-gray-700" title="From the latest bill">{formatPrice(Math.round(Number(v) * 100) / 100)}</span> }
       case 'sold90': return r.sold90 > 0 ? <span className="font-semibold text-blue-700">{r.sold90 > 999 ? '999+' : r.sold90}</span> : dash
