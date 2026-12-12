@@ -23,7 +23,7 @@ import { liveOrder } from './liveOrder'
 // (Count tab for a due count, Ledger tab for losses and cost problems).
 type SortKey = 'name' | 'soh' | 'days' | 'lastsold' | 'avgmo' | 'daysleft' | 'acp' | 'sp' | 'margin' | 'netc' | 'flcost' | 'vcp' | 'below' | 'missing' | 'review'
   | 'netq' | 'tied' | 'lastcnt' | 'interval' | 'grp' | 'vcplast' | 'belowlast' | 'flagtext' | 'why' | 'sold90' | 'dueorder'
-  | 'ptype' | 'vcpval' | 'unit' | 'upp' | 'tunit' | 'gmc' | 'packof' | 'cntin' | 'egrp' | 'esp' | 'eint'
+  | 'ptype' | 'pack' | 'vcpval' | 'unit' | 'upp' | 'tunit' | 'gmc' | 'packof' | 'cntin' | 'egrp' | 'esp' | 'eint'
 type Row = {
   item: HubCtx['liveSortedCatalogueItems'][number]
   soh: number; acp: number; sp: number; days: number | null; overdue: boolean; due: boolean; loss: number
@@ -41,12 +41,12 @@ const LIVE_SORTS: SortOption[] = [
   { id: 'slow', label: 'Slowest sellers', key: 'sold90', dir: 1 },
   { id: 'recent', label: 'Sold recently', key: 'lastsold', dir: 1 },
   { id: 'lowstock', label: 'Lowest stock', key: 'soh', dir: 1 },
-  { id: 'daysleft', label: 'Running out soonest', key: 'daysleft', dir: 1 },
-  { id: 'overdue', label: 'Most overdue count', key: 'days', dir: -1 },
+  { id: 'daysleft', label: 'Runs out first', key: 'daysleft', dir: 1 },
+  { id: 'overdue', label: 'Count overdue', key: 'days', dir: -1 },
   { id: 'marginhi', label: 'Highest margin', key: 'margin', dir: -1 },
   { id: 'marginlo', label: 'Lowest margin', key: 'margin', dir: 1 },
   { id: 'netloss', label: 'Biggest loss', key: 'netc', dir: -1 },
-  { id: 'tied', label: 'Most cash tied up', key: 'tied', dir: -1 },
+  { id: 'tied', label: 'Cash tied up', key: 'tied', dir: -1 },
 ]
 const W_NAME_BASE = 148, W_NAME_PIC = 188   // the name column is wider when item pictures are on
 const W_TICK = 32
@@ -59,30 +59,17 @@ const PAGE_HELP: { line: string; how: { what: string; text: string }[] }[] = [
     { what: 'Who?', text: 'The customer, if you know them. Leave it empty otherwise.' },
     { what: '✓', text: 'Records the sale. It turns dark green for a moment so you know it went through. Undo is in the Sales Log.' },
     { what: 'Hold a row', text: 'Hold an item for half a second to select it, then tap others to add them. A bar appears to sell them together or make a job.' } ] },
-  { line: 'How it sells and what is on the shelf. Tap a heading to sort.', how: [
+  { line: 'How it sells, what is on the shelf and what it earns. Tap a heading to sort, or use Sort (it has Runs out first).', how: [
     { what: 'Sold 90d', text: 'Units sold through Live in the last 90 days.' },
     { what: 'Sold', text: 'Days since the last sale. Amber after 60 days: dead stock, tell Joe.' },
-    { what: 'Avg/mo', text: 'Average units sold per month.' },
     { what: 'Stk', text: 'Stock the system thinks is on the shelf. Red means it is below zero: count it.' },
-    { what: 'Left', text: 'How long the stock lasts at the average sales rate. Red under 14 days: tell Joe to reorder.' },
-    { what: 'Cnt', text: 'Days a count is overdue. Tap it, count what is on the shelf, and save.' } ] },
-  { line: 'Margin under 15% means the price needs a look. The selling price is the box on the Sell it page.', how: [
     { what: 'ACP', text: 'What the item really costs us, with its share of expenses.' },
     { what: 'Margin', text: 'What is left of each sale after cost, as a percentage. Amber under 15%, red at zero or below: the price is wrong or the cost is.' },
-    { what: 'Net ₵', text: 'Cedis lost (red) or gained (green) from counts. Tap it to open the ledger and see which days caused it.' },
-    { what: 'Tied ₵', text: 'Cedis of stock sitting on the shelf (stock times cost).' } ] },
-  { line: 'Tap a ⚠ to open the item and fix it.', how: [
-    { what: 'Cost', text: 'The cost is at or above the selling price. Check the price, or the latest bill.' },
-    { what: 'VCP', text: 'The vendor cost jumped 20% or more. Open the ledger, check the bill, and confirm the jump if it is real.' },
-    { what: 'Below', text: 'Days the item sold at or under cost. Open the ledger and see which days.' },
-    { what: 'Missing', text: 'No selling price, no cost price or no group. Open Details and fill it in.' },
-    { what: 'Review', text: 'An unidentified old-ledger item. Joe confirms it in the Alias Wide page.' } ] },
-  { line: 'Everything about the item in one row. Tap a value to change it; swipe sideways for more.', how: [
+    { what: 'Net ₵', text: 'Cedis lost (red) or gained (green) from counts. Tap it to open the ledger and see which days caused it.' } ] },
+  { line: 'Group, type, how often it is counted and the pack. Tap a value to change it.', how: [
     { what: 'Group, Type', text: 'The item\'s group, and good or service.' },
-    { what: 'Cost (VCP)', text: 'The latest bill cost. It comes from the bills and cannot be typed.' },
-    { what: 'Count every', text: 'How often it is counted. Daily puts it on the morning count. Not counted asks why, and only works when the stock is 0.' },
-    { what: 'Unit, Per pack, Time/unit', text: 'The unit name, how many units are in a pack, and how long each unit takes.' },
-    { what: 'GMC type, From pack', text: 'Stock kept for use in the shop, and the pack an item is made from.' } ] },
+    { what: 'Count every', text: 'How often it is counted, then the date it was last counted. Daily puts it on the morning count. Not counted asks why, and only works when the stock is 0.' },
+    { what: 'Pack', text: 'Units per pack, then the unit name. The selling price, cost price (VCP), time per unit, GMC type and the pack an item comes from are in the item\'s own edit form.' } ] },
 ]
 // Option C: tapping a filter chip adds a "Fix it" page right after Sell it, with only the columns that help fix that flag.
 type FixDef = { title: string; line: string; keys: Exclude<SortKey, 'name'>[]; how: { what: string; text: string }[] }
@@ -353,12 +340,13 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
       case 'egrp': return <EditCell kind="select" value={r.grp ?? ''} shown={r.grp || 'none'} options={[['', 'No group'], ...groupOptions]} save={v => saveItem(item.id, { cf_group: v || null })} />
       case 'esp': return <EditCell kind="number" value={String(item.selling_price ?? '')} shown={r.sp > 0 ? formatPrice(item.selling_price) : 'none'} save={v => saveItem(item.id, { selling_rate: Number(v) })} />
       case 'ptype': return <EditCell kind="select" value={goods ? 'goods' : 'service'} shown={goods ? 'Good' : 'Service'} options={[['goods', 'Good'], ['service', 'Service']]} save={v => saveItem(item.id, { product_type: v })} />
+      case 'pack': return <span className="flex w-full min-w-0 items-center gap-0.5"><span className="w-9 shrink-0"><EditCell kind="number" value={String((item as { units_per_pack?: unknown }).units_per_pack ?? '')} shown={String(infoVal('upp', r) ?? '—')} save={v => saveItem(item.id, { units_per_pack: v === '' ? null : Number(v) })} /></span><span className="min-w-0 flex-1"><EditCell kind="text" value={String(infoVal('unit', r) ?? '')} shown={String(infoVal('unit', r) ?? '—')} save={v => saveItem(item.id, { unit_name: v || null })} /></span></span>
       case 'unit': return <EditCell kind="text" value={String(infoVal('unit', r) ?? '')} shown={String(infoVal('unit', r) ?? '—')} save={v => saveItem(item.id, { unit_name: v || null })} />
       case 'upp': return <EditCell kind="number" value={String((item as { units_per_pack?: unknown }).units_per_pack ?? '')} shown={String(infoVal('upp', r) ?? '—')} save={v => saveItem(item.id, { units_per_pack: v === '' ? null : Number(v) })} />
       case 'tunit': return <EditCell kind="number" value={String(infoVal('tunit', r) ?? '')} shown={infoVal('tunit', r) == null ? '—' : `${infoVal('tunit', r)}s`} save={v => saveItem(item.id, { unit_time_seconds: v === '' ? null : Number(v) })} />
       case 'gmc': return <EditCell kind="select" value={String(infoVal('gmc', r) ?? '')} shown={GMC_LABEL[String(infoVal('gmc', r) ?? '')] ?? '—'} options={Object.entries(GMC_LABEL) as [string, string][]} save={v => saveItem(item.id, { gmc_type: v })} />
       case 'packof': return <EditCell kind="select" value={String((item as { derived_from_item_id?: unknown }).derived_from_item_id ?? '')} shown={String(infoVal('packof', r) ?? '—')} options={[['', 'Not from a pack'], ...packOptions]} save={v => saveItem(item.id, { derived_from_item_id: v ? Number(v) : null })} />
-      case 'eint': { if (!goods) return '—'; const it2 = item as { count_cadence_days?: number | null; count_excluded?: boolean }, cd = it2.count_cadence_days, cur = it2.count_excluded ? 'x' : cd ? String(cd) : 'auto'; return <EditCell kind="select" value={cur} shown={it2.count_excluded ? 'Not counted' : cd === 1 ? 'Daily' : cd ? `Every ${cd}d` : r.interval ? `auto (${r.interval})` : 'auto'} options={CADENCE.some(([k]) => k === cur) ? CADENCE : [...CADENCE, [cur, `Every ${cur} days`]]} save={v => {
+      case 'eint': { if (!goods) return '—'; const it2 = item as { count_cadence_days?: number | null; count_excluded?: boolean }, cd = it2.count_cadence_days, cur = it2.count_excluded ? 'x' : cd ? String(cd) : 'auto'; return <EditCell kind="select" value={cur} shown={`${it2.count_excluded ? 'Not counted' : cd === 1 ? 'Daily' : cd ? `${cd}d` : r.interval ? `auto ${r.interval}` : 'auto'} · ${r.lastcnt ? shortDate(r.lastcnt) : 'never'}`} options={CADENCE.some(([k]) => k === cur) ? CADENCE : [...CADENCE, [cur, `Every ${cur} days`]]} save={v => {
         if (v === 'x') { const why = window.prompt(`Why is "${item.name}" not counted?`, ''); if (!why) return Promise.resolve('A reason is needed.'); return saveItem(item.id, { count_excluded: true, count_excluded_reason: why }) }
         return saveItem(item.id, { count_excluded: false, count_cadence_days: v === 'auto' ? null : Number(v) })
       }} /> }

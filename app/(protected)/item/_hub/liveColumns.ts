@@ -27,7 +27,8 @@ export const COLS: Record<string, { label: string; w: number; tip: string }> = {
   cntin: { label: 'Count', w: 108, tip: 'Type what you counted on the shelf, then tap ✓' },
   egrp: { label: 'Group', w: 92, tip: 'Group: tap to change' },
   esp: { label: 'SP', w: 58, tip: 'Selling price: tap to change' },
-  eint: { label: 'Count every', w: 80, tip: 'How often it is counted: tap to change' },
+  eint: { label: 'Count every', w: 108, tip: 'How often it is counted: tap to change' },
+  pack: { label: 'Pack', w: 92, tip: 'Units per pack and the unit name: tap a value to change it' },
   ptype: { label: 'Type', w: 54, tip: 'Good or service' },
   vcpval: { label: 'Cost (VCP)', w: 56, tip: 'Cost price (VCP): the latest bill cost' },
   unit: { label: 'Unit', w: 52, tip: 'Unit name' },
@@ -40,8 +41,6 @@ export const COLS: Record<string, { label: string; w: number; tip: string }> = {
 }
 export const STORY: { title: string; keys: string[]; wide?: boolean }[] = [
   { title: 'Sell it', keys: [] },
-  { title: 'Sales and stock', keys: ['sold90', 'lastsold', 'avgmo', 'soh', 'daysleft', 'days'] },
-  { title: 'Money', keys: ['acp', 'margin', 'netc', 'tied'] },
-  { title: "What's wrong?", keys: ['flcost', 'vcp', 'below', 'missing', 'review', 'netq'] },
-  { title: 'About the item', keys: ['egrp', 'ptype', 'vcpval', 'eint', 'lastcnt', 'unit', 'upp', 'tunit', 'gmc', 'packof'], wide: true },
+  { title: 'Stock and money', keys: ['sold90', 'lastsold', 'soh', 'acp', 'margin', 'netc'] },
+  { title: 'About the item', keys: ['egrp', 'ptype', 'eint', 'pack'], wide: true },
 ]

@@ -521,7 +521,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
                 {shownExtras.length > 0 && openBtn('extras', <>{p.extrasLabel ? p.extrasLabel.charAt(0) + p.extrasLabel.slice(1).toLowerCase() : 'Elsewhere'} {shownExtras.length}</>, false, 'red', 'Fix tasks that are fixed on other pages: tap one to open that page')}
                 {p.chipTools}
                 {panel}
-                {sortList.length > 0 && <button type="button" onClick={() => setSortOpen(o => !o)} aria-haspopup="listbox" aria-expanded={sortOpen} className={`chip-sm shrink-0 whitespace-nowrap rounded-full border px-3 text-[14px] font-bold leading-[28px] ${sort ? 'border-blue-500 bg-blue-50 text-blue-800' : 'border-gray-300 bg-white text-gray-700'}`}>↕ {(() => { const o = sortList.find(x => x.key === sort?.key); return o ? `${o.label} ${sort!.dir === o.dir ? '' : '↺'}`.trim() : sort ? 'Sorted' : 'Sort' })()} ▾</button>}
+                {sortList.length > 0 && <button type="button" onClick={() => setSortOpen(o => !o)} aria-haspopup="listbox" aria-expanded={sortOpen} className={`chip-sm max-w-[10.5rem] shrink-0 truncate whitespace-nowrap rounded-full border px-3 text-[14px] font-bold leading-[28px] ${sort ? 'border-blue-500 bg-blue-50 text-blue-800' : 'border-gray-300 bg-white text-gray-700'}`}>↕ {(() => { const o = sortList.find(x => x.key === sort?.key); return o ? `${o.label} ${sort!.dir === o.dir ? '' : '↺'}`.trim() : sort ? 'Sorted' : 'Sort' })()} ▾</button>}
               </div>
             )
             return chipSlot ? createPortal(rowEl, chipSlot) : rowEl
