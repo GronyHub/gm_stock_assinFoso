@@ -64,7 +64,7 @@ const PAGE_HELP: { line: string; how: { what: string; text: string }[] }[] = [
     { what: 'Missing', text: 'No selling price, no cost price or no group. Open Details and fill it in.' },
     { what: 'Review', text: 'An unidentified old-ledger item. Joe confirms it in the Alias Wide page.' } ] },
   { line: 'Everything about the item in one row. Tap a value to change it; swipe sideways for more.', how: [
-    { what: 'Group, Type, SP', text: 'The item\'s group, good or service, and the selling price.' },
+    { what: 'Group, Type', text: 'The item\'s group, and good or service.' },
     { what: 'Cost (VCP)', text: 'The latest bill cost. It comes from the bills and cannot be typed.' },
     { what: 'Count every', text: 'How often it is counted. Daily puts it on the morning count. Not counted asks why, and only works when the stock is 0.' },
     { what: 'Unit, Per pack, Time/unit', text: 'The unit name, how many units are in a pack, and how long each unit takes.' },

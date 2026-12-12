@@ -43,5 +43,5 @@ export const STORY: { title: string; keys: string[]; wide?: boolean }[] = [
   { title: 'Sales and stock', keys: ['sold90', 'lastsold', 'avgmo', 'soh', 'daysleft', 'days'] },
   { title: 'Money', keys: ['acp', 'margin', 'netc', 'tied'] },
   { title: "What's wrong?", keys: ['flcost', 'vcp', 'below', 'missing', 'review', 'netq'] },
-  { title: 'About the item', keys: ['egrp', 'ptype', 'esp', 'vcpval', 'eint', 'lastcnt', 'unit', 'upp', 'tunit', 'gmc', 'packof'], wide: true },
+  { title: 'About the item', keys: ['egrp', 'ptype', 'vcpval', 'eint', 'lastcnt', 'unit', 'upp', 'tunit', 'gmc', 'packof'], wide: true },
 ]
