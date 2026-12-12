@@ -1,0 +1,2 @@
+// The flag laws' own keys and the chip keys of the Live list's fix tasks, where they differ (a fix task's position and share are saved under the chip key).
+export const LAW_TO_CHIP: Record<string, string> = { needs_review: 'review', cost_gte_sp: 'cost', neg_soh: 'due', vcp_jump: 'vcp', no_sp: 'nosp', no_cp: 'nocp', no_group: 'nogrp', to_count: 'due', empty_row: 'empty', net_gain: 'gain', service_violation: 'svc', duplicates: 'dup', unlinked_named: 'unlinked', prezoho_notes: 'notes', gmc_overage: 'pack', alias_flagged: 'alias' }

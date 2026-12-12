@@ -1,4 +1,5 @@
 import sql from '@/lib/db'
+import { LAW_TO_CHIP } from '@/lib/flagChipMap'
 import { getClockState, type ClockState } from '@/lib/clockState'
 import { effectiveDue, appliesOn } from '@/lib/dailyChecksShared'
 import { unmetConditions } from '@/lib/tileConditions'
@@ -153,7 +154,7 @@ export async function personalDuties(): Promise<Duty[]> {
       const openKeys = (await import('./flagLaws').then(m => m.openKeysAll())).keys
       const links = await getSetting<Record<string, number>>('flag_law_links', {}), mgrOnly = await getSetting<string[]>('task_managers_only', [])
       // a fix task's settings are stored under "<list>|<chip>": find the chip(s) tied to this law (by link, or by the chip having the flag's own key)
-      const chipOf = (m: Record<string, unknown>, l: { id: number; flag_key: string }) => { const ks = new Set([...Object.entries(links).filter(([, id]) => id === l.id).map(([k]) => k), ...Object.keys(m).filter(k => k.split('|')[1] === l.flag_key)]); for (const k of ks) if (m[k] !== undefined) return m[k]; return undefined }
+      const chipOf = (m: Record<string, unknown>, l: { id: number; flag_key: string }) => { const chip = LAW_TO_CHIP[l.flag_key] ?? l.flag_key, ks = new Set([...Object.entries(links).filter(([, id]) => id === l.id).map(([k]) => k), ...Object.keys(m).filter(k => { const c = k.split('|')[1]; return c === l.flag_key || c === chip })]); for (const k of ks) if (m[k] !== undefined) return m[k]; return undefined }
       for (const l of fl) {
         const f = reg.flagOf(l.flag_key), n = counts[l.flag_key] ?? 0
         if (!f || n <= 0) continue
@@ -177,7 +178,7 @@ export async function personalDuties(): Promise<Duty[]> {
         for (const sl of slots) for (const w of whoOf(sl)) if (w) mineOf.set(w, (mineOf.get(w) ?? 0) + (per[sl] ?? 0))
         for (const [w, c] of mineOf) {
           if (c <= 0) continue
-          if (!(holders.ceo ?? []).includes(w) && !(holders.manager ?? []).includes(w) && (Object.entries(links).some(([k, id]) => id === l.id && mgrOnly.includes(k)) || mgrOnly.some(k => k.split('|')[1] === l.flag_key))) continue   // a managers-only task is not shown to staff
+          if (!(holders.ceo ?? []).includes(w) && !(holders.manager ?? []).includes(w) && (Object.entries(links).some(([k, id]) => id === l.id && mgrOnly.includes(k)) || mgrOnly.some(k => { const c = k.split('|')[1]; return c === l.flag_key || c === (LAW_TO_CHIP[l.flag_key] ?? l.flag_key) }))) continue   // a managers-only task is not shown to staff
           const single = positions.length === 1 && positions[0] !== 'staff'
           out.push({ ...base, key: `s:flag:${w}:${l.flag_key}`, title: single ? `${f.label}: ${n} open${pr ? `, ${pr.fixed} of ${pr.needed} fixed today` : ''}` : `${f.label}: ${c} of the ${n} open rows are yours`, owner: w, state: met ? 'done' : 'now',
             detail: `${know ? `${know}. ` : ''}${l.flag_per_day ? `Fix at least ${Number(l.flag_per_day)} today${met ? ' (done, more are welcome)' : ''}. ` : ''}Tap to open ${single ? 'the rows' : 'your rows'} and fix them.` })

@@ -1,4 +1,5 @@
 'use client'
+import { LAW_TO_CHIP } from '@/lib/flagChipMap'
 import PageAnalytics from '@/components/PageAnalytics'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import PageGuide from '@/components/PageGuide'
@@ -154,7 +155,6 @@ const WHY_PATTERN: Record<string, string> = { review: 'NEEDS REVIEW', dup: 'DUPL
 // A fix task and the check that goes with it: its "to confirm" side in the To do list (No group <-> Group right).
 const PAIR: Record<string, string> = { nogrp: 'grpok', nosp: 'spok' }
 // A fix-task rule's flag key -> the Live chip whose ⓘ card shows it.
-const LAW_TO_CHIP: Record<string, string> = { needs_review: 'review', cost_gte_sp: 'cost', neg_soh: 'due', vcp_jump: 'vcp', no_sp: 'nosp', no_cp: 'nocp', no_group: 'nogrp', to_count: 'due', empty_row: 'empty', net_gain: 'gain', service_violation: 'svc', duplicates: 'dup', unlinked_named: 'unlinked', prezoho_notes: 'notes', gmc_overage: 'pack', alias_flagged: 'alias' }
 const FLAG_TO_FILTER: Record<string, string> = { needs_review: 'review', cost_gte_sp: 'cost', neg_soh: 'due', vcp_jump: 'vcp', no_sp: 'nosp', no_cp: 'nocp', no_group: 'nogrp', to_count: 'due', net_loss: 'loss', empty_row: 'empty', net_gain: 'gain', service_violation: 'svc', duplicates: 'dup', unlinked_named: 'unlinked', low_confidence_alias: 'alias', prezoho_notes: 'notes', gmc_overage: 'pack' }
 
 // The Live page's second page: the sales analytics, and the stock analytics (what is slow, what it is worth, what is at zero, what sells least).
