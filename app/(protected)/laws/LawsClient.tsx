@@ -675,7 +675,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
   )
 }
 
-function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kind, fix }: { fix?: { textKey: string; howText?: string; fallback: string; isCheck: boolean; showCheck: boolean; managersOnly?: boolean; showNames?: boolean; exclude?: { value: FixExclusion; options: { types: string[]; gmc: string[]; groups: string[]; items: { id: number; name: string }[] } }; cols?: { key: string; label: string; on: boolean }[]; onSaved: () => void }; d: Draft; subs: string[]; tasks: { id: number; text: string }[]; onClose: () => void; onSaved: (m: string) => void; inline?: boolean; lockType?: boolean; kind?: 'task' | 'rule' }) {   // kind: opened from the Tasks section or from the Rules list: only that kind is offered
+function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kind, fix }: { fix?: { link?: { listKey: string; chipKey: string }; textKey: string; howText?: string; fallback: string; isCheck: boolean; showCheck: boolean; managersOnly?: boolean; showNames?: boolean; exclude?: { value: FixExclusion; options: { types: string[]; gmc: string[]; groups: string[]; items: { id: number; name: string }[] } }; cols?: { key: string; label: string; on: boolean }[]; onSaved: () => void }; d: Draft; subs: string[]; tasks: { id: number; text: string }[]; onClose: () => void; onSaved: (m: string) => void; inline?: boolean; lockType?: boolean; kind?: 'task' | 'rule' }) {   // kind: opened from the Tasks section or from the Rules list: only that kind is offered
   const [d, setD] = useState<Draft>(start)
   const [act, setAct] = useState<{ key: string; done: string; n: string }>({ key: '', done: 'cleared', n: '5' })   // the rows of a fix task this scheduled task is about (setting task_activity)
   const [penalty, setPenalty] = useState(() => !(start.violations.length > 0 && start.violations.every(v => String(v.points) === '0')))   // does missing it cost points? (a clock-in hold needs none)
@@ -712,6 +712,8 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
     setBusy(false)
     if (!r.ok) { setErr(j.error ?? 'Could not save'); return }
     const lawId = d.id ?? j.id ?? j.data?.id
+    // A new task for a fix task that the app does not count under a key of its own (a filter on a list): tie it to that fix task, or it would never be found again and every Save would make another copy.
+    if (!d.id && fix?.link && lawId) await fetch('/api/flag-law-links', { method: 'PATCH', headers: json, body: JSON.stringify({ listKey: fix.link.listKey, chipKey: fix.link.chipKey, lawId }) }).catch(() => {})
     if (fix) {
       const patch = (b: object) => fetch('/api/fix-howto', { method: 'PATCH', headers: json, body: JSON.stringify({ key: fix.textKey, ...b }) })
       if (howText.trim() !== (fix.howText ?? '').trim()) await patch({ text: howText })
