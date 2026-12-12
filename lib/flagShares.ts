@@ -6,7 +6,6 @@ import { rotaRolesFor } from '@/lib/rota'
 import { parseViolations } from '@/lib/lawViolations'
 import { addPoint, ensurePenalties } from '@/lib/penalties'
 import { staffNames } from '@/lib/targets'
-import { isManagerName } from '@/lib/signers'
 
 // THE SHARE-EACH TARGET. The owner splits a flag's open rows between positions (CEO, Manager, Opener, Closer: the "Share the rows" setting on the flag's card).
 // Each Monday morning the open rows of every shared flag are written down. The next Monday, each position's share of those rows (the rows, in the order of their numbers, go to each position in turn)
@@ -20,7 +19,7 @@ const ensure = once(async () => {
 // "All staff" is every staff member except the CEO and the Managers: each person is their own share ('staff:<name>'). The other positions are one share each.
 export async function allStaff(): Promise<string[]> {
   const h = await getSetting<{ ceo: string[]; manager: string[] }>('position_holders', { ceo: ['grony'], manager: ['joe'] })
-  return (await staffNames()).filter(n => !isManagerName(n) && !(h.ceo ?? []).includes(n) && !(h.manager ?? []).includes(n)).sort()
+  return (await staffNames()).filter(n => !(h.ceo ?? []).includes(n) && !(h.manager ?? []).includes(n)).sort()
 }
 export const slotsOf = (positions: string[], staff: string[]): string[] => positions.flatMap(p => (p === 'staff' ? staff.map(n => `staff:${n}`) : [p]))
 export const rowNumber = (k: string): number => { const m = String(k).match(/(\d+)(?!.*\d)/); return m ? Number(m[1]) : NaN }

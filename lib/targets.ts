@@ -1,6 +1,5 @@
 import sql from '@/lib/db'
 import { getSetting } from '@/lib/shopSettings'
-import { isManagerName } from '@/lib/signers'
 import { addPoint, ensurePenalties } from '@/lib/penalties'
 import { parseViolations } from '@/lib/lawViolations'
 import { addDays, dayKey, weekStart } from '@/lib/dailyChecksShared'
@@ -64,7 +63,7 @@ export async function targetLaws(): Promise<Law[]> {
 export async function staffNames(): Promise<string[]> {
   const h = await getSetting<{ ceo: string[]; manager: string[] }>('position_holders', { ceo: ['grony'], manager: ['joe'] })
   const all = (await sql`SELECT LOWER(username) AS u FROM app_users WHERE active IS NOT FALSE AND role NOT IN ('owner', 'children_manager')` as unknown as { u: string }[]).map(r => r.u)
-  return all.filter(n => !isManagerName(n) && !(h.ceo ?? []).includes(n) && !(h.manager ?? []).includes(n))
+  return all.filter(n => !(h.ceo ?? []).includes(n) && !(h.manager ?? []).includes(n))   // who is CEO or Manager is the owner's setting (Settings > Positions), not a fixed list of names
 }
 
 // Where each person stands this week on every live target (Today tiles and the login reminder). Kept for a few minutes.
