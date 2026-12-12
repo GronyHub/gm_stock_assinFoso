@@ -52,11 +52,11 @@ const PAGE_HELP: { line: string; how: { what: string; text: string }[] }[] = [
     { what: 'Stk', text: 'Stock the system thinks is on the shelf. Red means it is below zero: count it.' },
     { what: 'Left', text: 'How long the stock lasts at the average sales rate. Red under 14 days: tell Joe to reorder.' },
     { what: 'Cnt', text: 'Days a count is overdue. Tap it, count what is on the shelf, and save.' } ] },
-  { line: 'Margin under 15% means the price needs a look.', how: [
+  { line: 'Margin under 15% means the price needs a look. The selling price is the box on the Sell it page.', how: [
     { what: 'ACP', text: 'What the item really costs us, with its share of expenses.' },
-    { what: 'SP', text: 'The selling price.' },
     { what: 'Margin', text: 'What is left of each sale after cost, as a percentage. Amber under 15%, red at zero or below: the price is wrong or the cost is.' },
-    { what: 'Net ₵', text: 'Cedis lost (red) or gained (green) from counts. Tap it to open the ledger and see which days caused it.' } ] },
+    { what: 'Net ₵', text: 'Cedis lost (red) or gained (green) from counts. Tap it to open the ledger and see which days caused it.' },
+    { what: 'Tied ₵', text: 'Cedis of stock sitting on the shelf (stock times cost).' } ] },
   { line: 'Tap a ⚠ to open the item and fix it.', how: [
     { what: 'Cost', text: 'The cost is at or above the selling price. Check the price, or the latest bill.' },
     { what: 'VCP', text: 'The vendor cost jumped 20% or more. Open the ledger, check the bill, and confirm the jump if it is real.' },
@@ -66,7 +66,6 @@ const PAGE_HELP: { line: string; how: { what: string; text: string }[] }[] = [
   { line: 'Everything about the item in one row. Tap a value to change it; swipe sideways for more.', how: [
     { what: 'Group, Type, SP', text: 'The item\'s group, good or service, and the selling price.' },
     { what: 'Cost (VCP)', text: 'The latest bill cost. It comes from the bills and cannot be typed.' },
-    { what: 'Tied ₵', text: 'Cedis of stock sitting on the shelf (stock times cost).' },
     { what: 'Count every', text: 'How often it is counted. Daily puts it on the morning count. Not counted asks why, and only works when the stock is 0.' },
     { what: 'Unit, Per pack, Time/unit', text: 'The unit name, how many units are in a pack, and how long each unit takes.' },
     { what: 'GMC type, From pack', text: 'Stock kept for use in the shop, and the pack an item is made from.' } ] },
