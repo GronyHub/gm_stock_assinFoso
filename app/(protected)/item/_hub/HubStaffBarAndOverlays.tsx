@@ -53,6 +53,11 @@ const GROUP_SECTIONS: Record<string, { heading: string; test: (k: string, label:
 
 export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
   const [teamOpen, setTeamOpen] = useState(false)   // the owner's Team page (the bottom bar's Team tab opens it with this event)
+  useEffect(() => { window.dispatchEvent(new CustomEvent('team-state', { detail: teamOpen })) }, [teamOpen])
+  useEffect(() => { const f = () => setTeamOpen(true); const c = () => setTeamOpen(false); window.addEventListener('open-team', f); window.addEventListener('close-team', c); return () => { window.removeEventListener('open-team', f); window.removeEventListener('close-team', c) } }, [])
+  useEffect(() => { const f = (e: Event) => { const n = String((e as CustomEvent).detail ?? ''); if (n) { setTeamOpen(false); h.openPersonal(n, 'times') } }; window.addEventListener('open-person', f); return () => window.removeEventListener('open-person', f) })
+  const { initialTab, outerTab, lossView, search, setLiveManageSection, manageSideOptions, fixedCategoryIds, activeStaff, items, waitingBy, embedRef, embedUrl, personal, setPersonal, barH, barRef, shop, setShop, openShop, openPersonal, navSlotEl, isDesktop, role, username, isOwnerOrJoe, canManage, canSeeManage, canSeeTeam, routablePages, liveTapsStatus, liveTodaySalesTotal, salesByStaff, pickItemsMode, renderSectionFlags, goItemsMode, renderTabSwitcher } = h
+  const { canSeeUsers, openerViolations, assignments, deadlines, assignedBy, assignedOn, vSettings, goToViolation, globalFlags, propertiesInitialTab, myStaffName, viewingName, staffTimeSignal } = h as any
   // The row's height, so the full-screen pages (Team, Item 360) start just under it.
   useEffect(() => {
     if (isDesktop) { document.documentElement.style.removeProperty('--toprow-h'); return }
@@ -60,11 +65,6 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
     const set = () => document.documentElement.style.setProperty('--toprow-h', `${el.offsetHeight}px`); set()
     const ro = new ResizeObserver(set); ro.observe(el); return () => { ro.disconnect(); document.documentElement.style.removeProperty('--toprow-h') }
   }, [isDesktop, outerTab])
-  useEffect(() => { window.dispatchEvent(new CustomEvent('team-state', { detail: teamOpen })) }, [teamOpen])
-  useEffect(() => { const f = () => setTeamOpen(true); const c = () => setTeamOpen(false); window.addEventListener('open-team', f); window.addEventListener('close-team', c); return () => { window.removeEventListener('open-team', f); window.removeEventListener('close-team', c) } }, [])
-  useEffect(() => { const f = (e: Event) => { const n = String((e as CustomEvent).detail ?? ''); if (n) { setTeamOpen(false); h.openPersonal(n, 'times') } }; window.addEventListener('open-person', f); return () => window.removeEventListener('open-person', f) })
-  const { initialTab, outerTab, lossView, search, setLiveManageSection, manageSideOptions, fixedCategoryIds, activeStaff, items, waitingBy, embedRef, embedUrl, personal, setPersonal, barH, barRef, shop, setShop, openShop, openPersonal, navSlotEl, isDesktop, role, username, isOwnerOrJoe, canManage, canSeeManage, canSeeTeam, routablePages, liveTapsStatus, liveTodaySalesTotal, salesByStaff, pickItemsMode, renderSectionFlags, goItemsMode, renderTabSwitcher } = h
-  const { canSeeUsers, openerViolations, assignments, deadlines, assignedBy, assignedOn, vSettings, goToViolation, globalFlags, propertiesInitialTab, myStaffName, viewingName, staffTimeSignal } = h as any
   const mgr = !!isOwnerOrJoe && !!(canSeeManage || canSeeTeam)
   // The Waiting page's sections for one person (their summary, times, points, dress code, meeting, payslips and profile on their own page), or the team list for Everyone.
   const waitingSections = ({ person, self, canManage: cm }: { person: string; self: string; canManage: boolean }): WaitingSection[] => {
