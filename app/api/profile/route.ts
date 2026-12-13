@@ -12,7 +12,7 @@ export async function GET() {
     await ensureStaffPhotoColumn()
     const [userData] = await sql`
       SELECT id, username, display_name, email, phone, role, created_at, photo_url
-      FROM app_users WHERE id = ${user.id}
+      FROM app_users WHERE ${(user as { username?: string }).username ? sql`LOWER(username) = LOWER(${String((user as { username?: string }).username)})` : sql`id = ${user.id}`}
     `
     return success(userData)
   } catch (e) {

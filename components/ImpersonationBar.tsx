@@ -35,8 +35,8 @@ export default function ImpersonationBar() {
   if (status !== 'authenticated' || !impersonating) return null
 
   return (
-    <div className="bg-amber-400 text-amber-950 text-sm font-semibold px-4 py-2 flex items-center justify-between gap-3 sticky top-0 z-[60]">
-      <span>👁 Viewing the portal as <strong>{user.name}</strong> (you are {user.realName}). <strong>{write ? 'Changes are recorded as them.' : 'View only: nothing can be changed.'}</strong></span>
+    <div className="bg-amber-400 text-amber-950 text-sm font-semibold px-3 py-1.5 flex items-center justify-between gap-3 sticky top-0 z-[60]">
+      <span className="min-w-0 leading-tight">👁 Viewing as <strong>{user.name}</strong> · <strong>{write ? 'changes are recorded as them' : 'view only'}</strong></span>
       <button onClick={toggleWrite} disabled={busy}
         className="shrink-0 rounded-lg bg-white/70 px-3 py-1 text-xs font-bold text-amber-950 transition hover:bg-white disabled:opacity-50">
         {write ? 'Back to view-only' : 'Allow changes'}

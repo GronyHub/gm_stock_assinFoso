@@ -113,7 +113,7 @@ export default function WaitingForTeam({ canManage, below, noPeople, sections, r
   const minDate = today
   const more = () => setAhead(a => a + 31)
   return (
-    <div className="-mx-2 -mt-3 pb-24 pt-1">
+    <div className="-mx-2 -mt-3 pb-40 pt-1">
       <div className="sticky top-0 z-20 bg-white pb-1">   {/* the date strip and the staff chips stay on screen while the tiles scroll under them */}
       <div className="flex items-start gap-1 px-2">
         <DateStrip dates={dates} sel={sel} today={today} onSel={setSel} more={more} />

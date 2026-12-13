@@ -186,10 +186,6 @@ export default function HubHome({ h }: { h: HubCtx }) {
         {!showFlags && (
           <Card wide title="Your sales today" onClick={go(() => goItemsMode('log'))} value={<MoneyText v={mySales} />} sub={`Shop total ${Number(liveTodaySalesTotal).toLocaleString('en-GB', { maximumFractionDigits: 2 })}`} />
         )}
-        {!(isOwnerOrJoe && (h.canSeeManage || h.canSeeTeam)) && (
-          <Card title="Team" value={team === null ? '–' : clockedIn.length} tone="plain" onClick={() => openShop('times')}
-          sub={team === null ? 'Loading…' : clockedIn.length ? clockedIn.map(r => nm(r.staff_name)).join(', ') : 'Nobody clocked in yet'} />
-        )}
       </div>}
     </div>
   )
