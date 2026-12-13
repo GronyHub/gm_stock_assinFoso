@@ -195,12 +195,14 @@ export default function PresentStaffBar({ includeSelf, showPoints = true, roster
               <span className="flex items-center gap-1">
                 <span className="flex flex-col items-center leading-none">
                   <span className={`shrink-0 rounded-full border-2 ${s.status === 'present' || s.status === 'break' ? 'border-green-500' : 'border-red-600'}`}><StaffAvatar name={s.staff_name} url={s.photo_url} size={18} /></span>
-                  <span className={`mt-px text-[9px] font-extrabold text-gray-700 ${s.status === 'absent' ? 'line-through' : ''}`}>{initialsOf(s.staff_name)}</span>
+                  <span className="mt-px flex items-center gap-0.5">
+                    <span className={`text-[9px] font-extrabold text-gray-700 ${s.status === 'absent' ? 'line-through' : ''}`}>{initialsOf(s.staff_name)}</span>
+                    {showPoints && pts[s.staff_name.toLowerCase()] !== undefined && <span title={`${s.staff_name}: penalty points so far`} className={`text-[9px] font-extrabold ${pts[s.staff_name.toLowerCase()] >= 20 ? 'text-red-600' : pts[s.staff_name.toLowerCase()] >= 10 ? 'text-amber-600' : 'text-green-600'}`}>⚖{pts[s.staff_name.toLowerCase()]}</span>}
+                  </span>
                 </span>
                 <span className="flex flex-col items-start leading-[11px]">
                   <span title="Sales this person has recorded today" className="text-[11px] font-extrabold text-green-700 whitespace-nowrap tabular-nums">₵{((salesBy ?? {})[s.staff_name.toLowerCase()] ?? 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
                   <span className="text-[10px] text-gray-500 whitespace-nowrap tabular-nums">{s.status !== 'absent' && s.totalMins != null ? `${fmtShort(s.workedMins)}/${fmtShort(s.totalMins)}` : '–'}</span>
-                  {showPoints && pts[s.staff_name.toLowerCase()] !== undefined && <span title={`${s.staff_name}: penalty points so far`} className={`text-[10px] font-extrabold ${pts[s.staff_name.toLowerCase()] >= 20 ? 'text-red-600' : pts[s.staff_name.toLowerCase()] >= 10 ? 'text-amber-600' : 'text-green-600'}`}>⚖{pts[s.staff_name.toLowerCase()]}</span>}
                 </span>
               </span>
             ) : (<>
