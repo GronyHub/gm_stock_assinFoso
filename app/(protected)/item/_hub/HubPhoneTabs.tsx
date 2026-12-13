@@ -72,7 +72,7 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
     <nav ref={rowRef} aria-label="Main tabs" className={`fixed inset-x-0 bottom-0 ${h.liveEditingGridItemId != null ? 'z-[75]' : 'z-40'} flex items-stretch overflow-x-auto border-t border-gray-300 bg-white pb-[env(safe-area-inset-bottom)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:hidden`}>
       {tabs.map(t => (
         <button key={t.key} type="button" aria-label={t.label} aria-current={t.active ? 'page' : undefined}
-          onClick={() => { h.setLiveEditingGridItemId(null); t.go(); onNavigate() }}
+          onClick={() => { h.setLiveEditingGridItemId(null); if (t.key !== 'team') { setTeamView(false); window.dispatchEvent(new CustomEvent('close-team')) } t.go(); onNavigate() }}
           className={`relative flex min-h-[44px] min-w-[56px] flex-none flex-col items-center justify-center gap-0 px-1 text-[10px] font-bold ${t.line ? 'border-l border-gray-300' : ''} ${t.active ? 'bg-blue-50 text-blue-700' : 'text-gray-600'}`}>
           {t.active && <span className="absolute inset-x-3 top-0 h-[3px] rounded-b bg-blue-600" aria-hidden="true" />}
           <span className="relative text-[15px] leading-none" aria-hidden="true">{t.icon}{t.lock && <span className="absolute -left-2.5 -top-1.5 text-[9px]" title="Managers and owners only: staff do not see this">🔒</span>}{(t.badge ?? 0) > 0 && <span className={`absolute -right-3 -top-2 min-w-[16px] rounded-full px-1 text-center text-[10px] font-bold text-white ${t.urgent ? 'bg-red-600' : 'bg-amber-500'}`}>{t.badge}</span>}</span>
