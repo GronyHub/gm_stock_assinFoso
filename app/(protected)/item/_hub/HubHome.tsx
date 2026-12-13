@@ -114,13 +114,13 @@ function MyShift({ h }: { h: HubCtx }) {
     fetch('/api/staff-times/today').then(r => (r.ok ? r.json() : null)).then(d => { setMine(d?.mine ?? null); setOpener(d?.opener ?? null) }).catch(() => {})
   }, [username])
   const Tile = ({ icon, label, onClick }: { icon: string; label: string; onClick: () => void }) => (
-    <button type="button" onClick={onClick} className="flex min-w-0 flex-col items-start justify-center gap-0.5 rounded-xl border border-gray-200 bg-white px-1.5 py-1.5 text-left active:opacity-80">
+    <button type="button" onClick={onClick} className="flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-gray-200 bg-white px-1.5 py-1.5 text-center active:opacity-80">
       <span aria-hidden="true" className="text-lg leading-none">{icon}</span>
       <span className="w-full truncate text-[12px] leading-tight text-gray-700">{label}</span>
     </button>
   )
   const extra = (<>
-    <Tile icon="🚪" label="Sign out" onClick={() => { if (confirm('Sign out?')) void signOut({ callbackUrl: '/login' }) }} />
+    <Tile icon="🚪" label="Log out" onClick={() => { if (confirm('Log out of the app? This does not clock you out.')) void signOut({ callbackUrl: '/login' }) }} />
   </>)
   return (
     <section aria-label="My shift and account" className="space-y-1.5 sm:hidden">

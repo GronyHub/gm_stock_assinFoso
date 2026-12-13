@@ -344,16 +344,16 @@ export default function ClockInOutPanel({
               <span className="truncate text-orange-600">Out {mine?.actual_out ?? '—'}<SourceDot source={mine?.out_source} /></span>
               {needsOpeningCount && <span className="truncate text-amber-600">Opening count</span>}
             </div>
-            {!mine?.actual_in && <button onClick={() => clock('in')} disabled={saving} className="rounded-xl bg-green-600 px-2 py-1.5 text-[13px] font-semibold text-white disabled:opacity-40">{saving ? '…' : 'Clock in'}</button>}
-            {mine?.actual_in && !mine?.actual_out && <button onClick={() => clock('out')} disabled={saving} className="rounded-xl bg-orange-500 px-2 py-1.5 text-[13px] font-semibold text-white disabled:opacity-40">{saving ? '…' : 'Clock out'}</button>}
-            {mine?.actual_in && mine?.actual_out && <p className="flex items-center justify-center rounded-xl bg-gray-100 px-2 py-1.5 text-center text-[12px] font-semibold text-gray-700">Done for today</p>}
+            {!mine?.actual_in && <button onClick={() => clock('in')} disabled={saving} className="col-span-3 rounded-xl bg-green-600 px-2 py-1.5 text-[13px] font-semibold text-white disabled:opacity-40">{saving ? '…' : 'Clock in'}</button>}
+            {mine?.actual_in && !mine?.actual_out && <button onClick={() => clock('out')} disabled={saving} className="col-span-2 rounded-xl bg-orange-500 px-2 py-1.5 text-[13px] font-semibold text-white disabled:opacity-40">{saving ? '…' : 'Clock out'}</button>}
+            {mine?.actual_in && mine?.actual_out && <p className="col-span-3 flex items-center justify-center rounded-xl bg-gray-100 px-2 py-1.5 text-center text-[12px] font-semibold text-gray-700">Done for today</p>}
             {mine?.actual_in && !mine?.actual_out
               ? <button onClick={toggleBreak} disabled={savingBreak} className={`rounded-xl px-2 py-1.5 text-[13px] font-semibold disabled:opacity-40 ${mine?.on_break ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'}`}>{savingBreak ? '…' : (mine?.on_break ? 'End break' : 'Break')}</button>
-              : <span aria-hidden="true" />}
+              : null}
             {compactExtra}
           </div>
           {!(mine?.actual_in && mine?.actual_out) && (!pickingTime ? (
-            <button onClick={() => setPickingTime(true)} className="text-[12px] font-medium text-blue-600">Different time? Tap to pick →</button>
+            <button onClick={() => setPickingTime(true)} className="rounded-lg border border-blue-300 bg-blue-50 px-3 py-1.5 text-[13px] font-semibold text-blue-700">🕐 Different time? Tap to pick</button>
           ) : (
             <div className="flex items-center gap-2">
               <input type="time" value={customTime} onChange={e => setCustomTime(e.target.value)} className={inputCls + ' flex-1'} />
