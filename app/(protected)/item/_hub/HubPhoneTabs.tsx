@@ -15,6 +15,8 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
   useEffect(() => { if (window.parent !== window) { setFramed(true); window.parent.postMessage({ type: 'close-embed' }, window.location.origin) } }, [])
   const manage = !!isOwnerOrJoe && !!(canSeeManage || canSeeTeam)
   const [pick360, setPick360] = useState(false)
+  const [teamOwnerOpen, setTeamOwnerOpen] = useState(false)   // the owner's Team page is open (it tells us with the 'team-state' event)
+  useEffect(() => { const f = (e: Event) => setTeamOwnerOpen(!!(e as CustomEvent).detail); window.addEventListener('team-state', f); return () => window.removeEventListener('team-state', f) }, [])
   const [teamView, setTeamView] = useState(false)   // staff: the read-only Team page
   const goLive = () => { h.setCountPage(false); h.setShop(null); if (lossView !== 'items') pickLossView('items'); pickSaleFilter('noViolations') }
   // Every place on one row along the bottom that scrolls sideways, in the order of the business's story:
@@ -26,7 +28,7 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
   const tabs: Tab[] = [
     { key: 'me', badge: myDayUrgent > 0 ? myDayUrgent : myDayBadge, urgent: myDayUrgent > 0, icon: '🙋', label: 'Me', active: !moreOpen && ((!!shop && shop.tab === 'todo') || paneActive(lossView === 'teamTimes')), go: () => openShop('todo') },
     { key: 'done', icon: '✔', label: 'Done', active: !moreOpen && ((!!shop && shop.tab === 'home') || paneActive(lossView === 'home')), go: () => openShop('home') },
-    { key: 'team', icon: '🧑‍🤝‍🧑', label: 'Team', active: teamView, go: () => { if (h.isOwnerOrJoe) window.dispatchEvent(new CustomEvent('open-team')); else setTeamView(true) } },
+    { key: 'team', icon: '🧑‍🤝‍🧑', label: 'Team', active: teamView || teamOwnerOpen, go: () => { if (h.isOwnerOrJoe) window.dispatchEvent(new CustomEvent('open-team')); else setTeamView(true) } },
     ...(!canSeeCash ? [{ key: 'count', icon: '🔢', label: 'Count', active: here(paneActive(lossView === 'counts' || h.inCountTab)), go: page(() => pickLossView('counts')), line: true }] : []),
     ...(canSeeCash ? [
       { key: 'live', icon: '🛒', label: 'Live', active: here(paneActive(modeActive('sale')) && !h.countPage), go: goLive, line: true },
@@ -51,6 +53,8 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
     { key: 'search', icon: '🔍', label: 'Search', active: false, go: () => h.setGlobalSearchOpen(true), line: true },
   ]
   // Keep the page you are on in view when the row first shows and when you move between pages.
+  // While the Team page is open it is the one highlighted bar button: nothing else looks selected behind it.
+  if (teamView || teamOwnerOpen) tabs.forEach(t => { t.active = t.key === 'team' })
   const rowRef = useRef<HTMLElement | null>(null)
   const activeKey = tabs.find(t => t.active)?.key
   // The bar's height, so things that sit just above it (Live's search bar) know where to stand.

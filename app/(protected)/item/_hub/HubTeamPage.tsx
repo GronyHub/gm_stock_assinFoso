@@ -19,7 +19,7 @@ export default function HubTeamPage({ h, sections, onClose }: { h: HubCtx; secti
       <p className="border-b border-gray-100 bg-yellow-50 px-3 py-1 text-[12px] text-gray-700">🔒 means staff cannot see it. They see only Who is in and the rota.</p>
       <div className="min-h-0 flex-1 overflow-y-auto pb-4">{cur.node}</div>
       <div className="flex flex-nowrap gap-1 overflow-x-auto border-t border-gray-300 bg-white px-2 py-1.5 shadow-[0_-2px_6px_rgba(0,0,0,0.08)]" role="tablist" aria-label="Team sections">
-        {all.map(s => <button key={s.key} type="button" role="tab" aria-selected={cur.key === s.key} onClick={() => setKey(s.key)} className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-[13px] font-bold ${cur.key === s.key ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{s.key !== 'now' && <span title="Staff cannot see this" aria-label="Staff cannot see this">🔒 </span>}{s.label}</button>)}
+        {all.map(s => <button key={s.key} type="button" role="tab" aria-selected={cur.key === s.key} onClick={() => setKey(s.key)} className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-[13px] font-bold ${cur.key === s.key ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{['Pay', 'Training'].includes(s.label) && <span title="The Team page (everyone). Me has its own, for you only." aria-label="Team page">🧑‍🤝‍🧑 </span>}{s.key !== 'now' && <span title="Staff cannot see this" aria-label="Staff cannot see this">🔒 </span>}{s.label}</button>)}
       </div>
     </div>
   )
