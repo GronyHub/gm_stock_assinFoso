@@ -85,7 +85,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
       ...(cm || isSelf ? [tab('violations', 'Points')] : []),
       { key: 'training', label: 'Training', node: <TrainingRecords key={person + 'tr'} person={person} canRecord={!!cm && !!isOwnerOrJoe} /> },
       ...((cm && isOwnerOrJoe) || isSelf ? [{ key: 'hr', label: 'HR', node: <HrRecords key={person + 'hr'} person={person} /> }] : []),
-      tab('dressCode', 'Dress'), tab('meeting', 'Meeting'),
+      tab('dressCode', 'Dress'), tab('meeting', 'Meeting'), ...(isSelf ? [tab('laws', 'Tasks and rules')] : []),
       ...(isSelf ? [tab('payslips', 'Pay'), tab('profile', 'Profile')] : []),
       ...(cm && !isSelf ? [{ key: 'more', label: 'PIN', node: (
         <div className="space-y-2 p-3">

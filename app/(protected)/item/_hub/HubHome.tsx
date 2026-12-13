@@ -60,6 +60,7 @@ function PersonTiles({ h, who }: { h: HubCtx; who: string }) {
   const tabs = PERSON_TABS.filter(t => !(isSelf && ['waiting', 'done', 'tasks', 'payslips', 'profile'].includes(t.key)) && !(hasManage && onManage.has(t.key)) && (isSelf || t.others === 'all' || (t.others === 'manage' && may)))
   const w = h.waitingBy?.[who.toLowerCase()]
   if (!who || tabs.length === 0) return null
+  if (isSelf) return null   // my own pages are the chips under the date strip on the Me page (Summary, Time, Points, Dress, Meeting, Tasks and rules...): the same pages, so no second row of buttons
   return (
     <section aria-label={`${nm(who)}'s pages`} className="space-y-1.5">
       {!isSelf && <h2 className="text-[13px] text-gray-500">{nm(who)}</h2>}
