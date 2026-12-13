@@ -19,6 +19,7 @@ export type Duty = {
   owner: string | null; role: 'Opener' | 'Closer' | 'Joe' | null    // owner = the one person it falls on (lower case)
   category: string | null; lawType: string | null; lawId: number | null
   state: DutyState; by?: string; note?: string | null; at?: string  // who ended it, with the reason, and when
+  mgr?: boolean        // only managers and owners see this one: the app marks it with a padlock for them
   awaiting?: boolean   // ticked, and a supervisor has yet to confirm it was really done
 }
 const today = () => new Date().toISOString().slice(0, 10)
@@ -94,7 +95,7 @@ export async function personalDuties(): Promise<Duty[]> {
   const todayKey = today(), out: Duty[] = []
   const staff = SIGNERS.filter(n => n !== 'grony'), deciders = ['grony', 'joe']
   const mk = (key: keyof typeof PERSONAL, owner: string | null, count: number, late: boolean, extra?: string): Duty => ({ kind: 'standing', key: `s:${key}:${owner ?? 'team'}`, id: -1, title: PERSONAL[key].title, time: '', due: 24 * 60 + 1, owner, role: null,
-    category: 'Standing duty', lawType: null, lawId: null, href: STAND_HREF[key], typeLabel: PERSONAL[key].type, state: late ? 'late' : 'now', count, detail: `${PERSONAL[key].detail}${extra ? ' ' + extra : ''}` })
+    category: 'Standing duty', lawType: null, lawId: null, href: STAND_HREF[key], typeLabel: PERSONAL[key].type, mgr: ['Decision', 'Confirm'].includes(PERSONAL[key].type), state: late ? 'late' : 'now', count, detail: `${PERSONAL[key].detail}${extra ? ' ' + extra : ''}` })
   try {
     // A one-off to-do due today has its own tile (otherDuties), so it is not counted here too.
     const r = await sql`SELECT LOWER(assigned_to) AS p, COUNT(*)::int AS n, MIN(substr(due_date::text, 1, 10)) AS first_due FROM custom_tasks WHERE assigned_to IS NOT NULL AND NOT COALESCE(done, false) AND (due_date IS NULL OR substr(due_date::text, 1, 10) <= ${todayKey})
@@ -178,9 +179,10 @@ export async function personalDuties(): Promise<Duty[]> {
         for (const sl of slots) for (const w of whoOf(sl)) if (w) mineOf.set(w, (mineOf.get(w) ?? 0) + (per[sl] ?? 0))
         for (const [w, c] of mineOf) {
           if (c <= 0) continue
-          if (!(holders.ceo ?? []).includes(w) && !(holders.manager ?? []).includes(w) && (Object.entries(links).some(([k, id]) => id === l.id && mgrOnly.includes(k)) || mgrOnly.some(k => { const c = k.split('|')[1]; return c === l.flag_key || c === (LAW_TO_CHIP[l.flag_key] ?? l.flag_key) }))) continue   // a managers-only task is not shown to staff
+          const isMo = Object.entries(links).some(([k, id]) => id === l.id && mgrOnly.includes(k)) || mgrOnly.some(k => { const c = k.split('|')[1]; return c === l.flag_key || c === (LAW_TO_CHIP[l.flag_key] ?? l.flag_key) })
+          if (!(holders.ceo ?? []).includes(w) && !(holders.manager ?? []).includes(w) && isMo) continue   // a managers-only task is not shown to staff
           const single = positions.length === 1 && positions[0] !== 'staff'
-          out.push({ ...base, key: `s:flag:${w}:${l.flag_key}`, title: single ? `${f.label}: ${n} open${pr ? `, ${pr.fixed} of ${pr.needed} fixed today` : ''}` : `${f.label}: ${c} of the ${n} open rows are yours`, owner: w, state: met ? 'done' : 'now',
+          out.push({ ...base, mgr: isMo, key: `s:flag:${w}:${l.flag_key}`, title: single ? `${f.label}: ${n} open${pr ? `, ${pr.fixed} of ${pr.needed} fixed today` : ''}` : `${f.label}: ${c} of the ${n} open rows are yours`, owner: w, state: met ? 'done' : 'now',
             detail: `${know ? `${know}. ` : ''}${l.flag_per_day ? `Fix at least ${Number(l.flag_per_day)} today${met ? ' (done, more are welcome)' : ''}. ` : ''}Tap to open ${single ? 'the rows' : 'your rows'} and fix them.` })
         }
       }
@@ -207,7 +209,7 @@ export async function personalDuties(): Promise<Duty[]> {
         for (const [w, cnt] of mine) {
           if (cnt <= 0) continue
           if (mo2.includes(k) && !(hold2.ceo ?? []).includes(w) && !(hold2.manager ?? []).includes(w)) continue
-          out.push({ kind: 'standing', key: `s:flag:${w}:${chip}`, id: -1, title: single ? `${c.label}: ${n} open` : `${c.label}: ${cnt} of the ${n} open rows are yours`, time: '', due: 24 * 60 + 3, owner: w, role: null, category: 'Flag', lawType: 'flag', lawId: null, typeLabel: 'Fix task', state: 'now', count: 0,
+          out.push({ kind: 'standing', mgr: mo2.includes(k), key: `s:flag:${w}:${chip}`, id: -1, title: single ? `${c.label}: ${n} open` : `${c.label}: ${cnt} of the ${n} open rows are yours`, time: '', due: 24 * 60 + 3, owner: w, role: null, category: 'Flag', lawType: 'flag', lawId: null, typeLabel: 'Fix task', state: 'now', count: 0,
             detail: `As last counted on the ${list === 'live' ? 'Live list' : 'list'} at ${stamp}. Tap to open ${single ? 'the rows' : 'your rows'} and fix them.` })
         }
       }
@@ -291,7 +293,7 @@ export async function standingDuties(date: string): Promise<Duty[]> {
   const out: Duty[] = []
   const mk = (r: { person: string; kind: StandingRow['kind'] }, key: string, state: DutyState, count: number, detail: string): Duty => ({
     kind: 'standing', key: `s:${r.kind}:${r.person}:${key}`, id: -1, title: STANDING[r.kind].title, time: '', due: 24 * 60, owner: r.person, role: null, category: 'Standing duty', lawType: null, lawId: null,
-    href: STAND_HREF[r.kind], typeLabel: STANDING[r.kind].type, state, count, detail })
+    href: STAND_HREF[r.kind], typeLabel: STANDING[r.kind].type, mgr: true, state, count, detail })
   const group = new Map<string, StandingRow[]>()
   for (const r of rows) group.set(`${r.person}|${r.kind}`, [...(group.get(`${r.person}|${r.kind}`) ?? []), r])
   for (const list of group.values()) {
@@ -329,9 +331,9 @@ export async function otherDuties(date: string, includeManagerLaws: boolean): Pr
   // The Opener is whoever clocked in first that day (the rota only for a day ahead).
   const openerNow = future ? null : (await getClockState(date).catch(() => null))?.opener ?? null
   try {
-    const tiles = await sql`SELECT t.id, t.title, t.time, t.minutes, t.frequency, t.days, t.weekday, t.assignment, l.id AS law_id, l.month_day, l.category, l.law_type
+    const tiles = await sql`SELECT t.id, t.title, t.time, t.minutes, t.frequency, t.days, t.weekday, t.assignment, l.id AS law_id, l.month_day, l.category, l.law_type, l.audience
       FROM daily_check_tiles t JOIN page_laws l ON l.id = t.law_id AND l.tile_id = t.id
-      WHERE t.active AND l.status = 'live' AND t.kind <> 'properties' AND t.frequency IN ('weekly', 'monthly') AND (${includeManagerLaws} OR l.audience <> 'managers')` as unknown as { id: number; title: string; time: string | null; frequency: string; days: string | null; weekday: string | null; assignment: string | null; law_id: number; month_day: number | null; category: string | null; law_type: string | null }[]
+      WHERE t.active AND l.status = 'live' AND t.kind <> 'properties' AND t.frequency IN ('weekly', 'monthly') AND (${includeManagerLaws} OR l.audience <> 'managers')` as unknown as { id: number; title: string; time: string | null; frequency: string; days: string | null; weekday: string | null; assignment: string | null; law_id: number; month_day: number | null; category: string | null; law_type: string | null; audience?: string | null }[]
     const hits = tiles.filter(t => t.frequency === 'weekly' ? w === (t.weekday ?? (t.days ? t.days.split(',')[0].trim() : 'mon')) : t.month_day ? Number(date.slice(8)) === Math.min(t.month_day, daysIn(date)) : date.endsWith('-01'))
     const evs = hits.length && !future ? await sql`SELECT tile_id, day, value, note, recorded_by, recorded_at FROM daily_check_events WHERE tile_id = ANY(${hits.map(t => t.id)}) AND day <= ${date} AND COALESCE(extra->>'confirm', '') <> 'rejected'` as unknown as { tile_id: number; day: string; value: string; note: string | null; recorded_by: string; recorded_at: string }[] : []
     for (const t of hits) {
@@ -340,7 +342,7 @@ export async function otherDuties(date: string, includeManagerLaws: boolean): Pr
       const doneNow = !!ev && ev.value !== 'Not done'
       const own = t.time && /^[0-2]\d:[0-5]\d$/.test(t.time) ? Number(t.time.slice(0, 2)) * 60 + Number(t.time.slice(3)) : null
       const nowM = new Date().getUTCHours() * 60 + new Date().getUTCMinutes()
-      out.push({ kind: 'periodic', key: `p${t.id}`, id: t.id, title: t.title, time: t.time ?? t.frequency, due: own ?? 23 * 60, shown: own ?? undefined, role: a === 'opener' ? 'Opener' : a === 'closer' ? 'Closer' : a === 'managers' ? 'Joe' : null,
+      out.push({ kind: 'periodic', mgr: t.audience === 'managers', key: `p${t.id}`, id: t.id, title: t.title, time: t.time ?? t.frequency, due: own ?? 23 * 60, shown: own ?? undefined, role: a === 'opener' ? 'Opener' : a === 'closer' ? 'Closer' : a === 'managers' ? 'Joe' : null,
         owner: a === 'opener' ? (future ? rr?.opener ?? null : openerNow ?? rr?.opener ?? null) : a === 'closer' ? rr?.closer ?? null : a === 'managers' ? 'joe' : a === 'ceo' ? 'grony' : a.startsWith('person:') ? a.slice(7) : null, category: t.category, lawType: t.law_type, lawId: t.law_id,
         state: future ? 'plan' : doneNow ? 'done' : isToday ? (own == null ? 'now' : nowM - own >= 15 ? 'late' : nowM >= own ? 'now' : 'later') : 'miss', by: doneNow ? ev!.recorded_by : undefined, note: t.frequency === 'monthly' && !t.month_day ? 'Sometime this month' : null })
     }

@@ -4,6 +4,7 @@ import type { HubCtx } from './useHubState'
 import { TeamBody } from './HubTeamReadOnly'
 
 // The Team page for the owner and Joe: who is in and the rota first, then the manager tools (team list, pay, display, training, rota, notices, questions, penalties and the rest).
+// A padlock on a section means staff cannot see it (they get only Who is in and the rota).
 // A person's own pages are not here: to see those, use Settings > View Portal As.
 export default function HubTeamPage({ h, sections, onClose }: { h: HubCtx; sections: { key: string; label: string; node: ReactNode }[]; onClose: () => void }) {
   const [key, setKey] = useState('now')
@@ -16,8 +17,9 @@ export default function HubTeamPage({ h, sections, onClose }: { h: HubCtx; secti
         <button type="button" onClick={onClose} className="ml-auto rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button>
       </div>
       <div className="flex flex-nowrap gap-1 overflow-x-auto border-b border-gray-100 px-2 py-1.5" role="tablist" aria-label="Team sections">
-        {all.map(s => <button key={s.key} type="button" role="tab" aria-selected={cur.key === s.key} onClick={() => setKey(s.key)} className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-[13px] font-bold ${cur.key === s.key ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{s.label}</button>)}
+        {all.map(s => <button key={s.key} type="button" role="tab" aria-selected={cur.key === s.key} onClick={() => setKey(s.key)} className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-[13px] font-bold ${cur.key === s.key ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{s.key !== 'now' && <span title="Staff cannot see this" aria-label="Staff cannot see this">🔒 </span>}{s.label}</button>)}
       </div>
+      <p className="border-b border-gray-100 bg-yellow-50 px-3 py-1 text-[12px] text-gray-700">🔒 means staff cannot see it. They see only Who is in and the rota.</p>
       <div className="min-h-0 flex-1 overflow-y-auto pb-4">{cur.node}</div>
     </div>
   )
