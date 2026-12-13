@@ -187,6 +187,18 @@ export default function PresentStaffBar({ includeSelf, showPoints = true, roster
             title={s.status === 'absent' ? 'Not clocked in today' : s.status === 'break' ? 'On break' : s.status === 'out' ? 'Clocked out' : 'View time details'}
             className={`relative shrink-0 flex flex-col items-center justify-center gap-px px-1.5 py-0.5 rounded-lg border shadow-sm transition ${activeStaff && activeStaff.toLowerCase() === s.staff_name.toLowerCase() ? 'border-blue-600 bg-blue-100 ring-2 ring-blue-500' : 'border-gray-300 bg-white hover:bg-gray-100 active:bg-gray-200'} ${s.status === 'absent' ? 'opacity-60' : ''}`}>
             {(waitingBy?.[s.staff_name.toLowerCase()]?.total ?? 0) > 0 && <span title={`${waitingBy![s.staff_name.toLowerCase()].total} waiting for ${s.staff_name}${waitingBy![s.staff_name.toLowerCase()].now ? `, ${waitingBy![s.staff_name.toLowerCase()].now} overdue` : ''}`} className={`absolute -right-1 -top-1 z-10 min-w-[16px] rounded-full px-1 text-center text-[12px] font-extrabold leading-4 text-white ${waitingBy![s.staff_name.toLowerCase()].now ? 'bg-red-600' : 'bg-amber-500'}`}>{waitingBy![s.staff_name.toLowerCase()].total > 99 ? '99+' : waitingBy![s.staff_name.toLowerCase()].total}</span>}
+            {includeSelf ? (
+              <span className="flex items-center gap-1">
+                <span className={`shrink-0 rounded-full border-[3px] ${s.status === 'present' || s.status === 'break' ? 'border-green-500' : 'border-red-600'}`}><StaffAvatar name={s.staff_name} url={s.photo_url} size={22} /></span>
+                <span className="flex flex-col items-start leading-none">
+                  <span className="flex items-center gap-1">
+                    <span title="Sales this person has recorded today" className="text-[12px] font-extrabold text-green-700 whitespace-nowrap tabular-nums">₵{((salesBy ?? {})[s.staff_name.toLowerCase()] ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
+                    {showPoints && pts[s.staff_name.toLowerCase()] !== undefined && <span title={`${s.staff_name}: penalty points so far`} className={`rounded-full px-1 text-[11px] font-extrabold leading-4 ${pts[s.staff_name.toLowerCase()] >= 20 ? 'bg-red-600 text-white' : pts[s.staff_name.toLowerCase()] >= 10 ? 'bg-amber-400 text-gray-900' : 'bg-green-500 text-white'}`}>⚖{pts[s.staff_name.toLowerCase()]}</span>}
+                  </span>
+                  {s.status !== 'absent' && s.totalMins != null && <span className="mt-0.5 text-[11px] text-gray-500 whitespace-nowrap tabular-nums">{fmtHrMin(s.workedMins)}/{fmtHrMin(s.totalMins)}</span>}
+                </span>
+              </span>
+            ) : (<>
             <span className="text-[12px] font-semibold text-gray-700 leading-tight whitespace-nowrap flex items-center gap-1">
               <span className={`shrink-0 rounded-full border-[3px] ${s.status === 'present' || s.status === 'break' ? 'border-green-500' : 'border-red-600'}`}><StaffAvatar name={s.staff_name} url={s.photo_url} size={18} /></span>
               <span className={`hidden sm:inline ${s.status === 'absent' ? 'line-through' : ''}`}>{s.staff_name}</span>
@@ -196,6 +208,7 @@ export default function PresentStaffBar({ includeSelf, showPoints = true, roster
             {s.status !== 'absent' && s.totalMins != null && (
               <span className="text-[12px] text-gray-400 leading-tight whitespace-nowrap">{fmtHrMin(s.workedMins)}/{fmtHrMin(s.totalMins)}</span>
             )}
+            </>)}
           </button>
         ))}
         <button type="button" onClick={() => onOpenShop?.()} title="The Shop: Done, Tasks and rules, Times"
@@ -203,7 +216,7 @@ export default function PresentStaffBar({ includeSelf, showPoints = true, roster
           <span className="text-[12px] font-semibold text-gray-700 leading-tight whitespace-nowrap">Shop</span>
           {/* Today's total sales sits inside this box, like each person's own amount sits in theirs. */}
           {salesTotal && <span title="Today's total sales so far" className="text-[12px] font-extrabold text-green-700 leading-tight whitespace-nowrap tabular-nums">{salesTotal}</span>}
-          <span className="text-[12px] text-gray-400 leading-tight whitespace-nowrap">{fmtHrMin(totalWorkedMins)}/{fmtHrMin(totalPresentMins)}</span>
+          {(!includeSelf || totalPresentMins > 0) && <span className="text-[11px] text-gray-500 leading-tight whitespace-nowrap tabular-nums">{fmtHrMin(totalWorkedMins)}/{fmtHrMin(totalPresentMins)}</span>}
         </button>
       </div>
     </>
