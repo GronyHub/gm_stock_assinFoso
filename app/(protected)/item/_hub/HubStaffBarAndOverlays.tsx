@@ -16,6 +16,7 @@ import TrainingRecords from './TrainingRecords'
 import HubTrainingList from './HubTrainingList'
 import HubTeamList from './HubTeamList'
 import HubPersonPage from './HubPersonPage'
+import { requestSection } from '@/lib/pendingSection'
 import { TeamBody } from './HubTeamReadOnly'
 import HubAdvertsList from './HubAdvertsList'
 import HubRulesList from './HubRulesList'
@@ -67,6 +68,13 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
     const set = () => document.documentElement.style.setProperty('--toprow-h', `${el.offsetHeight}px`); set()
     const ro = new ResizeObserver(set); ro.observe(el); return () => { ro.disconnect(); document.documentElement.style.removeProperty('--toprow-h') }
   }, [isDesktop, outerTab])
+  // One page for one person: my own opens as Me (with the chip asked for); someone else's opens the same chip page, for owners and managers only.
+  useEffect(() => {
+    if (!personal) return
+    const mine = personal.name.toLowerCase() === String(username ?? '').toLowerCase()
+    if (mine) { requestSection(personal.tab ?? 'tasks'); setPersonal(null); openShop('todo') }
+    else if (!(isOwnerOrJoe || canManage)) setPersonal(null)
+  }, [personal])   // eslint-disable-line react-hooks/exhaustive-deps
   const mgr = !!isOwnerOrJoe && !!(canSeeManage || canSeeTeam)
   // The Waiting page's sections for one person (their summary, times, points, dress code, meeting, payslips and profile on their own page), or the team list for Everyone.
   const waitingSections = ({ person, self, canManage: cm }: { person: string; self: string; canManage: boolean }): WaitingSection[] => {
@@ -97,7 +105,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
       ...(cm || isSelf ? [tab('violations', isSelf ? 'My points' : 'Points')] : []),
       { key: 'training', label: isSelf ? 'My training' : 'Training', node: <TrainingRecords key={person + 'tr'} person={person} canRecord={!!cm && !!isOwnerOrJoe} /> },
       ...((cm && isOwnerOrJoe) || isSelf ? [{ key: 'hr', label: 'HR', node: <HrRecords key={person + 'hr'} person={person} /> }] : []),
-      tab('dressCode', 'Dress'), tab('meeting', 'Meeting'), ...(isSelf ? [tab('laws', 'Tasks and rules')] : []),
+      tab('dressCode', 'Dress'), tab('meeting', 'Meeting'), ...(isSelf ? [tab('laws', 'Tasks and rules')] : []), ...(cm || isSelf ? [tab('done', 'Done')] : []),
       ...(isSelf ? [tab('payslips', 'My pay'), tab('profile', 'Profile')] : []),
       ...(cm && !isSelf ? [{ key: 'more', label: 'PIN', node: (
         <div className="space-y-2 p-3">
@@ -137,7 +145,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
           {/* The thin who-is-in row at the very top of the phone app, on every page: photo ring, what each person recorded, worked / time in the shop, and the Shop total. Penalty points only for owners and managers. */}
           {!isDesktop && (
             <>
-              <div ref={barRef} id="top-who-row" className="sticky top-0 z-[75]"><PresentStaffBar activeStaff={personal?.name ?? null} shopActive={!!shop} waitingBy={waitingBy} onOpenShop={() => openShop('home')} roster={activeStaff} salesTotal={liveTapsStatus === 'ok' ? `₵${formatPrice(liveTodaySalesTotal)}` : '₵…'}
+              <div ref={barRef} id="top-who-row" className="sticky top-0 z-[75]"><PresentStaffBar activeStaff={personal?.name ?? viewPerson ?? null} shopActive={!!shop || teamOpen} waitingBy={{ ...(waitingBy ?? {}), [String(username ?? '').toLowerCase()]: { total: Number((h as any).myDayBadge ?? 0), now: Number((h as any).myDayUrgent ?? 0) } }} onOpenShop={() => { if (isOwnerOrJoe) { setViewPerson(null); window.dispatchEvent(new CustomEvent('open-team')) } else openShop('home') }} roster={activeStaff} salesTotal={liveTapsStatus === 'ok' ? `₵${formatPrice(liveTodaySalesTotal)}` : '₵…'}
                 selfName={username} onOpenStaff={(n: string) => { if (n.toLowerCase() === String(username ?? '').toLowerCase()) { setViewPerson(null); openShop('todo') } else if (isOwnerOrJoe || canManage) { setTeamOpen(false); setViewPerson(n.toLowerCase()) } }} salesBy={salesByStaff} includeSelf showPoints={!!isOwnerOrJoe} /></div>
               {viewPerson && <HubPersonPage key={viewPerson} name={viewPerson} onClose={() => setViewPerson(null)} sections={waitingSections({ person: viewPerson, self: String(username ?? '').toLowerCase(), canManage: true })} />}
             </>
@@ -243,7 +251,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
                 </div>
               </>) : personal ? (<>
                 <div className="min-h-0 flex-1 overflow-y-auto">
-                  <StaffMemberPersonalTab key={personal.name + personal.tab} onClose={() => setPersonal(null)} staffName={personal.name} initialTab={personal.tab as never} username={username} role={role} canManage={canManage} staffRoster={STAFF_ROSTER} routablePages={routablePages} categoryIds={fixedCategoryIds} />
+                  {(isOwnerOrJoe || canManage) && personal.name.toLowerCase() !== String(username ?? '').toLowerCase() && <HubPersonPage key={personal.name} name={personal.name} initial={personal.tab} onClose={() => setPersonal(null)} sections={waitingSections({ person: personal.name.toLowerCase(), self: String(username ?? '').toLowerCase(), canManage: true })} />}
                 </div>
               </>) : (<>
                 {!isDesktop && (

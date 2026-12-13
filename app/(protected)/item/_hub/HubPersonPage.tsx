@@ -3,8 +3,8 @@ import { useState, type ReactNode } from 'react'
 
 // One person's pages for the owner and managers (opened by tapping their photo in the top row): the same bottom chips as the Me page (Summary, Time, Points, Training, HR, Dress, Meeting, PIN),
 // but for that person. Tapping your own photo opens Me instead, so there is only one version of your own pages.
-export default function HubPersonPage({ name, sections, onClose }: { name: string; sections: { key: string; label: string; node: ReactNode }[]; onClose: () => void }) {
-  const [key, setKey] = useState(sections[0]?.key ?? '')
+export default function HubPersonPage({ name, sections, onClose, initial }: { initial?: string; name: string; sections: { key: string; label: string; node: ReactNode }[]; onClose: () => void }) {
+  const [key, setKey] = useState(initial && sections.some(x => x.key === initial) ? initial : (sections[0]?.key ?? ''))
   const cur = sections.find(s => s.key === key) ?? sections[0]
   const nm = name.charAt(0).toUpperCase() + name.slice(1)
   return (

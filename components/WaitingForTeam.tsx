@@ -9,6 +9,7 @@ import DailyChecklistClient, { TileSheet } from '@/app/(protected)/standards/Dai
 import type { CheckTile } from '@/lib/dailyChecksShared'
 import ClockApprovals from '@/components/ClockApprovals'
 import { fallsOn } from '@/lib/dutyFilter'
+import { takeSection } from '@/lib/pendingSection'
 import ClockNotices from '@/components/ClockNotices'
 import PenaltyDecisions from '@/components/PenaltyDecisions'
 import DateStrip from '@/components/DateStrip'
@@ -108,6 +109,7 @@ export default function WaitingForTeam({ canManage, below, noPeople, sections, r
   const secs = sel === today && sections ? sections({ person, self, canManage }) : []
   const [section, setSection] = useState('tasks')
   useEffect(() => { setSection('tasks') }, [person])
+  useEffect(() => { const k = takeSection(x => x === 'tasks' || secs.some(z => z.key === x)); if (k) setSection(k) }, [person, secs.length])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const f = (e: Event) => { whoTouched.current = true; setWho(String((e as CustomEvent).detail ?? '')) }; if (!meOnly) window.addEventListener('wft-pick', f); return () => window.removeEventListener('wft-pick', f) }, [])
   // The section chips sit just above the bottom menu on a phone: tell the red catch-up strip how much room they take so it stands above them.
   const hasChips = secs.length > 0
