@@ -13,7 +13,7 @@ const mondayOf = (d: Date) => addDays(d, -((d.getUTCDay() + 6) % 7))
 const hh = (t: string | null) => (t ? t.slice(0, 5) : '')
 const cap = (n: string) => n.charAt(0).toUpperCase() + n.slice(1)
 
-export function TeamBody({ h }: { h: HubCtx }) {
+export function TeamBody({ h, onPerson }: { h: HubCtx; onPerson?: (name: string) => void }) {
   const [clock, setClock] = useState<Clock[] | null>(null)
   const [shifts, setShifts] = useState<Shift[]>([])
   const [offset, setOffset] = useState(0)   // weeks from this one
@@ -44,12 +44,13 @@ export function TeamBody({ h }: { h: HubCtx }) {
   const cell = (u: string, d: string) => shifts.find(s => s.staff_name.toLowerCase() === u.toLowerCase() && s.rota_date === d)
   return (
     <div>
-        <p className="bg-gray-100 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-slate-700">Who is in now</p>
+        <p className="bg-gray-100 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-slate-700">Who is in now{onPerson ? <span className="ml-2 font-semibold normal-case tracking-normal text-gray-500">Tap a person to open them</span> : null}</p>
         {clock === null && <p className="px-4 py-3 text-[13px] text-gray-500">Loading…</p>}
         {roster.map(s => { const st = nowStatus(s.username); return (
-          <div key={s.username} className="flex items-center gap-3 border-b border-gray-100 px-3 py-2">
+          <div key={s.username} role={onPerson ? 'button' : undefined} onClick={onPerson ? () => onPerson(s.username) : undefined} className={`flex items-center gap-3 border-b border-gray-100 px-3 py-2 ${onPerson ? 'cursor-pointer active:bg-gray-100' : ''}`}>
             <StaffAvatar name={s.username} url={s.photo_url ?? null} size={40} className={`ring-[3px] ${st.ring}`} />
             <div className="min-w-0"><p className="truncate text-[14px] font-bold text-gray-900">{cap(s.username)}</p><p className={`text-[12px] font-semibold ${st.tone}`}>{st.text}</p></div>
+            {onPerson && <span className="ml-auto text-[18px] text-gray-400">›</span>}
           </div>) })}
         <div className="mt-1 flex items-center bg-gray-100 px-3 py-1">
           <p className="min-w-0 flex-1 text-[11px] font-extrabold uppercase tracking-wide text-slate-700">Rota · {week[0].slice(5)} to {week[6].slice(5)}</p>

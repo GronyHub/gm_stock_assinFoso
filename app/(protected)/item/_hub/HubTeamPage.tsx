@@ -7,7 +7,7 @@ import { TeamBody } from './HubTeamReadOnly'
 // A person's own pages are not here: to see those, use Settings > View Portal As.
 export default function HubTeamPage({ h, sections, onClose }: { h: HubCtx; sections: { key: string; label: string; node: ReactNode }[]; onClose: () => void }) {
   const [key, setKey] = useState('now')
-  const all = [{ key: 'now', label: 'Who is in', node: <TeamBody h={h} /> }, ...sections]
+  const all = [{ key: 'now', label: 'Who is in', node: <TeamBody h={h} onPerson={n => window.dispatchEvent(new CustomEvent('open-person', { detail: n }))} /> }, ...sections]
   const cur = all.find(s => s.key === key) ?? all[0]
   return (
     <div className="fixed inset-x-0 top-0 bottom-[var(--tabs-h,56px)] z-[74] flex flex-col bg-white" role="dialog" aria-label="Team">
