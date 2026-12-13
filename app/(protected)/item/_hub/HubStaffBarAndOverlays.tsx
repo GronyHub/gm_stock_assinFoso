@@ -66,28 +66,28 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
       : <p className="py-10 text-center text-sm text-gray-400">No staff profile is set up for your account.</p>)
     if (!person) return cm ? [
       { key: 'team', label: 'Team', node: <HubTeamList /> },
-      ...(canSeeTeam ? [{ key: 'pay', label: 'Pay', node: staff('team_payments') }, { key: 'display', label: 'Display', node: staff('staff_display') }] : []),
-      { key: 'training', label: 'Training', node: <HubTrainingList mgr={!!isOwnerOrJoe} me={String(username ?? '').toLowerCase()} /> },
+      ...(canSeeTeam ? [{ key: 'pay', label: 'Team pay', node: staff('team_payments') }, { key: 'display', label: 'Display', node: staff('staff_display') }] : []),
+      { key: 'training', label: 'Team training', node: <HubTrainingList mgr={!!isOwnerOrJoe} me={String(username ?? '').toLowerCase()} /> },
       { key: 'rota', label: 'Rota', node: <div className="p-2"><ShopRota canManage /></div> },
       { key: 'notices', label: 'Notices', node: <iframe key="not" src="/handbook-announcements" title="Tasks and notices" className="h-[75vh] w-full border-0" /> },
       { key: 'questions', label: 'Questions', node: <iframe key="qg" src="/laws/groups" title="Question groups" className="h-[75vh] w-full border-0" /> },
-      { key: 'laws', label: 'Search tasks and rules', node: <div className="p-2"><LawSearch /></div> },
+      { key: 'laws', label: 'Find a task or rule', node: <div className="p-2"><LawSearch /></div> },
       { key: 'guide', label: 'Guide', node: <iframe key="og" src="/owner-guide" title="Owner Guide" className="h-[75vh] w-full border-0" /> },
       { key: 'appinfo', label: 'App info', node: <div className="p-2"><GronyManageContent view={'app_info' as ManageView} canManage={canManage} categoryIds={fixedCategoryIds} openerViolations={openerViolations} assignments={assignments} deadlines={deadlines} assignedBy={assignedBy} assignedOn={assignedOn} vSettings={vSettings} onGoToViolation={goToViolation} missingClosingReportsCount={0} onOpenStaff={() => openShop('times')} propertiesInitialTab={propertiesInitialTab} /></div> },
       { key: 'prompt', label: 'Prompt Joe', node: <div className="p-2"><PromptJoe /></div> },
       { key: 'tasktimes', label: 'Task times', node: <div className="max-w-md p-2"><ActivityDurationsPanel group="manage" /></div> },
       ...(canSeeTeam ? [{ key: 'logs', label: 'Logs', node: staff('logs') }] : []),
-      { key: 'penalties', label: 'Penalties', node: <iframe key="pen" src="/penalties" title="Penalty Points" className="h-[75vh] w-full border-0" /> },
+      { key: 'penalties', label: 'Team points', node: <iframe key="pen" src="/penalties" title="Penalty Points" className="h-[75vh] w-full border-0" /> },
     ] : []
     const isSelf = person === self
     return [
       ...(cm || isSelf ? [{ key: 'summary', label: 'Summary', node: <PersonSummary who={person} /> }] : []),
       tab('times', 'Time'),
-      ...(cm || isSelf ? [tab('violations', 'Points')] : []),
-      { key: 'training', label: 'Training', node: <TrainingRecords key={person + 'tr'} person={person} canRecord={!!cm && !!isOwnerOrJoe} /> },
+      ...(cm || isSelf ? [tab('violations', isSelf ? 'My points' : 'Points')] : []),
+      { key: 'training', label: isSelf ? 'My training' : 'Training', node: <TrainingRecords key={person + 'tr'} person={person} canRecord={!!cm && !!isOwnerOrJoe} /> },
       ...((cm && isOwnerOrJoe) || isSelf ? [{ key: 'hr', label: 'HR', node: <HrRecords key={person + 'hr'} person={person} /> }] : []),
       tab('dressCode', 'Dress'), tab('meeting', 'Meeting'), ...(isSelf ? [tab('laws', 'Tasks and rules')] : []),
-      ...(isSelf ? [tab('payslips', 'Pay'), tab('profile', 'Profile')] : []),
+      ...(isSelf ? [tab('payslips', 'My pay'), tab('profile', 'Profile')] : []),
       ...(cm && !isSelf ? [{ key: 'more', label: 'PIN', node: (
         <div className="space-y-2 p-3">
           <p className="text-[13px] text-gray-600">If {person.charAt(0).toUpperCase() + person.slice(1)} has forgotten their PIN, reset it. They choose a new one the next time they open their account.</p>
