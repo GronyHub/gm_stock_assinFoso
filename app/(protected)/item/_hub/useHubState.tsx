@@ -932,13 +932,8 @@ export function useHubState() {
   const openShop = (tab: ShopTab = 'todo') => { setEmbedUrl(null); setPersonal(null); setShop({ tab: tab === 'dashboard' ? 'todo' : tab }) }
   const [countPage, setCountPage] = useState(false)   // the Count button's page: the Live list with only the items to count
   const [manageGroup, setManageGroup] = useState<'' | 'shop' | 'adverts' | 'rules'>('')   // which of the three Manage buttons on the bottom row opened the Manage page
-  // Only your own page opens here. Another person's pages are seen only by viewing the app as them (Settings > View Portal As; view-only).
+  // Opens a person's page: your own, or (for owners) the manager's page on someone else with the break, clock-in, clock-out and violation tools. Their own app is seen only through View Portal As (view-only).
   const openPersonal = (name: string, tab = 'waiting') => {
-    const mine = String(usernameRef.current ?? '').toLowerCase()
-    if (name && mine && name.toLowerCase() !== mine) {
-      if (typeof window !== 'undefined' && confirm(`See the app as ${name.charAt(0).toUpperCase() + name.slice(1)} sees it? It is view-only; leave it with the amber bar at the top.`)) void fetch('/api/impersonate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: name }) }).then(r => { if (r.ok) window.location.href = '/item' })
-      return
-    }
     setEmbedUrl(null); setShop(null); setPersonal({ name, tab })
   }
   const countsGoRef = useRef<() => void>(() => {})

@@ -53,6 +53,7 @@ const GROUP_SECTIONS: Record<string, { heading: string; test: (k: string, label:
 export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
   const [teamOpen, setTeamOpen] = useState(false)   // the owner's Team page (the bottom bar's Team tab opens it with this event)
   useEffect(() => { const f = () => setTeamOpen(true); window.addEventListener('open-team', f); return () => window.removeEventListener('open-team', f) }, [])
+  useEffect(() => { const f = (e: Event) => { const n = String((e as CustomEvent).detail ?? ''); if (n) { setTeamOpen(false); h.openPersonal(n, 'times') } }; window.addEventListener('open-person', f); return () => window.removeEventListener('open-person', f) })
   const { initialTab, outerTab, lossView, search, setLiveManageSection, manageSideOptions, fixedCategoryIds, activeStaff, items, waitingBy, embedRef, embedUrl, personal, setPersonal, barH, barRef, shop, setShop, openShop, openPersonal, navSlotEl, isDesktop, role, username, isOwnerOrJoe, canManage, canSeeManage, canSeeTeam, routablePages, liveTapsStatus, liveTodaySalesTotal, salesByStaff, pickItemsMode, renderSectionFlags, goItemsMode, renderTabSwitcher } = h
   const { canSeeUsers, openerViolations, assignments, deadlines, assignedBy, assignedOn, vSettings, goToViolation, globalFlags, propertiesInitialTab, myStaffName, viewingName, staffTimeSignal } = h as any
   const mgr = !!isOwnerOrJoe && !!(canSeeManage || canSeeTeam)
