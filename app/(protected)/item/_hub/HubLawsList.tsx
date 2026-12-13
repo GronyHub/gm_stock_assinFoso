@@ -260,7 +260,7 @@ export default function HubLawsList({ area, title, onBack, sheetFor, onSheetClos
   }
   const approve = async (body: { id?: number; category?: string }) => {
     const r = await fetch('/api/page-laws/approve', { method: 'POST', headers: json, body: JSON.stringify(body) }); const d = await r.json().catch(() => ({}))
-    if (r.ok) { flash(d.approved ? `Approved ${d.approved}. Tiles are in Waiting for team.` : 'Approved'); setSel(null); refresh() } else flash(d.error ?? 'Could not approve')
+    if (r.ok) { flash(d.approved ? `Approved ${d.approved}. Tasks now appear on the Me page of the people they are given to.` : 'Approved'); setSel(null); refresh() } else flash(d.error ?? 'Could not approve')
   }
   const drafts = rows.filter(r => r.draft)
   const openFlag = (key: string) => { setSel(null); window.postMessage({ type: 'open-flag', key }, window.location.origin) }

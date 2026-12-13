@@ -41,7 +41,7 @@ export async function pendingGates(who0: string, isFirst: boolean): Promise<Gate
 }
 export async function clockGateMessage(who: string, isFirst: boolean): Promise<string | null> {
   const g = await pendingGates(who, isFirst); if (!g.length) return null
-  return `Do ${g.length === 1 ? 'this' : 'these'} first, then clock in: ${g.map(x => `"${x.label}"`).join('; ')}. Open Waiting and tick ${g.length === 1 ? 'it' : 'them'}.`
+  return `Do ${g.length === 1 ? 'this' : 'these'} first, then clock in: ${g.map(x => `"${x.label}"`).join('; ')}. Open Me and tick ${g.length === 1 ? 'it' : 'them'}.`
 }
 // May this person tick this tile without being clocked in? Only a task that is holding their clock-in back.
 export async function canTickBeforeClockIn(who: string, tileId: number): Promise<boolean> {

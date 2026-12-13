@@ -16,7 +16,7 @@ export function deriveTitle(text: string): string {
 
 export function deriveViolation(law: { text: string; law_type: string | null }, title: string) {
   const text = law.text.replace(/\s+/g, ' ').trim()
-  if (law.law_type === 'recurring') return [{ text: `The task is not done and ticked in Waiting for team at its time: ${title}`.slice(0, 300), points: 1, by: 'app', how: text.slice(0, 700), record: 'Waiting for team records it; a task left undone costs a point at the end of the day' }]
+  if (law.law_type === 'recurring') return [{ text: `The task is not done and ticked in Me at its time: ${title}`.slice(0, 300), points: 1, by: 'app', how: text.slice(0, 700), record: 'Waiting for team records it; a task left undone costs a point at the end of the day' }]
   if (law.law_type === 'app') return [{ text: `The app finds that this law was not followed: ${title}`.slice(0, 300), points: 1, by: 'app', how: text.slice(0, 700), record: 'The app checks it itself and adds the point' }]
   return [{ text: `A staff member does not follow this law: ${title}`.slice(0, 300), points: 1, by: 'manager', how: text.slice(0, 700), record: 'A manager sees it in the shop or on CCTV and logs it with a note' }]
 }

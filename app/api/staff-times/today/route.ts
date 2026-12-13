@@ -422,7 +422,7 @@ export async function POST(req: NextRequest) {
         await sql`UPDATE clock_corrections SET status = 'rejected', note = 'Replaced by a newer entry' WHERE staff = ${who} AND work_date = ${today} AND field = 'in' AND status = 'pending'`.catch(() => {})
         await sql`INSERT INTO clock_corrections (staff, work_date, kind, proposed_out, basis, field) VALUES (${who}, ${today}, 'entered', ${time}, ${'No GPS: the manager checks the CCTV and approves the time in'}, 'in')`.catch(() => {})
         pendingApproval = true
-        extra.push('no GPS: check the CCTV, then approve or reject it (Waiting for team, or Shop > Times > the clock icon)')
+        extra.push('no GPS: check the CCTV, then approve or reject it (Me, or Shop > Times > the clock icon)')
       }
     }
     // Earlier than the rostered start, or later than the rostered end: told to the person now, and put to the manager to approve before it is paid.

@@ -581,7 +581,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
           {t.done ? '✓ ' : ''}{t.title.length > 46 ? t.title.slice(0, 44) + '…' : t.title}
         </button>
       ))}
-      {moreInWaiting > 0 && <span className="shrink-0 whitespace-nowrap text-[12px] text-amber-800">+{moreInWaiting} more in Waiting</span>}
+      {moreInWaiting > 0 && <span className="shrink-0 whitespace-nowrap text-[12px] text-amber-800">+{moreInWaiting} more in Me</span>}
     </div>
   ) : null
   const titleExtra = <span className="flex shrink-0 items-center gap-1">{h.renderLiveModeIcons()}</span>   // WIC/GMC, MI, Job and Analytics as small icons on the title bar; Pictures on/off is menuItems

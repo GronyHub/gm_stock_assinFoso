@@ -71,7 +71,7 @@ export default function HubTeamList() {
     )}
     <ListEngine<P> topSlot={strip} sidePage={{ label: 'Analytics', render: () => <PageAnalytics page="team" /> }} lawsArea="staff" persistKey="team" rows={rows} rowKey={r => r.name} leftHeader="Person" leftWidth={110} leftSort={r => r.name}
       leftCell={r => <span className="min-w-0 truncate pl-2 pr-1 font-semibold text-blue-700">{nm(r.name)}</span>} cols={COLS} pages={PAGES} chips={CHIPS} chipsOneLine searchText={r => r.name}
-      onRowClick={r => window.dispatchEvent(new CustomEvent('wft-pick', { detail: r.name }))}
+      onRowClick={r => { if (confirm(`See the app as ${nm(r.name)} sees it? It is view-only; leave it with the amber bar at the top.`)) void fetch('/api/impersonate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: r.name }) }).then(res => { if (res.ok) window.location.href = '/item' }) }}
       edgeClass={r => (!r.in ? 'border-l-red-400' : r.onBreak ? 'border-l-blue-400' : r.points > 0 ? 'border-l-orange-400' : 'border-l-transparent')}
       emptyText={loading ? 'Loading…' : 'Nobody to show.'} />
     </>

@@ -38,7 +38,7 @@ export default function HubStatusStrip({ h }: { h: HubCtx }) {
         <span className="shrink-0 underline">Times</span>
       </button>
       <button type="button" onClick={() => setGlobalSearchOpen(true)} aria-label="Search" className="flex h-11 w-11 shrink-0 items-center justify-center text-xl">🔍</button>
-      <button type="button" onClick={() => openShop('todo')} aria-label={waiting ? `${waiting} waiting for you` : 'Waiting for you'} className="relative flex h-11 w-11 shrink-0 items-center justify-center text-xl">
+      <button type="button" onClick={() => openShop('todo')} aria-label={waiting ? `${waiting} waiting for you` : 'Open Me'} className="relative flex h-11 w-11 shrink-0 items-center justify-center text-xl">
         🔔
         {waiting > 0 && <span className="absolute right-1 top-1 min-w-[18px] rounded-full bg-red-600 px-1 text-center text-[11px] font-medium leading-[18px] text-white">{waiting > 99 ? '99+' : waiting}</span>}
       </button>

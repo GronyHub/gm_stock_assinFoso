@@ -34,7 +34,7 @@ export async function GET() {
     }
     const items = await myDay(me, user, {}).catch(() => [])
     const late = items.filter(i => i.urgency === 'now' && i.state == null).reduce((a, i) => a + (i.count || 1), 0)
-    if (late > 0) out.push({ key: 'waiting', tone: 'amber', title: 'Waiting for you', text: `${late} thing${late === 1 ? ' is' : 's are'} due now. Open Waiting for team (it opens on your name).` })
+    if (late > 0) out.push({ key: 'waiting', tone: 'amber', title: 'For you', text: `${late} thing${late === 1 ? ' is' : 's are'} due now. Open Me.` })
     if ((user as { role?: string }).role === 'owner') {
       // Joe decides Bino's and James's clock times; after 48 hours unanswered the owner is told (on screen, never pushed).
       const [od] = await sql`SELECT COUNT(*)::int AS n FROM clock_corrections WHERE status = 'pending' AND staff <> 'joe' AND requested_at < now() - interval '48 hours'`.catch(() => [{ n: 0 }])

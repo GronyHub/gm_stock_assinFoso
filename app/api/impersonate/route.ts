@@ -1,7 +1,7 @@
 import { requireAuth, badRequest, notFound, success } from '@/lib/api'
 import sql from '@/lib/db'
 import { logActivity } from '@/lib/logger'
-import { IMPERSONATE_COOKIE } from '@/lib/impersonate-cookie'
+import { IMPERSONATE_COOKIE, IMPERSONATE_WRITE_COOKIE } from '@/lib/impersonate-cookie'
 import { cookies } from 'next/headers'
 import { NextRequest } from 'next/server'
 
@@ -37,6 +37,7 @@ export async function POST(req: NextRequest) {
     secure: process.env.NODE_ENV === 'production',
   })
 
+  store.delete(IMPERSONATE_WRITE_COOKIE)   // every view starts view-only
   await logActivity(myUsername, 'started viewing portal as', target.username)
   return success({ ok: true, username: target.username, display_name: target.display_name })
 }
@@ -49,5 +50,31 @@ export async function DELETE() {
     await logActivity(sessionUser.realUsername ?? sessionUser.username, 'stopped viewing portal as', sessionUser.username)
   }
   store.delete(IMPERSONATE_COOKIE)
+  store.delete(IMPERSONATE_WRITE_COOKIE)
   return success({ ok: true })
+}
+
+// GET -- is this "view as" session allowed to make changes? ({ write })
+export async function GET() {
+  const { error } = await requireAuth()
+  if (error) return error
+  const store = await cookies()
+  return success({ write: !!store.get(IMPERSONATE_WRITE_COOKIE)?.value })
+}
+
+// PATCH { write: true | false } -- while viewing as someone: allow changes as them (recorded as them), or go back to view-only. The request is the owner's, so the real identity is checked.
+export async function PATCH(req: NextRequest) {
+  const { session, error } = await requireAuth()
+  if (error) return error
+  const su = session?.user as any
+  if (!su?.impersonating) return badRequest('You are not viewing as anyone.')
+  const real = realIdentity(su)
+  if (!(real.role === 'owner' || real.username === 'joe')) return badRequest('Forbidden')
+  const { write } = await req.json().catch(() => ({ write: false }))
+  const store = await cookies()
+  if (write) {
+    store.set(IMPERSONATE_WRITE_COOKIE, '1', { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 2, secure: process.env.NODE_ENV === 'production' })
+    await logActivity(real.username, 'allowed changes while viewing as', su.username)
+  } else store.delete(IMPERSONATE_WRITE_COOKIE)
+  return success({ ok: true, write: !!write })
 }

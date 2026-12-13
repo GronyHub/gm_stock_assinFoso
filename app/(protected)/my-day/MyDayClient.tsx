@@ -60,7 +60,7 @@ export default function MyDayClient({ onNavigate, forName = '', lens = 'todo', t
       {/* One compact row: counts on the left, refresh and remind as icons on phones (words from sm up). The tab already names the list. */}
       <div className="flex items-center gap-2">
         <p className="min-w-0 flex-1 text-xs font-semibold text-gray-700">
-          {!(who || team || lens === 'notdone' || onNavigate) && <span className="mr-2 text-base font-extrabold text-[#14213D]">Waiting for me</span>}
+          {!(who || team || lens === 'notdone' || onNavigate) && <span className="mr-2 text-base font-extrabold text-[#14213D]">Me</span>}
           {items && (team || lens === 'notdone') ? `${shown.reduce((n, i) => n + i.count, 0)} not done today. A point only if still undone at day end.` : ''}
           {who && !onNavigate ? <span className="text-gray-400"> Tap a tile to open it.</span> : null}
         </p>
@@ -76,7 +76,7 @@ export default function MyDayClient({ onNavigate, forName = '', lens = 'todo', t
       {items && !shown.length && <p className="rounded-xl bg-green-50 p-3 text-sm font-bold text-green-800">✅ {team || lens === 'notdone' ? 'Nothing is overdue.' : `Nothing is waiting${who ? ` for ${name}` : ' for you'}.`}</p>}
       {!team && lens !== 'notdone' && items && (
         <div className="flex flex-nowrap gap-1 overflow-x-auto">
-          {([['all', 'Everything', everything.length], ['waiting', 'Waiting', everything.filter(isOpen).length], ['overdue', 'Overdue', everything.filter(isOver).length], ['done', 'Done', everything.filter(isDone).length]] as const).map(([k, label, n]) => (
+          {([['all', 'Everything', everything.length], ['waiting', 'To do', everything.filter(isOpen).length], ['overdue', 'Overdue', everything.filter(isOver).length], ['done', 'Done', everything.filter(isDone).length]] as const).map(([k, label, n]) => (
             <button key={k} type="button" onClick={() => setFilter(k)} className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-bold ${filter === k ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'}`}>{label} {n}</button>
           ))}
         </div>)}

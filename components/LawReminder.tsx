@@ -62,7 +62,7 @@ export default function LawReminder() {
         <p className="text-xs text-gray-600">{data.stage === 'login' ? 'These tasks and rules apply to what you are about to do today. Read them, then tick.' : data.stage === 'midday' ? 'A reminder of the selling tasks and rules for the rest of the day. Read them, then tick.' : 'These tasks and rules are about selling. Read them, then tick.'}</p>
         <ul className="space-y-1.5">{rows}</ul>
         {tickBox}{signBox}
-        <p className="text-[12px] text-gray-600">{data.stage === 'login' ? <>Then open <a href="/item?open=%2Fmy-day" className="font-bold text-blue-700 underline">Waiting for me</a> to see what to do and when. Tap a task's Task or rule button to read its task or rule.</> : <>Tap a task's Task or rule button to read its task or rule.</>}</p>
+        <p className="text-[12px] text-gray-600">{data.stage === 'login' ? <>Then open <a href="/item?open=%2Fmy-day" className="font-bold text-blue-700 underline">Me</a> to see what to do and when. Tap a task's Task or rule button to read its task or rule.</> : <>Tap a task's Task or rule button to read its task or rule.</>}</p>
         <button type="button" disabled={!canGo || busy} onClick={() => void confirm()} className="w-full rounded-xl bg-green-600 py-2.5 text-sm font-bold text-white disabled:opacity-40">{needTick || needSign ? 'Got it' : 'OK'}</button>
         {(() => { const opts = canSnooze ? snoozeChoices() : []; return opts.length > 0 && (
           <div className="rounded-xl bg-gray-100 p-2">

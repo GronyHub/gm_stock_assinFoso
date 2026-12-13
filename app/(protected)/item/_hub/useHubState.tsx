@@ -923,7 +923,7 @@ export function useHubState() {
       case 'expenses': return into(() => { setShop(null); goItemsMode('expenses') })
       case 'adverts': return into(() => { setManageGroup('adverts'); openShop('manage') })
       case 'clean': case 'display': case 'equipment': case 'service': case 'security': return into(() => { setManageGroup('shop'); openShop('manage') })
-      case 'staff': return into(() => { openShop('todo'); setTimeout(() => window.dispatchEvent(new CustomEvent('wft-pick', { detail: '' })), 60) })
+      case 'staff': return into(() => { window.dispatchEvent(new CustomEvent('open-team')) })
       default: setShop(null); setEmbedUrl(path); return
     }
   }
@@ -932,7 +932,15 @@ export function useHubState() {
   const openShop = (tab: ShopTab = 'todo') => { setEmbedUrl(null); setPersonal(null); setShop({ tab: tab === 'dashboard' ? 'todo' : tab }) }
   const [countPage, setCountPage] = useState(false)   // the Count button's page: the Live list with only the items to count
   const [manageGroup, setManageGroup] = useState<'' | 'shop' | 'adverts' | 'rules'>('')   // which of the three Manage buttons on the bottom row opened the Manage page
-  const openPersonal = (name: string, tab = 'waiting') => { setEmbedUrl(null); setShop(null); setPersonal({ name, tab }) }
+  // Only your own page opens here. Another person's pages are seen only by viewing the app as them (Settings > View Portal As; view-only).
+  const openPersonal = (name: string, tab = 'waiting') => {
+    const mine = String(usernameRef.current ?? '').toLowerCase()
+    if (name && mine && name.toLowerCase() !== mine) {
+      if (typeof window !== 'undefined' && confirm(`See the app as ${name.charAt(0).toUpperCase() + name.slice(1)} sees it? It is view-only; leave it with the amber bar at the top.`)) void fetch('/api/impersonate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: name }) }).then(r => { if (r.ok) window.location.href = '/item' })
+      return
+    }
+    setEmbedUrl(null); setShop(null); setPersonal({ name, tab })
+  }
   const countsGoRef = useRef<() => void>(() => {})
   const openFlagRef = useRef<(k: string) => void>(() => {})
   const pickLossRef = useRef<(v: LossView) => void>(() => {})
@@ -1011,12 +1019,12 @@ export function useHubState() {
   // else.
   // Where "open ..." can take you by voice (see lib/voiceCommands.ts). The same actions as the sidebar buttons.
   const voiceDests: Dest[] = [
-    { label: 'Waiting', names: ['waiting', 'waiting for team', 'team', 'daily checklist', 'checklist'], run: () => openShop('todo') },
+    { label: 'Me', names: ['me', 'waiting', 'waiting for team', 'team', 'daily checklist', 'checklist'], run: () => openShop('todo') },
     { label: 'How To', names: ['how to', 'help'], run: () => openEmbed('/how-to') },
     { label: 'Owner Guide', names: ['owner guide'], run: () => openEmbed('/owner-guide') },
     { label: 'Announcements', names: ['announcements'], run: () => openEmbed('/handbook-announcements') },
     { label: 'Penalty Points', names: ['penalties', 'penalty points'], run: () => (isOwnerOrJoe ? openShop('penalties') : openPersonal(username, 'violations')) },
-    { label: 'Waiting for me', names: ['my day', 'waiting for me', 'my tasks', 'to do', 'what is waiting'], run: () => openPersonal(username, 'waiting') },
+    { label: 'My tasks', names: ['my day', 'waiting for me', 'my tasks', 'to do', 'what is waiting'], run: () => openPersonal(username, 'waiting') },
     { label: 'CCTV review', names: ['cctv review', 'cctv'], run: () => openEmbed('/cctv-review') },
     { label: 'Barcode labels', names: ['barcode labels', 'labels', 'barcodes'], run: () => openEmbed('/barcode-labels') },
     { label: 'Live', names: ['live', 'live sale', 'items'], run: () => jumpToLiveSaleTab('sale') },
@@ -1662,7 +1670,7 @@ export function useHubState() {
   // means anything added there is searchable with zero extra upkeep here.
   const navDestinations: { label: string; action: () => void }[] = [
     { label: 'Done', action: () => openShop('home') },
-    { label: 'Waiting', action: () => openShop('todo') },
+    { label: 'Me', action: () => openShop('todo') },
     ...(isOwnerOrJoe ? [
       { label: 'Shop checks', action: () => { setManageGroup('shop'); openShop('manage') } },
       { label: 'Adverts', action: () => { setManageGroup('adverts'); openShop('manage') } },

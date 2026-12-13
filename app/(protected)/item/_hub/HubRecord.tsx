@@ -59,7 +59,7 @@ export default function HubRecord({ h, embedded = false }: { h: HubCtx; embedded
       { kind: 'go', key: 'activity', icon: '🛠️', label: "Work not on today's list", need: 'all', run: () => {
         const d = { handled: false }
         window.dispatchEvent(new CustomEvent('open-log-activity', { detail: d }))
-        if (!d.handled) alert("Open today's Waiting list, then try again.")
+        if (!d.handled) alert("Open Me, then try again.")
       } },
     ] },
     { title: 'Sales, stock and money', items: [

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { isOwnerLevel } from '@/lib/roles'
+import { IMPERSONATE_COOKIE, IMPERSONATE_WRITE_COOKIE } from '@/lib/impersonate-cookie'
 
 // The caretaker account (role children_manager) must never read or change shop
 // data: sales, bills, customers, payroll, the owners' personal ledger, the UK
@@ -28,6 +29,10 @@ export const proxy = auth(req => {
   try {
     const role = (req.auth?.user as { role?: string } | undefined)?.role
     const path = req.nextUrl.pathname
+    // "View as" is view-only: while the owner views the app as someone else, nothing can be changed unless they chose "Allow changes". Leaving the view must always work.
+    if (path.startsWith('/api/') && req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS' && req.cookies.get(IMPERSONATE_COOKIE)?.value && !req.cookies.get(IMPERSONATE_WRITE_COOKIE)?.value && !path.startsWith('/api/impersonate') && !path.startsWith('/api/auth')) {
+      return NextResponse.json({ error: 'View only: you are viewing as another person. Tap "Allow changes" on the amber bar to act as them.' }, { status: 403 })
+    }
     if (role === 'children_manager' && path.startsWith('/api/')
         && CARETAKER_BLOCKED.some(p => path === p || path.startsWith(p + '/'))) {
       return NextResponse.json(req.method === 'GET' ? [] : { error: 'Not available for this account' }, { status: 403 })

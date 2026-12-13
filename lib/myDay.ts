@@ -74,7 +74,7 @@ async function myDayBuild(me: string, user: unknown, opts: DayOpts = {}): Promis
   if (isStaff && me !== 'grony' && !(await hasClosingGroups())) {
     const [cr] = await safe(() => sql`SELECT 1 FROM closing_reports WHERE work_date = ${day}`, [] as never[])
     const [here] = await safe(() => sql`SELECT 1 FROM staff_times WHERE LOWER(staff_name) = ${me} AND work_date = ${day} AND actual_in IS NOT NULL`, [] as never[])
-    if (here && !cr) add({ key: 'closing', icon: '🌙', title: 'Closing report not answered today', detail: 'Due from 5pm; you can answer it early in Waiting for team.', count: 1, urgency: now.getUTCHours() >= 17 ? 'soon' : 'later', href: '/todo?closing=1', who: me1, category: 'Staff management', type: 'Recurring task' })
+    if (here && !cr) add({ key: 'closing', icon: '🌙', title: 'Closing report not answered today', detail: 'Due from 5pm; you can answer it early in Me.', count: 1, urgency: now.getUTCHours() >= 17 ? 'soon' : 'later', href: '/todo?closing=1', who: me1, category: 'Staff management', type: 'Recurring task' })
   }
 
   // Checklist tasks: late or due now, still to come, finished.
@@ -86,7 +86,7 @@ async function myDayBuild(me: string, user: unknown, opts: DayOpts = {}): Promis
     const mins = nowMin - (d.shown ?? d.due)
     add({ key: `task-${d.id}`, icon: '⏳', title: d.title, time: hhmm(d.shown ?? d.due) + (d.mins ? ` · ${d.mins} min` : ''), ...meta(d), detail: `Due ${hhmm(d.shown ?? d.due)}${mins > 0 ? `, ${mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`} late` : ''}.${d.lawId != null ? ' Left undone at day end it costs a point.' : ''}`, count: 1, urgency: mins >= 30 ? 'now' : 'soon', href: `/todo?tile=${d.id}` })
   }
-  if (late.length > cap) add({ key: 'tasks-more', icon: '⏳', title: `${late.length - cap} more tasks to do now`, detail: 'Open Waiting for team to see them all.', count: late.length - cap, urgency: 'now', href: '/todo' })
+  if (late.length > cap) add({ key: 'tasks-more', icon: '⏳', title: `${late.length - cap} more tasks to do now`, detail: 'Open Me to see them all.', count: late.length - cap, urgency: 'now', href: '/todo' })
   if (opts.lens === 'notdone') return items.sort((a, b) => (a.urgency === b.urgency ? 0 : a.urgency === 'now' ? -1 : 1))
   for (const d of tasks.filter(x => x.state === 'later')) add({ key: `tasknext-${d.id}`, icon: '🕘', title: d.title, time: hhmm(d.shown ?? d.due) + (d.mins ? ` · ${d.mins} min` : ''), ...meta(d), detail: `Due ${hhmm(d.shown ?? d.due)}.`, count: 0, urgency: 'later', href: `/todo?tile=${d.id}` })
   for (const d of tasks.filter(x => x.state === 'done' || x.state === 'no')) {

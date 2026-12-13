@@ -45,7 +45,7 @@ export default function HubSidePane({ h }: { h: HubCtx }) {
             )}
               <p className="px-2 pt-2 pb-0.5 text-[11px] font-semibold uppercase tracking-wide text-white/60">Work</p>
             {/* One place for everything that is waiting. A person's own list is this page filtered to their name, so there is no second list to contradict it. The badge is how many things wait for the signed-in person. */}
-            {isDesktop && <SidePaneButton icon="✅" label="Waiting" mode={cashDisplayMode} active={shop?.tab === 'todo'} badge={myDayBadge} divider noNewTab onClick={() => openShop('todo')} />}
+            {isDesktop && <SidePaneButton icon="✅" label="Me" mode={cashDisplayMode} active={shop?.tab === 'todo'} badge={myDayBadge} divider noNewTab onClick={() => openShop('todo')} />}
             {/* Pending jobs: what customers have left with us. For every logged-in staff member. */}
             <SidePaneButton icon="🧾" label="Pending jobs" mode={cashDisplayMode} divider noNewTab active={embedActive('/pending-jobs')} badge={pendingJobsBadge} href="/pending-jobs" onClick={() => openEmbed('/pending-jobs')} />
             {/* One Shop button (opens on Done; Waiting for team has its own button above): the Daily Checklist, Company Laws, Home and (owner and manager) the Manage sections are its tabs. */}

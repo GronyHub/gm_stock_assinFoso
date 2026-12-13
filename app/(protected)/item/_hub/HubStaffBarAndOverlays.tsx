@@ -2,12 +2,13 @@
 import HubHome, { HubTeamPanel } from './HubHome'
 import HubAnalytics from './HubAnalytics'
 import HubStatusStrip from './HubStatusStrip'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import PresentStaffBar from '../_components/PresentStaffBar'
 import { setPageToolbarEl } from '@/lib/pageToolbar'
 import { TabErrorBoundary, GronyManageContent, StaffContent, MANAGE_VIEW_KEYS, TodayContent, ShopTeamTimes, StaffMemberPersonalTab, STAFF_ROSTER, formatPrice, type ShopTab } from './hubShared'
 import type { HubCtx } from './useHubState'
+import HubTeamPage from './HubTeamPage'
 import WaitingForTeam, { type WaitingSection } from '@/components/WaitingForTeam'
 import PersonSummary from '@/components/PersonSummary'
 import HrRecords from './HrRecords'
@@ -50,6 +51,8 @@ const GROUP_SECTIONS: Record<string, { heading: string; test: (k: string, label:
 }
 
 export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
+  const [teamOpen, setTeamOpen] = useState(false)   // the owner's Team page (the bottom bar's Team tab opens it with this event)
+  useEffect(() => { const f = () => setTeamOpen(true); window.addEventListener('open-team', f); return () => window.removeEventListener('open-team', f) }, [])
   const { initialTab, outerTab, lossView, search, setLiveManageSection, manageSideOptions, fixedCategoryIds, activeStaff, items, waitingBy, embedRef, embedUrl, personal, setPersonal, barH, barRef, shop, setShop, openShop, openPersonal, navSlotEl, isDesktop, role, username, isOwnerOrJoe, canManage, canSeeManage, canSeeTeam, routablePages, liveTapsStatus, liveTodaySalesTotal, salesByStaff, pickItemsMode, renderSectionFlags, goItemsMode, renderTabSwitcher } = h
   const { canSeeUsers, openerViolations, assignments, deadlines, assignedBy, assignedOn, vSettings, goToViolation, globalFlags, propertiesInitialTab, myStaffName, viewingName, staffTimeSignal } = h as any
   const mgr = !!isOwnerOrJoe && !!(canSeeManage || canSeeTeam)
@@ -95,7 +98,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
     ]
   }
   const inGroup = ['dashboard', 'todo', 'home'].includes(shop?.tab ?? '') || (!mgr && shop?.tab === 'laws')
-  const rowItems = shop ? ([...(inGroup ? [['todo', '⏳ Waiting'], ['home', '✔ Done']] : []), ...(inGroup ? [] : [...['times', '🕐 Times'], ...(isOwnerOrJoe ? [['rota', '🗓 Rota']] : [])]), ...(!inGroup && mgr ? [['penalties', '⚖ Penalty Points'], ...manageSideOptions().map(o => [`m:${o.key}`, o.label, o.badge] as const), ...(canSeeManage ? [...ADVERT_ITEMS.map(a => [`m:${a.key}`, `${a.icon} ${a.label}`]), ...GRONY_CHECKS_ITEMS.map(a => [`m:${a.key}`, `${a.icon} ${a.label}`])] : []), ['tasks', '📣 Tasks & notices'], ['guide', '🧭 Owner Guide']] : [])] as unknown as [ShopTab, string, number?][]) : []
+  const rowItems = shop ? ([...(inGroup ? [['todo', '🙋 Me'], ['home', '✔ Done']] : []), ...(inGroup ? [] : [...['times', '🕐 Times'], ...(isOwnerOrJoe ? [['rota', '🗓 Rota']] : [])]), ...(!inGroup && mgr ? [['penalties', '⚖ Penalty Points'], ...manageSideOptions().map(o => [`m:${o.key}`, o.label, o.badge] as const), ...(canSeeManage ? [...ADVERT_ITEMS.map(a => [`m:${a.key}`, `${a.icon} ${a.label}`]), ...GRONY_CHECKS_ITEMS.map(a => [`m:${a.key}`, `${a.icon} ${a.label}`])] : []), ['tasks', '📣 Tasks & notices'], ['guide', '🧭 Owner Guide']] : [])] as unknown as [ShopTab, string, number?][]) : []
   // A figure made on another page links to it: any list asks with window.dispatchEvent(new CustomEvent('goto-page', { detail: { page } })).
   useEffect(() => {
     const f = (e: Event) => {
@@ -110,7 +113,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
     return () => window.removeEventListener('goto-page', f)
   }) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { window.dispatchEvent(new CustomEvent('waiting-view', { detail: personal?.tab === 'waiting' || shop?.tab === 'todo' })) }, [personal, shop])
-  return (<><div className="relative flex-1 min-w-0 min-h-0 flex flex-col">
+  return (<>{teamOpen && <HubTeamPage h={h} sections={waitingSections({ person: '', self: String(username ?? '').toLowerCase(), canManage: true }).filter(x => x.key !== 'team')} onClose={() => setTeamOpen(false)} />}<div className="relative flex-1 min-w-0 min-h-0 flex flex-col">
           {/* Staff time bar + tab switcher: on desktop these portal into
               Nav's own top strip (see lib/navSlot.ts) instead of rendering
               here, reclaiming the two rows they used to occupy so
@@ -164,8 +167,8 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
                 )}
                 <div className="min-h-0 flex-1 overflow-y-auto">
                   {shop.tab === 'todo' && (shop.src && shop.src !== '/todo'
-                    ? <iframe key={'t' + shop.src} src={shop.src} title="Waiting for team" className="h-full w-full border-0" />
-                    : <div className="h-full overflow-y-auto px-2 pt-3"><WaitingForTeam canManage={!!isOwnerOrJoe} noPeople roster={activeStaff} counts={{ ...waitingBy, ...(h.username ? { [String(h.username).toLowerCase()]: { total: Number((h as any).myDayBadge ?? 0), now: Number((h as any).myDayUrgent ?? 0) } } : {}) }} below={<HubHome h={h} />} sections={waitingSections} /></div>)}
+                    ? <iframe key={'t' + shop.src} src={shop.src} title="Me" className="h-full w-full border-0" />
+                    : <div className="h-full overflow-y-auto px-2 pt-3"><WaitingForTeam meOnly canManage={!!isOwnerOrJoe} noPeople roster={activeStaff} counts={{ ...waitingBy, ...(h.username ? { [String(h.username).toLowerCase()]: { total: Number((h as any).myDayBadge ?? 0), now: Number((h as any).myDayUrgent ?? 0) } } : {}) }} below={<HubHome h={h} />} sections={waitingSections} /></div>)}
                   {shop.tab === 'laws' && <iframe key={'l' + (shop.src ?? '')} src={shop.src ?? '/laws'} title="Tasks and rules" className="h-full w-full border-0" />}
                   {shop.tab === 'home' && <div className="px-2"><TodayContent /></div>}
                   {shop.tab === 'team' && <HubTeamPanel h={h} />}

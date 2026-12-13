@@ -35,7 +35,7 @@ export const LAW_AREAS: LawArea[] = [
   { key: 'clean', group: 'Grony Manage', label: 'Cleanliness & safety', icon: '🧹', blurb: 'Cleaning, fire safety and a safe shop', match: [{ cat: 'Cleanliness & safety' }], training: 'Cleanliness & safety' },
   { key: 'equipment', group: 'Grony Manage', label: 'Equipment, power & repairs', icon: '🔌', blurb: 'Printers, power, UPS and repair works', match: [{ cat: 'Equipment, power & repairs' }], training: 'Equipment, power & repairs' },
   { key: 'properties', group: 'Grony Cash', label: 'Property Expenses', icon: '🏠', blurb: 'The equipment the shop owns, where it is and whether it works', match: [{ cat: 'Equipment, power & repairs', subs: ['Properties'] }], addSub: 'Properties' },
-  { key: 'staff', group: 'Grony Manage', label: 'Waiting', icon: '👥', blurb: 'Times, meetings, attendance and conduct', match: [{ cat: 'Staff management' }], howto: ['clocking-in-out', 'daily-checklist-how', 'staff-roles', 'company-laws-how'], training: 'Staff management' },
+  { key: 'staff', group: 'Grony Manage', label: 'Team', icon: '👥', blurb: 'Times, meetings, attendance and conduct', match: [{ cat: 'Staff management' }], howto: ['clocking-in-out', 'daily-checklist-how', 'staff-roles', 'company-laws-how'], training: 'Staff management' },
   { key: 'security', group: 'Grony Manage', label: 'Security & privacy', icon: '🔒', blurb: 'Customer data, accounts and personal numbers', match: [{ cat: 'Security & privacy' }], training: 'Security & privacy' },
 ]
 

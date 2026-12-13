@@ -215,7 +215,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
 
   async function approve(body: { id?: number; category?: string }) {
     const r = await fetch('/api/page-laws/approve', { method: 'POST', headers: json, body: JSON.stringify(body) }); const d = await r.json().catch(() => ({}))
-    if (r.ok) { flash(d.approved ? `Approved ${d.approved}. Tiles are in Waiting for team.` : 'Tiles created'); void load() } else flash(d.error ?? 'Could not approve')
+    if (r.ok) { flash(d.approved ? `Approved ${d.approved}. Tasks now appear on the Me page of the people they are given to.` : 'Tiles created'); void load() } else flash(d.error ?? 'Could not approve')
   }
 
   async function signLaws(ids: number[]) {
@@ -445,7 +445,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
               <button type="button" onClick={() => setDraft(blankFor(area))} className="rounded-lg bg-green-600 px-3 py-1.5 text-sm font-bold text-white">+ Add task or rule</button>
               {all.some(l => l.status === 'draft') && <button type="button" onClick={() => { const ds = all.filter(l => l.status === 'draft'); if (confirm(`Approve all ${ds.length} draft tasks and rules here? Their tasks go into the checklist.`)) void (async () => { for (const l of ds) await approve({ id: l.id }) })() }} className="rounded-lg bg-amber-500 px-3 py-1.5 text-sm font-bold text-white">Approve all drafts ({all.filter(l => l.status === 'draft').length})</button>}
             </div>}
-            {embed && noLaw && <p className="rounded-lg bg-amber-50 px-2 py-1.5 text-[13px] leading-snug text-amber-900"><b>This task has no task or rule yet.</b> Use + Add task or rule below to write the task or rule behind it. It then shows here and on its task in Waiting for me.</p>}
+            {embed && noLaw && <p className="rounded-lg bg-amber-50 px-2 py-1.5 text-[13px] leading-snug text-amber-900"><b>This task has no task or rule yet.</b> Use + Add task or rule below to write the task or rule behind it. It then shows here and on its task in Me.</p>}
             {embed && area && area.key !== UNCATEGORISED && (
               <div className="flex flex-wrap items-center gap-1.5 text-[12px] font-bold">
                 {([['all', 'All tasks and rules'], ['done', `✅ Done ${rec?.done.length ?? '…'}`], ['missed', `⚠ Not done ${rec?.missed.length ?? '…'}`], ['viol', `⚖ Violations ${rec?.points.length ?? '…'}`]] as const).map(([k, t]) => (
@@ -455,7 +455,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
               </div>
             )}
             {embed && <p className="rounded-lg bg-red-50 px-2 py-1.5 text-[12px] leading-snug text-red-900"><b>Penalty points add up.</b> Warnings at {WARN_AT.join(' and ')} points; {tiersText()}. A clean week removes {FADE_POINTS} points.</p>}
-            {embed ? null : <p className="text-[12px] text-gray-500">The same tasks and rules, arranged by type and by when they are done. Change a task or rule here and it changes everywhere, including its task in Waiting for me.</p>}
+            {embed ? null : <p className="text-[12px] text-gray-500">The same tasks and rules, arranged by type and by when they are done. Change a task or rule here and it changes everywhere, including its task in Me.</p>}
             {embed && all.length === 0 && <p className="rounded-lg bg-gray-50 p-3 text-sm text-gray-500">No laws here yet.{canManage ? ' Use + Add task or rule to write the first one.' : ''}</p>}
             {groups.filter(([, list]) => list.length).map(([title, list, banner]) => (
               <div key={title || banner}>
@@ -611,7 +611,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
         <div className="space-y-3">
           <div className="flex items-center gap-2">
             {!embed && <button type="button" onClick={() => setCat(null)} className="text-sm font-semibold text-blue-700">&larr; All laws</button>}
-            {canManage && catLaws.some(l => l.status === 'draft') && <button type="button" onClick={() => { const ds = catLaws.filter(l => l.status === 'draft'); if (confirm(`Approve all ${ds.length} draft tasks and rules in ${area.label}? Their tiles go into Waiting for team and the old tiles they replace are stopped.`)) void (async () => { for (const l of ds) await approve({ id: l.id }) })() }} className="ml-auto rounded-lg bg-amber-500 px-3 py-1.5 text-sm font-bold text-white">Approve all drafts ({catLaws.filter(l => l.status === 'draft').length})</button>}
+            {canManage && catLaws.some(l => l.status === 'draft') && <button type="button" onClick={() => { const ds = catLaws.filter(l => l.status === 'draft'); if (confirm(`Approve all ${ds.length} draft tasks and rules in ${area.label}? They then appear on the Me page of the people they are given to, and the old tiles they replace are stopped.`)) void (async () => { for (const l of ds) await approve({ id: l.id }) })() }} className="ml-auto rounded-lg bg-amber-500 px-3 py-1.5 text-sm font-bold text-white">Approve all drafts ({catLaws.filter(l => l.status === 'draft').length})</button>}
             {canManage && area.key !== UNCATEGORISED && <button type="button" onClick={() => setDraft(blankFor(area))} className="rounded-lg bg-green-600 px-3 py-1.5 text-sm font-bold text-white">+ Add task or rule</button>}
           </div>
           {!embed && <div className="flex items-center gap-2"><span className="text-3xl">{area.icon}</span><div><p className="text-lg font-bold text-[#14213D]">{area.label}</p><p className="text-xs text-gray-500">{area.blurb}</p></div></div>}
@@ -757,7 +757,7 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
                 </div></div>}
               {isTask ? (
                 <div><label className={lab}>How is it done?</label>
-                  <div className="space-y-1">{([['recurring', 'On a schedule', 'Every day, or on the days you choose. It becomes a tile in Waiting.'], ['target', 'A number each week', 'Each staff member reaches the number, counted by the app.'], ['flag', 'Fix the rows marked to fix', 'Made of the rows the app marks to fix, with a number to fix each day.']] as const).map(([k, title, line]) => (
+                  <div className="space-y-1">{([['recurring', 'On a schedule', 'Every day, or on the days you choose. It appears on the Me page of whoever it is given to.'], ['target', 'A number each week', 'Each staff member reaches the number, counted by the app.'], ['flag', 'Fix the rows marked to fix', 'Made of the rows the app marks to fix, with a number to fix each day.']] as const).map(([k, title, line]) => (
                     <label key={k} className={`flex cursor-pointer items-start gap-2 rounded-xl border p-2 ${d.law_type === k ? 'border-blue-500 bg-blue-50' : 'border-gray-200'}`}><input type="radio" checked={d.law_type === k} onChange={() => set('law_type', k)} className="mt-1" /><span><b className="text-sm">{title}</b><span className="block text-[12px] text-gray-600">{line}</span></span></label>))}</div></div>
               ) : (
                 <label className="flex items-start gap-2 rounded-xl bg-gray-50 p-2 text-sm"><input type="checkbox" checked={d.law_type === 'app'} onChange={e => set('law_type', e.target.checked ? 'app' : 'standing')} className="mt-1 h-4 w-4" /><span><b>The app checks this itself</b><span className="block text-[12px] text-gray-600">{helpOf('app')}</span></span></label>
@@ -774,7 +774,7 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
               <div><label className={lab}>Time</label><div className="flex gap-1.5"><select value={d.law_time ? d.law_time.slice(0, 2) : ''} onChange={e => set('law_time', e.target.value ? `${e.target.value}:${d.law_time ? d.law_time.slice(3, 5) : '00'}` : '')} className={inp} aria-label="Hour"><option value="">--</option>{Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0')).map(h => <option key={h} value={h}>{h}</option>)}</select><select value={d.law_time ? d.law_time.slice(3, 5) : ''} onChange={e => set('law_time', `${d.law_time ? d.law_time.slice(0, 2) : '08'}:${e.target.value}`)} className={inp} aria-label="Minute">{Array.from(new Set([...Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0')), ...(d.law_time ? [d.law_time.slice(3, 5)] : [])])).sort().map(m => <option key={m} value={m}>{m}</option>)}</select></div></div>
               <div><label className={lab}>Minutes</label><input type="number" min={1} max={240} value={d.minutes} onChange={e => set('minutes', e.target.value)} className={inp} /></div>
             </div>
-            {d.frequency === 'monthly' && <div><label className={lab}>Day of the month (1 to 31)</label><input type="number" min={1} max={31} value={d.month_day} onChange={e => set('month_day', e.target.value)} placeholder="for example 15" className={inp} /><p className="mt-0.5 text-[12px] text-gray-500">Shown on that date in Waiting for team. A short month uses its last day. Empty = sometime in the month.</p></div>}
+            {d.frequency === 'monthly' && <div><label className={lab}>Day of the month (1 to 31)</label><input type="number" min={1} max={31} value={d.month_day} onChange={e => set('month_day', e.target.value)} placeholder="for example 15" className={inp} /><p className="mt-0.5 text-[12px] text-gray-500">Shown on that date on the Me page. A short month uses its last day. Empty = sometime in the month.</p></div>}
             <div><label className={lab}>Who does it</label><select value={d.assignment.startsWith('person:') ? 'person' : d.assignment} onChange={e => set('assignment', e.target.value === 'person' ? `person:${people[0] ?? ''}` : e.target.value)} className={inp}>{ASSIGNMENTS.filter(a => a.key !== 'all').map(a => <option key={a.key} value={a.key}>{a.label}</option>)}</select>
               {d.assignment.startsWith('person:') && <select value={d.assignment.slice(7)} onChange={e => set('assignment', `person:${e.target.value}`)} className={inp + ' mt-1.5'} aria-label="Which person">{people.map(n => <option key={n} value={n}>{n.charAt(0).toUpperCase() + n.slice(1)}</option>)}</select>}
               <p className="mt-0.5 text-[12px] text-gray-500">If it is left undone at day end, the point goes to these people only.</p></div>
@@ -831,7 +831,7 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
             <div><label className={lab}>Finish it by (optional)</label><input type="date" value={dl.date} onChange={e => setDl(x => ({ ...x, date: e.target.value }))} className={inp} /></div>
             <div><label className={lab}>After that day, if not done</label><select value={dl.after} onChange={e => setDl(x => ({ ...x, after: e.target.value }))} className={inp}><option value="none">Nothing happens</option><option value="late">Show it as late</option><option value="lock">No clock-in until it is done</option></select></div>
           </div>
-          <p className="text-[12px] text-gray-600">{d.law_type === 'target' ? 'Done means each person reached the number for the week of that date.' : d.law_type === 'flag' ? 'Done means no rows are left open (or none of that person\'s share, when the rows are split).' : 'Done means it was ticked on or after the day the deadline was set.'} It shows in red in the To do list and on the Waiting page of each person it is given to, from 2 days before. The CEO and the Managers are never held back. Leave the date empty for no deadline.</p>
+          <p className="text-[12px] text-gray-600">{d.law_type === 'target' ? 'Done means each person reached the number for the week of that date.' : d.law_type === 'flag' ? 'Done means no rows are left open (or none of that person\'s share, when the rows are split).' : 'Done means it was ticked on or after the day the deadline was set.'} It shows in red in the To do list and on the Me page of each person it is given to, from 2 days before. The CEO and the Managers are never held back. Leave the date empty for no deadline.</p>
           {dl.date && <button type="button" onClick={() => setDl({ date: '', after: 'none' })} className="rounded-lg bg-white px-3 py-1.5 text-[12px] font-bold text-gray-700 ring-1 ring-gray-300">Remove the deadline</button>}
         </div>}
         <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/50 p-2.5">
@@ -881,7 +881,7 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
         {fix?.exclude && (() => { const o = fix.exclude.options, chip = (on: boolean) => `rounded-lg px-2.5 py-1.5 text-[12px] font-bold ${on ? 'bg-red-600 text-white' : 'bg-white text-gray-700 ring-1 ring-gray-300'}`, picked = new Set(ex.items ?? []), q = exQ.trim().toLowerCase()
           return <div className="space-y-2 rounded-xl border border-gray-200 bg-gray-50 p-2.5">
             <p className="text-[12px] font-bold uppercase text-gray-700">Exclusions: rows this task leaves out</p>
-            <p className="text-[12px] text-gray-500">Tap to leave out. A row that matches any choice below is not part of this task, its count or the staff&apos;s Waiting lines.</p>
+            <p className="text-[12px] text-gray-500">Tap to leave out. A row that matches any choice below is not part of this task, its count or the staff&apos;s Me pages.</p>
             <div><label className={lab}>Type</label><div className="flex flex-wrap gap-1.5">{o.types.map(t => <button key={t} type="button" onClick={() => flip('types', t)} className={chip(!!ex.types?.includes(t))}>{t}</button>)}</div></div>
             {o.gmc.length > 0 && <div><label className={lab}>Pack kind</label><div className="flex flex-wrap gap-1.5">{o.gmc.map(t => <button key={t} type="button" onClick={() => flip('gmc', t)} className={chip(!!ex.gmc?.includes(t))}>{t}</button>)}</div></div>}
             <div><label className={lab}>Group</label><div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">{o.groups.map(t => <button key={t} type="button" onClick={() => flip('groups', t)} className={chip(!!ex.groups?.includes(t))}>{t}</button>)}</div></div>

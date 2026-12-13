@@ -35,7 +35,7 @@ function Card({ title, value, sub, tone = 'plain', wide = false, onClick }: { ti
 
 type PTab = { key: string; icon: string; label: string; others: 'all' | 'manage' | 'none' }
 const PERSON_TABS: PTab[] = [
-  { key: 'waiting', icon: '📋', label: 'Waiting', others: 'manage' },
+  { key: 'waiting', icon: '📋', label: 'Me', others: 'manage' },
   { key: 'done', icon: '✔', label: 'Done', others: 'manage' },
   { key: 'laws', icon: '📜', label: 'Tasks and rules', others: 'manage' },
   { key: 'times', icon: '🕐', label: 'Times', others: 'all' },

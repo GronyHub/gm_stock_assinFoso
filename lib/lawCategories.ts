@@ -1,7 +1,7 @@
 // Company Laws: the categories every law belongs to (compulsory), the three law types, and how a schedule reads.
 export type LawType = 'recurring' | 'standing' | 'app' | 'target' | 'flag'
 export const LAW_TYPES: { key: LawType; label: string; help: string }[] = [
-  { key: 'recurring', label: 'Task (done on a schedule)', help: 'Done on a schedule. Becomes a tile in Waiting for team.' },
+  { key: 'recurring', label: 'Task (done on a schedule)', help: 'Done on a schedule. Appears on the Me page of whoever it is given to.' },
   { key: 'standing', label: 'Rule', help: 'Always applies. It is kept or broken, never done. No tile; kept in mind all day.' },
   { key: 'app', label: 'Rule checked by the app', help: 'The app checks this itself and shows what is wrong.' },
   { key: 'flag', label: 'Fix task (rows to fix)', help: 'A task made of the rows the app marks to fix (for example No selling price). It says how many to fix each day and the points if missed, and puts a tile on the manager\'s Today while any are open.' },

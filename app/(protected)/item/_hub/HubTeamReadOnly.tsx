@@ -13,7 +13,7 @@ const mondayOf = (d: Date) => addDays(d, -((d.getUTCDay() + 6) % 7))
 const hh = (t: string | null) => (t ? t.slice(0, 5) : '')
 const cap = (n: string) => n.charAt(0).toUpperCase() + n.slice(1)
 
-export default function HubTeamReadOnly({ h, onClose }: { h: HubCtx; onClose: () => void }) {
+export function TeamBody({ h }: { h: HubCtx }) {
   const [clock, setClock] = useState<Clock[] | null>(null)
   const [shifts, setShifts] = useState<Shift[]>([])
   const [offset, setOffset] = useState(0)   // weeks from this one
@@ -43,13 +43,7 @@ export default function HubTeamReadOnly({ h, onClose }: { h: HubCtx; onClose: ()
   }
   const cell = (u: string, d: string) => shifts.find(s => s.staff_name.toLowerCase() === u.toLowerCase() && s.rota_date === d)
   return (
-    <div className="fixed inset-x-0 top-0 bottom-[var(--tabs-h,56px)] z-[74] flex flex-col bg-white" role="dialog" aria-label="Team">
-      <div className="flex items-center gap-2 border-b border-gray-200 px-3 py-2">
-        <p className="text-[15px] font-extrabold text-[#14213D]">👥 Team</p>
-        <span className="text-[11px] text-gray-500">view only</span>
-        <button type="button" onClick={onClose} className="ml-auto rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button>
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+    <div>
         <p className="bg-gray-100 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-slate-700">Who is in now</p>
         {clock === null && <p className="px-4 py-3 text-[13px] text-gray-500">Loading…</p>}
         {roster.map(s => { const st = nowStatus(s.username); return (
@@ -74,7 +68,20 @@ export default function HubTeamReadOnly({ h, onClose }: { h: HubCtx; onClose: ()
               </tr>))}</tbody>
           </table>
         </div>
+    </div>
+  )
+}
+
+// The staff Team page: a full-width page above the bottom bar.
+export default function HubTeamReadOnly({ h, onClose }: { h: HubCtx; onClose: () => void }) {
+  return (
+    <div className="fixed inset-x-0 top-0 bottom-[var(--tabs-h,56px)] z-[74] flex flex-col bg-white" role="dialog" aria-label="Team">
+      <div className="flex items-center gap-2 border-b border-gray-200 px-3 py-2">
+        <p className="text-[15px] font-extrabold text-[#14213D]">👥 Team</p>
+        <span className="text-[11px] text-gray-500">view only</span>
+        <button type="button" onClick={onClose} className="ml-auto rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button>
       </div>
+      <div className="min-h-0 flex-1 overflow-y-auto"><TeamBody h={h} /></div>
     </div>
   )
 }

@@ -77,7 +77,7 @@ export const TOPICS: Topic[] = [
       <div className="space-y-3">
         <p className="text-sm text-gray-700">On a phone, five buttons run along the bottom. The buttons you can use depend on your role; staff only see their own.</p>
         <ul className="space-y-1.5 text-sm text-gray-700 list-disc list-inside">
-          <li><strong>Waiting</strong> -- what to do now, tile by tile, with your own card and today&apos;s numbers. Tick a task when it is done.</li>
+          <li><strong>Me</strong> -- what to do now, tile by tile, with your own card and today&apos;s numbers. Tick a task when it is done.</li>
           <li><strong>Done</strong> -- the record of what was done today, with filters for type, person, day and activity.</li>
           <li><strong>New sale (+)</strong> -- record a sale. The strip along the top has Sales Log, Customers, Item 360, Bills, Expenses, P&amp;L, Losses and Analytics.</li>
           <li><strong>Manage</strong> (owner, Joe and managers) -- the team, laws, times, rota, penalty points, the Manage sections, adverts and shop checks, each as its own tab.</li>
@@ -124,7 +124,7 @@ export const TOPICS: Topic[] = [
         <p className="text-sm text-gray-700">Clock in once a day, at the shop, with GPS on. The time is the app's own clock. Writing a time 30 or more minutes earlier than now is a violation (every 5th costs 1 point). No GPS: your time waits for the manager's CCTV check. You can record sales and tick tasks only while clocked in.</p>
         <ul className="space-y-1.5 text-sm text-gray-700 list-disc list-inside">
           <li><strong>Opener</strong> -- whoever clocks in earliest that day.</li>
-          <li><strong>Closer</strong> -- whoever is last to clock out. When anyone clocks out while others are still clocked in, they must answer &lsquo;Is any of the following staff still at the shop?&rsquo;. The Closer answers the closing questions from Waiting for team. At 7pm anyone still clocked in is asked &lsquo;Are you still at the shop?&rsquo;.</li>
+          <li><strong>Closer</strong> -- whoever is last to clock out. When anyone clocks out while others are still clocked in, they must answer &lsquo;Is any of the following staff still at the shop?&rsquo;. The Closer answers the closing questions from Me. At 7pm anyone still clocked in is asked &lsquo;Are you still at the shop?&rsquo;.</li>
           <li><strong>Take a Break</strong> -- once clocked in, tap it to show a red dot on the staff bar. It does not clock you out or change your worked time.</li>
         </ul>
       </div>
@@ -132,12 +132,12 @@ export const TOPICS: Topic[] = [
   },
   {
     id: 'daily-checklist-how',
-    title: 'Waiting for team: what to do and when',
+    title: 'Me: what to do and when',
     group: 'Getting Started',
     keywords: 'daily checklist tiles now late tick photo question persons minutes clock in',
     body: (
       <div className="space-y-3">
-        <p className="text-sm text-gray-700">Tap <strong>Waiting for team</strong> in the sidebar. Each small tile is one job. The <strong>Now</strong> box shows what is due this minute; late tasks turn red on screen.</p>
+        <p className="text-sm text-gray-700">Tap <strong>Me</strong> at the bottom of the screen. Each small tile is one job. The <strong>Now</strong> box shows what is due this minute; late tasks turn red on screen.</p>
         <ul className="space-y-1.5 text-sm text-gray-700 list-disc list-inside">
           <li>You can only tick tiles once you are <strong>clocked in</strong>. The day starts at the first clock-in.</li>
           <li>Tap a tile to see what it means and how to do it before you confirm.</li>
@@ -191,7 +191,7 @@ export const TOPICS: Topic[] = [
     body: (
       <div className="space-y-3">
         <ul className="space-y-1.5 text-sm text-gray-700 list-disc list-inside">
-          <li><strong>Staff</strong> -- the shop team. You use Waiting for team, Live, the Sales Log, Customers, Counts, Item 360, Losses, Analytics, the Shop (Done, Laws, Times), How To, your own Payslips and your own Profile.</li>
+          <li><strong>Staff</strong> -- the shop team. You use Me, Live, the Sales Log, Customers, Counts, Item 360, Losses, Analytics, the Shop (Done, Laws, Times), How To, your own Payslips and your own Profile.</li>
           <li><strong>Owner</strong> (Grony) -- sees everything, including bills, expenses, purchase orders, vendors, P&amp;L, CAB, penalties and approvals. <strong>Joe</strong> (manager) has the same pages and decides sanctions for the other staff; Grony decides for Joe. Nobody decides their own.</li>
         </ul>
         <Callout>Anything you cannot see is not part of your job in the app. If you think you need it, ask Joe.</Callout>

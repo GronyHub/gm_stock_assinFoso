@@ -37,7 +37,7 @@ import WaitingPeople from '@/components/WaitingPeople'
 import SupervisorBreak from '@/app/(protected)/item/_components/SupervisorBreak'
 
 export type WaitingSection = { key: string; label: string; node: React.ReactNode }
-export default function WaitingForTeam({ canManage, below, noPeople, sections, roster, counts }: { roster?: { username: string; photo_url?: string | null }[]; counts?: Record<string, { total: number; now: number }>; canManage: boolean; below?: React.ReactNode; noPeople?: boolean; sections?: (c: { person: string; self: string; canManage: boolean }) => WaitingSection[] }) {
+export default function WaitingForTeam({ canManage, below, noPeople, sections, roster, counts, meOnly }: { meOnly?: boolean; roster?: { username: string; photo_url?: string | null }[]; counts?: Record<string, { total: number; now: number }>; canManage: boolean; below?: React.ReactNode; noPeople?: boolean; sections?: (c: { person: string; self: string; canManage: boolean }) => WaitingSection[] }) {
   const today = todayKey()
   const density: TileDensity = 'full'   // every tile shows its whole text: no Small setting
   // Filter by person: on Today anyone can; on other dates only the people the signed-in supervisor may look at.
@@ -101,14 +101,14 @@ export default function WaitingForTeam({ canManage, below, noPeople, sections, r
   const dates = [...past, today, ...Array.from({ length: ahead }, (_, i) => addDays(today, i + 1))]
   // Everyone who can have a duty gets a chip: on Today every active person (the owner has decisions and approvals too); on other dates you and the people you may look at.
   const chipNames = sel === today ? [...ACTIVE_STAFF] : ACTIVE_STAFF.filter(n => n === self || viewable.includes(n))
-  const person = who && chipNames.includes(who) ? who : ''
+  const person = meOnly ? self : (who && chipNames.includes(who) ? who : '')   // meOnly: this page is always the signed-in person's own
   // With a person chosen, only what falls on them (and what is for everyone).
   const mine = (d: Duty) => fallsOn(d, person)
   // The strip of sections under the person: Tasks (today's list), then whatever the hub offers for this person (or for Everyone).
   const secs = sel === today && sections ? sections({ person, self, canManage }) : []
   const [section, setSection] = useState('tasks')
   useEffect(() => { setSection('tasks') }, [person])
-  useEffect(() => { const f = (e: Event) => { whoTouched.current = true; setWho(String((e as CustomEvent).detail ?? '')) }; window.addEventListener('wft-pick', f); return () => window.removeEventListener('wft-pick', f) }, [])
+  useEffect(() => { const f = (e: Event) => { whoTouched.current = true; setWho(String((e as CustomEvent).detail ?? '')) }; if (!meOnly) window.addEventListener('wft-pick', f); return () => window.removeEventListener('wft-pick', f) }, [])
   const activeSec = section !== 'tasks' ? secs.find(s => s.key === section) ?? null : null
   const minDate = today
   const more = () => setAhead(a => a + 31)
@@ -119,7 +119,7 @@ export default function WaitingForTeam({ canManage, below, noPeople, sections, r
         <DateStrip dates={dates} sel={sel} today={today} onSel={setSel} more={more} />
         {canAdd && <button type="button" onClick={() => setAdding(a => !a)} title="Add a to-do for a date" className="shrink-0 rounded-lg bg-[#14213D] px-2 py-1.5 text-[12px] font-bold text-white">{adding ? '✕' : '+ To do'}</button>}
       </div>
-      {canManage && chipNames.length > 0 && (
+      {canManage && !meOnly && chipNames.length > 0 && (
         <div className="mt-0.5 flex items-center gap-2 px-2">
           <WaitingPeople names={chipNames} person={person} self={self} roster={roster} counts={counts} nm={nm} onPick={n => { whoTouched.current = true; setWho(n) }} />
           {sel === today && person !== '' && lateList.filter(d => !fallsOn(d, person)).length > 0 && <button type="button" onClick={() => { whoTouched.current = true; setWho('') }} className="shrink-0 rounded-full bg-red-50 px-2.5 py-1.5 text-[12px] font-bold text-red-700">Others: {lateList.filter(d => !fallsOn(d, person)).length} overdue</button>}

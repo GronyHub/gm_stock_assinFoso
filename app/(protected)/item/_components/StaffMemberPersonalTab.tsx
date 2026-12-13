@@ -18,7 +18,7 @@ import { PayslipsTab } from '../../staff/StaffClient'
 export type TabKey = 'waiting' | 'done' | 'laws' | 'times' | 'violations' | 'payslips' | 'profile' | 'tasks' | 'dressCode' | 'meeting'
 
 const TABS: { key: TabKey; icon: string; label: string }[] = [
-  { key: 'waiting', icon: '📋', label: 'Waiting for me' },
+  { key: 'waiting', icon: '📋', label: 'Me' },
   { key: 'done', icon: '✔', label: 'Done' },
   { key: 'laws', icon: '📜', label: 'Tasks and rules' },
   { key: 'times', icon: '🕐', label: 'Times' },
