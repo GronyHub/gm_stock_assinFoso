@@ -109,6 +109,9 @@ export default function WaitingForTeam({ canManage, below, noPeople, sections, r
   const [section, setSection] = useState('tasks')
   useEffect(() => { setSection('tasks') }, [person])
   useEffect(() => { const f = (e: Event) => { whoTouched.current = true; setWho(String((e as CustomEvent).detail ?? '')) }; if (!meOnly) window.addEventListener('wft-pick', f); return () => window.removeEventListener('wft-pick', f) }, [])
+  // The section chips sit just above the bottom menu on a phone: tell the red catch-up strip how much room they take so it stands above them.
+  const hasChips = secs.length > 0
+  useEffect(() => { if (!hasChips) return; document.documentElement.style.setProperty('--chips-h', '40px'); return () => { document.documentElement.style.removeProperty('--chips-h') } }, [hasChips])
   const activeSec = section !== 'tasks' ? secs.find(s => s.key === section) ?? null : null
   const minDate = today
   const more = () => setAhead(a => a + 31)
@@ -132,7 +135,7 @@ export default function WaitingForTeam({ canManage, below, noPeople, sections, r
         </div>)}
       <div className="px-2 pt-0.5"><button type="button" onClick={() => { const d = { handled: false }; window.dispatchEvent(new CustomEvent('open-absence-report', { detail: d })); if (!d.handled) window.location.href = '/item?me=times' }} className="rounded-full bg-amber-100 px-3 py-1 text-[12px] font-bold text-amber-900">🙋 Report late or absent</button></div>
       {secs.length > 0 && (
-        <div className="mt-1 flex flex-nowrap gap-1 overflow-x-auto px-2" role="tablist" aria-label="Sections">
+        <div className="fixed inset-x-0 bottom-[var(--tabs-h,56px)] z-[41] flex flex-nowrap gap-1 overflow-x-auto border-t border-gray-300 bg-white px-2 py-1.5 shadow-[0_-2px_6px_rgba(0,0,0,0.08)] sm:static sm:mt-1 sm:border-0 sm:p-0 sm:px-2 sm:shadow-none" role="tablist" aria-label="Sections">
           {[{ key: 'tasks', label: 'Tasks', node: null }, ...secs].map(s => <button key={s.key} type="button" role="tab" aria-selected={section === s.key} onClick={() => setSection(s.key)} className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-[12px] font-bold ${section === s.key ? 'border-[#14213D] bg-[#14213D] text-white' : 'border-gray-300 bg-white text-gray-700'}`}>{s.label}</button>)}
         </div>)}
       </div>

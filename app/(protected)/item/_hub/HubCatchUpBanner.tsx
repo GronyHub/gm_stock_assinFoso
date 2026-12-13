@@ -8,7 +8,7 @@ export default function HubCatchUpBanner() {
   const d: D | undefined = data?.items ? data : data?.data
   if (!d?.locked || !d.items?.length) return null
   return (
-    <div role="status" className="fixed inset-x-2 bottom-14 z-40 rounded-xl bg-red-700 px-3 py-2 text-[12px] font-semibold leading-snug text-white shadow-lg">
+    <div role="status" className="fixed inset-x-2 bottom-[calc(var(--tabs-h,56px)+var(--chips-h,0px)+4px)] z-40 rounded-xl bg-red-700 px-3 py-2 text-[12px] font-semibold leading-snug text-white shadow-lg">
       🔒 Catch up on last week{d.blockClockIn ? ' before you clock in' : ''}: {d.items.map(i => `${i.left} ${i.unit} (${i.label})`).join(' · ')}
     </div>
   )
