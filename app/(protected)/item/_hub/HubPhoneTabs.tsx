@@ -1,4 +1,5 @@
 'use client'
+import HubItem360Picker from './HubItem360Picker'
 import HubCatchUpBanner from './HubCatchUpBanner'
 import TaskRuleCardHost from './TaskRuleCardHost'
 import { useEffect, useRef, useState } from 'react'
@@ -12,6 +13,7 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
   const [framed, setFramed] = useState(false)
   useEffect(() => { if (window.parent !== window) { setFramed(true); window.parent.postMessage({ type: 'close-embed' }, window.location.origin) } }, [])
   const manage = !!isOwnerOrJoe && !!(canSeeManage || canSeeTeam)
+  const [pick360, setPick360] = useState(false)
   const goLive = () => { h.setCountPage(false); h.setShop(null); if (lossView !== 'items') pickLossView('items'); pickSaleFilter('noViolations') }
   // Every place on one row along the bottom that scrolls sideways, in the order of the business's story:
   // THE DAY (Waiting, Done) -> SELL (Live, Sales Log, Customers) -> BUY AND SPEND (Vendors, Bills, Expenses) -> THE MONEY (Cash left, Profit) -> WHAT WE OWN (Properties) -> RUN IT (Manage, Analytics) -> Search.
@@ -25,6 +27,7 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
     ...(!canSeeCash ? [{ key: 'count', icon: '🔢', label: 'Count', active: here(paneActive(lossView === 'counts' || h.inCountTab)), go: page(() => pickLossView('counts')), line: true }] : []),
     ...(canSeeCash ? [
       { key: 'live', icon: '🛒', label: 'Live', active: here(paneActive(modeActive('sale')) && !h.countPage), go: goLive, line: true },
+      { key: 'item360', icon: '🔎', label: 'Item 360', active: pick360 || h.liveEditingGridItemId != null, go: () => { goLive(); setPick360(true) } },
       { key: 'log', icon: '📈', label: 'Sales Log', active: here(paneActive((modeActive('log') && h.logLens === 'sales') || lossView === 'dailySummary')), go: page(() => { h.setLogLens('sales'); goItemsMode('log') }) },
       { key: 'customers', icon: '👥', label: 'Customers', active: here(paneActive(lossView === 'customers')), go: page(() => jumpToCustomersTab()) },
       ...(isOwnerOrJoe ? [
@@ -54,6 +57,7 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
   return (<>
     <HubCatchUpBanner />
     <TaskRuleCardHost />
+    {pick360 && <HubItem360Picker h={h} onClose={() => setPick360(false)} />}
     {lastSaleUndo && (
       <div className="fixed inset-x-2 bottom-20 z-40 flex items-center justify-between gap-2 rounded-xl bg-gray-900 px-3 py-2 text-sm font-semibold text-white shadow-lg sm:bottom-4 sm:left-auto sm:right-4 sm:w-72 print:hidden">
         <span className="min-w-0 truncate">Recorded: {lastSaleUndo.name}</span>
