@@ -24,6 +24,8 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
   const tabs: Tab[] = [
     { key: 'waiting', badge: myDayUrgent > 0 ? myDayUrgent : myDayBadge, urgent: myDayUrgent > 0, icon: '⏳', label: 'Waiting', active: !moreOpen && ((!!shop && shop.tab === 'todo') || paneActive(lossView === 'teamTimes')), go: () => openShop('todo') },
     { key: 'done', icon: '✔', label: 'Done', active: !moreOpen && ((!!shop && shop.tab === 'home') || paneActive(lossView === 'home')), go: () => openShop('home') },
+    { key: 'me', icon: '🙋', label: 'Me', active: false, go: () => { openShop('todo'); setTimeout(() => window.dispatchEvent(new CustomEvent('wft-pick', { detail: String(h.username ?? '').toLowerCase() })), 80) } },
+    ...(h.isOwnerOrJoe ? [{ key: 'team', icon: '👥', label: 'Team', active: false, go: () => { openShop('todo'); setTimeout(() => window.dispatchEvent(new CustomEvent('wft-pick', { detail: '' })), 80) } }] : []),
     ...(!canSeeCash ? [{ key: 'count', icon: '🔢', label: 'Count', active: here(paneActive(lossView === 'counts' || h.inCountTab)), go: page(() => pickLossView('counts')), line: true }] : []),
     ...(canSeeCash ? [
       { key: 'live', icon: '🛒', label: 'Live', active: here(paneActive(modeActive('sale')) && !h.countPage), go: goLive, line: true },
