@@ -51,6 +51,8 @@ export async function GET(req: NextRequest) {
   try {
     await ensureDbInitialized()
     await ensureCompanyLaws()
+    // A live scheduled task that has everything a tile needs but no tile yet (saved before the form checked this) gets its tile now.
+    try { const miss = await sql`SELECT id FROM page_laws WHERE status = 'live' AND law_type = 'recurring' AND tile_id IS NULL AND frequency IS NOT NULL AND minutes IS NOT NULL AND law_time IS NOT NULL LIMIT 20` as unknown as { id: number }[]; if (miss.length) { const { syncLawTile } = await import('@/lib/lawTiles'); for (const r of miss) await syncLawTile(r.id) } } catch { /* the list still loads */ }
     if (scopeKey) {
       // Fetch laws for a specific scope
       const rows = await sql`SELECT id, text, scope_key, created_at, display_in_carousel, carousel_message, carousel_order, carousel_type, category, subcategory, code, title, audience, reminder, violations, not_violation, COALESCE(jsonb_array_length(NULLIF(quiz, '')::jsonb), 0) AS quiz_n, law_type, days, law_time, frequency, minutes, dos, donts, status, tile_id, proof, points, assignment, month_day, needs_confirm, flag_key, flag_per_day, target_measure, target_n, target_scale, target_from, target_items, target_ref FROM page_laws WHERE scope_key = ${scopeKey} ORDER BY id`

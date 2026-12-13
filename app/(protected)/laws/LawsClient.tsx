@@ -705,6 +705,7 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
     if (!lines.length && d.law_type === 'recurring') lines.push({ text: 'The task is not done on its day', points: penalty ? '1' : '0', by: 'app' })
     if (!lines.length && d.law_type === 'flag') lines.push({ text: 'Rows are left open on this fix task', points: '1', by: 'app' })
     if (d.law_type === 'recurring' && !penalty) for (const v of lines) v.points = '0'
+    if (d.law_type === 'recurring' && (!d.frequency || !d.law_time || !(Number(d.minutes) > 0))) { setErr('A scheduled task needs how often, a time and the minutes it takes. Without them it never reaches the checklist.'); return }
     if (!lines.length) { setErr(`Add at least one line: what exactly breaks this ${noun === 'rule' ? 'rule' : 'task'}.`); return }
     setBusy(true); setErr('')
     const r = await fetch(d.id ? `/api/page-laws/${d.id}` : '/api/page-laws', { method: d.id ? 'PUT' : 'POST', headers: json, body: JSON.stringify({ ...d, title: d.title.trim(), minutes: Number(d.minutes) || null, violations: lines.map(v => ({ text: v.text, points: v.points === '0' ? 0 : Number(v.points) || 1, by: v.by, how: v.how, chapter: v.chapter, record: v.record, dismissal: v.dismissal })) }) })
@@ -805,7 +806,7 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
           <div className="space-y-2 rounded-xl border border-teal-200 bg-teal-50 p-2">
             <p className="text-[12px] font-bold uppercase text-teal-800">Fix task</p>
             {!lockType && <div><label className={lab}>Which fix task this task or rule controls</label><select value={d.flag_key} onChange={e => set('flag_key', e.target.value)} className={inp}>{FLAGS.map(f => <option key={f.key} value={f.key}>{f.label} ({FLAG_PAGES[f.page] ?? f.page})</option>)}</select></div>}
-            <div><label className={lab}>Fix at least this many each working day (empty = no daily number)</label><input type="number" min="1" step="1" inputMode="numeric" value={d.flag_per_day} onChange={e => set('flag_per_day', e.target.value)} placeholder="For example 5" className={inp} /></div>
+            {!fix?.link && <div><label className={lab}>Fix at least this many each working day (empty = no daily number)</label><input type="number" min="1" step="1" inputMode="numeric" value={d.flag_per_day} onChange={e => set('flag_per_day', e.target.value)} placeholder="For example 5" className={inp} /></div>}
             <p className="text-[12px] leading-snug text-teal-900">While any row is open on this fix task, a tile shows on the manager&apos;s Today with the number open. Tapping it opens the page with the rows to fix. The points are on the first violation line below.</p>
           </div>
         )}

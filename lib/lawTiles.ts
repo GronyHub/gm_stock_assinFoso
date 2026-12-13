@@ -19,7 +19,8 @@ export async function syncLawTile(lawId: number) {
   // A law whose question lives in a question group (and is not the group's own parent law) has no tile of its own.
   const [absorbed] = await sql`SELECT 1 FROM question_group_items i JOIN question_groups g ON g.id = i.group_id AND g.active WHERE i.active AND i.law_id = ${lawId} AND COALESCE(g.tile_id, -1) <> COALESCE(${l.tile_id ?? null}::int, -2) LIMIT 1`
   if (absorbed) { if (l.tile_id) await sql`UPDATE daily_check_tiles SET active = false WHERE id = ${l.tile_id}`; return }
-  const wants = l.status === 'live' && l.law_type === 'recurring' && l.frequency && l.minutes && l.category
+  const wants = l.status === 'live' && l.law_type === 'recurring' && l.frequency && l.minutes && l.law_time
+  if (wants && !l.category) l.category = 'General tasks'   // the category is optional on the form; the checklist still needs a section
   if (!wants) {
     if (l.tile_id) await sql`UPDATE daily_check_tiles SET active = false WHERE id = ${l.tile_id}`
     return
