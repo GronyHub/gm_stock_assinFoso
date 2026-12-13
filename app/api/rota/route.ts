@@ -1,5 +1,6 @@
 import { requireAuth, badRequest, success, handleError } from '@/lib/api'
 import sql from '@/lib/db'
+import { isOwnerLevel } from '@/lib/roles'
 import { NextRequest } from 'next/server'
 
 export async function GET(req: NextRequest) {
@@ -25,8 +26,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
-  const { error } = await requireAuth()
+  const { session, error } = await requireAuth()
   if (error) return error
+  if (!isOwnerLevel(session.user as never)) return badRequest('Only the owner changes the rota.')   // staff may read the rota (the Team page) but never change it
   const { id, sched_in, sched_out, is_off, role } = await req.json()
   try {
     const row = await sql`
