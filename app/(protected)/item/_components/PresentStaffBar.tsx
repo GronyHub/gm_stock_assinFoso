@@ -20,6 +20,10 @@ function fmtHrMin(totalMinutes: number): string {
   return `${m}min`
 }
 
+// The thin top row's short time: 2h10, 45m, 3h.
+const fmtShort = (totalMinutes: number) => { const m = Math.max(0, Math.round(totalMinutes)), h = Math.floor(m / 60); return h > 0 ? `${h}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}` : `${m}m` }
+const initialsOf = (n: string) => n.trim().slice(0, 2).toUpperCase()
+
 // Sits right above the mode-switch tabs: one chip per active staff member
 // (see `roster`, the same list backing the pane's own "Staff Members"
 // section), not just whoever's clocked in today -- the whole point is being
@@ -181,21 +185,22 @@ export default function PresentStaffBar({ includeSelf, showPoints = true, roster
           sideways instead of wrapping to a second row either way. */}
       <div className={embedded
         ? 'flex items-stretch gap-1 flex-nowrap shrink-0'
-        : 'px-1.5 py-1 border-b border-gray-200 bg-gray-50 flex items-stretch gap-1 flex-nowrap overflow-x-auto shrink-0'}>
+        : `${includeSelf ? 'px-1 py-0.5 gap-0.5' : 'px-1.5 py-1 gap-1'} border-b border-gray-200 bg-gray-50 flex items-stretch flex-nowrap overflow-x-auto shrink-0 [scrollbar-width:none]`}>
         {computed.filter(s => includeSelf || s.staff_name.toLowerCase() !== selfName.toLowerCase()).map(s => (
           <button key={s.staff_name} type="button" onClick={() => onOpenStaff(s.staff_name, 'times')}
             title={s.status === 'absent' ? 'Not clocked in today' : s.status === 'break' ? 'On break' : s.status === 'out' ? 'Clocked out' : 'View time details'}
-            className={`relative shrink-0 flex flex-col items-center justify-center gap-px px-1.5 py-0.5 rounded-lg border shadow-sm transition ${activeStaff && activeStaff.toLowerCase() === s.staff_name.toLowerCase() ? 'border-blue-600 bg-blue-100 ring-2 ring-blue-500' : 'border-gray-300 bg-white hover:bg-gray-100 active:bg-gray-200'} ${s.status === 'absent' ? 'opacity-60' : ''}`}>
+            className={`relative shrink-0 flex flex-col items-center justify-center gap-px ${includeSelf ? 'px-1' : 'px-1.5'} py-0.5 rounded-lg border shadow-sm transition ${activeStaff && activeStaff.toLowerCase() === s.staff_name.toLowerCase() ? 'border-blue-600 bg-blue-100 ring-2 ring-blue-500' : 'border-gray-300 bg-white hover:bg-gray-100 active:bg-gray-200'} ${s.status === 'absent' ? 'opacity-60' : ''}`}>
             {(waitingBy?.[s.staff_name.toLowerCase()]?.total ?? 0) > 0 && <span title={`${waitingBy![s.staff_name.toLowerCase()].total} waiting for ${s.staff_name}${waitingBy![s.staff_name.toLowerCase()].now ? `, ${waitingBy![s.staff_name.toLowerCase()].now} overdue` : ''}`} className={`absolute -right-1 -top-1 z-10 min-w-[16px] rounded-full px-1 text-center text-[12px] font-extrabold leading-4 text-white ${waitingBy![s.staff_name.toLowerCase()].now ? 'bg-red-600' : 'bg-amber-500'}`}>{waitingBy![s.staff_name.toLowerCase()].total > 99 ? '99+' : waitingBy![s.staff_name.toLowerCase()].total}</span>}
             {includeSelf ? (
               <span className="flex items-center gap-1">
-                <span className={`shrink-0 rounded-full border-[3px] ${s.status === 'present' || s.status === 'break' ? 'border-green-500' : 'border-red-600'}`}><StaffAvatar name={s.staff_name} url={s.photo_url} size={22} /></span>
-                <span className="flex flex-col items-start leading-none">
-                  <span className="flex items-center gap-1">
-                    <span title="Sales this person has recorded today" className="text-[12px] font-extrabold text-green-700 whitespace-nowrap tabular-nums">₵{((salesBy ?? {})[s.staff_name.toLowerCase()] ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
-                    {showPoints && pts[s.staff_name.toLowerCase()] !== undefined && <span title={`${s.staff_name}: penalty points so far`} className={`rounded-full px-1 text-[11px] font-extrabold leading-4 ${pts[s.staff_name.toLowerCase()] >= 20 ? 'bg-red-600 text-white' : pts[s.staff_name.toLowerCase()] >= 10 ? 'bg-amber-400 text-gray-900' : 'bg-green-500 text-white'}`}>⚖{pts[s.staff_name.toLowerCase()]}</span>}
-                  </span>
-                  {s.status !== 'absent' && s.totalMins != null && <span className="mt-0.5 text-[11px] text-gray-500 whitespace-nowrap tabular-nums">{fmtHrMin(s.workedMins)}/{fmtHrMin(s.totalMins)}</span>}
+                <span className="flex flex-col items-center leading-none">
+                  <span className={`shrink-0 rounded-full border-2 ${s.status === 'present' || s.status === 'break' ? 'border-green-500' : 'border-red-600'}`}><StaffAvatar name={s.staff_name} url={s.photo_url} size={18} /></span>
+                  <span className={`mt-px text-[9px] font-extrabold text-gray-700 ${s.status === 'absent' ? 'line-through' : ''}`}>{initialsOf(s.staff_name)}</span>
+                </span>
+                <span className="flex flex-col items-start leading-[11px]">
+                  <span title="Sales this person has recorded today" className="text-[11px] font-extrabold text-green-700 whitespace-nowrap tabular-nums">₵{((salesBy ?? {})[s.staff_name.toLowerCase()] ?? 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+                  <span className="text-[10px] text-gray-500 whitespace-nowrap tabular-nums">{s.status !== 'absent' && s.totalMins != null ? `${fmtShort(s.workedMins)}/${fmtShort(s.totalMins)}` : 'not in'}</span>
+                  {showPoints && pts[s.staff_name.toLowerCase()] !== undefined && <span title={`${s.staff_name}: penalty points so far`} className={`text-[10px] font-extrabold ${pts[s.staff_name.toLowerCase()] >= 20 ? 'text-red-600' : pts[s.staff_name.toLowerCase()] >= 10 ? 'text-amber-600' : 'text-green-600'}`}>⚖{pts[s.staff_name.toLowerCase()]}</span>}
                 </span>
               </span>
             ) : (<>
@@ -212,11 +217,11 @@ export default function PresentStaffBar({ includeSelf, showPoints = true, roster
           </button>
         ))}
         <button type="button" onClick={() => onOpenShop?.()} title="The Shop: Done, Tasks and rules, Times"
-          className={`shrink-0 flex flex-col items-center justify-center gap-px px-1.5 py-0.5 rounded-lg border shadow-sm transition ${shopActive ? 'border-blue-600 bg-blue-100 ring-2 ring-blue-500' : 'border-gray-300 bg-gray-100 hover:bg-gray-200 active:bg-gray-300'}`}>
-          <span className="text-[12px] font-semibold text-gray-700 leading-tight whitespace-nowrap">Shop</span>
+          className={`shrink-0 flex flex-col items-center justify-center gap-px ${includeSelf ? 'px-1' : 'px-1.5'} py-0.5 rounded-lg border shadow-sm transition ${shopActive ? 'border-blue-600 bg-blue-100 ring-2 ring-blue-500' : 'border-gray-300 bg-gray-100 hover:bg-gray-200 active:bg-gray-300'}`}>
+          <span className={includeSelf ? 'text-[10px] font-extrabold text-gray-700 leading-[11px]' : 'text-[12px] font-semibold text-gray-700 leading-tight whitespace-nowrap'}>SHOP</span>
           {/* Today's total sales sits inside this box, like each person's own amount sits in theirs. */}
-          {salesTotal && <span title="Today's total sales so far" className="text-[12px] font-extrabold text-green-700 leading-tight whitespace-nowrap tabular-nums">{salesTotal}</span>}
-          {(!includeSelf || totalPresentMins > 0) && <span className="text-[11px] text-gray-500 leading-tight whitespace-nowrap tabular-nums">{fmtHrMin(totalWorkedMins)}/{fmtHrMin(totalPresentMins)}</span>}
+          {salesTotal && <span title="Today's total sales so far" className={`${includeSelf ? 'text-[11px] leading-[11px]' : 'text-[12px] leading-tight'} font-extrabold text-green-700 whitespace-nowrap tabular-nums`}>{salesTotal}</span>}
+          {includeSelf ? <span className="text-[10px] leading-[11px] text-gray-500 whitespace-nowrap tabular-nums">{fmtShort(totalWorkedMins)}/{fmtShort(totalPresentMins)}</span> : <span className="text-[12px] text-gray-400 leading-tight whitespace-nowrap">{fmtHrMin(totalWorkedMins)}/{fmtHrMin(totalPresentMins)}</span>}
         </button>
       </div>
     </>
