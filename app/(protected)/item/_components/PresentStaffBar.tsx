@@ -190,7 +190,7 @@ export default function PresentStaffBar({ includeSelf, showPoints = true, roster
           <button key={s.staff_name} type="button" onClick={() => onOpenStaff(s.staff_name, 'times')}
             title={s.status === 'absent' ? 'Not clocked in today' : s.status === 'break' ? 'On break' : s.status === 'out' ? 'Clocked out' : 'View time details'}
             className={`relative shrink-0 flex flex-col items-center justify-center gap-px ${includeSelf ? 'px-1' : 'px-1.5'} py-0.5 rounded-lg border shadow-sm transition ${activeStaff && activeStaff.toLowerCase() === s.staff_name.toLowerCase() ? 'border-blue-600 bg-blue-100 ring-2 ring-blue-500' : 'border-gray-300 bg-white hover:bg-gray-100 active:bg-gray-200'} ${s.status === 'absent' ? 'opacity-60' : ''}`}>
-            {(waitingBy?.[s.staff_name.toLowerCase()]?.total ?? 0) > 0 && <span title={`${waitingBy![s.staff_name.toLowerCase()].total} waiting for ${s.staff_name}${waitingBy![s.staff_name.toLowerCase()].now ? `, ${waitingBy![s.staff_name.toLowerCase()].now} overdue` : ''}`} className={`absolute -right-1 -top-1 z-10 min-w-[16px] rounded-full px-1 text-center text-[12px] font-extrabold leading-4 text-white ${waitingBy![s.staff_name.toLowerCase()].now ? 'bg-red-600' : 'bg-amber-500'}`}>{waitingBy![s.staff_name.toLowerCase()].total > 99 ? '99+' : waitingBy![s.staff_name.toLowerCase()].total}</span>}
+            {(waitingBy?.[s.staff_name.toLowerCase()]?.total ?? 0) > 0 && <span title={`${waitingBy![s.staff_name.toLowerCase()].total} waiting for ${s.staff_name}${waitingBy![s.staff_name.toLowerCase()].now ? `, ${waitingBy![s.staff_name.toLowerCase()].now} overdue` : ''}`} className={`absolute ${includeSelf ? '-left-1 -top-1.5 min-w-[14px] text-[10px] leading-[14px]' : '-right-1 -top-1 min-w-[16px] text-[12px] leading-4'} z-10 rounded-full px-1 text-center font-extrabold text-white ${waitingBy![s.staff_name.toLowerCase()].now ? 'bg-red-600' : 'bg-amber-500'}`}>{waitingBy![s.staff_name.toLowerCase()].total > 99 ? '99+' : waitingBy![s.staff_name.toLowerCase()].total}</span>}
             {includeSelf ? (
               <span className="flex items-center gap-1">
                 <span className="flex flex-col items-center leading-none">
@@ -199,7 +199,7 @@ export default function PresentStaffBar({ includeSelf, showPoints = true, roster
                 </span>
                 <span className="flex flex-col items-start leading-[11px]">
                   <span title="Sales this person has recorded today" className="text-[11px] font-extrabold text-green-700 whitespace-nowrap tabular-nums">₵{((salesBy ?? {})[s.staff_name.toLowerCase()] ?? 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
-                  <span className="text-[10px] text-gray-500 whitespace-nowrap tabular-nums">{s.status !== 'absent' && s.totalMins != null ? `${fmtShort(s.workedMins)}/${fmtShort(s.totalMins)}` : 'not in'}</span>
+                  <span className="text-[10px] text-gray-500 whitespace-nowrap tabular-nums">{s.status !== 'absent' && s.totalMins != null ? `${fmtShort(s.workedMins)}/${fmtShort(s.totalMins)}` : '–'}</span>
                   {showPoints && pts[s.staff_name.toLowerCase()] !== undefined && <span title={`${s.staff_name}: penalty points so far`} className={`text-[10px] font-extrabold ${pts[s.staff_name.toLowerCase()] >= 20 ? 'text-red-600' : pts[s.staff_name.toLowerCase()] >= 10 ? 'text-amber-600' : 'text-green-600'}`}>⚖{pts[s.staff_name.toLowerCase()]}</span>}
                 </span>
               </span>
