@@ -39,7 +39,9 @@ function fmtHrMin(totalMinutes: number): string {
 // a narrow detail-only modal -- this works identically whether they're
 // present or absent today. Polls for new activity/clock/break changes and
 // ticks its own clock every 30 seconds.
-export default function PresentStaffBar({ roster, selfName, onOpenStaff, onOpenShop, embedded, vertical, salesTotal, salesBy, waitingBy, activeStaff, shopActive }: {
+export default function PresentStaffBar({ includeSelf, showPoints = true, roster, selfName, onOpenStaff, onOpenShop, embedded, vertical, salesTotal, salesBy, waitingBy, activeStaff, shopActive }: {
+  includeSelf?: boolean   // the thin top row shows everyone, the signed-in person too
+  showPoints?: boolean    // penalty points on each person (owner level only; staff do not see each other's points)
   // Phone: slim rows lined up in the left sidebar under the signed-in person's own button (photo with status ring, points, sales; no names, no hours -- tap a row for their times).
   vertical?: boolean
   activeStaff?: string | null   // the person whose profile is open: their button is highlighted like the selected item in the left sidebar
@@ -180,7 +182,7 @@ export default function PresentStaffBar({ roster, selfName, onOpenStaff, onOpenS
       <div className={embedded
         ? 'flex items-stretch gap-1 flex-nowrap shrink-0'
         : 'px-1.5 py-1 border-b border-gray-200 bg-gray-50 flex items-stretch gap-1 flex-nowrap overflow-x-auto shrink-0'}>
-        {computed.filter(s => s.staff_name.toLowerCase() !== selfName.toLowerCase()).map(s => (
+        {computed.filter(s => includeSelf || s.staff_name.toLowerCase() !== selfName.toLowerCase()).map(s => (
           <button key={s.staff_name} type="button" onClick={() => onOpenStaff(s.staff_name, 'times')}
             title={s.status === 'absent' ? 'Not clocked in today' : s.status === 'break' ? 'On break' : s.status === 'out' ? 'Clocked out' : 'View time details'}
             className={`relative shrink-0 flex flex-col items-center justify-center gap-px px-1.5 py-0.5 rounded-lg border shadow-sm transition ${activeStaff && activeStaff.toLowerCase() === s.staff_name.toLowerCase() ? 'border-blue-600 bg-blue-100 ring-2 ring-blue-500' : 'border-gray-300 bg-white hover:bg-gray-100 active:bg-gray-200'} ${s.status === 'absent' ? 'opacity-60' : ''}`}>
@@ -188,7 +190,7 @@ export default function PresentStaffBar({ roster, selfName, onOpenStaff, onOpenS
             <span className="text-[12px] font-semibold text-gray-700 leading-tight whitespace-nowrap flex items-center gap-1">
               <span className={`shrink-0 rounded-full border-[3px] ${s.status === 'present' || s.status === 'break' ? 'border-green-500' : 'border-red-600'}`}><StaffAvatar name={s.staff_name} url={s.photo_url} size={18} /></span>
               <span className={`hidden sm:inline ${s.status === 'absent' ? 'line-through' : ''}`}>{s.staff_name}</span>
-              {pts[s.staff_name.toLowerCase()] !== undefined && <span title={`${s.staff_name}: penalty points so far`} className={`rounded-full px-1 py-px text-[12px] font-extrabold leading-none ${pts[s.staff_name.toLowerCase()] >= 20 ? 'bg-red-600 text-white' : pts[s.staff_name.toLowerCase()] >= 10 ? 'bg-amber-400 text-gray-900' : 'bg-green-500 text-white'}`}>⚖{pts[s.staff_name.toLowerCase()]}</span>}
+              {showPoints && pts[s.staff_name.toLowerCase()] !== undefined && <span title={`${s.staff_name}: penalty points so far`} className={`rounded-full px-1 py-px text-[12px] font-extrabold leading-none ${pts[s.staff_name.toLowerCase()] >= 20 ? 'bg-red-600 text-white' : pts[s.staff_name.toLowerCase()] >= 10 ? 'bg-amber-400 text-gray-900' : 'bg-green-500 text-white'}`}>⚖{pts[s.staff_name.toLowerCase()]}</span>}
             </span>
             <span title="Sales this person has recorded today" className="text-[12px] font-extrabold text-green-700 leading-tight whitespace-nowrap tabular-nums">₵{((salesBy ?? {})[s.staff_name.toLowerCase()] ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
             {s.status !== 'absent' && s.totalMins != null && (

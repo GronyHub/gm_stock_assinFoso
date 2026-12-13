@@ -15,6 +15,7 @@ import HrRecords from './HrRecords'
 import TrainingRecords from './TrainingRecords'
 import HubTrainingList from './HubTrainingList'
 import HubTeamList from './HubTeamList'
+import { TeamBody } from './HubTeamReadOnly'
 import HubAdvertsList from './HubAdvertsList'
 import HubRulesList from './HubRulesList'
 import ShopRota from '../_components/ShopRota'
@@ -52,6 +53,13 @@ const GROUP_SECTIONS: Record<string, { heading: string; test: (k: string, label:
 
 export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
   const [teamOpen, setTeamOpen] = useState(false)   // the owner's Team page (the bottom bar's Team tab opens it with this event)
+  // The row's height, so the full-screen pages (Team, Item 360) start just under it.
+  useEffect(() => {
+    if (isDesktop) { document.documentElement.style.removeProperty('--toprow-h'); return }
+    const el = document.getElementById('top-who-row'); if (!el) return
+    const set = () => document.documentElement.style.setProperty('--toprow-h', `${el.offsetHeight}px`); set()
+    const ro = new ResizeObserver(set); ro.observe(el); return () => { ro.disconnect(); document.documentElement.style.removeProperty('--toprow-h') }
+  }, [isDesktop, outerTab])
   useEffect(() => { window.dispatchEvent(new CustomEvent('team-state', { detail: teamOpen })) }, [teamOpen])
   useEffect(() => { const f = () => setTeamOpen(true); const c = () => setTeamOpen(false); window.addEventListener('open-team', f); window.addEventListener('close-team', c); return () => { window.removeEventListener('open-team', f); window.removeEventListener('close-team', c) } }, [])
   useEffect(() => { const f = (e: Event) => { const n = String((e as CustomEvent).detail ?? ''); if (n) { setTeamOpen(false); h.openPersonal(n, 'times') } }; window.addEventListener('open-person', f); return () => window.removeEventListener('open-person', f) })
@@ -68,7 +76,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
       { key: 'team', label: 'Team', node: <HubTeamList /> },
       ...(canSeeTeam ? [{ key: 'pay', label: 'Team pay', node: staff('team_payments') }, { key: 'display', label: 'Display', node: staff('staff_display') }] : []),
       { key: 'training', label: 'Team training', node: <HubTrainingList mgr={!!isOwnerOrJoe} me={String(username ?? '').toLowerCase()} /> },
-      { key: 'rota', label: 'Rota', node: <div className="p-2"><ShopRota canManage /></div> },
+      { key: 'rota', label: 'Edit rota', node: <div className="p-2"><ShopRota canManage /></div> },
       { key: 'notices', label: 'Notices', node: <iframe key="not" src="/handbook-announcements" title="Tasks and notices" className="h-[75vh] w-full border-0" /> },
       { key: 'questions', label: 'Questions', node: <iframe key="qg" src="/laws/groups" title="Question groups" className="h-[75vh] w-full border-0" /> },
       { key: 'laws', label: 'Find a task or rule', node: <div className="p-2"><LawSearch /></div> },
@@ -82,6 +90,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
     const isSelf = person === self
     return [
       ...(cm || isSelf ? [{ key: 'summary', label: 'Summary', node: <PersonSummary who={person} /> }] : []),
+      ...(isSelf ? [{ key: 'rota', label: 'Rota', node: <TeamBody h={h} rotaOnly /> }] : []),
       tab('times', 'Time'),
       ...(cm || isSelf ? [tab('violations', isSelf ? 'My points' : 'Points')] : []),
       { key: 'training', label: isSelf ? 'My training' : 'Training', node: <TrainingRecords key={person + 'tr'} person={person} canRecord={!!cm && !!isOwnerOrJoe} /> },
@@ -123,10 +132,11 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
               unchanged -- Nav is hidden entirely below the md breakpoint
               (nothing to portal into), so both render in place exactly as
               before. */}
-          {outerTab === 'loss' && !isDesktop && h.sidePaneHidden && (
+          {/* The thin who-is-in row at the very top of the phone app, on every page: photo ring, what each person recorded, worked / time in the shop, and the Shop total. Penalty points only for owners and managers. */}
+          {!isDesktop && (
             <>
-              <div ref={barRef}><PresentStaffBar activeStaff={personal?.name ?? null} shopActive={!!shop} waitingBy={waitingBy} onOpenShop={() => openShop('home')} roster={activeStaff} salesTotal={liveTapsStatus === 'ok' ? `₵${formatPrice(liveTodaySalesTotal)}` : '₵…'}
-                selfName={username} onOpenStaff={openPersonal} salesBy={salesByStaff} /></div>
+              <div ref={barRef} id="top-who-row" className="sticky top-0 z-[75]"><PresentStaffBar activeStaff={personal?.name ?? null} shopActive={!!shop} waitingBy={waitingBy} onOpenShop={() => openShop('home')} roster={activeStaff} salesTotal={liveTapsStatus === 'ok' ? `₵${formatPrice(liveTodaySalesTotal)}` : '₵…'}
+                selfName={username} onOpenStaff={openPersonal} salesBy={salesByStaff} includeSelf showPoints={!!isOwnerOrJoe} /></div>
             </>
           )}
           {outerTab === 'loss' && isDesktop && navSlotEl && createPortal(

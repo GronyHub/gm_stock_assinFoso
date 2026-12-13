@@ -13,7 +13,7 @@ const mondayOf = (d: Date) => addDays(d, -((d.getUTCDay() + 6) % 7))
 const hh = (t: string | null) => (t ? t.slice(0, 5) : '')
 const cap = (n: string) => n.charAt(0).toUpperCase() + n.slice(1)
 
-export function TeamBody({ h, onPerson }: { h: HubCtx; onPerson?: (name: string) => void }) {
+export function TeamBody({ h, onPerson, rotaOnly }: { h: HubCtx; onPerson?: (name: string) => void; rotaOnly?: boolean }) {
   const [clock, setClock] = useState<Clock[] | null>(null)
   const [shifts, setShifts] = useState<Shift[]>([])
   const [offset, setOffset] = useState(0)   // weeks from this one
@@ -44,6 +44,7 @@ export function TeamBody({ h, onPerson }: { h: HubCtx; onPerson?: (name: string)
   const cell = (u: string, d: string) => shifts.find(s => s.staff_name.toLowerCase() === u.toLowerCase() && s.rota_date === d)
   return (
     <div>
+        {!rotaOnly && <>
         <p className="bg-gray-100 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-slate-700">Who is in now{onPerson ? <span className="ml-2 font-semibold normal-case tracking-normal text-gray-500">Tap a person to open them</span> : null}</p>
         {clock === null && <p className="px-4 py-3 text-[13px] text-gray-500">Loading…</p>}
         {roster.map(s => { const st = nowStatus(s.username); return (
@@ -54,6 +55,7 @@ export function TeamBody({ h, onPerson }: { h: HubCtx; onPerson?: (name: string)
               {s.username.toLowerCase() !== String(h.username ?? '').toLowerCase() && <button type="button" onClick={e => { e.stopPropagation(); void fetch('/api/impersonate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: s.username }) }).then(r => { if (r.ok) window.location.href = '/item' }) }} className="rounded-full bg-amber-100 px-3 py-1 text-[12px] font-bold text-amber-900">👁 See as {cap(s.username)}</button>}
               <span className="text-[18px] text-gray-400">›</span></span>}
           </div>) })}
+                </>}
         <div className="mt-1 flex items-center bg-gray-100 px-3 py-1">
           <p className="min-w-0 flex-1 text-[11px] font-extrabold uppercase tracking-wide text-slate-700">Rota · {week[0].slice(5)} to {week[6].slice(5)}</p>
           <button type="button" onClick={() => setOffset(o => o - 1)} aria-label="Earlier week" className="rounded bg-white px-2 py-0.5 text-[13px] font-bold text-gray-700 ring-1 ring-gray-300">‹</button>
@@ -78,7 +80,7 @@ export function TeamBody({ h, onPerson }: { h: HubCtx; onPerson?: (name: string)
 // The staff Team page: a full-width page above the bottom bar.
 export default function HubTeamReadOnly({ h, onClose }: { h: HubCtx; onClose: () => void }) {
   return (
-    <div className="fixed inset-x-0 top-0 bottom-[var(--tabs-h,56px)] z-[74] flex flex-col bg-white" role="dialog" aria-label="Team">
+    <div className="fixed inset-x-0 top-[var(--toprow-h,0px)] bottom-[var(--tabs-h,56px)] z-[74] flex flex-col bg-white" role="dialog" aria-label="Team">
       <div className="flex items-center gap-2 border-b border-gray-200 px-3 py-2">
         <p className="text-[15px] font-extrabold text-[#14213D]">👥 Team</p>
         <span className="text-[11px] text-gray-500">view only</span>

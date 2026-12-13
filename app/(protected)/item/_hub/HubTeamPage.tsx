@@ -11,12 +11,12 @@ export default function HubTeamPage({ h, sections, onClose }: { h: HubCtx; secti
   const all = [{ key: 'now', label: 'Who is in', node: <TeamBody h={h} onPerson={n => window.dispatchEvent(new CustomEvent('open-person', { detail: n }))} /> }, ...sections]
   const cur = all.find(s => s.key === key) ?? all[0]
   return (
-    <div className="fixed inset-x-0 top-0 bottom-[var(--tabs-h,56px)] z-[74] flex flex-col bg-white" role="dialog" aria-label="Team">
+    <div className="fixed inset-x-0 top-[var(--toprow-h,0px)] bottom-[var(--tabs-h,56px)] z-[74] flex flex-col bg-white" role="dialog" aria-label="Team">
       <div className="flex items-center gap-2 border-b border-gray-200 px-3 py-2">
         <p className="text-[15px] font-extrabold text-[#14213D]">🧑‍🤝‍🧑 Team</p>
         <button type="button" onClick={onClose} className="ml-auto rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button>
       </div>
-      <p className="border-b border-gray-100 bg-yellow-50 px-3 py-1 text-[12px] text-gray-700">🔒 means staff cannot see it. They see only Who is in and the rota.</p>
+      <p className="border-b border-gray-100 bg-yellow-50 px-3 py-1 text-[12px] text-gray-700">Staff do not have a Team page. They see who is in at the top of the app and the rota on Me. 🔒 marks what only owners and managers can open.</p>
       <div className="min-h-0 flex-1 overflow-y-auto pb-4">{cur.node}</div>
       <div className="flex flex-nowrap gap-1 overflow-x-auto border-t border-gray-300 bg-white px-2 py-1.5 shadow-[0_-2px_6px_rgba(0,0,0,0.08)]" role="tablist" aria-label="Team sections">
         {all.map(s => <button key={s.key} type="button" role="tab" aria-selected={cur.key === s.key} onClick={() => setKey(s.key)} className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-[13px] font-bold ${cur.key === s.key ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{s.key !== 'now' && <span title="Staff cannot see this" aria-label="Staff cannot see this">🔒 </span>}{s.label}</button>)}

@@ -15,7 +15,7 @@ export default function HubItem360Picker({ h, onClose }: { h: HubCtx; onClose: (
   }, [q, h.liveAllItems])
   const open = (id: number) => { onClose(); h.setLiveGridEditStartTab('overview'); void h.openEditGridItem(id) }
   return (
-    <div className="fixed inset-x-0 top-0 bottom-[var(--tabs-h,56px)] z-[74] flex flex-col bg-white" role="dialog" aria-label="Item 360">
+    <div className="fixed inset-x-0 top-[var(--toprow-h,0px)] bottom-[var(--tabs-h,56px)] z-[74] flex flex-col bg-white" role="dialog" aria-label="Item 360">
       <div className="flex items-center gap-2 border-b border-gray-200 px-3 py-2">
         <p className="text-[15px] font-extrabold text-[#14213D]">🔎 Item 360</p>
         <button type="button" onClick={onClose} className="ml-auto rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button>
