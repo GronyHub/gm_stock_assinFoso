@@ -46,6 +46,7 @@ export default async function ProtectedLayout({ children }: { children: React.Re
   }
   if (deactivated) redirect('/login')
 
+  const viewingAs = !!(session.user as { impersonating?: boolean })?.impersonating
   return (
     <div className="min-h-screen flex flex-col">
       <div className="print:hidden no-frame">
@@ -56,6 +57,9 @@ export default async function ProtectedLayout({ children }: { children: React.Re
       <FrameFlag />
       <AutoMic />
       <NoFrame>
+        <WaitingBar />
+        {/* Viewing as another person: none of the pop-ups they must answer (rules to read, questions, presence checks, locks) and no push sign-up for their phone. */}
+        {!viewingAs && <>
         <PushSubscriber />
         <CaretakerGuard />
         <ManagerLockGuard />
@@ -64,10 +68,10 @@ export default async function ProtectedLayout({ children }: { children: React.Re
         <DuePrompt />
         <VideoGate />
         <PhotoReminder />
-        <WaitingBar />
         <LawReminder />
         <FinanceCheck />
         <ClockOutPrompt />
+        </>}
       </NoFrame>
     </div>
   )
