@@ -15,6 +15,7 @@ import HrRecords from './HrRecords'
 import TrainingRecords from './TrainingRecords'
 import HubTrainingList from './HubTrainingList'
 import HubTeamList from './HubTeamList'
+import HubPersonPage from './HubPersonPage'
 import { TeamBody } from './HubTeamReadOnly'
 import HubAdvertsList from './HubAdvertsList'
 import HubRulesList from './HubRulesList'
@@ -52,10 +53,11 @@ const GROUP_SECTIONS: Record<string, { heading: string; test: (k: string, label:
 }
 
 export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
+  const [viewPerson, setViewPerson] = useState<string | null>(null)   // an owner or manager has tapped someone else's photo in the top row
   const [teamOpen, setTeamOpen] = useState(false)   // the owner's Team page (the bottom bar's Team tab opens it with this event)
   useEffect(() => { window.dispatchEvent(new CustomEvent('team-state', { detail: teamOpen })) }, [teamOpen])
-  useEffect(() => { const f = () => setTeamOpen(true); const c = () => setTeamOpen(false); window.addEventListener('open-team', f); window.addEventListener('close-team', c); return () => { window.removeEventListener('open-team', f); window.removeEventListener('close-team', c) } }, [])
-  useEffect(() => { const f = (e: Event) => { const n = String((e as CustomEvent).detail ?? ''); if (n) { setTeamOpen(false); h.openPersonal(n, 'times') } }; window.addEventListener('open-person', f); return () => window.removeEventListener('open-person', f) })
+  useEffect(() => { const f = () => setTeamOpen(true); const c = () => { setTeamOpen(false); setViewPerson(null) }; window.addEventListener('open-team', f); window.addEventListener('close-team', c); return () => { window.removeEventListener('open-team', f); window.removeEventListener('close-team', c) } }, [])
+  useEffect(() => { const f = (e: Event) => { const n = String((e as CustomEvent).detail ?? ''); if (n) { setTeamOpen(false); setViewPerson(n.toLowerCase()) } }; window.addEventListener('open-person', f); return () => window.removeEventListener('open-person', f) })
   const { initialTab, outerTab, lossView, search, setLiveManageSection, manageSideOptions, fixedCategoryIds, activeStaff, items, waitingBy, embedRef, embedUrl, personal, setPersonal, barH, barRef, shop, setShop, openShop, openPersonal, navSlotEl, isDesktop, role, username, isOwnerOrJoe, canManage, canSeeManage, canSeeTeam, routablePages, liveTapsStatus, liveTodaySalesTotal, salesByStaff, pickItemsMode, renderSectionFlags, goItemsMode, renderTabSwitcher } = h
   const { canSeeUsers, openerViolations, assignments, deadlines, assignedBy, assignedOn, vSettings, goToViolation, globalFlags, propertiesInitialTab, myStaffName, viewingName, staffTimeSignal } = h as any
   // The row's height, so the full-screen pages (Team, Item 360) start just under it.
@@ -136,7 +138,8 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
           {!isDesktop && (
             <>
               <div ref={barRef} id="top-who-row" className="sticky top-0 z-[75]"><PresentStaffBar activeStaff={personal?.name ?? null} shopActive={!!shop} waitingBy={waitingBy} onOpenShop={() => openShop('home')} roster={activeStaff} salesTotal={liveTapsStatus === 'ok' ? `₵${formatPrice(liveTodaySalesTotal)}` : '₵…'}
-                selfName={username} onOpenStaff={openPersonal} salesBy={salesByStaff} includeSelf showPoints={!!isOwnerOrJoe} /></div>
+                selfName={username} onOpenStaff={(n: string) => { if (n.toLowerCase() === String(username ?? '').toLowerCase()) { setViewPerson(null); openShop('todo') } else if (isOwnerOrJoe || canManage) { setTeamOpen(false); setViewPerson(n.toLowerCase()) } }} salesBy={salesByStaff} includeSelf showPoints={!!isOwnerOrJoe} /></div>
+              {viewPerson && <HubPersonPage key={viewPerson} name={viewPerson} onClose={() => setViewPerson(null)} sections={waitingSections({ person: viewPerson, self: String(username ?? '').toLowerCase(), canManage: true })} />}
             </>
           )}
           {outerTab === 'loss' && isDesktop && navSlotEl && createPortal(
