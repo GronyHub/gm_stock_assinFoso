@@ -228,10 +228,11 @@ export async function personalDuties(): Promise<Duty[]> {
     const dow = (new Date(`${todayKey}T00:00:00Z`).getUTCDay() + 6) % 7
     for (const p of await (await import('./targets')).targetProgress(todayKey)) {
       if (!p.started) continue
-      const done = p.mine >= p.target
-      out.push({ kind: 'standing', key: `s:target:${p.who}:${p.lawId}`, id: -1, title: `${p.label}: ${p.mine} of ${p.target} ${p.unit} this week`, time: '', due: 24 * 60 + 2, owner: p.who, role: null,
-        category: 'Weekly target', lawType: 'target', lawId: p.lawId, href: p.href, typeLabel: 'Weekly target', state: done ? 'done' : dow >= 4 ? 'late' : 'now', count: 0,
-        detail: done ? 'Target reached for the week.' : `${Math.round((p.target - p.mine) * 10) / 10} to go before Sunday. Short of it, a point is added on the next working day.` })
+      const done = !p.noSales && p.mine >= p.target
+      const paidNote = p.paidBack ? ` ${p.paidBack} ${p.unit} this week went to last week's catch-up and are not counted here.` : ''
+      out.push({ kind: 'standing', key: `s:target:${p.who}:${p.lawId}`, id: -1, title: p.noSales ? `${p.label}: no goods sales yet this week` : `${p.label}: ${p.mine} of ${p.target} ${p.unit} this week`, time: '', due: 24 * 60 + 2, owner: p.who, role: null,
+        category: 'Weekly target', lawType: 'target', lawId: p.lawId, href: p.href, typeLabel: 'Weekly target', state: done ? 'done' : p.noSales ? 'later' : dow >= 4 ? 'late' : 'now', count: 0,
+        detail: p.noSales ? 'Nothing to send yet. Each goods sale you record this week must go to the customer on WhatsApp.' : (done ? 'Target reached for the week.' : `${Math.round((p.target - p.mine) * 10) / 10} to go before Sunday. Short of it, a point is added on the next working day.`) + paidNote })
     }
   } catch { /* leave out */ }
   try {

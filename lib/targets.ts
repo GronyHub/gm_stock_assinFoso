@@ -49,6 +49,30 @@ export async function measured(measure: string, who: string, ws: string, ref?: n
   return 0
 }
 
+// CATCH-UP PAID FIRST. For a target under the catch-up rule (setting catchup_laws), what a person still owed from the week before `ws` is paid out of this week's work
+// first, so the same counts never clear last week's debt AND count toward this week's target (James, 14 Dec 2026: 31 counts cleared 30 owed and also showed 31 of 30).
+// The WhatsApp share is worked out again for its own week, so it never carries over. A week the owner unlocked for that person carries nothing.
+const CARRY = new Set(['counts', 'sales_count', 'tasks_done', 'customers_added', 'bills_recorded', 'expenses_recorded', 'jobs_done'])
+export async function carriedDebt(l: Law, measure: string, who: string, ws: string): Promise<number> {
+  if (!CARRY.has(measure)) return 0
+  const laws = await getSetting<number[]>('catchup_laws', [])
+  if (!laws.includes(l.id)) return 0
+  const unlocked = await getSetting<Record<string, string>>('catchup_unlocked', {})
+  if (unlocked[who] === ws) return 0
+  const prev = addDays(ws, -7)
+  if (prev < weekStart(l.target_from ?? prev)) return 0
+  const target = scaled(Number(l.target_n), await daysWorked(who, prev), l.target_scale !== false)
+  if (target <= 0) return 0
+  return Math.max(0, target - await measured(measure, who, prev, l.target_ref))
+}
+// Goods sales of the person in the week (for the WhatsApp share: none yet means there is nothing to judge, not 100%).
+export async function goodsSales(who: string, ws: string): Promise<number> {
+  const [r] = await sql`SELECT COUNT(*)::int AS n FROM live_sale_taps t LEFT JOIN sales_receipts rc ON rc.id = t.receipt_id LEFT JOIN items i ON i.id = t.item_id
+    WHERE LOWER(t.staff_name) = ${who} AND NOT COALESCE(t.undone, false) AND COALESCE(rc.customer_name, '') <> 'Grony Multimedia as Customer' AND COALESCE(i.product_type, '') <> 'service'
+      AND t.tapped_at >= ${ws}::date AND t.tapped_at < (${addDays(ws, 6)}::date + 1)`.catch(() => [{ n: 0 }])
+  return Number(r?.n ?? 0)
+}
+
 export async function daysWorked(who: string, ws: string): Promise<number> {
   const [r] = await sql`SELECT COUNT(DISTINCT work_date)::int AS n FROM staff_times WHERE LOWER(staff_name) = ${who} AND work_date >= ${ws} AND work_date <= ${addDays(ws, 6)} AND actual_in IS NOT NULL`.catch(() => [{ n: 0 }])
   return Number(r?.n ?? 0)
@@ -68,7 +92,7 @@ export async function staffNames(): Promise<string[]> {
 
 // Where each person stands this week on every live target (Today tiles and the login reminder). Kept for a few minutes.
 const cache = new Map<string, { at: number; data: Progress[] }>()
-export type Progress = { lawId: number; who: string; label: string; measure: string; unit: string; mine: number; target: number; started: boolean; from: string; href?: string }
+export type Progress = { lawId: number; who: string; label: string; measure: string; unit: string; mine: number; target: number; started: boolean; from: string; href?: string; paidBack?: number; noSales?: boolean }
 export async function targetProgress(day = dayKey(), only?: string): Promise<Progress[]> {
   const ws = weekStart(day), key = `${ws}|${only ?? ''}`, hit = cache.get(key)
   if (hit && Date.now() - hit.at < 3 * 60 * 1000) return hit.data
@@ -78,7 +102,9 @@ export async function targetProgress(day = dayKey(), only?: string): Promise<Pro
     const staff = (m.manager ? ['joe'] : everyone).filter(w => !only || w === only)
     for (const who of staff) {
       const from = l.target_from ?? ws
-      out.push({ lawId: l.id, who, label: label(l), measure: m.key, unit: m.unit, mine: Math.round(await measured(m.key, who, ws, l.target_ref) * 10) / 10, target: Number(l.target_n), started: ws >= weekStart(from), from, href: m.href })
+      const raw = await measured(m.key, who, ws, l.target_ref), debt = await carriedDebt(l, m.key, who, ws), paid = Math.min(raw, debt)
+      const noSales = m.key === 'whatsapp_pct' ? (await goodsSales(who, ws)) === 0 : false
+      out.push({ lawId: l.id, who, label: label(l), measure: m.key, unit: m.unit, mine: Math.round((raw - paid) * 10) / 10, target: Number(l.target_n), started: ws >= weekStart(from), from, href: m.href, paidBack: Math.round(paid * 10) / 10, noSales })
     }
   }
   cache.set(key, { at: Date.now(), data: out })
@@ -98,7 +124,8 @@ export async function assessTargets(day: string) {
     for (const who of (m.manager ? ['joe'] : staff)) {
       const target = scaled(Number(l.target_n), await daysWorked(who, prev), l.target_scale !== false)
       if (target <= 0) continue
-      const mine = await measured(m.key, who, prev, l.target_ref)
+      const raw = await measured(m.key, who, prev, l.target_ref)
+      const mine = raw - Math.min(raw, await carriedDebt(l, m.key, who, prev))   // work that paid the week before's catch-up does not count twice
       if (mine >= target) continue
       await addPoint({ staff: who, points: pts, lawId: l.id, reason: `${label(l)}: ${Math.round(mine * 10) / 10} of ${Math.round(target * 10) / 10} ${m.unit} in the week of ${prev} (the weekly target is ${Number(l.target_n)}${l.target_scale !== false ? ', scaled to the days worked' : ''})`, source: 'target', ref: `target:${l.id}:${prev}`, day, by: 'system' })
     }
