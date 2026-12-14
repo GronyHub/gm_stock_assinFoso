@@ -54,6 +54,10 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
     // The Team's shared pages, for everyone, at the end of the bar (14 Dec 2026): each has a Who line (Everyone, then each person). Moved here from the Team and person pages.
     ...([['b:done', '✔', 'Done'], ['b:points', '⚖', 'Points'], ['b:rules', '📜', 'Tasks and rules'], ['b:training', '🎓', 'Training']] as const).map(([k, icon, label], i) => (
       { key: k, icon, label, active: here(shop?.tab === k), go: () => openShop(k), line: i === 0 })),
+    // The rest of the old Team page (14 Dec 2026), the same way: Tasks, Summary, Dress and display, Meeting, Pay, Profile; Guide and Logs for the owner and Joe.
+    ...([['b:tasks', '📋', 'Tasks'], ['b:summary', '📊', 'Summary'], ['b:dress', '👕', 'Dress and display'], ['b:meeting', '🗣️', 'Meeting'], ['b:pay', '💵', 'Pay'], ['b:profile', '👤', 'Profile'],
+      ...(isOwnerOrJoe ? [['b:guide', '📘', 'Guide'] as const] : []), ...(canSeeTeam ? [['b:logs', '🗒️', 'Logs'] as const] : [])] as const).map(([k, icon, label]) => (
+      { key: k, icon, label, active: here(shop?.tab === k), go: () => openShop(k) })),
   ]
   // Keep the page you are on in view when the row first shows and when you move between pages.
   // While the Team page is open it is the one highlighted bar button: nothing else looks selected behind it.

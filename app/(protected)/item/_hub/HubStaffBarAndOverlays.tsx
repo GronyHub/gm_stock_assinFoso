@@ -28,7 +28,6 @@ import ShopRota from '../_components/ShopRota'
 import PersonWaiting from '@/components/PersonWaiting'
 import TeamTaskTools from '@/components/TeamTaskTools'
 import SubPages from './SubPages'
-import { useTeamStaffChips, saveTeamStaffChips } from '@/lib/usePropertyTypes'
 import LawSearch from '@/components/LawSearch'
 import ActivityDurationsPanel from '../_components/ActivityDurationsPanel'
 import HubFilterBar from './HubFilterBar'
@@ -61,12 +60,12 @@ const GROUP_SECTIONS: Record<string, { heading: string; test: (k: string, label:
 }
 
 export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
-  const staffChips = useTeamStaffChips()   // the Team page chips staff see (Settings > Team page for staff)
+  const [pickTick, bump] = useState(0)   // re-opens the Tasks page on another person when a photo is tapped
   const [viewPerson, setViewPerson] = useState<string | null>(null)   // an owner or manager has tapped someone else's photo in the top row
   const [teamOpen, setTeamOpen] = useState(false)   // the owner's Team page (the bottom bar's Team tab opens it with this event)
   useEffect(() => { window.dispatchEvent(new CustomEvent('team-state', { detail: teamOpen || !!viewPerson })) }, [teamOpen, viewPerson])   // a page opened from the top row (a person, Team): the bottom bar shows nothing selected
-  useEffect(() => { const f = () => setTeamOpen(true); const c = () => { setTeamOpen(false); setViewPerson(null) }; window.addEventListener('open-team', f); window.addEventListener('close-team', c); return () => { window.removeEventListener('open-team', f); window.removeEventListener('close-team', c) } }, [])
-  useEffect(() => { const f = (e: Event) => { const n = String((e as CustomEvent).detail ?? ''); if (n) { setTeamOpen(false); setViewPerson(n.toLowerCase()) } }; window.addEventListener('open-person', f); return () => window.removeEventListener('open-person', f) })
+  useEffect(() => { const f = () => { if (isOwnerOrJoe) openShop('b:tasks'); else openShop('b:done') }; const c = () => { setTeamOpen(false); setViewPerson(null) }; window.addEventListener('open-team', f); window.addEventListener('close-team', c); return () => { window.removeEventListener('open-team', f); window.removeEventListener('close-team', c) } }, [])
+  useEffect(() => { const f = (e: Event) => { const n = String((e as CustomEvent).detail ?? ''); if (n) { pendingWho['b:tasks'] = n.toLowerCase(); openShop('b:tasks'); bump(x => x + 1) } }; window.addEventListener('open-person', f); return () => window.removeEventListener('open-person', f) })
   const { initialTab, outerTab, lossView, search, setLiveManageSection, manageSideOptions, fixedCategoryIds, activeStaff, items, waitingBy, embedRef, embedUrl, personal, setPersonal, barH, barRef, shop, setShop, openShop, openPersonal, navSlotEl, isDesktop, role, username, isOwnerOrJoe, canManage, canSeeManage, canSeeTeam, routablePages, liveTapsStatus, liveTodaySalesTotal, salesByStaff, pickItemsMode, renderSectionFlags, goItemsMode, renderTabSwitcher } = h
   const { canSeeUsers, openerViolations, assignments, deadlines, assignedBy, assignedOn, vSettings, goToViolation, globalFlags, propertiesInitialTab, myStaffName, viewingName, staffTimeSignal } = h as any
   // The row's height, so the full-screen pages (Team, Item 360) start just under it.
@@ -152,7 +151,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
     return () => window.removeEventListener('goto-page', f)
   }) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { window.dispatchEvent(new CustomEvent('waiting-view', { detail: personal?.tab === 'waiting' || shop?.tab === 'todo' })) }, [personal, shop])
-  return (<>{teamOpen && <HubTeamPage h={h} sections={waitingSections({ person: '', self: String(username ?? '').toLowerCase(), canManage: true }).filter(x => isOwnerOrJoe || staffChips.includes(x.key))} onClose={() => setTeamOpen(false)} />}<TeamStaffChipsDialog /><div className="relative flex-1 min-w-0 min-h-0 flex flex-col">
+  return (<>{teamOpen && <HubTeamPage h={h} sections={waitingSections({ person: '', self: String(username ?? '').toLowerCase(), canManage: true })} onClose={() => setTeamOpen(false)} />}<div className="relative flex-1 min-w-0 min-h-0 flex flex-col">
           {/* Staff time bar + tab switcher: on desktop these portal into
               Nav's own top strip (see lib/navSlot.ts) instead of rendering
               here, reclaiming the two rows they used to occupy so
@@ -163,8 +162,8 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
           {/* The thin who-is-in row at the very top of the phone app, on every page: photo ring, what each person recorded, worked / time in the shop, and the Shop total. Penalty points only for owners and managers. */}
           {!isDesktop && (
             <>
-              <div ref={barRef} id="top-who-row" className="sticky top-0 z-[75]"><PresentStaffBar activeStaff={personal?.name ?? viewPerson ?? (shop?.tab === 'todo' ? String(username ?? '') : null)} shopActive={teamOpen || (!isOwnerOrJoe && !staffChips.length && shop?.tab === 'b:done')} waitingBy={{ ...(waitingBy ?? {}), [String(username ?? '').toLowerCase()]: { total: Number((h as any).myDayBadge ?? 0), now: Number((h as any).myDayUrgent ?? 0) } }} onOpenShop={() => { setViewPerson(null); if (teamOpen) setTeamOpen(false); else if (!isOwnerOrJoe && !staffChips.length) { if (shop?.tab === 'b:done') h.setShop(null); else openShop('b:done') } else window.dispatchEvent(new CustomEvent('open-team')) }} roster={activeStaff} salesTotal={liveTapsStatus === 'ok' ? `₵${formatPrice(liveTodaySalesTotal)}` : '₵…'}
-                selfName={username} onOpenStaff={(n: string) => { const k = n.toLowerCase(); if (k === String(username ?? '').toLowerCase()) { setViewPerson(null); setTeamOpen(false); if (shop?.tab === 'todo') h.setShop(null); else openShop('todo') } else if (isOwnerOrJoe || canManage) { setTeamOpen(false); setViewPerson(cur => (cur === k ? null : k)) } }} salesBy={salesByStaff} includeSelf showPoints={!!isOwnerOrJoe} /></div>
+              <div ref={barRef} id="top-who-row" className="sticky top-0 z-[75]"><PresentStaffBar activeStaff={personal?.name ?? viewPerson ?? (shop?.tab === 'todo' ? String(username ?? '') : null)} shopActive={shop?.tab === (isOwnerOrJoe ? 'b:tasks' : 'b:done')} waitingBy={{ ...(waitingBy ?? {}), [String(username ?? '').toLowerCase()]: { total: Number((h as any).myDayBadge ?? 0), now: Number((h as any).myDayUrgent ?? 0) } }} onOpenShop={() => { const t = isOwnerOrJoe ? 'b:tasks' : 'b:done'; if (shop?.tab === t) h.setShop(null); else openShop(t) }} roster={activeStaff} salesTotal={liveTapsStatus === 'ok' ? `₵${formatPrice(liveTodaySalesTotal)}` : '₵…'}
+                selfName={username} onOpenStaff={(n: string) => { const k = n.toLowerCase(); if (k === String(username ?? '').toLowerCase()) { setViewPerson(null); setTeamOpen(false); if (shop?.tab === 'todo') h.setShop(null); else openShop('todo') } else if (isOwnerOrJoe || canManage) { pendingWho['b:tasks'] = k; openShop('b:tasks'); bump(n => n + 1) } }} salesBy={salesByStaff} includeSelf showPoints={!!isOwnerOrJoe} /></div>
               {viewPerson && <HubPersonPage canSeeAs={!!isOwnerOrJoe} key={viewPerson} name={viewPerson} onClose={() => setViewPerson(null)} sections={waitingSections({ person: viewPerson, self: String(username ?? '').toLowerCase(), canManage: true })} />}
             </>
           )}
@@ -224,6 +223,18 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
                     if (shop.tab === 'b:done') return <WhoPage key="d" id="b:done" title="Done" me={me} boss={boss} everyone={<TodayContent />} person={pt('done')} />
                     if (shop.tab === 'b:points') return <WhoPage key="p" id="b:points" title="Points" me={me} boss={boss} everyone={boss ? <iframe key="pen" src="/penalties" title="Penalty Points" className="h-[75vh] w-full border-0" /> : null} person={pt('violations')} />
                     if (shop.tab === 'b:rules') return <WhoPage key="r" id="b:rules" title="Tasks and rules" me={me} boss={boss} everyone={<SubPages pages={[{ key: 'search', label: 'Search', node: <div className="p-2"><LawSearch /></div> }, ...(boss ? [{ key: 'all', label: 'All', node: <iframe key="not" src="/handbook-announcements" title="Tasks and notices" className="h-[75vh] w-full border-0" /> }, { key: 'questions', label: 'Questions', node: <iframe key="qg" src="/laws/groups" title="Question groups" className="h-[75vh] w-full border-0" /> }] : [])]} />} person={pt('laws')} />
+                    // The rest of the old Team page (14 Dec 2026): the same contents, now each a bottom-bar page with a Who line.
+                    const team = (k: string) => waitingSections({ person: '', self: me, canManage: true }).find(x => x.key === k)?.node ?? null
+                    const one = (w: string, k: string) => waitingSections({ person: w, self: me, canManage: boss || !!canManage }).find(x => x.key === k)?.node ?? <p className="p-3 text-sm text-gray-500">Nothing to show here.</p>
+                    const seeAs = (w: string) => (boss && w !== me ? <button type="button" title={`See the app as ${staffLabel(w)}`} aria-label={`See the app as ${staffLabel(w)}`} onClick={() => { void fetch('/api/impersonate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: w }) }).then(r => { if (r.ok) window.location.href = '/item' }) }} className="shrink-0 rounded-full bg-amber-100 px-1.5 text-[12px] leading-5">👁</button> : null)
+                    if (shop.tab === 'b:tasks') return <WhoPage key={'k' + pickTick} id="b:tasks" title="Tasks" me={me} boss={boss} end={seeAs} everyone={boss ? team('tasks') : null} person={w => (w === me ? <PersonWaiting /> : <PersonWaiting forName={w} />)} />
+                    if (shop.tab === 'b:summary') return <WhoPage key="s" id="b:summary" title="Summary" me={me} boss={boss} everyone={boss ? team('summary') : null} person={w => <PersonSummary key={w} who={w} />} />
+                    if (shop.tab === 'b:dress') return <WhoPage key="dr" id="b:dress" title="Dress and display" me={me} boss={boss} everyone={boss ? team('dress') : null} person={w => one(w, 'dressCode')} />
+                    if (shop.tab === 'b:meeting') return <WhoPage key="m" id="b:meeting" title="Meeting" me={me} boss={boss} everyone={boss ? team('meeting') : null} person={pt('meeting')} />
+                    if (shop.tab === 'b:pay') return <WhoPage key="pa" id="b:pay" title="Pay" me={me} boss={boss} everyone={canSeeTeam ? team('pay') : null} person={w => one(w, 'payslips')} />
+                    if (shop.tab === 'b:profile') return <WhoPage key="pr" id="b:profile" title="Profile" me={me} boss={boss} everyone={boss ? team('profile') : null} person={w => <>{one(w, 'profile')}{w !== me && boss ? one(w, 'more') : null}</>} />
+                    if (shop.tab === 'b:guide' && boss) return <><ChipLine title="Guide" items={[]} cur="" onPick={() => {}} />{team('guide')}</>
+                    if (shop.tab === 'b:logs' && canSeeTeam) return <><ChipLine title="Logs" items={[]} cur="" onPick={() => {}} />{team('logs')}</>
                     if (shop.tab === 'b:training') return <WhoPage key="t" id="b:training" title="Training" me={me} boss={boss} everyone={<HubTrainingList mgr={boss} me={me} />} person={w => <TrainingRecords key={w + 'tr'} person={w} canRecord={boss} />} />
                     return null
                   })()}
@@ -336,29 +347,6 @@ function TimesPage({ who, boss, team, person }: { who: string; boss: boolean; te
   </>)
 }
 
-// Settings > Team page for staff: tick the Team chips staff may open. Opened by the 'open-team-staff-chips' event from Settings.
-const STAFF_CHOICES: [string, string][] = [['tasks', "Tasks (everyone's)"], ['summary', 'Summary'], ['dress', 'Dress and display'], ['meeting', 'Meeting'], ['guide', 'Guide']]
-function TeamStaffChipsDialog() {
-  const cur = useTeamStaffChips()
-  const [open, setOpen] = useState(false)
-  const [pick, setPick] = useState<string[]>([])
-  useEffect(() => { const f = () => { setPick(cur); setOpen(true) }; window.addEventListener('open-team-staff-chips', f); return () => window.removeEventListener('open-team-staff-chips', f) }, [cur])
-  if (!open) return null
-  return (
-    <div className="fixed inset-0 z-[95] flex items-end bg-black/40" onClick={() => setOpen(false)}>
-      <div role="dialog" aria-label="Team page for staff" className="mx-auto w-full max-w-md space-y-2 rounded-t-2xl bg-white p-3 pb-6 text-gray-900" onClick={e => e.stopPropagation()}>
-        <p className="text-sm font-bold">Team page for staff</p>
-        <p className="text-[12px] text-gray-500">Staff see only the ticked chips when they tap the Team box. You and Joe always see every chip. Pay, Profile and Logs are never shown to staff.</p>
-        {STAFF_CHOICES.map(([k, label]) => (
-          <label key={k} className="flex items-center gap-2 border-b border-gray-100 py-1 text-[13px]">
-            <input type="checkbox" checked={pick.includes(k)} onChange={e => setPick(p => e.target.checked ? [...p, k] : p.filter(x => x !== k))} />{label}
-          </label>
-        ))}
-        <button type="button" onClick={async () => { if (await saveTeamStaffChips(pick)) setOpen(false) }} className="w-full rounded-xl bg-[#14213D] py-2 text-sm font-bold text-white">Save</button>
-      </div>
-    </div>
-  )
-}
 
 // The Rota page on the bottom bar: the compact week (each person by day, with earlier and later weeks) for everyone. The owner and Joe also get Plan:
 // the standard week, re-generating the month and absences.
@@ -372,11 +360,11 @@ function RotaPage({ boss, week, plan }: { boss: boolean; week: React.ReactNode; 
 
 // A bottom-bar page with a Who line: Everyone (when there is a whole-team view) and then each person (the owner and Joe) or Me (staff).
 const pendingWho: Record<string, string> = {}   // a link asked for this person on that page
-function WhoPage({ id, title, me, boss, everyone, person }: { id: string; title: string; me: string; boss: boolean; everyone: React.ReactNode | null; person: (p: string) => React.ReactNode }) {
+function WhoPage({ id, title, me, boss, everyone, person, end }: { id: string; title: string; me: string; boss: boolean; everyone: React.ReactNode | null; person: (p: string) => React.ReactNode; end?: (p: string) => React.ReactNode }) {
   const people = boss ? ACTIVE_STAFF_ORDERED : [me]
   const [sel, setSel] = useState(() => { const w = pendingWho[id]; delete pendingWho[id]; return w && people.includes(w) ? w : everyone ? '' : me })
   return (<>
-    <ChipLine title={title} items={[...(everyone ? [{ key: '', label: 'Everyone' }] : []), ...people.map(p => ({ key: p, label: p === me ? 'Me' : staffLabel(p) }))]} cur={sel} onPick={setSel} />
+    <ChipLine title={title} items={[...(everyone ? [{ key: '', label: 'Everyone' }] : []), ...people.map(p => ({ key: p, label: p === me ? 'Me' : staffLabel(p) }))]} cur={sel} onPick={setSel} end={sel && end ? end(sel) : undefined} />
     {sel ? person(sel) : everyone}
   </>)
 }
