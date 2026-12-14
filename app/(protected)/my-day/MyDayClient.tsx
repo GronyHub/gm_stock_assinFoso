@@ -78,7 +78,7 @@ export default function MyDayClient({ onNavigate, forName = '', lens = 'todo', t
       {items === null && <p className="text-sm text-gray-500">Loading…</p>}
       {items && !shown.length && <p className="rounded-xl bg-green-50 p-3 text-sm font-bold text-green-800">✅ {team || lens === 'notdone' ? 'Nothing is overdue.' : `Nothing is waiting${who ? ` for ${name}` : ' for you'}.`}</p>}
       {density === 'full' ? (
-        <TaskEngineList persistKey={`tasks-${who || 'me'}`} hideWho={!!who || !team} emptyText="Nothing waiting." rows={shown.map(i => lineOf({ key: i.key, time: i.time ?? (i.state ? '' : TAG[i.urgency]), title: i.title, who: i.who, type: i.type, category: i.category, detail: i.detail, count: i.count,
+        <TaskEngineList persistKey={`tlist-${who || 'me'}`} hideWho={!!who || !team} emptyText="Nothing waiting." rows={shown.map(i => lineOf({ key: i.key, time: i.time ?? (i.state ? '' : TAG[i.urgency]), title: i.title, who: i.who, type: i.type, category: i.category, detail: i.detail, count: i.count,
             mark: i.state === 'done' ? 'done' : i.state === 'not' ? 'no' : isOver(i) ? 'miss' : undefined, onOpen: canTap(i) ? () => go(i) : undefined }))} />
       ) : (
       <div className={tileGrid(density)}>

@@ -54,7 +54,7 @@ export function PersonDayTiles({ person, date, density }: { person: string; date
           ))}
         </div>)}
       {items && shown.length > 0 && density === 'full' && (
-        <TaskEngineList persistKey="tasks-day" hideWho rows={shown.map(i => lineOf({ key: i.key, time: i.time, title: i.title, who: i.who, type: i.type, category: i.category, detail: i.detail,
+        <TaskEngineList persistKey="tlist-day" hideWho rows={shown.map(i => lineOf({ key: i.key, time: i.time, title: i.title, who: i.who, type: i.type, category: i.category, detail: i.detail,
             mark: i.state === 'done' ? 'done' : i.state === 'not' ? 'no' : i.state === 'miss' || i.state === 'late' ? 'miss' : undefined }))} />)}
       {items && shown.length > 0 && density !== 'full' && (
         <div className={tileGrid(density)}>

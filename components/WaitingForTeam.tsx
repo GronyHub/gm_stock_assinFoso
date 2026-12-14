@@ -197,7 +197,7 @@ export default function WaitingForTeam({ canManage, below, noPeople, sections, r
               {fduties && BANDS.map(b => { const rows = fduties.filter(mine).filter(d => b.test(d)); if (!rows.length) return null; return (
                 <div key={b.key}>
                   <p className="mb-0.5 text-[12px] font-extrabold uppercase tracking-wide text-gray-500">{b.label}</p>
-                  <TaskEngineList persistKey="tasks-coming" hideWho={!!person} rows={rows.map(d => lineOf({ key: d.key, time: d.kind === 'task' ? `${String(Math.floor((d.shown ?? d.due) / 60)).padStart(2, '0')}:${String((d.shown ?? d.due) % 60).padStart(2, '0')}${d.mins ? ` · ${d.mins} min` : ''}` : d.time || undefined,
+                  <TaskEngineList persistKey="tlist-coming" hideWho={!!person} rows={rows.map(d => lineOf({ key: d.key, time: d.kind === 'task' ? `${String(Math.floor((d.shown ?? d.due) / 60)).padStart(2, '0')}:${String((d.shown ?? d.due) % 60).padStart(2, '0')}${d.mins ? ` · ${d.mins} min` : ''}` : d.time || undefined,
                     title: `${canManage && (d.mgr || d.role === 'Joe') ? '🔒 ' : ''}${d.title}`, who: d.role && d.role !== 'Joe' ? `${d.role}${d.owner ? ` · ${nm(d.owner)}` : ''}` : d.owner ? nm(d.owner) : d.role ?? 'Everyone', type: d.typeLabel ?? LAW_TYPES.find(x => x.key === d.lawType)?.label, category: d.category, detail: d.detail ?? d.note, count: d.count, fallback: 'Planned',
                     onOpen: d.kind === 'task' && sel > today ? () => openFuture(d) : d.kind === 'task' || d.kind === 'periodic' ? () => setPeek(d) : d.href ? () => go(d.href!) : undefined, lawHref: lawPageHref(d.lawId, d.category) ?? undefined }))} />
                 </div>) })}
