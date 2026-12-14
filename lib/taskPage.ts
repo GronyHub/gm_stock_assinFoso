@@ -6,6 +6,13 @@ const AREA_PAGE: Record<string, string> = {
   display: 'Shop checks', clean: 'Shop checks', equipment: 'Shop checks', security: 'Shop checks', staff: 'Team',
 }
 const FLAG_PAGE: Record<string, string> = { live: 'Live', log: 'Sales Log', bills: 'Bills', loss: 'GDS LOSS', team: 'Team', adverts: 'Adverts', expenses: 'Non Prop. Exp.', customers: 'Customers', vendors: 'Vendors', cash: 'Cash left' }
+import { LAW_AREAS, lawInArea } from './lawAreas'
+// The page a rule belongs to, from its topic and subtopic (Stock & records / Counts -> Live, Stock & records / Sales Log -> Sales Log, Adverts -> Adverts).
+export const pageOfLaw = (category: string | null | undefined, subcategory: string | null | undefined) => {
+  if (!category) return undefined
+  const a = LAW_AREAS.find(x => lawInArea(x, { category, subcategory: subcategory ?? null })) ?? LAW_AREAS.find(x => x.match.some(m => m.cat === category))
+  return a ? AREA_PAGE[a.key] : undefined
+}
 export const pageOfArea = (areaKey: string | null | undefined) => (areaKey ? AREA_PAGE[areaKey] : undefined)
 export const pageOfFlag = (flagPage: string | null | undefined) => (flagPage ? FLAG_PAGE[flagPage] ?? 'Live' : undefined)
 

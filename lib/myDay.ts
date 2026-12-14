@@ -42,6 +42,20 @@ type DayOpts = { viewing?: boolean; lens?: 'all' | 'todo' | 'notdone'; plain?: b
 // The list is built from ~15 queries and asked for by several badges, the team view and every open tab, so identical asks within 30 seconds share one answer
 // (and one in-flight build). Anything that ticks a task clears it so the person's own list never lags behind their tap.
 const g = globalThis as unknown as { __myDayCache?: Map<string, { at: number; p: Promise<MyDayItem[]> }> }
+// Each live rule's page (from its topic), so a weekly target, weekly tick or deadline shows the page it comes from, not just "Team". Kept 10 minutes.
+let lawPageCache: { at: number; p: Promise<Map<number, string>> } | null = null
+function lawPages(): Promise<Map<number, string>> {
+  if (lawPageCache && Date.now() - lawPageCache.at < 600000) return lawPageCache.p
+  const p = (async () => {
+    const { pageOfLaw } = await import('./taskPage')
+    const rows = await sql`SELECT id, category, subcategory FROM page_laws WHERE status = 'live'` as unknown as { id: number; category: string | null; subcategory: string | null }[]
+    const m = new Map<number, string>()
+    for (const r of rows) { const pg = pageOfLaw(r.category, r.subcategory); if (pg) m.set(r.id, pg) }
+    return m
+  })().catch(() => new Map<number, string>())
+  lawPageCache = { at: Date.now(), p }
+  return p
+}
 export function clearMyDayCache() { g.__myDayCache?.clear() }
 export function myDay(me: string, user: unknown, opts: DayOpts = {}): Promise<MyDayItem[]> {
   const cache = (g.__myDayCache ??= new Map())
@@ -81,7 +95,8 @@ async function myDayBuild(me: string, user: unknown, opts: DayOpts = {}): Promis
   const tasks = mine.filter(d => d.kind === 'task')
   const late = tasks.filter(d => d.state === 'late' || d.state === 'now')
   const cap = opts.lens === 'notdone' ? 500 : 8
-  const meta = (d: Duty) => ({ who: me1, page: d.page, category: d.category ?? undefined, type: d.typeLabel ?? lawTypeLabel(d.lawType), lawId: d.lawId, ...(d.kind === 'task' && d.tileKind ? { tile: { id: d.id, kind: d.tileKind } } : {}) })   // tile: lets the list record it on its line
+  const lp = await lawPages()
+  const meta = (d: Duty) => ({ who: me1, page: d.page ?? (d.lawId ? lp.get(d.lawId) : undefined), category: d.category ?? undefined, type: d.typeLabel ?? lawTypeLabel(d.lawType), lawId: d.lawId, ...(d.kind === 'task' && d.tileKind ? { tile: { id: d.id, kind: d.tileKind } } : {}) })   // tile: lets the list record it on its line
   for (const d of late.slice(0, cap)) {
     const mins = nowMin - (d.shown ?? d.due)
     add({ key: `task-${d.id}`, icon: '⏳', title: d.title, time: hhmm(d.shown ?? d.due) + (d.mins ? ` · ${d.mins} min` : ''), ...meta(d), detail: `Due ${hhmm(d.shown ?? d.due)}${mins > 0 ? `, ${mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`} late` : ''}.${d.lawId != null ? ' Left undone at day end it costs a point.' : ''}`, count: 1, urgency: mins >= 30 ? 'now' : 'soon', href: `/todo?tile=${d.id}` })
@@ -141,9 +156,10 @@ export async function personDay(me: string, date: string, _user?: unknown): Prom
   const all = await allDutiesForDate(date, { includeManagerLaws: true, canSee: p => p === me })
   // Duties for everyone (a one-off for the whole team, a weekly law nobody is named for) are on each person's list too.
   const mine = all.filter(d => fallsOn(d, me))
+  const lp = await lawPages()
   return mine.map(d => {
     const hh = d.kind === 'task' ? `${String(Math.floor((d.shown ?? d.due) / 60)).padStart(2, '0')}:${String((d.shown ?? d.due) % 60).padStart(2, '0')}` : d.time || undefined
-    const base = { key: `${d.state}-${d.key}`, title: d.title, time: hh, who: cap1(me), page: d.page, category: d.category ?? undefined, type: d.typeLabel ?? lawTypeLabel(d.lawType), count: 0, urgency: 'later' as const }
+    const base = { key: `${d.state}-${d.key}`, title: d.title, time: hh, who: cap1(me), page: d.page ?? (d.lawId ? lp.get(d.lawId) : undefined), category: d.category ?? undefined, type: d.typeLabel ?? lawTypeLabel(d.lawType), count: 0, urgency: 'later' as const }
     const by = d.by ? cap1(d.by) : cap1(me)
     if (d.state === 'plan') return { ...base, icon: '🕘', detail: d.detail ?? (d.kind === 'task' ? `Planned for ${hh}.` : 'Planned.') }
     if (d.state === 'done') return { ...base, icon: KIND_ICON[d.kind] ?? '✅', state: 'done' as const, detail: d.detail ?? `Done by ${by}${d.at ? ` at ${d.at}` : ''}.` }
