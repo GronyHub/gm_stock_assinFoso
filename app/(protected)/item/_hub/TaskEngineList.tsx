@@ -1,5 +1,5 @@
 'use client'
-import ListEngine, { type EngineCol, type EnginePage } from './ListEngine'
+import ListEngine, { type EngineChip, type EngineCol, type EnginePage, type SortOption } from './ListEngine'
 import { openTaskCard, shortStatus } from '@/components/TaskTile'
 import { areaForCategory } from '@/lib/lawAreas'
 
@@ -8,6 +8,7 @@ import { areaForCategory } from '@/lib/lawAreas'
 export type TaskLine = {
   key: string; time: string; mins?: string; title: string; who?: string; kind?: string; from?: string; status: string; tone: string; note?: string
   onOpen?: () => void; lawHref?: string
+  rank?: number   // for sorting by status: 0 late or missed, 1 due now or today, 2 later or planned, 3 done
   act?: { tileId: number; tap: boolean; recorded: boolean }   // a task that can be recorded right on its line (a plain Yes / Not done task); other kinds open their form with Answer
 }
 const dash = <span className="text-gray-300">—</span>
@@ -19,15 +20,24 @@ async function recordTap(tileId: number, value: 'Done' | 'Not done', extra: { no
   changed?.()
 }
 const btn = 'rounded px-1.5 font-bold leading-[18px]'
+const mins = (t: string) => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : 9999 }
+const SORTS: SortOption[] = [
+  { id: 'time', label: 'Time', hint: 'earliest first', key: 'time', dir: 1 },
+  { id: 'status', label: 'Status', hint: 'late first', key: 'status', dir: 1 },
+  { id: 'kind', label: 'Kind', hint: 'A to Z', key: 'kind', dir: 1 },
+  { id: 'from', label: 'From', hint: 'A to Z', key: 'from', dir: 1 },
+  { id: 'who', label: 'Who', hint: 'A to Z', key: 'who', dir: 1 },
+  { id: 'task', label: 'Task', hint: 'A to Z', key: '__left', dir: 1 },
+]
 const COLS: Record<string, EngineCol<TaskLine>> = {
   yes: { label: 'Done', w: 40, tip: 'Record it as done now (a task with a form opens it: Answer)', render: r => (!r.act ? dash : r.act.recorded ? <span className="font-bold text-green-700">✓</span> : r.act.tap ? <button type="button" onClick={e => { e.stopPropagation(); void recordTap(r.act!.tileId, 'Done') }} className={`${btn} bg-green-600 text-white`}>✓</button> : <button type="button" onClick={e => { e.stopPropagation(); r.onOpen?.() }} className={`${btn} bg-blue-600 text-white`}>Answer</button>) },
   no: { label: 'Not', w: 36, tip: 'Not done, with the reason (a real reason excuses the point)', render: r => (r.act?.tap && !r.act.recorded ? <button type="button" onClick={e => { e.stopPropagation(); const why = window.prompt('Why was it not done? (a real reason excuses the point)')?.trim(); if (why && why.length >= 4) void recordTap(r.act!.tileId, 'Not done', { note: why }); else if (why) window.alert('Write the reason in a few words.') }} className={`${btn} bg-gray-500 text-white`}>✗</button> : dash) },
   earlier: { label: 'Earlier', w: 46, tip: 'It was done earlier: give the time', render: r => (r.act?.tap && !r.act.recorded ? <button type="button" onClick={e => { e.stopPropagation(); const t = window.prompt('What time was it done? (for example 09:40)')?.trim(); if (!t) return; if (!/^\d{1,2}:\d{2}$/.test(t)) { window.alert('Write the time like 09:40.'); return } void recordTap(r.act!.tileId, 'Done', { done_at: t.padStart(5, '0') }) }} className={`${btn} bg-indigo-100 text-indigo-800`}>⏱</button> : dash) },
-  time: { label: 'Time', w: 40, tip: 'When it is due', render: r => <span className="font-bold tabular-nums text-gray-800">{r.time || '—'}</span>, sort: r => r.time },
-  status: { label: 'Status', w: 58, tip: 'Late, due today, done', render: r => (r.status ? <span className={`font-bold ${r.tone}`}>{r.status}</span> : dash), sort: r => r.status },
+  time: { label: 'Time', w: 40, tip: 'When it is due', render: r => <span className="font-bold tabular-nums text-gray-800">{r.time || '—'}</span>, sort: r => mins(r.time) },
+  status: { label: 'Status', w: 58, tip: 'Late, due today, done', render: r => (r.status ? <span className={`font-bold ${r.tone}`}>{r.status}</span> : dash), sort: r => (r.rank ?? 2) * 10000 + mins(r.time) },
   takes: { label: 'Takes', w: 38, tip: 'How long it takes', render: r => (r.mins ? <span className="text-gray-600">{r.mins}</span> : dash) },
   from: { align: 'left', label: 'From', w: 96, tip: 'The page or topic the task belongs to', render: r => (r.from ? <span className="block truncate text-gray-800">{r.from}</span> : dash), sort: r => r.from ?? '' },
-  kind: { align: 'left', label: 'Kind', w: 84, tip: 'Task, decision, review, fix task...', render: r => (r.kind ? <span className="block truncate text-gray-600">{r.kind}</span> : dash), sort: r => r.kind ?? '' },
+  kind: { align: 'left', label: 'Kind', w: 70, tip: 'Task, decision, review, fix task...', render: r => (r.kind ? <span className="block truncate text-gray-600">{r.kind}</span> : dash), sort: r => r.kind ?? '' },
   who: { align: 'left', label: 'Who', w: 64, tip: 'Who it falls on', render: r => (r.who ? <span className="block truncate font-semibold text-indigo-800">{r.who}</span> : dash), sort: r => r.who ?? '' },
   note: { align: 'left', label: 'Note', w: 230, tip: 'More about it', render: r => (r.note ? <span className="block truncate text-gray-600">{r.note}</span> : dash) },
   card: { label: 'Card', w: 36, tip: "The task's own card: what, how, why, the rule", render: r => (r.lawHref ? <a href={r.lawHref} onClick={e => { e.stopPropagation(); if (openTaskCard(r.lawHref!)) e.preventDefault() }} className="font-bold text-blue-700">ⓘ</a> : dash) },
@@ -39,13 +49,24 @@ export default function TaskEngineList({ rows, hideWho, persistKey, emptyText, o
   const canAct = rows.some(r => r.act)
   const pages = [
     ...(canAct ? [page('Do', 'Record each task right here: ✓ done, ✗ not done (with the reason), ⏱ done earlier.', ['time', 'status', 'yes', 'no', 'earlier'])] : []),
-    page('When', 'Time, status and how long it takes.', ['time', 'status', 'takes']),
+    page('When', 'Time, status, kind and how long it takes.', ['time', 'status', 'kind', 'takes']),
     page('Where from', 'The page or topic each task belongs to.', hideWho ? ['from', 'kind'] : ['from', 'kind', 'who']),
     page('Note', 'More about each task.', ['note'], true),
     page('Card', 'The task card, and open it to record.', ['card', 'open']),
   ]
+  // Filters by status, kind, the page it comes from and (on team lists) who: one chip for each value the list holds.
+  const uniq = (f: (r: TaskLine) => string | undefined) => Array.from(new Set(rows.map(f).filter((x): x is string => !!x))).sort()
+  const chips: EngineChip<TaskLine>[] = [
+    { key: 'st:late', label: 'Late', level: 'status', kind: 'info', test: r => r.rank === 0 },
+    { key: 'st:due', label: 'Due', level: 'status', kind: 'info', test: r => r.rank === 1 },
+    { key: 'st:later', label: 'Later', level: 'status', kind: 'info', test: r => r.rank === 2 },
+    { key: 'st:done', label: 'Done', level: 'status', kind: 'info', test: r => r.rank === 3 },
+    ...uniq(r => r.kind).map(k => ({ key: `k:${k}`, label: k, level: 'kind', kind: 'info' as const, test: (r: TaskLine) => r.kind === k })),
+    ...uniq(r => r.from).map(f => ({ key: `f:${f}`, label: f, level: 'from', kind: 'info' as const, test: (r: TaskLine) => r.from === f })),
+    ...(hideWho ? [] : uniq(r => r.who).map(w => ({ key: `w:${w}`, label: w, level: 'who', kind: 'info' as const, test: (r: TaskLine) => r.who === w }))),
+  ]
   return (
-    <ListEngine<TaskLine> noFlagsColumn noLawsPage hideAllChip chips={[]} rows={rows} rowKey={r => r.key} persistKey={persistKey}
+    <ListEngine<TaskLine> noFlagsColumn noLawsPage chips={chips} chipsOneLine levelLabels={{ status: 'STATUS', kind: 'KIND', from: 'FROM', who: 'WHO' }} sortOptions={SORTS} rows={rows} rowKey={r => r.key} persistKey={persistKey}
       leftHeader="Task" leftWidth={150} leftSort={r => r.title.toLowerCase()} searchText={r => `${r.title} ${r.from ?? ''} ${r.kind ?? ''} ${r.who ?? ''}`}
       leftCell={r => <span className="line-clamp-2 min-w-0 pl-1.5 pr-1 text-[11px] leading-[12px] text-gray-900">{r.title}</span>}
       rowHeight={r => (r.title.length > 34 ? 28 : 22)}
@@ -57,10 +78,11 @@ export default function TaskEngineList({ rows, hideWho, persistKey, emptyText, o
 export function lineOf(x: { key: string; time?: string | null; title: string; who?: string | null; type?: string | null; category?: string | null; detail?: string | null; count?: number; mark?: 'done' | 'miss' | 'no'; fallback?: string; onOpen?: () => void; lawHref?: string; act?: TaskLine['act'] }): TaskLine {
   const [t, m] = String(x.time ?? '').split(' · ')
   const st = shortStatus(x.detail, x.mark, x.count)
+  const rank = x.mark === 'done' || x.mark === 'no' ? 3 : x.mark === 'miss' || /late|missed/i.test(st.text) ? 0 : /^(Now|Today|To confirm)$/i.test(st.text || x.fallback || '') || /^Today$/i.test(String(x.time ?? '')) ? 1 : 2
   const kind = x.type && !/^(Recurring task|Task \(done on a schedule\))$/i.test(x.type) ? x.type : 'Task'
   return {
     key: x.key, time: t || '', mins: m ? m.replace(/\s*min$/, 'm') : undefined, title: x.title, who: x.who ?? undefined, kind,
     from: x.category ? (areaForCategory(x.category)?.label ?? x.category) : undefined,
-    status: st.text || x.fallback || '', tone: st.tone, note: x.detail ?? undefined, onOpen: x.onOpen, lawHref: x.lawHref, act: x.act,
+    status: st.text || x.fallback || '', tone: st.tone, note: x.detail ?? undefined, onOpen: x.onOpen, lawHref: x.lawHref, act: x.act, rank,
   }
 }
