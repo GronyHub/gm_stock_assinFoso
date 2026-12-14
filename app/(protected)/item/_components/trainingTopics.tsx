@@ -451,7 +451,31 @@ export const TOPICS: Topic[] = [
       <div className="space-y-3">
         <p className="text-sm text-gray-700">This is the first view of the Counts page -- every count ever entered, newest day first, with: Item, Group, Qty counted, <strong>Exp</strong> (what the records expected), <strong>Loss/Gain</strong> (the difference -- red for a loss, amber for a gain), Time, who counted it (By), Source, and Notes.</p>
         <p className="text-sm text-gray-700">Use <strong>Edit</strong> on a row to correct a mistyped quantity or note. <strong>Del</strong> (where visible -- owner-level only) removes a count record entirely.</p>
+        <Callout>Time counts: on the day of a count, a bill received or a sale made after the count time belongs to the next count, not this one (since 14 Dec 2026). A loss or gain you do not understand? See "Loss or gain on a count: what to check and how to clear it".</Callout>
         <Callout>This table doubles as the old "Loss by Date" feed -- use the All/Losses/Gains filter and the search box above it to narrow down to just the discrepancies, and the period-summary strip (All-Time/Yesterday/Week/Month/Year) for a quick loss total at a glance.</Callout>
+      </div>
+    ),
+  },
+  {
+    id: 'loss-gain-fix',
+    title: 'Loss or gain on a count: what to check and how to clear it',
+    group: 'Counts',
+    keywords: 'loss gain count expected wrong false mismatch bill received after count sale wrong item recount edit reason damaged miscount fix cancel net zero',
+    body: (
+      <div className="space-y-3">
+        <p className="text-sm text-gray-700"><strong>How the figure is worked out.</strong> Expected = the last count, plus bills received and packs opened (GMC), minus sales and service use, up to the time of this count. On the day of a count, only what was entered <strong>before</strong> the count time is included: a bill received, or a sale tapped, after you counted belongs to the <strong>next</strong> count. The time that counts is the time it was entered in the app (for an order, the time it was marked received).</p>
+        <p className="text-sm font-bold text-gray-900">When a count shows a loss or gain, check in this order:</p>
+        <Steps items={[
+          <span key="1"><strong>Did something arrive or sell near the count time?</strong> Open the item in Item 360 and compare the time of the count with the time of the bill or sale. If the bill was entered after the count, the stock is right and the loss is not real: nothing to fix.</span>,
+          <span key="2"><strong>Was a bill entered late, or not at all?</strong> Goods that arrived but were never entered make a loss; enter the bill with its true date. Enter bills when the goods arrive, so the time is right.</span>,
+          <span key="3"><strong>Was a sale tapped on the wrong item?</strong> For example the 250g toner refill instead of the 500g. Look at that item and its look-alike for sales in the days before the count. Use Undo on the wrong tap, then tap the right item.</span>,
+          <span key="4"><strong>Recount.</strong> If you are not sure, count again. A miscount is the most common cause of a gain of 1 or a loss of 1.</span>,
+          <span key="5"><strong>Still a real difference?</strong> Give the true reason when asked (damaged, taken for the shop, expired). That is the record of what happened, and it needs no other fix.</span>,
+        ]} />
+        <p className="text-sm text-gray-700"><strong>A gain of 1 in one count and a loss of 1 in the next.</strong> They usually cancel: one unit was wrongly missing from the records, then it went (damaged, used, or sold). Check the sales between the two counts for a wrong tap. If you cannot find a cause, the net is zero, so you can leave both as they are.</p>
+        <p className="text-sm text-gray-700"><strong>Editing a count.</strong> Use Edit on the count only to correct a typing mistake or a real miscount, and give the reason. Do not change a count only to make a loss or gain disappear: the record of what happened is lost with it. Deleting a count is for owner-level people only.</p>
+        <Callout>Example: Bino counted 2 packs of A3 260g Double at 2:55pm. The 24 packs were marked received at 2:57pm, two minutes later. Stock on hand is 26 and there is no loss. Before 14 Dec 2026 the app judged by date only and showed a loss of 24.</Callout>
+        <Callout kind="warn">Opening a new pack (GMC pack reset) sets the count itself, so on the day of a reset the day alone is used, not the time.</Callout>
       </div>
     ),
   },
@@ -535,7 +559,7 @@ export const TOPICS: Topic[] = [
           ['CP', 'Cost Price -- what the shop paid for one unit; used to calculate margin.'],
           ['WIC', 'Walk-In Customer -- a normal, real sale.'],
           ['GMC', 'Grony Multimedia as Customer -- stock taken for the shop own internal use, not a real sale.'],
-          ['Expected', 'What the records say should be on the shelf on a given day: the last count, plus bills/GMC-ins, minus sales/service use, all added up since that count.'],
+          ['Expected', 'What the records say should be on the shelf on a given day: the last count, plus bills/GMC-ins, minus sales/service use, all added up since that count. On the day of a count only what happened before the count time is included.'],
           ['Loss / Gain', 'The difference between Expected and what was actually counted -- a loss when less was found than expected, a gain when more was.'],
           ['Dormant', 'An item whose last two counts were both zero with no bill since -- paused from the count rotation until restocked.'],
           ['Count cadence', 'How often an item is due for a count -- Daily, Every N days, or Automatic (system-decided).'],
