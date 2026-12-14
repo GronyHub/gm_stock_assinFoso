@@ -1,5 +1,6 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useSession } from 'next-auth/react'
 import PersonSummary from '@/components/PersonSummary'
 import ConfirmTasks from '@/components/ConfirmTasks'
 import CashChoices from '@/components/CashChoices'
@@ -44,7 +45,9 @@ export default function WaitingForTeam({ canManage, below, noPeople, sections, r
   // Filter by person: on Today anyone can; on other dates only the people the signed-in supervisor may look at.
   const [who, setWho] = useState('')
   const [viewable, setViewable] = useState<string[]>([])
-  const [self, setSelf] = useState('')
+  const [selfApi, setSelf] = useState('')
+  const { data: sess } = useSession()
+  const self = selfApi || String((sess?.user as { username?: string } | undefined)?.username ?? '').toLowerCase()   // never empty once signed in: an empty name would show everyone's tasks on my own page
   useEffect(() => { fetch('/api/my-day?people=1', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => { setViewable(Array.isArray(d?.people) ? d.people : []); setSelf(String(d?.self ?? '')) }).catch(() => {}) }, [])
   // Everyone, the owner and Joe too, opens this page on their own name: what they have to do is what they see first. The owner and Joe can pick Everyone or one person from the list.
   const whoTouched = useRef(false)
