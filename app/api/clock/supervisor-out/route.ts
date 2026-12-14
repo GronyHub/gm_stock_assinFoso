@@ -8,6 +8,7 @@ import { parseTimeMins } from '@/lib/staffTimes'
 import { ensureAttendance, lastActivity, firstActivityMins, setClockOut, to12h, hhmmTo12h, REVIEW_FROM } from '@/lib/attendance'
 import { pushToUsers } from '@/lib/checklistAlerts'
 import { cap } from '@/lib/strings'
+import { clockLockMessage } from '@/lib/clockLock'
 import { NextRequest } from 'next/server'
 
 // A supervisor clocks a staff member out when they have evidence the person is not at the shop (CCTV, a call, a photo...). Who: the owner and Joe for anyone,
@@ -34,7 +35,8 @@ export async function GET(req: NextRequest) {
       const [t] = await sql`SELECT actual_in FROM staff_times WHERE LOWER(staff_name) = ${staff} AND work_date = ${day} AND actual_in IS NOT NULL`
       if (t) return success({ can: true, open: false })
       const f = await firstActivityMins(staff, day)
-      return success({ can: true, open: false, canIn: true, date: day, firstActivity: f == null ? null : to12h(f) })
+      const locked = await clockLockMessage(staff)
+      return success({ can: true, open: false, canIn: true, date: day, firstActivity: f == null ? null : to12h(f), locked, ownerCan: (session.user as { role?: string }).role === 'owner' })
     }
     const inM = parseTimeMins(rec.actual_in)!
     const a = await lastActivity(staff, rec.d, inM)
