@@ -135,7 +135,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
     ]
   }
   const inGroup = ['dashboard', 'todo', 'home'].includes(shop?.tab ?? '') || (!mgr && shop?.tab === 'laws')
-  const bottomPage = shop?.tab === 'rota' || shop?.tab === 'times' || !!shop?.tab.startsWith('b:')   // Rota and Time: bottom-bar pages of their own (14 Dec 2026), with their own head line
+  const bottomPage = shop?.tab === 'rota' || shop?.tab === 'times' || shop?.tab === 'm:advert' || !!shop?.tab.startsWith('b:')   // Rota and Time: bottom-bar pages of their own (14 Dec 2026), with their own head line
   const rowItems = shop ? ([...(inGroup ? [['todo', '🙋 Me'], ['home', '✔ Done']] : []), ...(inGroup ? [] : [...['times', '🕐 Times'], ...(isOwnerOrJoe ? [['rota', '🗓 Rota']] : [])]), ...(!inGroup && mgr ? [['penalties', '⚖ Penalty Points'], ...manageSideOptions().map(o => [`m:${o.key}`, o.label, o.badge] as const), ...(canSeeManage ? [...ADVERT_ITEMS.map(a => [`m:${a.key}`, `${a.icon} ${a.label}`]), ...GRONY_CHECKS_ITEMS.map(a => [`m:${a.key}`, `${a.icon} ${a.label}`])] : []), ['tasks', '📣 Tasks & notices'], ['guide', '🧭 Owner Guide']] : [])] as unknown as [ShopTab, string, number?][]) : []
   // A figure made on another page links to it: any list asks with window.dispatchEvent(new CustomEvent('goto-page', { detail: { page } })).
   useEffect(() => {
@@ -215,6 +215,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
                   {shop.tab === 'training' && <HubTrainingList mgr={!!isOwnerOrJoe} me={String(username ?? '').toLowerCase()} />}
                   {shop.tab === 'analytics' && <div className="h-full"><HubAnalytics h={h} /></div>}
                   {shop.tab === 'rota' && <RotaPage boss={!!isOwnerOrJoe} week={<RotaMonth />} plan={<div className="p-2"><ShopRota canManage /></div>} />}   {/* the compact week for everyone; the owner and Joe plan it under Plan */}
+                  {shop.tab === 'm:advert' && <ChipLine title="Advert files" items={[]} cur="" onPick={() => {}} />}
                   {shop.tab === 'times' && <TimesPage who={String(username ?? '').toLowerCase()} boss={!!isOwnerOrJoe} team={<div className="p-2"><ShopTeamTimes username={username} role={role} canManage={isOwnerOrJoe} /></div>} person={p => <StaffMemberPersonalTab key={p + 'times'} hideTabs staffName={p} initialTab={'times' as never} username={h.username} role={h.role} canManage={h.canManage} staffRoster={STAFF_ROSTER} routablePages={h.routablePages} categoryIds={h.fixedCategoryIds} />} />}
                   {shop.tab.startsWith('b:') && (() => {
                     // The Team's shared pages on the bottom bar (14 Dec 2026): Everyone, then each person (the owner and Joe), or the person themselves (staff).
