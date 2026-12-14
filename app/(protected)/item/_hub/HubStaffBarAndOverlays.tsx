@@ -25,7 +25,8 @@ import { TeamBody } from './HubTeamReadOnly'
 import HubAdvertsList from './HubAdvertsList'
 import HubRulesList from './HubRulesList'
 import ShopRota from '../_components/ShopRota'
-import { PromptJoeButton } from '@/components/PromptJoe'
+import PersonWaiting from '@/components/PersonWaiting'
+import TeamTaskTools from '@/components/TeamTaskTools'
 import SubPages from './SubPages'
 import LawSearch from '@/components/LawSearch'
 import ActivityDurationsPanel from '../_components/ActivityDurationsPanel'
@@ -101,7 +102,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
     if (!person) return cm ? [
       // Same names and order as each person's page (14 Dec 2026): a person's page is their slice of these. Merged 14 Dec 2026: Display into Dress, HR into Profile,
       // Notices and Questions into Tasks and rules, App info into Guide, Prompt Joe onto Tasks; Task times is in Settings > Activity times.
-      { key: 'tasks', label: 'Tasks', node: <>{role === 'owner' && <div className="flex justify-end border-b border-gray-200 px-2 py-1"><PromptJoeButton /></div>}<WaitingForTeam canManage /></> },   // everyone's tasks today
+      { key: 'tasks', label: 'Tasks', node: <PersonWaiting everyone tools={<TeamTaskTools owner={role === 'owner'} />} /> },   // everyone's tasks: the same table as a person's Tasks, with a Who column (14 Dec 2026)
       { key: 'summary', label: 'Summary', node: <HubTeamList /> },
       { key: 'rota', label: 'Rota', node: <div className="p-2"><ShopRota canManage /></div> },
       { key: 'times', label: 'Time', node: <div className="p-2"><ShopTeamTimes username={username} role={role} canManage={!!isOwnerOrJoe} /></div> },   // everyone's times, day by day: where a past day's times are seen and corrected

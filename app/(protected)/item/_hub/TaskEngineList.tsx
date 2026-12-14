@@ -40,7 +40,7 @@ const COLS: Record<string, EngineCol<TaskLine>> = {
   takes: { label: 'Takes', w: 38, tip: 'How long it takes', render: r => (r.mins ? <span className="text-gray-600">{r.mins}</span> : dash) },
   from: { align: 'left', label: 'From', w: 96, tip: 'The page or topic the task belongs to', render: r => (r.from ? <span className="block truncate text-gray-800">{r.from}</span> : dash), sort: r => r.from ?? '' },
   kind: { align: 'left', label: 'Kind', w: 70, tip: 'Task, decision, review, fix task...', render: r => (r.kind ? <span className="block truncate text-gray-600">{r.kind}</span> : dash), sort: r => r.kind ?? '' },
-  who: { align: 'left', label: 'Who', w: 64, tip: 'Who it falls on', render: r => (r.who ? <span className="block truncate font-semibold text-indigo-800">{r.who}</span> : dash), sort: r => r.who ?? '' },
+  who: { align: 'left', label: 'Who', w: 46, tip: 'Who it falls on', render: r => (r.who ? <span className="block truncate font-semibold text-indigo-800">{r.who}</span> : dash), sort: r => r.who ?? '' },
   note: { align: 'left', label: 'Note', w: 230, tip: 'More about it', render: r => (r.note ? <span className="block truncate text-gray-600">{r.note}</span> : dash) },
   card: { label: 'Card', w: 36, tip: "The task's own card: what, how, why, the rule", render: r => (r.lawHref ? <a href={r.lawHref} onClick={e => { e.stopPropagation(); if (openTaskCard(r.lawHref!)) e.preventDefault() }} className="font-bold text-blue-700">ⓘ</a> : dash) },
   open: { label: 'Open', w: 40, tip: 'Open it to record or answer it', render: r => (r.onOpen ? <button type="button" onClick={e => { e.stopPropagation(); r.onOpen!() }} className="rounded bg-[#14213D] px-1.5 font-bold text-white">›</button> : dash) },
@@ -51,8 +51,8 @@ export default function TaskEngineList({ rows, hideWho, persistKey, emptyText, o
   const canAct = rows.some(r => r.act)
   const pages = [
     ...(canAct ? [page('Do', 'Record each task right here: ✓ done, ✗ not done (with the reason), ⏱ done earlier.', ['time', 'status', 'yes', 'no', 'earlier'])] : []),
-    page('When', 'Time, status, kind and how long it takes.', ['time', 'status', 'kind', 'takes']),
-    page('Where from', 'The page or topic each task belongs to.', hideWho ? ['from', 'kind'] : ['from', 'kind', 'who']),
+    page('When', hideWho ? 'Time, status, kind and how long it takes.' : 'Who, time, status, kind and how long it takes.', hideWho ? ['time', 'status', 'kind', 'takes'] : ['who', 'time', 'status', 'kind', 'takes']),   // a team list: Who comes first, the rest is the same as a person's list
+    page('Where from', 'The page or topic each task belongs to.', hideWho ? ['from', 'kind'] : ['who', 'from', 'kind']),
     page('Note', 'More about each task.', ['note'], true),
     page('Card', 'The task card, and open it to record.', ['card', 'open']),
   ]

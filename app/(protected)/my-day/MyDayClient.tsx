@@ -12,7 +12,8 @@ const TONE = { now: 'border-red-300 bg-red-50', soon: 'border-amber-300 bg-amber
 const TAG = { now: 'Now', soon: 'Today', later: 'When you can' } as const
 
 // Waiting for me: everything the signed-in person owes or must decide, from every part of the app, most urgent first.
-export default function MyDayClient({ onNavigate, forName = '', lens = 'todo', team = false, density: densityProp }: { onNavigate?: (i: MyDayItem) => void; forName?: string; lens?: 'todo' | 'notdone' | 'all'; team?: boolean; density?: TileDensity } = {}) {
+// everyone: the Team page's Tasks, every person's rows in one table with a Who column (read-only, like a person's page); extraTools sit on the table's button row.
+export default function MyDayClient({ onNavigate, forName = '', lens = 'todo', team = false, everyone = false, extraTools, density: densityProp }: { onNavigate?: (i: MyDayItem) => void; forName?: string; lens?: 'todo' | 'notdone' | 'all'; team?: boolean; everyone?: boolean; extraTools?: React.ReactNode; density?: TileDensity } = {}) {
   const [items, setItems] = useState<MyDayItem[] | null>(null)
   const [ownDensity, setDensity] = useTileDensity()
   const [filter, setFilter] = useState<'all' | 'waiting' | 'overdue' | 'done'>('all')
@@ -21,8 +22,8 @@ export default function MyDayClient({ onNavigate, forName = '', lens = 'todo', t
   // A supervisor looking at a team member's list gets it from that person's own page (forName): read-only, with a reminder button.
   const who = forName
   const [msg, setMsg] = useState('')
-  const load = (w = who) => fetch('/api/my-day?' + (team ? 'team=1' : `lens=${lens}` + (w ? `&for=${encodeURIComponent(w)}` : '')), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => { setItems(d?.items ?? []); setOwners(d?.who ?? {}) }).catch(() => setItems([]))
-  useEffect(() => { setItems(null); void load(forName) }, [forName, lens, team])
+  const load = (w = who) => fetch('/api/my-day?' + (everyone ? 'everyone=1' : team ? 'team=1' : `lens=${lens}` + (w ? `&for=${encodeURIComponent(w)}` : '')), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => { setItems(d?.items ?? []); setOwners(d?.who ?? {}) }).catch(() => setItems([]))
+  useEffect(() => { setItems(null); void load(forName) }, [forName, lens, team, everyone])
   // Whatever gets done leaves the list (it is then in Done): refresh when the tab is shown again and every minute.
   useEffect(() => {
     const again = () => { if (document.visibilityState === 'visible') void load(forName) }
@@ -30,23 +31,24 @@ export default function MyDayClient({ onNavigate, forName = '', lens = 'todo', t
     const t = setInterval(again, 60000)
     return () => { document.removeEventListener('visibilitychange', again); window.removeEventListener('focus', again); clearInterval(t) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [forName, lens, team])
+  }, [forName, lens, team, everyone])
   async function remind() {
     const r = await fetch('/api/my-day/remind', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: who }) })
     const j = await r.json().catch(() => ({}))
     setMsg(r.ok ? (j.message ?? 'Reminder sent.') : (j.error ?? 'Could not send.')); setTimeout(() => setMsg(''), 4000)
   }
   // A supervisor looking at someone else's list: a checklist task opens in Waiting for team (where it can be read, and answered or overruled); a standing duty opens the page where it is done.
-  const taskId = (i: MyDayItem) => /^(?:task|tasknext|taskdone)-(\d+)$/.exec(i.key)?.[1]
+  const taskId = (i: MyDayItem) => /(?:^|:)(?:task|tasknext|taskdone)-(\d+)$/.exec(i.key)?.[1]
   const open = (path: string) => { if (window.parent !== window) window.parent.postMessage({ type: 'open-path', path }, window.location.origin); else window.location.href = path }
-  const canTap = (i: MyDayItem) => who ? !!(taskId(i) || i.href) : !!(i.href || i.hub)
+  const viewing = !!who || everyone   // someone else's rows: tap opens where it is read, nothing is answered here
+  const canTap = (i: MyDayItem) => viewing ? !!(taskId(i) || i.href) : !!(i.href || i.hub)
   const go = (i: MyDayItem) => {
     if (onNavigate) { onNavigate(i); return }
-    if (who) { const t = taskId(i); if (t) open(`/todo?tile=${t}`); else if (i.href) open(i.href); return }
+    if (viewing) { const t = taskId(i); if (t) open(`/todo?tile=${t}`); else if (i.href) open(i.href); return }
     if (i.hub) window.parent.postMessage({ type: 'open-personal', tab: i.hub }, window.location.origin); else if (i.href) window.location.href = i.href
   }
   // CCTV reviews keep their duty tile (no separate card any more).
-  const everything = items?.filter(i => !(i.inline && !who && lens !== 'notdone' && !i.key.startsWith('cctv-'))) ?? []
+  const everything = items?.filter(i => !(i.inline && !viewing && lens !== 'notdone' && !i.key.startsWith('cctv-'))) ?? []
   // "Done" holds only what was really finished; an "all clear" tile (nothing waiting) is not work done.
   const isDone = (i: MyDayItem) => (i.state === 'done' || i.state === 'not') && !i.clear
   const isOver = (i: MyDayItem) => !i.state && i.count > 0 && (i.key.startsWith('task-') || i.key === 'tasks-more' || i.urgency === 'now')
@@ -74,13 +76,13 @@ export default function MyDayClient({ onNavigate, forName = '', lens = 'todo', t
       </div>
       )}
       {msg && <p className="rounded-lg bg-gray-900 px-3 py-1.5 text-xs text-white">{msg}</p>}
-      {!who && !team && lens !== 'notdone' && <ClockNotices onChange={() => void load()} />}
-      {!who && !team && lens !== 'notdone' && <div className={tileGrid(density)}><ClockApprovals density={density} /></div>}
-      {!who && !team && lens !== 'notdone' && <PenaltyDecisions onChange={() => void load()} />}
+      {!viewing && !team && lens !== 'notdone' && <ClockNotices onChange={() => void load()} />}
+      {!viewing && !team && lens !== 'notdone' && <div className={tileGrid(density)}><ClockApprovals density={density} /></div>}
+      {!viewing && !team && lens !== 'notdone' && <PenaltyDecisions onChange={() => void load()} />}
       {items === null && <p className="text-sm text-gray-500">Loading…</p>}
-      {items && !shown.length && <p className="rounded-xl bg-green-50 p-3 text-sm font-bold text-green-800">✅ {team || lens === 'notdone' ? 'Nothing is overdue.' : `Nothing is waiting${who ? ` for ${name}` : ' for you'}.`}</p>}
+      {items && !shown.length && <p className="rounded-xl bg-green-50 p-3 text-sm font-bold text-green-800">✅ {team || lens === 'notdone' ? 'Nothing is overdue.' : `Nothing is waiting${everyone ? ' for anyone' : who ? ` for ${name}` : ' for you'}.`}</p>}
       {density === 'full' ? (
-        <TaskEngineList tools={<>{who && (lens === 'notdone' ? shown.length > 0 : true) && <button type="button" onClick={() => void remind()} title={`Remind ${name}`} aria-label={`Remind ${name}`} className="chip-xs flex h-5 shrink-0 items-center rounded-full border border-white/50 px-1 text-[10px]">🔔<span className="hidden sm:inline"> Remind {name}</span></button>}<button type="button" onClick={() => void load()} title="Refresh" aria-label="Refresh" className="chip-xs flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white/50 p-0 text-[10px]">↻<span className="hidden sm:inline"> Refresh</span></button></>} persistKey={`tlist-${who || 'me'}`} hideWho={!!who || !team} emptyText="Nothing waiting." rows={shown.map(i => lineOf({ key: i.key, time: i.time ?? (i.state ? '' : TAG[i.urgency]), title: i.title, who: i.who, type: i.type, category: i.category, page: i.page, detail: i.detail, count: i.count,
+        <TaskEngineList tools={<>{extraTools}{who && (lens === 'notdone' ? shown.length > 0 : true) && <button type="button" onClick={() => void remind()} title={`Remind ${name}`} aria-label={`Remind ${name}`} className="chip-xs flex h-5 shrink-0 items-center rounded-full border border-white/50 px-1 text-[10px]">🔔<span className="hidden sm:inline"> Remind {name}</span></button>}<button type="button" onClick={() => void load()} title="Refresh" aria-label="Refresh" className="chip-xs flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white/50 p-0 text-[10px]">↻<span className="hidden sm:inline"> Refresh</span></button></>} persistKey={`tlist-${everyone ? 'team' : who || 'me'}`} hideWho={everyone ? false : !!who || !team} emptyText="Nothing waiting." rows={shown.map(i => lineOf({ key: i.key, time: i.time ?? (i.state ? '' : TAG[i.urgency]), title: i.title, who: i.who, type: i.type, category: i.category, page: i.page, detail: i.detail, count: i.count,
             mark: i.state === 'done' ? 'done' : i.state === 'not' ? 'no' : isOver(i) ? 'miss' : undefined, onOpen: canTap(i) ? () => go(i) : undefined }))} />
       ) : (
       <div className={tileGrid(density)}>
