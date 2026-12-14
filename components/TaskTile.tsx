@@ -65,24 +65,31 @@ export function TaskRow({ time, title, who, type, detail, stripe, bg, mark, badg
   time?: string | null; title: string; who?: string | null; type?: string | null; detail?: string | null
   stripe: string; bg: string; mark?: 'done' | 'miss' | 'no'; badge?: number; onClick?: () => void; lawHref?: string
 }) {
+  // A table line: a narrow colour stripe, TIME, the TASK (two lines at most), WHO and type, then the mark and the details link. Small type, no empty gaps.
   const [at, len] = String(time ?? '').split(' · ')
-  const text = title.replace(/\s+(?=\(\d+\)\s)/g, '\n')
+  const text = title.replace(/\s+(?=\(\d+\)\s)/g, ' ')
   return (
-    <div className={`relative flex items-stretch overflow-hidden rounded-lg border border-gray-200 ${bg}`}>
-      <span className={`w-1.5 shrink-0 ${stripe}`} />
-      <button type="button" onClick={onClick} onContextMenu={e => e.preventDefault()} disabled={!onClick} className="flex min-h-[3.9rem] flex-1 select-none items-start gap-2 px-2 py-1.5 text-left active:opacity-70 disabled:active:opacity-100">
-        <span className="w-[3.3rem] shrink-0 leading-tight">
-          <span className="block text-[13px] font-extrabold text-gray-700">{at || ' '}</span>
-          {len ? <span className="block text-[11px] font-semibold text-gray-500">{len}</span> : null}
+    <div className={`relative flex items-stretch border-b border-gray-200 last:border-b-0 ${bg}`}>
+      <span className={`w-1 shrink-0 ${stripe}`} />
+      <button type="button" onClick={onClick} onContextMenu={e => e.preventDefault()} disabled={!onClick} className="grid min-h-[2rem] min-w-0 flex-1 select-none grid-cols-[2.6rem_minmax(0,1fr)_auto] items-start gap-x-1.5 px-1.5 py-1 text-left active:opacity-70 disabled:active:opacity-100">
+        <span className="leading-none">
+          <span className="block text-[11px] font-extrabold text-gray-700">{at || ' '}</span>
+          {len ? <span className="block text-[9px] font-semibold text-gray-500">{len}</span> : null}
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="block whitespace-pre-line break-words text-[14px] font-semibold leading-snug text-gray-900">{text}</span>
-          {detail ? <span className="mt-0.5 block text-[12px] leading-snug text-gray-600">{detail}</span> : null}
-          <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12px] font-bold text-indigo-800">{who ? <span>{who}</span> : null}{type && type !== 'Recurring task' ? <span className="font-semibold text-gray-500">{type}</span> : null}{badge && badge > 1 ? <span className="rounded-full bg-[#14213D] px-1.5 text-[11px] text-white">{badge}</span> : null}</span>
+        <span className="min-w-0">
+          <span className="line-clamp-2 block break-words text-[11px] font-semibold leading-[1.15] text-gray-900">{text}</span>
+          {detail ? <span className="line-clamp-1 block text-[10px] leading-tight text-gray-500">{detail}</span> : null}
         </span>
-        {mark ? <span className={`shrink-0 text-lg font-black leading-none ${mark === 'done' ? 'text-green-600' : mark === 'miss' ? 'text-red-600' : 'text-gray-500'}`}>{mark === 'done' ? '✓' : mark === 'miss' ? '✗' : '–'}</span> : null}
+        <span className="flex max-w-[5.2rem] flex-col items-end leading-tight">
+          {who ? <span className="max-w-full truncate text-[10px] font-bold text-indigo-800">{who}</span> : null}
+          {type && type !== 'Recurring task' ? <span className="max-w-full truncate text-[9px] font-semibold text-gray-500">{type}</span> : null}
+          {badge && badge > 1 ? <span className="mt-px rounded-full bg-[#14213D] px-1 text-[9px] font-bold text-white">{badge}</span> : null}
+        </span>
       </button>
-      {lawHref ? <a href={lawHref} title="The details of this task" aria-label="The details of this task" onClick={e => { e.stopPropagation(); if (openTaskCard(lawHref)) e.preventDefault() }} className="absolute left-[0.95rem] top-[2.5rem] text-[15px] leading-none text-blue-700">ⓘ</a> : null}
+      <span className="flex w-6 shrink-0 flex-col items-center justify-start gap-0.5 pt-1">
+        {mark ? <span className={`text-[13px] font-black leading-none ${mark === 'done' ? 'text-green-600' : mark === 'miss' ? 'text-red-600' : 'text-gray-500'}`}>{mark === 'done' ? '✓' : mark === 'miss' ? '✗' : '–'}</span> : null}
+        {lawHref ? <a href={lawHref} title="The details of this task" aria-label="The details of this task" onClick={e => { e.stopPropagation(); if (openTaskCard(lawHref)) e.preventDefault() }} className="text-[12px] leading-none text-blue-700">ⓘ</a> : null}
+      </span>
     </div>
   )
 }

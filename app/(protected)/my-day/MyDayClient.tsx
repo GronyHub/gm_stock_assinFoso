@@ -4,7 +4,7 @@ import type { MyDayItem } from '@/lib/myDay'
 import ClockNotices from '@/components/ClockNotices'
 import PenaltyDecisions from '@/components/PenaltyDecisions'
 import ClockApprovals from '@/components/ClockApprovals'
-import TaskTile, { DensityToggle, tileGrid, useTileDensity, type TileDensity } from '@/components/TaskTile'
+import TaskTile, { TaskRow, DensityToggle, tileGrid, useTileDensity, type TileDensity } from '@/components/TaskTile'
 
 
 const TONE = { now: 'border-red-300 bg-red-50', soon: 'border-amber-300 bg-amber-50', later: 'border-gray-200 bg-white' } as const
@@ -80,6 +80,16 @@ export default function MyDayClient({ onNavigate, forName = '', lens = 'todo', t
             <button key={k} type="button" onClick={() => setFilter(k)} className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-bold ${filter === k ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'}`}>{label} {n}</button>
           ))}
         </div>)}
+      {density === 'full' ? (
+        <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
+          {shown.map(i => (
+            <TaskRow key={i.key} time={i.time ?? (i.state ? undefined : TAG[i.urgency])} title={i.title} detail={i.detail} who={i.who} type={i.type} badge={i.count}
+              mark={i.state === 'done' ? 'done' : i.state === 'not' ? 'no' : isOver(i) ? 'miss' : undefined}
+              stripe={i.state === 'done' ? 'bg-green-500' : i.state === 'not' ? 'bg-gray-400' : i.urgency === 'now' ? 'bg-red-500' : i.urgency === 'soon' ? 'bg-amber-500' : 'bg-gray-300'}
+              bg={i.state === 'done' ? 'bg-green-50' : i.state === 'not' ? 'bg-gray-100' : i.urgency === 'now' ? 'bg-red-50' : i.urgency === 'soon' ? 'bg-amber-50' : 'bg-white'}
+              onClick={canTap(i) ? () => go(i) : undefined} />))}
+        </div>
+      ) : (
       <div className={tileGrid(density)}>
         {shown.map(i => (
           <TaskTile key={i.key} density={density} icon={i.icon} time={i.time ?? (i.state ? undefined : TAG[i.urgency])} title={i.title} detail={i.detail} who={i.who} category={i.category} type={i.type} badge={i.count}
@@ -87,6 +97,7 @@ export default function MyDayClient({ onNavigate, forName = '', lens = 'todo', t
             tone={i.state === 'done' ? 'border-green-400 bg-green-50' : i.state === 'not' ? 'border-gray-300 bg-gray-100' : i.urgency === 'now' ? 'border-red-300 bg-red-50' : i.urgency === 'soon' ? 'border-amber-300 bg-amber-50' : 'border-gray-200 bg-white'}
             onClick={canTap(i) ? () => go(i) : undefined} />))}
       </div>
+      )}
     </div>
   )
 }

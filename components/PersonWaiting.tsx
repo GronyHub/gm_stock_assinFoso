@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import type { MyDayItem } from '@/lib/myDay'
 import { addDays, CHECKLIST_START } from '@/lib/dailyChecksShared'
 import DateStrip from '@/components/DateStrip'
-import TaskTile, { DensityToggle, tileGrid, useTileDensity, type TileDensity } from '@/components/TaskTile'
+import TaskTile, { TaskRow, DensityToggle, tileGrid, useTileDensity, type TileDensity } from '@/components/TaskTile'
 import MyDayClient from '@/app/(protected)/my-day/MyDayClient'
 
 // Waiting for me: the same date strip as Waiting for team, filtered to one person. Today is their live list; another date holds only their own duties
@@ -53,7 +53,15 @@ export function PersonDayTiles({ person, date, density }: { person: string; date
             <button key={k} type="button" onClick={() => setF(k)} className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-bold ${f === k ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'}`}>{label} {c}</button>
           ))}
         </div>)}
-      {items && shown.length > 0 && (
+      {items && shown.length > 0 && density === 'full' && (
+        <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
+          {shown.map(i => (
+            <TaskRow key={i.key} time={i.time} title={i.title} detail={i.detail} who={i.who} type={i.type}
+              mark={i.state === 'done' ? 'done' : i.state === 'not' ? 'no' : i.state === 'miss' || i.state === 'late' ? 'miss' : undefined}
+              stripe={i.state === 'done' ? 'bg-green-500' : i.state === 'not' ? 'bg-gray-400' : i.state === 'miss' ? 'bg-red-500' : 'bg-gray-300'}
+              bg={i.state === 'done' ? 'bg-green-50' : i.state === 'not' ? 'bg-gray-100' : i.state === 'miss' ? 'bg-red-50' : 'bg-white'} />))}
+        </div>)}
+      {items && shown.length > 0 && density !== 'full' && (
         <div className={tileGrid(density)}>
           {shown.map(i => (
             <TaskTile key={i.key} density={density} icon={i.icon} time={i.time} title={i.title} detail={i.detail} who={i.who} category={i.category} type={i.type}
