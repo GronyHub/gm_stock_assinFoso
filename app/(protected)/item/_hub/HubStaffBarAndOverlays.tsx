@@ -16,7 +16,7 @@ import TrainingRecords from './TrainingRecords'
 import HubTrainingList from './HubTrainingList'
 import HubTeamList from './HubTeamList'
 import HubPersonPage, { ChipLine } from './HubPersonPage'
-import { TeamBody } from './HubTeamReadOnly'
+import { RotaMonth } from './HubTeamReadOnly'
 import PersonProfileView from '../_components/PersonProfileView'
 import DressCodeFlagsPanel from '../_components/DressCodeFlagsPanel'
 import StaffMeetingPanel from '../_components/StaffMeetingPanel'
@@ -218,7 +218,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
                   {shop.tab === 'team' && <HubTeamPanel h={h} />}
                   {shop.tab === 'training' && <HubTrainingList mgr={!!isOwnerOrJoe} me={String(username ?? '').toLowerCase()} />}
                   {shop.tab === 'analytics' && <div className="h-full"><HubAnalytics h={h} /></div>}
-                  {shop.tab === 'rota' && <RotaPage boss={!!isOwnerOrJoe} week={<TeamBody h={h} rotaOnly />} plan={<div className="p-2"><ShopRota canManage /></div>} />}   {/* the compact week for everyone; the owner and Joe plan it under Plan */}
+                  {shop.tab === 'rota' && <RotaPage boss={!!isOwnerOrJoe} week={<RotaMonth />} plan={<div className="p-2"><ShopRota canManage /></div>} />}   {/* the compact week for everyone; the owner and Joe plan it under Plan */}
                   {shop.tab === 'times' && <TimesPage who={String(username ?? '').toLowerCase()} boss={!!isOwnerOrJoe} team={<div className="p-2"><ShopTeamTimes username={username} role={role} canManage={isOwnerOrJoe} /></div>} person={p => <StaffMemberPersonalTab key={p + 'times'} hideTabs staffName={p} initialTab={'times' as never} username={h.username} role={h.role} canManage={h.canManage} staffRoster={STAFF_ROSTER} routablePages={h.routablePages} categoryIds={h.fixedCategoryIds} />} />}
                   {shop.tab === 'penalties' && <iframe key="v" src="/penalties" title="Penalty Points" className="h-full w-full border-0" />}
                   {shop.tab === 'tasks' && <iframe key="t" src="/handbook-announcements" title="Tasks and notices" className="h-full w-full border-0" />}
@@ -358,7 +358,7 @@ function TeamStaffChipsDialog() {
 function RotaPage({ boss, week, plan }: { boss: boolean; week: React.ReactNode; plan: React.ReactNode }) {
   const [sel, setSel] = useState('week')
   return (<>
-    <ChipLine title="Rota" items={boss ? [{ key: 'week', label: 'Week' }, { key: 'plan', label: 'Plan' }] : []} cur={sel} onPick={setSel} />
+    <ChipLine title="Rota" items={boss ? [{ key: 'week', label: 'Month' }, { key: 'plan', label: 'Plan' }] : []} cur={sel} onPick={setSel} />
     {sel === 'plan' && boss ? plan : week}
   </>)
 }

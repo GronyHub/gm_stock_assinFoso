@@ -90,3 +90,79 @@ export default function HubTeamReadOnly({ h, onClose }: { h: HubCtx; onClose: ()
     </div>
   )
 }
+
+// The Rota tab (14 Dec 2026): the same layout as Time. Dates down the side, one column per person, the month's planned hours on the first row;
+// each cell is the planned start (green), finish (orange) and length, with opener or closer under it. Off days say OFF. ‹ and › change the month.
+const SMON = ['Ja', 'Fe', 'Mr', 'Ap', 'My', 'Ju', 'Jl', 'Au', 'Se', 'Oc', 'No', 'De']
+const SDAY = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
+const FMON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+// The rota keeps times as "4:00pm" (older rows may be "16:00"): both are read.
+const mins = (t: string | null) => { const m = /^(\d{1,2}):(\d{2})\s*(am|pm)?/i.exec((t ?? '').trim()); if (!m) return null; let h = Number(m[1]) % (m[3] ? 12 : 24); if (m[3]?.toLowerCase() === 'pm') h += 12; return h * 60 + Number(m[2]) }
+const t12 = (t: string | null) => { const v = mins(t); if (v == null) return t ?? ''; const h = Math.floor(v / 60), m = v % 60; return `${h % 12 || 12}:${String(m).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}` }
+const len = (a: string | null, b: string | null) => { const x = mins(a), y = mins(b); return x == null || y == null ? 0 : y >= x ? y - x : y + 1440 - x }
+const hm = (m: number) => `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`
+export function RotaMonth() {
+  const now = new Date()
+  const [ym, setYm] = useState({ y: now.getUTCFullYear(), m: now.getUTCMonth() + 1 })
+  const [shifts, setShifts] = useState<Shift[] | null>(null)
+  useEffect(() => {
+    let live = true; setShifts(null)
+    fetch(`/api/rota?year=${ym.y}&month=${ym.m}`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null))
+      .then(j => { if (live) setShifts(((Array.isArray(j) ? j : j?.data) ?? []) as Shift[]) }).catch(() => { if (live) setShifts([]) })
+    return () => { live = false }
+  }, [ym])
+  const today = ymd(now)
+  const days = Array.from({ length: new Date(Date.UTC(ym.y, ym.m, 0)).getUTCDate() }, (_, i) => `${ym.y}-${String(ym.m).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`)
+  // Columns: everyone with a shift this month, in the order the rota lists them.
+  const people = Array.from(new Set((shifts ?? []).map(s => s.staff_name.toLowerCase())))
+  const cell = (p: string, d: string) => shifts?.find(s => s.staff_name.toLowerCase() === p && s.rota_date === d)
+  const total = (p: string) => (shifts ?? []).filter(s => s.staff_name.toLowerCase() === p && !s.is_off).reduce((a, s) => a + len(s.sched_in, s.sched_out), 0)
+  const label = (d: string) => { const x = new Date(`${d}T12:00:00Z`); return `${x.getUTCDate()} ${SMON[x.getUTCMonth()]} ${String(x.getUTCFullYear()).slice(-2)}-${SDAY[x.getUTCDay()]}` }
+  const move = (n: number) => setYm(c => { const m = c.m + n; return m < 1 ? { y: c.y - 1, m: 12 } : m > 12 ? { y: c.y + 1, m: 1 } : { y: c.y, m } })
+  return (
+    <div>
+      <div className="flex items-center gap-1 bg-gray-100 px-1.5 py-1">
+        <p className="min-w-0 flex-1 text-[12px] font-bold text-gray-700">{FMON[ym.m - 1]} {ym.y}</p>
+        <button type="button" onClick={() => move(-1)} aria-label="Earlier month" className="rounded bg-white px-2 text-[13px] font-bold text-gray-700 ring-1 ring-gray-300">‹</button>
+        <button type="button" onClick={() => setYm({ y: now.getUTCFullYear(), m: now.getUTCMonth() + 1 })} className="rounded bg-white px-2 text-[11px] font-bold text-gray-700 ring-1 ring-gray-300">This month</button>
+        <button type="button" onClick={() => move(1)} aria-label="Later month" className="rounded bg-white px-2 text-[13px] font-bold text-gray-700 ring-1 ring-gray-300">›</button>
+      </div>
+      {shifts === null && <p className="px-2 py-3 text-[13px] text-gray-400">Loading…</p>}
+      {shifts && people.length === 0 && <p className="px-2 py-3 text-[13px] text-gray-500">Nothing is planned for this month yet.</p>}
+      {shifts && people.length > 0 && (
+        <table className="w-full table-fixed text-[13px]">
+          <colgroup><col style={{ width: '22%' }} />{people.map(p => <col key={p} />)}</colgroup>
+          <thead className="border-b border-gray-200 bg-gray-50"><tr>
+            <th className="px-1.5 py-0.5 text-left text-[12px] font-semibold text-gray-500">Date</th>
+            {people.map(p => <th key={p} className="px-0.5 py-0.5 text-center text-[12px] font-semibold text-gray-500">{cap(p)}</th>)}
+          </tr></thead>
+          <tbody className="divide-y divide-gray-100">
+            <tr className="border-y-2 border-gray-300 bg-gray-100">
+              <td className="px-1.5 py-0.5 text-[12px] font-bold leading-tight text-gray-600">{FMON[ym.m - 1]} {ym.y}<br />Planned</td>
+              {people.map(p => <td key={p} className="px-0.5 py-0.5 text-center text-[12px] font-bold text-gray-700">{total(p) ? hm(total(p)) : '—'}</td>)}
+            </tr>
+            {days.map(d => (
+              <tr key={d} className={d === today ? 'bg-blue-50' : d < today ? 'opacity-60' : ''}>
+                <td className={`px-1.5 py-0 leading-tight ${d === today ? 'font-bold text-blue-800' : 'text-gray-600'}`}>{label(d)}</td>
+                {people.map(p => {
+                  const c = cell(p, d)
+                  return (
+                    <td key={p} className="px-0.5 py-0.5 text-center">
+                      {!c ? <span className="text-gray-300">—</span> : c.is_off || !c.sched_in ? <span className="text-[12px] text-gray-400">OFF</span> : (
+                        <div className="flex flex-col items-center leading-tight">
+                          <span className="text-green-700">{t12(c.sched_in)}</span>
+                          <span className="text-orange-600">{t12(c.sched_out)}</span>
+                          <span className="text-[12px] text-gray-400">{hm(len(c.sched_in, c.sched_out))}{c.role === 'opener' || c.role === 'closer' ? <b className="ml-1 font-bold text-indigo-700">{c.role}</b> : null}</span>
+                        </div>
+                      )}
+                    </td>
+                  )
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  )
+}
