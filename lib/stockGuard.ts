@@ -57,7 +57,7 @@ export async function packPairingCheck(itemId: number, itemName: string, date: s
 // conversions credited in since, minus everything recorded as used/sold
 // (its own sales lines and any services that consume it). Returns null when
 // there's no earlier count to anchor on (nothing to judge against).
-export async function expectedStockAt(itemId: number, date: string, at?: string | Date | null): Promise<number | null> {   // at = the time of the count being judged (when it is judged later): events on that day after it are not expected yet
+export async function expectedStockAt(itemId: number, date: string, at?: string | Date | null): Promise<number | null> {   // at = the time of the count being judged later: bills entered after it that day are not expected yet
   const atTs = at ? new Date(at as string).toISOString().replace('T', ' ').replace('Z', '') : null
   const [c0] = await sql`
     SELECT count_date::date::text AS d, SUM(quantity_counted) AS qty, MAX(counted_at) FILTER (WHERE COALESCE(notes, '') NOT ILIKE '%PACK RESET%') AS cat
@@ -79,27 +79,30 @@ export async function expectedStockAt(itemId: number, date: string, at?: string 
       ), 0) AS bills,
       COALESCE((
         SELECT SUM(srl.quantity * COALESCE(src.units_per_pack, 1))
-        FROM sales_events srl
+        FROM sales_receipt_lines srl
+        JOIN sales_receipts sr ON sr.id = srl.receipt_id
         JOIN items src ON src.id = srl.item_id
         WHERE src.converts_to_item_id = ${itemId}
           AND COALESCE(src.product_type, 'goods') <> 'service'
-          AND srl.customer_name = 'Grony Multimedia as Customer'
-          AND gm_after_count(srl.receipt_date::date, srl.at, ${c0.d}::date, ${c0.cat}::timestamp) AND NOT gm_after_count(srl.receipt_date::date, srl.at, ${date}::date, ${atTs}::timestamp)
+          AND sr.customer_name = 'Grony Multimedia as Customer'
+          AND sr.receipt_date::date > ${c0.d} AND sr.receipt_date::date <= ${date}
       ), 0) AS conv_in,
       COALESCE((
         SELECT SUM(srl.quantity)
-        FROM sales_events srl
+        FROM sales_receipt_lines srl
+        JOIN sales_receipts sr ON sr.id = srl.receipt_id
         WHERE srl.item_id = ${itemId}
-          AND gm_after_count(srl.receipt_date::date, srl.at, ${c0.d}::date, ${c0.cat}::timestamp) AND NOT gm_after_count(srl.receipt_date::date, srl.at, ${date}::date, ${atTs}::timestamp)
+          AND sr.receipt_date::date > ${c0.d} AND sr.receipt_date::date <= ${date}
       ), 0) AS direct_used,
       COALESCE((
         SELECT SUM(srl.quantity * COALESCE(src.units_per_pack, 1))
-        FROM sales_events srl
+        FROM sales_receipt_lines srl
+        JOIN sales_receipts sr ON sr.id = srl.receipt_id
         JOIN items src ON src.id = srl.item_id
         WHERE src.converts_to_item_id = ${itemId}
           AND src.product_type = 'service'
-          AND (srl.customer_name IS NULL OR srl.customer_name <> 'Grony Multimedia as Customer')
-          AND gm_after_count(srl.receipt_date::date, srl.at, ${c0.d}::date, ${c0.cat}::timestamp) AND NOT gm_after_count(srl.receipt_date::date, srl.at, ${date}::date, ${atTs}::timestamp)
+          AND (sr.customer_name IS NULL OR sr.customer_name <> 'Grony Multimedia as Customer')
+          AND sr.receipt_date::date > ${c0.d} AND sr.receipt_date::date <= ${date}
       ), 0) AS service_used
   `
 

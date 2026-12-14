@@ -38,27 +38,30 @@ export async function impossibleUsageWarnings(date: string): Promise<string[]> {
           ), 0) AS bills,
           COALESCE((
             SELECT SUM(srl.quantity * COALESCE(src.units_per_pack, 1))
-            FROM sales_events srl
+            FROM sales_receipt_lines srl
+            JOIN sales_receipts sr ON sr.id = srl.receipt_id
             JOIN items src ON src.id = srl.item_id
             WHERE src.converts_to_item_id = ${t.id}
               AND COALESCE(src.product_type, 'goods') <> 'service'
-              AND srl.customer_name = 'Grony Multimedia as Customer'
-              AND gm_after_count(srl.receipt_date::date, srl.at, ${c0.d}::date, ${c0.cat}::timestamp) AND srl.receipt_date::date <= ${date}
+              AND sr.customer_name = 'Grony Multimedia as Customer'
+              AND sr.receipt_date::date > ${c0.d} AND sr.receipt_date::date <= ${date}
           ), 0) AS conv_in,
           COALESCE((
             SELECT SUM(srl.quantity)
-            FROM sales_events srl
+            FROM sales_receipt_lines srl
+            JOIN sales_receipts sr ON sr.id = srl.receipt_id
             WHERE srl.item_id = ${t.id}
-              AND gm_after_count(srl.receipt_date::date, srl.at, ${c0.d}::date, ${c0.cat}::timestamp) AND srl.receipt_date::date <= ${date}
+              AND sr.receipt_date::date > ${c0.d} AND sr.receipt_date::date <= ${date}
           ), 0) AS direct_used,
           COALESCE((
             SELECT SUM(srl.quantity * COALESCE(src.units_per_pack, 1))
-            FROM sales_events srl
+            FROM sales_receipt_lines srl
+            JOIN sales_receipts sr ON sr.id = srl.receipt_id
             JOIN items src ON src.id = srl.item_id
             WHERE src.converts_to_item_id = ${t.id}
               AND src.product_type = 'service'
-              AND (srl.customer_name IS NULL OR srl.customer_name <> 'Grony Multimedia as Customer')
-              AND gm_after_count(srl.receipt_date::date, srl.at, ${c0.d}::date, ${c0.cat}::timestamp) AND srl.receipt_date::date <= ${date}
+              AND (sr.customer_name IS NULL OR sr.customer_name <> 'Grony Multimedia as Customer')
+              AND sr.receipt_date::date > ${c0.d} AND sr.receipt_date::date <= ${date}
           ), 0) AS service_used
       `
 

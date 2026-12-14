@@ -11,28 +11,18 @@ export const ensureStockOuts = once(async () => {
   await sql`CREATE INDEX IF NOT EXISTS stock_outs_item ON stock_outs (item_id, day)`.catch(() => {})
   await sql`CREATE INDEX IF NOT EXISTS stock_outs_ref ON stock_outs (ref)`.catch(() => {})
   await sql`CREATE TABLE IF NOT EXISTS law_migrations (key TEXT PRIMARY KEY, done_at TIMESTAMPTZ NOT NULL DEFAULT now())`.catch(() => {})
-  // Count time ordering (14 Dec 2026): something that arrived or sold on the SAME day as a count counts as after it when its own time is later than the count's time
-  // (a bill received two minutes after the count was missing from stock on hand and showed as a false loss). Counts before 9 Aug 2026, counts with no time and
-  // events whose time is not on their own date keep the old day-only rule.
+  // Count time ordering (14 Dec 2026): a bill entered on the SAME day as a count counts as after it when its time is later than the count's time (a bill received two
+  // minutes after the count was missing from stock on hand and showed as a false loss). Sales are still judged by day only (judging them by time made every list slow).
+  // Counts before 9 Aug 2026, counts with no time, pack resets and bills whose time is not on their own date keep the day-only rule.
   try {
     await sql`CREATE OR REPLACE FUNCTION gm_after_count(ev_date date, ev_time timestamptz, c_date date, c_at timestamp) RETURNS boolean LANGUAGE sql IMMUTABLE AS $f$
       SELECT ev_date > c_date OR (ev_date = c_date AND c_at IS NOT NULL AND c_date >= DATE '2026-08-09' AND ev_time IS NOT NULL
         AND (ev_time AT TIME ZONE 'UTC')::date = ev_date AND ev_time > (c_at AT TIME ZONE 'UTC')) $f$`
-    await sql`CREATE OR REPLACE VIEW sales_events AS
-      SELECT srl.id AS line_id, srl.item_id, t.quantity::numeric AS quantity, sr.receipt_date, sr.customer_name, t.tapped_at AS at
-      FROM sales_receipt_lines srl JOIN sales_receipts sr ON sr.id = srl.receipt_id
-      JOIN (SELECT receipt_line_id, SUM(quantity) AS tq FROM live_sale_taps WHERE receipt_line_id IS NOT NULL AND COALESCE(undone, false) = false GROUP BY receipt_line_id) tot ON tot.receipt_line_id = srl.id AND tot.tq = srl.quantity
-      JOIN live_sale_taps t ON t.receipt_line_id = srl.id AND COALESCE(t.undone, false) = false
-      UNION ALL
-      SELECT srl.id, srl.item_id, srl.quantity, sr.receipt_date, sr.customer_name, NULL::timestamptz
-      FROM sales_receipt_lines srl JOIN sales_receipts sr ON sr.id = srl.receipt_id
-      WHERE NOT EXISTS (SELECT 1 FROM (SELECT receipt_line_id, SUM(quantity) AS tq FROM live_sale_taps WHERE receipt_line_id = srl.id AND COALESCE(undone, false) = false GROUP BY receipt_line_id) tot WHERE tot.tq = srl.quantity)`
-    await sql`CREATE OR REPLACE VIEW receipt_times AS SELECT receipt_id, MIN(tapped_at) AS at FROM live_sale_taps WHERE receipt_id IS NOT NULL AND COALESCE(undone, false) = false GROUP BY receipt_id`
-    const c2 = await sql`INSERT INTO law_migrations (key) VALUES ('stock-summary-count-time-2026-12-14') ON CONFLICT DO NOTHING RETURNING key`
+    const c2 = await sql`INSERT INTO law_migrations (key) VALUES ('stock-summary-count-time-bills-2026-12-14') ON CONFLICT DO NOTHING RETURNING key`
     if (c2.length) await sql.query(STOCK_SUMMARY_VIEW)
   } catch (e) {
     console.error('count time ordering update failed:', e instanceof Error ? e.message : String(e))
-    await sql`DELETE FROM law_migrations WHERE key = 'stock-summary-count-time-2026-12-14'`.catch(() => {})
+    await sql`DELETE FROM law_migrations WHERE key = 'stock-summary-count-time-bills-2026-12-14'`.catch(() => {})
   }
   // Once: the stock summary view learns about stock_outs (new columns go last, so everything that reads it keeps working).
   try {
@@ -71,8 +61,8 @@ const STOCK_SUMMARY_VIEW = `CREATE OR REPLACE VIEW item_stock_summary AS
           ORDER BY stock_counts.item_id, stock_counts.count_date DESC, stock_counts.counted_at DESC NULLS LAST
         ), sales_since AS (
          SELECT srl.item_id, sum(COALESCE(srl.quantity, 0::numeric)) AS qty_sold
-           FROM sales_events srl LEFT JOIN latest_count lc1 ON lc1.item_id = srl.item_id
-          WHERE srl.item_id IS NOT NULL AND gm_after_count(srl.receipt_date, srl.at, COALESCE(lc1.count_date, '1900-01-01'::date), lc1.counted_at)
+           FROM sales_receipt_lines srl JOIN sales_receipts sr ON sr.id = srl.receipt_id LEFT JOIN latest_count lc1 ON lc1.item_id = srl.item_id
+          WHERE srl.item_id IS NOT NULL AND sr.receipt_date > COALESCE(lc1.count_date, '1900-01-01'::date)
           GROUP BY srl.item_id
         ), purchases_since AS (
          SELECT bl.item_id, sum(COALESCE(bl.quantity, 0::numeric)) AS qty_purchased
@@ -87,9 +77,9 @@ const STOCK_SUMMARY_VIEW = `CREATE OR REPLACE VIEW item_stock_summary AS
            FROM bill_lines WHERE bill_lines.item_id IS NOT NULL GROUP BY bill_lines.item_id
         ), conversions_since AS (
          SELECT src.converts_to_item_id AS item_id, sum(srl.quantity * COALESCE(src.units_per_pack, 1::numeric)) AS qty_converted
-           FROM sales_events srl JOIN items src ON src.id = srl.item_id
+           FROM sales_receipt_lines srl JOIN sales_receipts sr ON sr.id = srl.receipt_id JOIN items src ON src.id = srl.item_id
              LEFT JOIN latest_count lc1 ON lc1.item_id = src.converts_to_item_id
-          WHERE src.converts_to_item_id IS NOT NULL AND COALESCE(src.product_type, 'goods'::text) <> 'service'::text AND srl.customer_name = 'Grony Multimedia as Customer'::text AND gm_after_count(srl.receipt_date, srl.at, COALESCE(lc1.count_date, '1900-01-01'::date), lc1.counted_at)
+          WHERE src.converts_to_item_id IS NOT NULL AND COALESCE(src.product_type, 'goods'::text) <> 'service'::text AND sr.customer_name = 'Grony Multimedia as Customer'::text AND sr.receipt_date > COALESCE(lc1.count_date, '1900-01-01'::date)
           GROUP BY src.converts_to_item_id
         ), all_conversions AS (
          SELECT src.converts_to_item_id AS item_id, sum(srl.quantity * COALESCE(src.units_per_pack, 1::numeric)) AS total_converted
@@ -99,7 +89,7 @@ const STOCK_SUMMARY_VIEW = `CREATE OR REPLACE VIEW item_stock_summary AS
         ), stock_out_since AS (
          SELECT so.item_id, sum(so.qty) AS qty_out
            FROM stock_outs so LEFT JOIN latest_count lc1 ON lc1.item_id = so.item_id
-          WHERE gm_after_count(so.day, so.created_at, COALESCE(lc1.count_date, '1900-01-01'::date), lc1.counted_at)
+          WHERE so.day > COALESCE(lc1.count_date, '1900-01-01'::date)
           GROUP BY so.item_id
         ), all_stock_out AS (
          SELECT item_id, sum(qty) AS total_out FROM stock_outs GROUP BY item_id
