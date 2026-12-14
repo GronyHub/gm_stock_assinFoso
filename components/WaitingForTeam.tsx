@@ -10,6 +10,7 @@ import DailyChecklistClient, { TileSheet } from '@/app/(protected)/standards/Dai
 import type { CheckTile } from '@/lib/dailyChecksShared'
 import ClockApprovals from '@/components/ClockApprovals'
 import { fallsOn } from '@/lib/dutyFilter'
+import { ChipLine } from '@/app/(protected)/item/_hub/HubPersonPage'
 import { takeSection } from '@/lib/pendingSection'
 import ClockNotices from '@/components/ClockNotices'
 import PenaltyDecisions from '@/components/PenaltyDecisions'
@@ -120,13 +121,11 @@ export default function WaitingForTeam({ canManage, below, noPeople, sections, r
   const more = () => setAhead(a => a + 31)
   return (
     <div className="-mx-2 -mt-3 pb-24 pt-1">
-      <div className="sticky top-0 z-20 bg-white pb-1">   {/* the date strip and the staff chips stay on screen while the tiles scroll under them */}
-      {secs.length > 0 && (
-        <div className="flex flex-nowrap gap-0.5 overflow-x-auto px-1.5 pb-0.5 pt-0.5 [scrollbar-width:none]" role="tablist" aria-label="Sections">
-          {[{ key: 'tasks', label: 'Tasks', node: null }, ...secs].map(s => <button key={s.key} type="button" role="tab" aria-selected={section === s.key} onClick={() => setSection(s.key)} className={`shrink-0 whitespace-nowrap rounded-full border px-2 py-px text-[11px] font-bold leading-4 ${section === s.key ? 'border-[#14213D] bg-[#14213D] text-white' : 'border-gray-300 bg-white text-gray-700'}`}>{s.label}</button>)}
-        </div>)}
+      <div className="sticky top-0 z-20 bg-white pb-0.5">   {/* the date strip and the staff chips stay on screen while the tiles scroll under them */}
+      {secs.length > 0 && <ChipLine title={meOnly ? 'Me' : 'Team'} items={[{ key: 'tasks', label: 'Tasks' }, ...secs]} cur={section} onPick={setSection} />}
       <div className="flex items-start gap-1 px-2">
         <DateStrip dates={dates} sel={sel} today={today} onSel={setSel} more={more} />
+        <button type="button" onClick={() => { const d = { handled: false }; window.dispatchEvent(new CustomEvent('open-absence-report', { detail: d })); if (!d.handled) window.location.href = '/item?me=times' }} title="Report late or absent" aria-label="Report late or absent" className="shrink-0 self-center rounded-full bg-amber-100 px-1.5 text-[13px] leading-6">🙋</button>
         {canAdd && <button type="button" onClick={() => setAdding(a => !a)} title="Add a to-do for a date" className="shrink-0 rounded-lg bg-[#14213D] px-2 py-1.5 text-[12px] font-bold text-white">{adding ? '✕' : '+ To do'}</button>}
       </div>
       {canManage && !meOnly && chipNames.length > 0 && (
@@ -140,7 +139,6 @@ export default function WaitingForTeam({ canManage, below, noPeople, sections, r
             <button key={n || 'all'} type="button" onClick={() => { whoTouched.current = true; setWho(n) }} className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-bold ${person === n ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{n ? nm(n) : 'Everyone'}</button>
           ))}
         </div>)}
-      <div className="px-2 pt-0.5"><button type="button" onClick={() => { const d = { handled: false }; window.dispatchEvent(new CustomEvent('open-absence-report', { detail: d })); if (!d.handled) window.location.href = '/item?me=times' }} className="rounded-full bg-amber-100 px-2 py-0 text-[11px] font-bold text-amber-900">🙋 Report late or absent</button></div>
       </div>
       {sel === today && person !== '' && person !== self && <SupervisorBreak staffName={person} />}
       {/* My greeting, my avatar and my clock row belong to my own page: they are not shown while another person is picked. */}

@@ -9,15 +9,23 @@ export default function HubPersonPage({ name, sections, onClose, initial, canSee
   const nm = name.charAt(0).toUpperCase() + name.slice(1)
   return (
     <div className="fixed inset-x-0 top-[var(--toprow-h,0px)] bottom-[var(--tabs-h,56px)] z-[74] flex flex-col bg-white" role="dialog" aria-label={nm}>
-      {/* One line: the name, the page chips (scrolling), and 👁 to see the app as them. */}
-      <div className="flex items-center gap-1 border-b border-gray-200 bg-white px-1.5 py-0.5">
-        <p className="shrink-0 pr-0.5 text-[12px] font-extrabold text-[#14213D]">{nm}</p>
-        <div className="flex min-w-0 flex-1 flex-nowrap gap-0.5 overflow-x-auto [scrollbar-width:none]" role="tablist" aria-label={`${nm}'s pages`}>
-          {sections.map(s => <button key={s.key} type="button" role="tab" aria-selected={cur?.key === s.key} onClick={() => setKey(s.key)} className={`shrink-0 whitespace-nowrap rounded-full px-2 py-px text-[11px] font-bold leading-4 ${cur?.key === s.key ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{s.label}</button>)}
-        </div>
-        {canSeeAs && <button type="button" title={`See the app as ${nm}`} aria-label={`See the app as ${nm}`} onClick={() => { void fetch('/api/impersonate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: name }) }).then(r => { if (r.ok) window.location.href = '/item' }) }} className="shrink-0 rounded-full bg-amber-100 px-1.5 text-[12px] leading-5">👁</button>}
-      </div>
+      <ChipLine title={nm} items={sections} cur={cur?.key ?? ''} onPick={setKey}
+        end={canSeeAs ? <button type="button" title={`See the app as ${nm}`} aria-label={`See the app as ${nm}`} onClick={() => { void fetch('/api/impersonate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: name }) }).then(r => { if (r.ok) window.location.href = '/item' }) }} className="shrink-0 rounded-full bg-amber-100 px-1.5 text-[12px] leading-5">👁</button> : null} />
       <div className="min-h-0 flex-1 overflow-y-auto pb-4">{cur?.node}</div>
+    </div>
+  )
+}
+
+// THE header line of the five top-row pages (Me, each person, Team): the page's name, its chips scrolling sideways, and an optional button at the end.
+// One component, so a change here changes all of them.
+export function ChipLine({ title, items, cur, onPick, end, lockFor }: { title: ReactNode; items: { key: string; label: string }[]; cur: string; onPick: (k: string) => void; end?: ReactNode; lockFor?: (k: string) => boolean }) {
+  return (
+    <div className="flex items-center gap-1 border-b border-gray-200 bg-white px-1.5 py-0.5">
+      <p className="shrink-0 pr-0.5 text-[12px] font-extrabold text-[#14213D]">{title}</p>
+      <div className="flex min-w-0 flex-1 flex-nowrap gap-0.5 overflow-x-auto [scrollbar-width:none]" role="tablist">
+        {items.map(s => <button key={s.key} type="button" role="tab" aria-selected={cur === s.key} onClick={() => onPick(s.key)} className={`shrink-0 whitespace-nowrap rounded-full px-2 py-px text-[11px] font-bold leading-4 ${cur === s.key ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{lockFor?.(s.key) ? <span title="Staff cannot see this" aria-label="Staff cannot see this">🔒 </span> : null}{s.label}</button>)}
+      </div>
+      {end}
     </div>
   )
 }
