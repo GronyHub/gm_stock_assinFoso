@@ -110,8 +110,8 @@ function PostRow({ p, showDateHeader, staffDayTotalSeconds, durationOverrides, c
     <>
       {showDateHeader && (
         <tr>
-          <td colSpan={FEED_COLUMNS} className="text-center py-1 bg-gray-50/60">
-            <span className="text-[12px] font-semibold text-gray-500 bg-gray-100 rounded-full px-1.5 py-0.5">
+          <td colSpan={FEED_COLUMNS} className="bg-[#14213D] px-2 py-0.5">
+            <span className="text-[10px] font-extrabold uppercase tracking-wide text-white">
               {dayLabel(p.created_at)}
             </span>
           </td>
@@ -122,19 +122,19 @@ function PostRow({ p, showDateHeader, staffDayTotalSeconds, durationOverrides, c
         // each get their own aligned column. Activity stays single-line
         // (whitespace-nowrap, not wrapped or truncated) -- the shared table
         // wrapper scrolls horizontally when it's long.
-        <tr className="hover:bg-gray-50">
-          <td className="pl-2 pr-1 py-0.5 text-gray-400 text-[12px] whitespace-nowrap">{fmtClockTime(p.created_at)}</td>
-          <td className="px-1 py-0.5 text-gray-800 text-[12px] whitespace-nowrap">{p.body}</td>
-          <td className="px-1 py-0.5 font-semibold text-gray-700 capitalize whitespace-nowrap text-[12px]">{p.author}</td>
-          <td className="px-1 py-0.5 text-gray-400 text-[12px] whitespace-nowrap">{durationSeconds > 0 ? formatDuration(durationSeconds) : '—'}</td>
-          <td className="px-1 pr-2 py-0.5 text-gray-500 font-semibold text-[12px] whitespace-nowrap">{formatDuration(staffDayTotalSeconds)}</td>
+        <tr className="border-t border-gray-100 align-top even:bg-gray-50/50 hover:bg-blue-50">
+          <td className="pl-2 pr-1 py-0.5 text-gray-500 text-[10px] tabular-nums whitespace-nowrap">{fmtClockTime(p.created_at)}</td>
+          <td className="px-1 py-0.5 text-gray-900 text-[11px] leading-tight"><span className="line-clamp-2 break-words">{p.body}</span></td>
+          <td className="px-1 py-0.5 font-semibold text-indigo-800 capitalize whitespace-nowrap text-[10px]">{p.author}</td>
+          <td className="px-1 py-0.5 text-gray-500 text-[10px] tabular-nums whitespace-nowrap text-right">{durationSeconds > 0 ? formatDuration(durationSeconds) : '—'}</td>
+          <td className="px-1 pr-2 py-0.5 text-gray-700 font-semibold text-[10px] tabular-nums whitespace-nowrap text-right">{formatDuration(staffDayTotalSeconds)}</td>
         </tr>
       ) : (
         <tr>
           <td colSpan={FEED_COLUMNS} className="p-0">
             <div className="px-2 py-1 space-y-0.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[12px] font-semibold text-gray-700 capitalize">{p.author}</span>
+                <span className="text-[10px] font-semibold text-indigo-800 capitalize">{p.author}</span>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <span className="text-[12px] text-gray-400">
                     {fmtClockTime(p.created_at)}
@@ -151,7 +151,7 @@ function PostRow({ p, showDateHeader, staffDayTotalSeconds, durationOverrides, c
                   {p.reply_to_body && <>: {p.reply_to_body.slice(0, 60)}{p.reply_to_body.length > 60 ? '…' : ''}</>}
                 </div>
               )}
-              {p.body && <Linkify text={p.body} as="p" className="text-[12px] text-gray-800 whitespace-pre-wrap leading-snug" />}
+              {p.body && <Linkify text={p.body} as="p" className="text-[11px] text-gray-900 whitespace-pre-wrap leading-snug" />}
               <MediaGrid items={p.media_urls ?? []} />
             </div>
           </td>
@@ -362,44 +362,39 @@ function AnnouncementsPanel({ forStaff }: { forStaff?: string }) {
   const clearAll = () => { setKind(''); setStaff(''); setWhen(''); setAction(''); setFind('') }
 
   return (
-    <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
-      <div className="space-y-1 border-b border-gray-200 p-2">
-        <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap">
-          <select value={kind} onChange={e => setKind(e.target.value)} aria-label="Type" className="min-w-0 rounded-lg border border-gray-300 bg-white p-2 text-[14px] sm:p-1.5 sm:text-[12px]">
+    <div className="overflow-hidden border-y border-gray-200 bg-white">
+      <div className="space-y-1 border-b border-gray-200 px-1.5 py-1">
+        <div className="flex flex-nowrap gap-1 overflow-x-auto [scrollbar-width:none]">
+          <select value={kind} onChange={e => setKind(e.target.value)} aria-label="Type" className="min-w-0 shrink-0 rounded-md border border-gray-300 bg-white px-1 py-0.5 text-[11px]">
             <option value="">All types</option>{KINDS.map(k => <option key={k.key} value={k.key}>{k.label}</option>)}<option value="other">Other</option>
           </select>
-          <select value={staff} onChange={e => setStaff(e.target.value)} aria-label="Staff" className="min-w-0 rounded-lg border border-gray-300 bg-white p-2 text-[14px] sm:p-1.5 sm:text-[12px]">
+          <select value={staff} onChange={e => setStaff(e.target.value)} aria-label="Staff" className="min-w-0 shrink-0 rounded-md border border-gray-300 bg-white px-1 py-0.5 text-[11px]">
             <option value="">All staff</option>{people.map(n => <option key={n} value={n} className="capitalize">{n}</option>)}
           </select>
-          <select value={when} onChange={e => setWhen(e.target.value)} aria-label="When" className="min-w-0 rounded-lg border border-gray-300 bg-white p-2 text-[14px] sm:p-1.5 sm:text-[12px]">
+          <select value={when} onChange={e => setWhen(e.target.value)} aria-label="When" className="min-w-0 shrink-0 rounded-md border border-gray-300 bg-white px-1 py-0.5 text-[11px]">
             <option value="">Any day</option><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="week">Last 7 days</option><option value="month">Last 30 days</option>
           </select>
-          <select value={action} onChange={e => setAction(e.target.value)} aria-label="Activity" className="min-w-0 rounded-lg border border-gray-300 bg-white p-2 text-[14px] sm:p-1.5 sm:text-[12px]">
+          <select value={action} onChange={e => setAction(e.target.value)} aria-label="Activity" className="min-w-0 shrink-0 rounded-md border border-gray-300 bg-white px-1 py-0.5 text-[11px]">
             <option value="">All activities</option>{actions.map(a => <option key={a} value={a}>{a}</option>)}
           </select>
         </div>
-        <input value={find} onChange={e => setFind(e.target.value)} placeholder="Search the record (a task or rule, an item, a name)" aria-label="Search the record" className="w-full rounded-lg border border-gray-300 p-2 text-[14px] sm:p-1.5 sm:text-[12px]" />
+        <input value={find} onChange={e => setFind(e.target.value)} placeholder="Search the record (a task or rule, an item, a name)" aria-label="Search the record" className="w-full rounded-md border border-gray-300 px-1.5 py-0.5 text-[11px]" />
         {filtering && <p className="flex items-center justify-between text-[12px] text-gray-500"><span>{shown.length} shown{hasMore ? ' so far' : ''}</span><button type="button" onClick={clearAll} className="font-semibold text-blue-700">Clear filters</button></p>}
       </div>
       {posts.length === 0 ? (
         <p className="text-[12px] text-gray-400 text-center py-3">No announcements yet.</p>
       ) : (
         <>
-        <ol className="sm:hidden" aria-label="What was done">
-          {shown.map((p, i) => <FeedCard key={p.id} p={p} header={i === 0 || dayKey(p.created_at) !== dayKey(shown[i - 1].created_at)} total={runningTotals[p.id] ?? 0} overrides={durationOverrides} canDelete={canDelete} onDelete={removePost} />)}
-          {shown.length === 0 && <li className="px-3 py-8 text-center text-sm text-gray-500">Nothing matches. Try another filter or search.</li>}
-          {hasMore && <li><div ref={sentinelRef} className="h-1" /></li>}
-          {loadingMore && <li className="py-3 text-center text-xs text-gray-400">Loading…</li>}
-        </ol>
-        <div className="hidden overflow-x-auto sm:block">
-          <table className="w-full border-collapse">
-            <thead className="sticky top-0 z-10 bg-white">
-              <tr className="text-[12px] font-semibold text-gray-400 uppercase tracking-wide border-b border-gray-200">
-                <th className="text-left pl-2 pr-1 py-0.5 whitespace-nowrap">Time</th>
-                <th className="text-left px-1 py-0.5">Activity</th>
-                <th className="text-left px-1 py-0.5 whitespace-nowrap">Staff</th>
-                <th className="text-left px-1 py-0.5 whitespace-nowrap">Duration</th>
-                <th className="text-left px-1 pr-2 py-0.5 whitespace-nowrap">Total</th>
+        <div className="overflow-x-auto">
+          <table className="w-full table-fixed border-collapse">
+            <colgroup><col className="w-[3.4rem]" /><col /><col className="w-[3.2rem]" /><col className="w-[2.6rem]" /><col className="w-[3rem]" /></colgroup>
+            <thead className="sticky top-0 z-10 bg-gray-100">
+              <tr className="bg-gray-100 text-[9px] font-extrabold text-gray-500 uppercase tracking-wide">
+                <th className="text-left pl-2 pr-1 py-1 whitespace-nowrap">Time</th>
+                <th className="text-left px-1 py-1">Activity</th>
+                <th className="text-left px-1 py-1 whitespace-nowrap">Who</th>
+                <th className="text-right px-1 py-1 whitespace-nowrap">Took</th>
+                <th className="text-right px-1 pr-2 py-1 whitespace-nowrap">Day</th>
               </tr>
             </thead>
             <tbody>

@@ -94,6 +94,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
       ? <StaffContent key={view} view={view as StaffView} viewingName={viewingName} role={role} username={username} canSeeTeam={canSeeTeam} canSeeUsers={canSeeUsers} canSeeRoles={canManage} canManage={canManage} staffRoster={STAFF_ROSTER} routablePages={routablePages} categoryIds={fixedCategoryIds} openAddSignal={staffTimeSignal} />
       : <p className="py-10 text-center text-sm text-gray-400">No staff profile is set up for your account.</p>)
     if (!person) return cm ? [
+      { key: 'done', label: 'Done', node: <TodayContent /> },   // what the whole shop did (moved here from the bottom bar, 14 Dec 2026)
       { key: 'team', label: 'Team', node: <HubTeamList /> },
       { key: 'teamtimes', label: 'Team times', node: <div className="p-2"><ShopTeamTimes username={username} role={role} canManage={!!isOwnerOrJoe} /></div> },   // everyone's times, day by day: where a past day's times are seen and corrected
       ...(canSeeTeam ? [{ key: 'pay', label: 'Team pay', node: staff('team_payments') }, { key: 'display', label: 'Display', node: staff('staff_display') }] : []),
@@ -158,7 +159,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
           {/* The thin who-is-in row at the very top of the phone app, on every page: photo ring, what each person recorded, worked / time in the shop, and the Shop total. Penalty points only for owners and managers. */}
           {!isDesktop && (
             <>
-              <div ref={barRef} id="top-who-row" className="sticky top-0 z-[75]"><PresentStaffBar activeStaff={personal?.name ?? viewPerson ?? (shop?.tab === 'todo' ? String(username ?? '') : null)} shopActive={isOwnerOrJoe ? teamOpen : false} waitingBy={{ ...(waitingBy ?? {}), [String(username ?? '').toLowerCase()]: { total: Number((h as any).myDayBadge ?? 0), now: Number((h as any).myDayUrgent ?? 0) } }} onOpenShop={() => { if (isOwnerOrJoe) { setViewPerson(null); if (teamOpen) setTeamOpen(false); else window.dispatchEvent(new CustomEvent('open-team')) } else if (shop?.tab === 'home') h.setShop(null); else openShop('home') }} roster={activeStaff} salesTotal={liveTapsStatus === 'ok' ? `₵${formatPrice(liveTodaySalesTotal)}` : '₵…'}
+              <div ref={barRef} id="top-who-row" className="sticky top-0 z-[75]"><PresentStaffBar activeStaff={personal?.name ?? viewPerson ?? (shop?.tab === 'todo' ? String(username ?? '') : null)} shopActive={isOwnerOrJoe ? teamOpen : shop?.tab === 'home'} waitingBy={{ ...(waitingBy ?? {}), [String(username ?? '').toLowerCase()]: { total: Number((h as any).myDayBadge ?? 0), now: Number((h as any).myDayUrgent ?? 0) } }} onOpenShop={() => { if (isOwnerOrJoe) { setViewPerson(null); if (teamOpen) setTeamOpen(false); else window.dispatchEvent(new CustomEvent('open-team')) } else if (shop?.tab === 'home') h.setShop(null); else openShop('home') }} roster={activeStaff} salesTotal={liveTapsStatus === 'ok' ? `₵${formatPrice(liveTodaySalesTotal)}` : '₵…'}
                 selfName={username} onOpenStaff={(n: string) => { const k = n.toLowerCase(); if (k === String(username ?? '').toLowerCase()) { setViewPerson(null); setTeamOpen(false); if (shop?.tab === 'todo') h.setShop(null); else openShop('todo') } else if (isOwnerOrJoe || canManage) { setTeamOpen(false); setViewPerson(cur => (cur === k ? null : k)) } }} salesBy={salesByStaff} includeSelf showPoints={!!isOwnerOrJoe} /></div>
               {viewPerson && <HubPersonPage canSeeAs={!!isOwnerOrJoe} key={viewPerson} name={viewPerson} onClose={() => setViewPerson(null)} sections={waitingSections({ person: viewPerson, self: String(username ?? '').toLowerCase(), canManage: true })} />}
             </>
@@ -206,7 +207,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
                     ? <iframe key={'t' + shop.src} src={shop.src} title="Me" className="h-full w-full border-0" />
                     : <div className="h-full overflow-y-auto px-2 pt-3"><WaitingForTeam meOnly canManage={!!isOwnerOrJoe} noPeople roster={activeStaff} counts={{ ...waitingBy, ...(h.username ? { [String(h.username).toLowerCase()]: { total: Number((h as any).myDayBadge ?? 0), now: Number((h as any).myDayUrgent ?? 0) } } : {}) }} below={<HubHome h={h} />} sections={waitingSections} /></div>)}
                   {shop.tab === 'laws' && <iframe key={'l' + (shop.src ?? '')} src={shop.src ?? '/laws'} title="Tasks and rules" className="h-full w-full border-0" />}
-                  {shop.tab === 'home' && <div className="px-2"><TodayContent /></div>}
+                  {shop.tab === 'home' && <TodayContent />}
                   {shop.tab === 'team' && <HubTeamPanel h={h} />}
                   {shop.tab === 'training' && <HubTrainingList mgr={!!isOwnerOrJoe} me={String(username ?? '').toLowerCase()} />}
                   {shop.tab === 'analytics' && <div className="h-full"><HubAnalytics h={h} /></div>}

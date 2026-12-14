@@ -14,7 +14,7 @@ export default function HubTeamPage({ h, sections, onClose }: { h: HubCtx; secti
     <div className="fixed inset-x-0 top-[var(--toprow-h,0px)] bottom-[var(--tabs-h,56px)] z-[74] flex flex-col bg-white" role="dialog" aria-label="Team">
       <p className="border-b border-gray-200 px-3 py-1 text-[13px] font-extrabold text-[#14213D]">🧑‍🤝‍🧑 Team <span className="text-[12px] font-semibold text-gray-500">· 🔒 only owners and managers can open these</span></p>
       <div className="flex flex-nowrap gap-0.5 overflow-x-auto border-b border-gray-200 bg-white px-1.5 py-0.5 [scrollbar-width:none]" role="tablist" aria-label="Team sections">
-        {all.map(s => <button key={s.key} type="button" role="tab" aria-selected={cur.key === s.key} onClick={() => setKey(s.key)} className={`shrink-0 whitespace-nowrap rounded-full px-2 py-px text-[11px] font-bold leading-4 ${cur.key === s.key ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{s.key !== 'now' && <span title="Staff cannot see this" aria-label="Staff cannot see this">🔒 </span>}{s.label}</button>)}
+        {all.map(s => <button key={s.key} type="button" role="tab" aria-selected={cur.key === s.key} onClick={() => setKey(s.key)} className={`shrink-0 whitespace-nowrap rounded-full px-2 py-px text-[11px] font-bold leading-4 ${cur.key === s.key ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{!['now', 'done'].includes(s.key) && <span title="Staff cannot see this" aria-label="Staff cannot see this">🔒 </span>}{s.label}</button>)}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto pb-4">{cur.node}</div>
     </div>

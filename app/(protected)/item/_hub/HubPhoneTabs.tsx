@@ -26,7 +26,6 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
   const here = (on: unknown) => !moreOpen && !!on
   type Tab = { key: string; lock?: boolean; badge?: number; urgent?: boolean; icon: string; label: string; active: boolean; go: () => void; line?: boolean }
   const tabs: Tab[] = [
-    { key: 'done', icon: '✔', label: 'Done', active: !moreOpen && ((!!shop && shop.tab === 'home') || paneActive(lossView === 'home')), go: () => openShop('home') },
     ...(!canSeeCash ? [{ key: 'count', icon: '🔢', label: 'Count', active: here(paneActive(lossView === 'counts' || h.inCountTab)), go: page(() => pickLossView('counts')), line: true }] : []),
     ...(canSeeCash ? [
       { key: 'live', icon: '🛒', label: 'Live', active: here(paneActive(modeActive('sale')) && !h.countPage), go: goLive, line: true },
@@ -53,7 +52,7 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
   // Keep the page you are on in view when the row first shows and when you move between pages.
   // While the Team page is open it is the one highlighted bar button: nothing else looks selected behind it.
   // Only one place is selected at a time: while a page from the top row is open (Me, a person, Team) no bottom button is lit.
-  if (teamView || teamOwnerOpen || shop?.tab === 'todo') tabs.forEach(t => { t.active = false })
+  if (teamView || teamOwnerOpen || shop?.tab === 'todo' || shop?.tab === 'home') tabs.forEach(t => { t.active = false })
   const rowRef = useRef<HTMLElement | null>(null)
   const activeKey = tabs.find(t => t.active)?.key
   // The bar's height, so things that sit just above it (Live's search bar) know where to stand.
