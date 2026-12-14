@@ -2,6 +2,8 @@
 import { useState, useEffect, useMemo, useRef, Fragment, Suspense, useCallback } from 'react'
 import { EVER_STAFF, ACTIVE_STAFF, ADMIN_STAFF, STAFF_HEX, STAFF_BADGE, STAFF_BADGE_BORDER, staffLabel, isActiveStaff } from '@/lib/staffList'
 import Link from 'next/link'
+import { createPortal } from 'react-dom'
+import { useSlot } from '@/lib/useSlot'
 import { useSearchParams, useRouter, usePathname } from 'next/navigation'
 import { fmtDate, fmtOrdinalDate } from '@/lib/fmtDate'
 import { usePolling } from '@/lib/usePolling'
@@ -203,7 +205,9 @@ function groupByDate(rows: RecentRow[]) {
 }
 
 // readOnly: the Shop's team view. Staff clock in and out from the Times tab on their own profile, so here nothing can be clocked, added or edited.
-export function TimesTab({ username, role, openAddSignal, viewingStaff, readOnly = false, extraToolbar }: { username: string; role: string; openAddSignal?: number; viewingStaff?: string; readOnly?: boolean; extraToolbar?: React.ReactNode }) {
+// toolbarSlot: the id of an element in the page's head line; the small buttons go there so the head stays one line (the bottom-bar Time page).
+export function TimesTab({ username, role, openAddSignal, viewingStaff, readOnly = false, extraToolbar, toolbarSlot }: { username: string; role: string; openAddSignal?: number; viewingStaff?: string; readOnly?: boolean; extraToolbar?: React.ReactNode; toolbarSlot?: string }) {
+  const slotEl = useSlot(toolbarSlot)
   const isAdmin = !readOnly && (role === 'owner' || role === 'admin' || ADMIN_STAFF.includes(username))
   // A per-person page (viewingStaff set) narrows every staff-keyed list/table
   // down to just this one name, and hides the "My Time Today" clock panel
@@ -464,7 +468,6 @@ export function TimesTab({ username, role, openAddSignal, viewingStaff, readOnly
     const absent = (n: string, d: string) => absences.some(a => a.staff_name.toLowerCase() === n.toLowerCase() && a.start_date <= d && a.end_date >= d)
     return (
       <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
-        {extras && <p className="border-b border-gray-100 px-1.5 py-0.5 text-[10px] text-gray-500">Under each day: <span className="text-blue-700">rota hours</span> · 📣rep absence reported · ⏰rep lateness reported · <span className="font-bold text-red-600">✗</span> not here, not reported · <span className="font-bold text-red-600">⚖</span> points for those times</p>}
         <table className="w-full text-[12px] table-fixed">
           <colgroup>
             <col style={{width:'22%'}} />
@@ -472,9 +475,9 @@ export function TimesTab({ username, role, openAddSignal, viewingStaff, readOnly
           </colgroup>
           <thead className="bg-gray-50 border-b border-gray-200">
             <tr>
-              <th className="text-left px-1.5 py-0.5 text-[12px] text-gray-500 font-semibold">Date</th>
+              <th className="text-left px-1.5 py-0 text-[11px] leading-4 text-gray-500 font-semibold">Date</th>
               {staffList.map(s => (
-                <th key={s} className="text-center px-0.5 py-0.5 text-[12px] text-gray-500 font-semibold capitalize">{s}</th>
+                <th key={s} className="text-center px-0.5 py-0 text-[11px] leading-4 text-gray-500 font-semibold capitalize">{s}</th>
               ))}
             </tr>
           </thead>
@@ -516,8 +519,8 @@ export function TimesTab({ username, role, openAddSignal, viewingStaff, readOnly
               return (
                 <Fragment key={date}>
                   {isMonthStart && (
-                    <tr className="bg-gray-100 border-t-2 border-b-2 border-gray-300">
-                      <td className="px-1.5 py-0.5 text-[12px] font-bold text-gray-600 leading-tight">{monthKeyLabel(monthKey)}<br/>Total</td>
+                    <tr className="bg-gray-100 border-y border-gray-300">
+                      <td className="px-1.5 py-0 text-[11px] font-bold text-gray-600 leading-4 whitespace-nowrap">{monthKeyShort(monthKey)} total</td>
                       {staffList.map(s => {
                         const mins = allRecords
                           .filter(r => r.staff_name === s && r.work_date.startsWith(monthKey) && r.actual_in && r.actual_out)
@@ -527,7 +530,7 @@ export function TimesTab({ username, role, openAddSignal, viewingStaff, readOnly
                             return sum + (tout >= tin ? tout - tin : (tout + 1440) - tin)
                           }, 0)
                         return (
-                          <td key={s} className="text-center px-0.5 py-0.5 text-[12px] font-bold text-gray-700">
+                          <td key={s} className="text-center px-0.5 py-0 text-[11px] font-bold leading-4 text-gray-700">
                             {mins ? minsToHrs(mins) : '—'}
                           </td>
                         )
@@ -603,10 +606,19 @@ export function TimesTab({ username, role, openAddSignal, viewingStaff, readOnly
     )
   }
 
+  const timeTools = (slot: boolean) => (<>
+            {extraToolbar}
+            <button onClick={() => { setAbsOpen(v => !v); setOptsOpen(false) }} title="Report an absence" aria-label="Report an absence"
+              className={`${slot ? 'h-5 w-6 text-[12px] rounded-md' : 'h-8 w-8 text-base rounded-lg'} flex items-center justify-center border ${absOpen ? 'border-blue-400 bg-blue-50' : 'border-gray-200 bg-white'}`}>🙋</button>
+            {ownerLevel && <button onClick={() => { setOptsOpen(v => !v); setAbsOpen(false) }} title="Who the team sees on this page" aria-label="Who the team sees"
+              className={`${slot ? 'h-5 w-6 text-[12px] rounded-md' : 'h-8 w-8 text-base rounded-lg'} flex items-center justify-center border ${optsOpen ? 'border-blue-400 bg-blue-50' : 'border-gray-200 bg-white'}`}>👁</button>}
+            <button onClick={() => setShowAnalytics(v => !v)} title="Analytics" aria-label="Analytics"
+              className={`${slot ? 'h-5 w-6 text-[12px] rounded-md' : 'h-8 w-8 text-base rounded-lg'} flex items-center justify-center border ${showAnalytics ? 'border-blue-400 bg-blue-50' : 'border-gray-200 bg-white'}`}>📊</button>
+  </>)
   if (loading) return <div className="py-10 text-center text-gray-400">Loading…</div>
 
   return (
-    <div className="space-y-2.5">
+    <div className={slotEl ? 'space-y-0.5' : 'space-y-2.5'}>
       <div className="flex justify-end items-center">
         {isAdmin && (
           <div className="flex items-center gap-2">
@@ -629,15 +641,7 @@ export function TimesTab({ username, role, openAddSignal, viewingStaff, readOnly
           <div className="flex flex-wrap items-center gap-1">
             {!readOnly && <div className="flex shrink-0 gap-1">{([['all', 'All'], ['future', 'Coming up'], ['past', 'Recorded']] as const).map(([k, label]) => (
               <button key={k} type="button" onClick={() => setViewMode(k)} className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-bold ${viewMode === k ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'}`}>{label}</button>))}</div>}
-            <div className="ml-auto flex shrink-0 items-center gap-1">
-            {extraToolbar}
-            <button onClick={() => { setAbsOpen(v => !v); setOptsOpen(false) }} title="Report an absence" aria-label="Report an absence"
-              className={`flex h-8 w-8 items-center justify-center rounded-lg border text-base ${absOpen ? 'border-blue-400 bg-blue-50' : 'border-gray-200 bg-white'}`}>🙋</button>
-            {ownerLevel && <button onClick={() => { setOptsOpen(v => !v); setAbsOpen(false) }} title="Who the team sees on this page" aria-label="Who the team sees"
-              className={`flex h-8 w-8 items-center justify-center rounded-lg border text-base ${optsOpen ? 'border-blue-400 bg-blue-50' : 'border-gray-200 bg-white'}`}>👁</button>}
-            <button onClick={() => setShowAnalytics(v => !v)} title="Analytics" aria-label="Analytics"
-              className={`flex h-8 w-8 items-center justify-center rounded-lg border text-base ${showAnalytics ? 'border-blue-400 bg-blue-50' : 'border-gray-200 bg-white'}`}>📊</button>
-            </div>
+            {slotEl ? createPortal(<span className="flex shrink-0 items-center gap-0.5">{timeTools(true)}</span>, slotEl) : <div className="ml-auto flex shrink-0 items-center gap-1">{timeTools(false)}</div>}
           </div>
           {absOpen && (
             <div className="mt-2 space-y-2 rounded-xl border border-gray-300 bg-white p-3">
@@ -750,11 +754,13 @@ export function TimesTab({ username, role, openAddSignal, viewingStaff, readOnly
           history grid below (same in/out, now with dots and a total too).
           The one thing it had that the grid doesn't is who's Opener/Closer
           today, so that's kept as a single compact line instead. */}
-      {(opener || closer) && (
-        <p className="text-xs text-gray-500 px-1">
-          {opener && <>🌅 Opener: <span className="font-semibold capitalize">{opener}</span></>}
-          {opener && closer && <span className="mx-1.5">·</span>}
-          {closer && <>🌙 Closer: <span className="font-semibold capitalize">{closer}</span></>}
+      {/* One thin line: today's Opener and Closer, then the key to the small line under each day in the grid. */}
+      {(opener || closer || extras) && (
+        <p className="overflow-x-auto whitespace-nowrap px-1 text-[10px] leading-4 text-gray-500 [scrollbar-width:none]">
+          {opener && <>🌅 <span className="font-semibold capitalize">{opener}</span></>}
+          {opener && closer && <span className="mx-1">·</span>}
+          {closer && <>🌙 <span className="font-semibold capitalize">{closer}</span></>}
+          {extras && <>{(opener || closer) && <span className="mx-1">|</span>}<span className="text-blue-700">rota</span> · 📣 absence told · ⏰ lateness told · <span className="font-bold text-red-600">✗</span> no-show · <span className="font-bold text-red-600">⚖</span> points</>}
         </p>
       )}
 

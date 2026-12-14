@@ -216,7 +216,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
                   {shop.tab === 'training' && <HubTrainingList mgr={!!isOwnerOrJoe} me={String(username ?? '').toLowerCase()} />}
                   {shop.tab === 'analytics' && <div className="h-full"><HubAnalytics h={h} /></div>}
                   {shop.tab === 'rota' && <RotaPage boss={!!isOwnerOrJoe} week={<RotaMonth />} plan={<div className="p-2"><ShopRota canManage /></div>} />}   {/* the compact week for everyone; the owner and Joe plan it under Plan */}
-                  {shop.tab === 'times' && <TimesPage who={String(username ?? '').toLowerCase()} boss={!!isOwnerOrJoe} team={<div className="p-2"><ShopTeamTimes username={username} role={role} canManage={isOwnerOrJoe} /></div>} person={p => <StaffMemberPersonalTab key={p + 'times'} hideTabs staffName={p} initialTab={'times' as never} username={h.username} role={h.role} canManage={h.canManage} staffRoster={STAFF_ROSTER} routablePages={h.routablePages} categoryIds={h.fixedCategoryIds} />} />}
+                  {shop.tab === 'times' && <TimesPage who={String(username ?? '').toLowerCase()} boss={!!isOwnerOrJoe} team={<ShopTeamTimes username={username} role={role} canManage={isOwnerOrJoe} toolbarSlot="time-tools" />} person={p => <StaffMemberPersonalTab key={p + 'times'} hideTabs staffName={p} initialTab={'times' as never} username={h.username} role={h.role} canManage={h.canManage} staffRoster={STAFF_ROSTER} routablePages={h.routablePages} categoryIds={h.fixedCategoryIds} />} />}
                   {shop.tab.startsWith('b:') && (() => {
                     // The Team's shared pages on the bottom bar (14 Dec 2026): Everyone, then each person (the owner and Joe), or the person themselves (staff).
                     const me = String(username ?? '').toLowerCase(), boss = !!isOwnerOrJoe
@@ -344,7 +344,7 @@ function TimesPage({ who, boss, team, person }: { who: string; boss: boolean; te
   const [sel, setSel] = useState(() => { const w = timesWho; timesWho = null; return w && (boss || w === who) ? w : boss ? '' : who })
   const people = boss ? ACTIVE_STAFF_ORDERED : [who]
   return (<>
-    <ChipLine title="Time" items={[{ key: '', label: 'Everyone' }, ...people.map(p => ({ key: p, label: p === who ? 'Me' : staffLabel(p) }))]} cur={sel} onPick={setSel} />
+    <ChipLine title="Time" items={[{ key: '', label: 'Everyone' }, ...people.map(p => ({ key: p, label: p === who ? 'Me' : staffLabel(p) }))]} cur={sel} onPick={setSel} end={!sel ? <span id="time-tools" className="flex shrink-0 items-center gap-0.5" /> : undefined} />
     {sel ? person(sel) : team}
   </>)
 }
@@ -355,7 +355,7 @@ function TimesPage({ who, boss, team, person }: { who: string; boss: boolean; te
 function RotaPage({ boss, week, plan }: { boss: boolean; week: React.ReactNode; plan: React.ReactNode }) {
   const [sel, setSel] = useState('week')
   return (<>
-    <ChipLine title="Rota" items={boss ? [{ key: 'week', label: 'Month' }, { key: 'plan', label: 'Plan' }] : []} cur={sel} onPick={setSel} />
+    <ChipLine title="Rota" items={boss ? [{ key: 'week', label: 'Month' }, { key: 'plan', label: 'Plan' }] : []} cur={sel} onPick={setSel} end={sel === 'week' || !boss ? <span id="rota-tools" className="flex shrink-0 items-center gap-0.5" /> : undefined} />
     {sel === 'plan' && boss ? plan : week}
   </>)
 }
