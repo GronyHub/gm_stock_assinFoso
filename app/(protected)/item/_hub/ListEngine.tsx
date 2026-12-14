@@ -85,6 +85,7 @@ export type EngineProps<T> = {
   alwaysOpen?: boolean                // parent rows are always open (a day heading with its sales under it): no expand or collapse
   expandLabels?: [string, string]     // names for the expand / collapse button, for example ['Sales', 'Days']
   topSlot?: ReactNode                 // e.g. the Today strip
+  searching?: boolean                 // a search is narrowing the rows before the list gets them: matches hidden by the chosen Filter are then pointed out
   belowChips?: (activeChip: string) => ReactNode
   emptyText?: string
   customHeader?: ReactNode                       // header cells of a custom page
@@ -370,6 +371,8 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
     ids.forEach((id, i) => { if (me.includes(slots[i % slots.length])) mine.add(id) })
     return mine
   })()
+  // The search is applied before the rows reach the list: say how many of its matches the chosen Filter is hiding (one tap shows them).
+  const hiddenByChip = p.searching && active ? baseRows.filter(r => !(active.test(r) || kids(r).some(active.test))).length : 0
   const visible = useMemo(() => {
     let tops = baseRows
     if (p.pageFilter && !fixPage) tops = tops.filter(r => p.pageFilter!(r, pageIdx))
@@ -472,6 +475,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
     <div className="bg-white" style={{ paddingBottom: 'var(--live-search-h, 0px)' }}>
       <div className="sticky top-0 z-20 bg-white">
         {p.topSlot}
+        {hiddenByChip > 0 && active && <button type="button" onClick={() => { setView(null); setFilter('all') }} className="flex w-full items-center justify-between gap-2 border-b border-amber-300 bg-amber-100 px-3 py-1.5 text-left text-[12px] font-bold text-amber-900"><span>{hiddenByChip} more {hiddenByChip === 1 ? 'match' : 'matches'} your search but {hiddenByChip === 1 ? 'is' : 'are'} hidden by {active.label}</span><span className="shrink-0 underline">Show all</span></button>}
         {!p.lockFilter && !lawsPage && <div className={chipSlot ? 'hidden' : 'border-b border-gray-200 px-2 py-1'}>
           {(() => {
             // The chips are four dropdowns: Flags, Info, Views (switch the whole list) and Elsewhere (open another page). The biggest flag stays beside them as a chip.
