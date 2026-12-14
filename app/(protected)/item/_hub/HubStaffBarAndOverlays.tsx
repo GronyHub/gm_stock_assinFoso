@@ -80,7 +80,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
     if (mine) { requestSection(personal.tab ?? 'tasks'); setPersonal(null); openShop('todo') }
     else if (!(isOwnerOrJoe || canManage)) setPersonal(null)
   }, [personal])   // eslint-disable-line react-hooks/exhaustive-deps
-  // The phone's back button closes the person page or the Team page (they are not Close-button pages any more: tap the lit photo or the Shop box again, or go back).
+  // The phone's back button closes the person page or the Team page (they are not Close-button pages any more: tap the lit photo or the Team box again, or go back).
   const overlayOpen = !!viewPerson || teamOpen
   const pushedRef = useRef(false)
   useEffect(() => {

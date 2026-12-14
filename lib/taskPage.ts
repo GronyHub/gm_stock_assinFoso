@@ -8,3 +8,28 @@ const AREA_PAGE: Record<string, string> = {
 const FLAG_PAGE: Record<string, string> = { live: 'Live', log: 'Sales Log', bills: 'Bills', loss: 'GDS LOSS', team: 'Team', adverts: 'Adverts', expenses: 'Non Prop. Exp.', customers: 'Customers', vendors: 'Vendors', cash: 'Cash left' }
 export const pageOfArea = (areaKey: string | null | undefined) => (areaKey ? AREA_PAGE[areaKey] : undefined)
 export const pageOfFlag = (flagPage: string | null | undefined) => (flagPage ? FLAG_PAGE[flagPage] ?? 'Live' : undefined)
+
+// A task with no page of its own (decisions, approvals, assigned tasks, rule tasks) belongs to the Team page: name the Team chip it comes from.
+// Every task on Me is a slice of Team, so "Me" is never shown as where a task is from (14 Dec 2026).
+const TEAM_CHIP: Record<string, string> = {
+  'clock-prev': 'Time', 'clock-auto': 'Time', 'extra-time': 'Time', approve: 'Time', cctv: 'Time', queries: 'Time',
+  ack: 'Points', sanctions: 'Points', violations: 'Points',
+  mytasks: 'Tasks', confirm: 'Tasks',
+  drafts: 'Tasks and rules', deadline: 'Tasks and rules', target: 'Tasks and rules', tick: 'Tasks and rules',
+  cashdiff: '', 'pending-jobs': '',
+}
+const OWN_PAGE: Record<string, string> = { cashdiff: 'Cash left', 'pending-jobs': 'Customers' }
+export function teamPageOf(key: string, type?: string | null): string {
+  // Keys differ by list (s:mytasks:joe, mytasks-joe, pd-s:ack:bino, task-12, t12, p5): find the kind of task inside the key.
+  const has = (k: string) => new RegExp(`(^|[:-])${k.replace(/-/g, '\\-')}([:-]|$)`).test(key)
+  const kinds = [...Object.keys(OWN_PAGE), ...Object.keys(TEAM_CHIP)].sort((x, y) => y.length - x.length)
+  const k = kinds.find(has) ?? ''
+  if (OWN_PAGE[k]) return OWN_PAGE[k]
+  const chip = TEAM_CHIP[k] || (/(^|[:-])(task|tasknext|taskdone|t|p)-?\d+$/.test(key) ? 'Tasks and rules'
+    : type === 'Clock' ? 'Time' : type === 'Violation' ? 'Points' : type === 'Assigned task' || type === 'Confirm' ? 'Tasks' : '')
+  return chip ? `${teamName()} · ${chip}` : teamName()
+}
+// The Team page's name as the owner set it (Settings > Team box name); "Team" until the shop settings have loaded.
+let TEAM_NAME = 'Team'
+export const teamName = () => TEAM_NAME
+export const setTeamName = (n: string | null | undefined) => { TEAM_NAME = String(n ?? '').trim() || 'Team' }

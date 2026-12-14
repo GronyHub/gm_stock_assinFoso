@@ -39,9 +39,11 @@ const todayKey = () => new Date().toISOString().slice(0, 10)
 // holds only what belongs to the chosen date: today's live list, an earlier day's record, or a coming day's planned tasks (named from the rota).
 import WaitingPeople from '@/components/WaitingPeople'
 import SupervisorBreak from '@/app/(protected)/item/_components/SupervisorBreak'
+import { useTeamName } from '@/lib/usePropertyTypes'
 
 export type WaitingSection = { key: string; label: string; node: React.ReactNode }
 export default function WaitingForTeam({ canManage, below, noPeople, sections, roster, counts, meOnly }: { meOnly?: boolean; roster?: { username: string; photo_url?: string | null }[]; counts?: Record<string, { total: number; now: number }>; canManage: boolean; below?: React.ReactNode; noPeople?: boolean; sections?: (c: { person: string; self: string; canManage: boolean }) => WaitingSection[] }) {
+  const teamLabel = useTeamName()
   const today = todayKey()
   const density: TileDensity = 'full'   // every tile shows its whole text: no Small setting
   // Filter by person: on Today anyone can; on other dates only the people the signed-in supervisor may look at.
@@ -122,7 +124,7 @@ export default function WaitingForTeam({ canManage, below, noPeople, sections, r
   return (
     <div className="-mx-2 -mt-3 pb-24 pt-1">
       <div className="sticky top-0 z-20 bg-white pb-0.5">   {/* the date strip and the staff chips stay on screen while the tiles scroll under them */}
-      {secs.length > 0 && <ChipLine title={meOnly ? 'Me' : 'Team'} items={[{ key: 'tasks', label: 'Tasks' }, ...secs]} cur={section} onPick={setSection} />}
+      {secs.length > 0 && <ChipLine title={meOnly ? 'Me' : teamLabel} items={[{ key: 'tasks', label: 'Tasks' }, ...secs]} cur={section} onPick={setSection} />}
       <div className="flex items-start gap-1 px-2">
         <DateStrip dates={dates} sel={sel} today={today} onSel={setSel} more={more} />
         <button type="button" onClick={() => { const d = { handled: false }; window.dispatchEvent(new CustomEvent('open-absence-report', { detail: d })); if (!d.handled) window.location.href = '/item?me=times' }} title="Report late or absent" aria-label="Report late or absent" className="shrink-0 self-center rounded-full bg-amber-100 px-1.5 text-[13px] leading-6">🙋</button>

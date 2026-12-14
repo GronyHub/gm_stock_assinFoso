@@ -1,6 +1,7 @@
 'use client'
 import { useState, type ReactNode } from 'react'
 import type { HubCtx } from './useHubState'
+import { useTeamName } from '@/lib/usePropertyTypes'
 import { ChipLine } from './HubPersonPage'
 
 // The Team page for the owner and Joe: who is in and the rota first, then the manager tools (team list, pay, display, training, rota, notices, questions, penalties and the rest).
@@ -8,12 +9,13 @@ import { ChipLine } from './HubPersonPage'
 // A person's own pages are not here: to see those, use Settings > View Portal As.
 export default function HubTeamPage({ h, sections, onClose }: { h: HubCtx; sections: { key: string; label: string; node: ReactNode }[]; onClose: () => void }) {
   // Who is in is the photo row at the top of the app (tap a photo for that person's page, with See as there), and the rota is on Me: the Team page is only the owner's tools.
+  const teamLabel = useTeamName()
   const all = sections
   const [key, setKey] = useState(sections[0]?.key ?? '')
   const cur = all.find(s => s.key === key) ?? all[0]
   return (
     <div className="fixed inset-x-0 top-[var(--toprow-h,0px)] bottom-[var(--tabs-h,56px)] z-[74] flex flex-col bg-white" role="dialog" aria-label="Team">
-      <ChipLine title={<span title="🔒 only owners and managers can open these">Team</span>} items={all} cur={cur.key} onPick={setKey} lockFor={k => !['now', 'done'].includes(k)} />
+      <ChipLine title={<span title="🔒 only owners and managers can open these">{teamLabel}</span>} items={all} cur={cur.key} onPick={setKey} lockFor={k => !['now', 'done'].includes(k)} />
       <div className="min-h-0 flex-1 overflow-y-auto pb-4">{cur.node}</div>
     </div>
   )

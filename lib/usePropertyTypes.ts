@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
+import { setTeamName, teamName } from './taskPage'
 
 // The shop's property types (Printer, Computer...): a shop setting the owner and Joe can add to from any Type picker. Loaded once and shared.
 const DEFAULT = ['Printer', 'Computer', 'Banners', 'Seating', 'Tables', 'Lamination']
@@ -9,6 +10,7 @@ const listeners = new Set<() => void>()
 function load() {
   if (!loading) loading = fetch('/api/shop-settings', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => {
     const d = j?.data ?? j
+    setTeamName(d?.teamName)
     cached = { types: Array.isArray(d?.propertyTypes) && d.propertyTypes.length ? d.propertyTypes : DEFAULT, canEdit: !!d?.canEditTypes }
     listeners.forEach(f => f())
   }).catch(() => { cached = { types: DEFAULT, canEdit: false } })
@@ -35,3 +37,18 @@ export function usePropertyTypes(): { types: string[]; canEdit: boolean } {
 // For lists built outside a component (column renders): the current list.
 export const propertyTypesNow = () => cached?.types ?? DEFAULT
 export const canEditPropertyTypesNow = () => !!cached?.canEdit
+
+// The Team box and page name (Settings > Team box name), from the same shop settings load.
+export function useTeamName(): string {
+  const [, bump] = useState(0)
+  useEffect(() => { const f = () => bump(n => n + 1); listeners.add(f); if (!cached) void load(); return () => { listeners.delete(f) } }, [])
+  return teamName()
+}
+// Asks the owner for the new name and saves it (Settings > Team box name).
+export async function renameTeam(): Promise<void> {
+  const name = window.prompt('Name of the Team box at the top and the Team page:', teamName())?.trim()
+  if (!name) return
+  const r = await fetch('/api/shop-settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ teamName: name }) }).catch(() => null)
+  if (!r || !r.ok) { const j = await r?.json().catch(() => null); window.alert(j?.error ?? 'Could not save the name.'); return }
+  setTeamName(name); listeners.forEach(f => f())
+}

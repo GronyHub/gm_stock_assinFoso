@@ -12,7 +12,7 @@ export const DEFAULT_PROPERTY_TYPES = ['Printer', 'Computer', 'Banners', 'Seatin
 export async function GET() {
   const { session, error } = await requireAuth()
   if (error) return error
-  try { return success({ times: await timesDisplay(), propertiesSeparate: await getSetting<boolean>('properties_separate', true), propertyTypes: await getSetting<string[]>('property_types', DEFAULT_PROPERTY_TYPES), timesMissingFrom: await getSetting<string>('times_missing_from', '2025-05-14'), canEditTypes: isOwnerLevel(session.user as never) }) } catch (e) { return handleError('shop-settings GET', e) }
+  try { return success({ times: await timesDisplay(), propertiesSeparate: await getSetting<boolean>('properties_separate', true), teamName: await getSetting<string>('team_name', 'Team'), propertyTypes: await getSetting<string[]>('property_types', DEFAULT_PROPERTY_TYPES), timesMissingFrom: await getSetting<string>('times_missing_from', '2025-05-14'), canEditTypes: isOwnerLevel(session.user as never) }) } catch (e) { return handleError('shop-settings GET', e) }
 }
 export async function PATCH(req: NextRequest) {
   const { session, error } = await requireAuth()
@@ -20,6 +20,13 @@ export async function PATCH(req: NextRequest) {
   if (!isOwnerLevel(session.user as never)) return badRequest('Only the owner and Joe change what the team sees.')
   try {
     const b = await req.json().catch(() => ({}))
+    // The name of the Team box at the top and the Team page (default "Team"; it was "Shop" until 14 Dec 2026).
+    if (typeof b.teamName === 'string') {
+      const n = b.teamName.trim().slice(0, 20)
+      if (!n) return badRequest('Give the Team box a name.')
+      await setSetting('team_name', n, actorKey(session.user as never))
+      return success({ teamName: n })
+    }
     // From which day "times missing" is counted (default 14 May 2025, the first day times were recorded).
     if (typeof b.timesMissingFrom === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.timesMissingFrom)) {
       await setSetting('times_missing_from', b.timesMissingFrom, actorKey(session.user as never))

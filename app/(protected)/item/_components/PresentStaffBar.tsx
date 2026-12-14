@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { parseTimeMins } from '@/lib/staffTimes'
 import { usePolling } from '@/lib/usePolling'
 import StaffAvatar from '@/components/StaffAvatar'
+import { useTeamName } from '@/lib/usePropertyTypes'
 
 type StaffRow = { staff_name: string; actual_in: string; actual_out: string | null; on_break: boolean; worked_seconds: number }
 type RosterEntry = { username: string; active: boolean; photo_url?: string | null }
@@ -52,7 +53,7 @@ export default function PresentStaffBar({ includeSelf, showPoints = true, roster
   shopActive?: boolean          // the Shop is open
   // What each person has recorded today (lowercase name -> cedis), from the hub's own live sale list.
   salesBy?: Record<string, number>
-  // Tapping the Shop box opens the hub's Shop page on Done.
+  // Tapping the Team box (was Shop) opens the Team page (staff: Done).
   onOpenShop?: () => void
   // For supervisors: how many things wait for each person (lowercase name), shown as a red count on their avatar.
   waitingBy?: Record<string, { total: number; now: number }>
@@ -75,6 +76,7 @@ export default function PresentStaffBar({ includeSelf, showPoints = true, roster
   // to, rather than costing its own extra row above this one.
   salesTotal?: string
 }) {
+  const teamLabel = useTeamName()   // the Team box's name (Settings > Team box name; it was "Shop" until 14 Dec 2026)
   const [staff, setStaff] = useState<StaffRow[]>([])
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
@@ -167,7 +169,7 @@ export default function PresentStaffBar({ includeSelf, showPoints = true, roster
         {/* Just the shop's total for today: Waiting for team and Shop have their own buttons in the menu below. */}
         <div title={`The shop today: total sales · worked ${fmtHrMin(totalWorkedMins)} of ${fmtHrMin(totalPresentMins)} present`}
           className="flex w-full min-w-0 flex-col items-start gap-px rounded-lg bg-white/5 px-1 py-0.5 text-left">
-          <span className="text-[14px] font-bold leading-tight text-white">🏪 Shop</span>
+          <span className="text-[14px] font-bold leading-tight text-white">👥 {teamLabel}</span>
           {salesTotal && <span className="text-[14px] font-extrabold leading-tight text-green-300 tabular-nums">{salesTotal}</span>}
         </div>
       </div>
@@ -218,9 +220,9 @@ export default function PresentStaffBar({ includeSelf, showPoints = true, roster
             </>)}
           </button>
         ))}
-        <button type="button" onClick={() => onOpenShop?.()} title="The Shop: Done, Tasks and rules, Times"
+        <button type="button" onClick={() => onOpenShop?.()} title={`${teamLabel}: everyone's tasks, times, points and the rest (name set in Settings > Team box name)`}
           className={`shrink-0 flex flex-col items-center justify-center gap-px ${includeSelf ? 'px-1' : 'px-1.5'} py-0.5 rounded-lg border shadow-sm transition ${shopActive ? 'border-[#14213D] bg-amber-100 ring-[3px] ring-[#14213D] shadow-md' : 'border-gray-300 bg-gray-100 hover:bg-gray-200 active:bg-gray-300'}`}>
-          <span className={includeSelf ? 'text-[10px] font-extrabold text-gray-700 leading-[11px]' : 'text-[12px] font-semibold text-gray-700 leading-tight whitespace-nowrap'}>SHOP</span>
+          <span className={includeSelf ? 'text-[10px] font-extrabold text-gray-700 leading-[11px]' : 'text-[12px] font-semibold text-gray-700 leading-tight whitespace-nowrap'}>{teamLabel.toUpperCase()}</span>
           {/* Today's total sales sits inside this box, like each person's own amount sits in theirs. */}
           {salesTotal && <span title="Today's total sales so far" className={`${includeSelf ? 'text-[11px] leading-[11px]' : 'text-[12px] leading-tight'} font-extrabold text-green-700 whitespace-nowrap tabular-nums`}>{salesTotal}</span>}
           {includeSelf ? <span className="text-[10px] leading-[11px] text-gray-500 whitespace-nowrap tabular-nums">{fmtShort(totalWorkedMins)}/{fmtShort(totalPresentMins)}</span> : <span className="text-[12px] text-gray-400 leading-tight whitespace-nowrap">{fmtHrMin(totalWorkedMins)}/{fmtHrMin(totalPresentMins)}</span>}

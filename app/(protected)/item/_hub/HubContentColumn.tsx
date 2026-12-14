@@ -17,6 +17,7 @@ import { isOwnerLevel } from '@/lib/roles'
 import { TabErrorBoundary, ExpenseOrdersPanel, ItemsTab, CABTab, TodayContent, NewItemForm, ItemsAnalyticsSection, ViolationsAnalyticsSection, LossTab, ProfitLossTab, DailySummaryTab, GronyManageContent, VendorsPage, CustomersPage, PurchaseOrdersPage, AliasWidePage, ServiceMatchesPage, GmcPacksPage, ViewPortalAsButton, StaffContent, StaffMemberPersonalTab, UKTab, CHTab, ReorderListsPanel, ActivityDurationsPanel, SalesTab, CountsTab, STAFF_ROSTER, MANAGE_VIEW_KEYS, isStaffView, type LossView, type Tap } from './hubShared'
 import type { HubCtx } from './useHubState'
 import HubScrollArea from './HubScrollArea'
+import { renameTeam } from '@/lib/usePropertyTypes'
 
 // The Laws button shown above each Losses & Analytics view (opens this page's embedded laws, see PageGuide).
 const lossLawsBar = <PageToolbar grow={false} inlineClassName="flex justify-end px-2 py-1"><PageGuide page="losses" /></PageToolbar>
@@ -109,6 +110,7 @@ export default function HubContentColumn({ h }: { h: HubCtx }) {
                 ...(h.canViewPortalAs ? [{ icon: '👁', label: 'View Portal As', detail: 'See the app as a staff member sees it', onClick: () => h.pickLossView('viewPortalAs') }] : []),
                 ...(h.canManage ? [{ icon: '↕️', label: 'Reorder & Rename Lists', detail: 'The order and names of the sidebar lists', onClick: () => h.pickLossView('reorderLists') },
                 ] : []),
+                ...(isOwnerLevel(h.session?.user as never) ? [{ icon: '👥', label: 'Team box name', detail: 'The name of the box at the end of the top row and of the Team page (default Team)', onClick: () => { void renameTeam() } }] : []),
                 ...(isOwnerLevel(h.session?.user as never) ? [{ icon: '⏱️', label: 'Activity times', detail: 'The minutes each activity counts for in everyone\'s worked time', onClick: () => h.pickLossView('activityDurations') }] : []),
                 ...(isOwnerLevel(h.session?.user as never) ? [{ icon: '🔔', label: 'Push devices', detail: 'Which phones and computers get notifications', onClick: () => h.openEmbed('/notifications') }] : []),
                 ...(h.canSeeCash && h.isOwnerOrJoe ? [{ icon: '🏷️', label: 'Barcode labels', detail: 'Print item barcode labels', onClick: () => h.openEmbed('/barcode-labels') }] : []),
