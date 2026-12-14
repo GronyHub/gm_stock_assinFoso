@@ -4,7 +4,7 @@ import type { MyDayItem } from '@/lib/myDay'
 import ClockNotices from '@/components/ClockNotices'
 import PenaltyDecisions from '@/components/PenaltyDecisions'
 import ClockApprovals from '@/components/ClockApprovals'
-import TaskTile, { TaskRow, DensityToggle, tileGrid, useTileDensity, type TileDensity } from '@/components/TaskTile'
+import TaskTile, { TaskRow, TaskTable, DensityToggle, tileGrid, useTileDensity, type TileDensity } from '@/components/TaskTile'
 
 
 const TONE = { now: 'border-red-300 bg-red-50', soon: 'border-amber-300 bg-amber-50', later: 'border-gray-200 bg-white' } as const
@@ -56,17 +56,19 @@ export default function MyDayClient({ onNavigate, forName = '', lens = 'todo', t
   const overdue = everything.filter(i => i.urgency === 'now').reduce((n, i) => n + i.count, 0)
   const name = who ? who.charAt(0).toUpperCase() + who.slice(1) : ''
   return (
-    <div className="mx-auto max-w-2xl space-y-1.5 p-2">
+    <div className="mx-auto max-w-2xl space-y-1 py-1">
       {/* One compact row: counts on the left, refresh and remind as icons on phones (words from sm up). The tab already names the list. */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5 px-2">
         <p className="min-w-0 flex-1 text-xs font-semibold text-gray-700">
           {!(who || team || lens === 'notdone' || onNavigate) && <span className="mr-2 text-base font-extrabold text-[#14213D]">Me</span>}
+          {!team && lens !== 'notdone' && items ? <span className="flex flex-nowrap gap-1 overflow-x-auto [scrollbar-width:none]">{([['all', 'Everything', everything.length], ['waiting', 'To do', everything.filter(isOpen).length], ['overdue', 'Overdue', everything.filter(isOver).length], ['done', 'Done', everything.filter(isDone).length]] as const).map(([k, label, n]) => (
+            <button key={k} type="button" onClick={() => setFilter(k)} className={`shrink-0 whitespace-nowrap rounded-full px-2 py-px text-[11px] font-bold ${filter === k ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'}`}>{label} {n}</button>
+          ))}</span> : null}
           {items && (team || lens === 'notdone') ? `${shown.reduce((n, i) => n + i.count, 0)} not done today. A point only if still undone at day end.` : ''}
-          {who && !onNavigate ? <span className="text-gray-400"> Tap a tile to open it.</span> : null}
         </p>
-        {!densityProp && <DensityToggle density={density} onChange={setDensity} />}
+        {!densityProp && density !== 'full' && <DensityToggle density={density} onChange={setDensity} />}
         {who && (lens === 'notdone' ? shown.length > 0 : true) && <button type="button" onClick={() => void remind()} title={`Remind ${name}`} aria-label={`Remind ${name}`} className="shrink-0 rounded-lg bg-[#14213D] px-2 py-1 text-xs font-bold text-white">🔔<span className="hidden sm:inline"> Remind {name}</span></button>}
-        <button type="button" onClick={() => void load()} title="Refresh" aria-label="Refresh" className="shrink-0 rounded-lg bg-gray-100 px-2 py-1 text-xs font-bold text-gray-700">↻<span className="hidden sm:inline"> Refresh</span></button>
+        <button type="button" onClick={() => void load()} title="Refresh" aria-label="Refresh" className="shrink-0 rounded-lg bg-gray-100 px-1.5 py-0.5 text-xs font-bold text-gray-700">↻<span className="hidden sm:inline"> Refresh</span></button>
       </div>
       {msg && <p className="rounded-lg bg-gray-900 px-3 py-1.5 text-xs text-white">{msg}</p>}
       {!who && !team && lens !== 'notdone' && <ClockNotices onChange={() => void load()} />}
@@ -74,21 +76,15 @@ export default function MyDayClient({ onNavigate, forName = '', lens = 'todo', t
       {!who && !team && lens !== 'notdone' && <PenaltyDecisions onChange={() => void load()} />}
       {items === null && <p className="text-sm text-gray-500">Loading…</p>}
       {items && !shown.length && <p className="rounded-xl bg-green-50 p-3 text-sm font-bold text-green-800">✅ {team || lens === 'notdone' ? 'Nothing is overdue.' : `Nothing is waiting${who ? ` for ${name}` : ' for you'}.`}</p>}
-      {!team && lens !== 'notdone' && items && (
-        <div className="flex flex-nowrap gap-1 overflow-x-auto">
-          {([['all', 'Everything', everything.length], ['waiting', 'To do', everything.filter(isOpen).length], ['overdue', 'Overdue', everything.filter(isOver).length], ['done', 'Done', everything.filter(isDone).length]] as const).map(([k, label, n]) => (
-            <button key={k} type="button" onClick={() => setFilter(k)} className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-bold ${filter === k ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'}`}>{label} {n}</button>
-          ))}
-        </div>)}
       {density === 'full' ? (
-        <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
+        <TaskTable hideWho={!!who || !team}>
           {shown.map(i => (
             <TaskRow key={i.key} time={i.time ?? (i.state ? undefined : TAG[i.urgency])} title={i.title} detail={i.detail} who={i.who} type={i.type} badge={i.count}
               mark={i.state === 'done' ? 'done' : i.state === 'not' ? 'no' : isOver(i) ? 'miss' : undefined}
               stripe={i.state === 'done' ? 'bg-green-500' : i.state === 'not' ? 'bg-gray-400' : i.urgency === 'now' ? 'bg-red-500' : i.urgency === 'soon' ? 'bg-amber-500' : 'bg-gray-300'}
               bg={i.state === 'done' ? 'bg-green-50' : i.state === 'not' ? 'bg-gray-100' : i.urgency === 'now' ? 'bg-red-50' : i.urgency === 'soon' ? 'bg-amber-50' : 'bg-white'}
               onClick={canTap(i) ? () => go(i) : undefined} />))}
-        </div>
+        </TaskTable>
       ) : (
       <div className={tileGrid(density)}>
         {shown.map(i => (

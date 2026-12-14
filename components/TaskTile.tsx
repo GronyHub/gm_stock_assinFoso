@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { shortTitle } from '@/lib/dailyChecksShared'
 
 // One task shown as a small text tile. Compact (six to a row): the time, the short name and who. Full (two to a row): the whole text, who it falls on,
@@ -59,36 +59,69 @@ export default function TaskTile({ density, time, title, who, category, type, de
   )
 }
 
-// The same task as one row of a list (phone schedule): time and length in a fixed column, the whole text (numbered steps on their own lines), who it falls on and the Law chip.
-// A coloured stripe on the left says where it stands. Rows are only as tall as their own text, so there are no empty gaps like a grid of tiles has.
+// The task lists as tables, in the same look as the cash and stock lists: a column header (TIME, TASK, STATUS), one line per task with a coloured edge,
+// small type, and a ⋮ button for the task's own card. Text that repeats the time or the person is left out (the 14 Dec 2026 redesign).
+const TaskTableCtx = createContext<{ hideWho: boolean }>({ hideWho: false })
+export function TaskTable({ children, hideWho = false, className = '' }: { children: ReactNode; hideWho?: boolean; className?: string }) {
+  return (
+    <TaskTableCtx.Provider value={{ hideWho }}>
+      <div className={`overflow-hidden border-y border-gray-200 bg-white ${className}`}>
+        <div className="grid grid-cols-[3px_2.9rem_minmax(0,1fr)_auto_1.75rem] items-center bg-gray-100 text-[10px] font-extrabold uppercase tracking-wide text-gray-500">
+          <span /><span className="px-1.5 py-1">Time</span><span className="px-1 py-1">Task</span><span className="px-1 py-1 text-right">Status</span><span />
+        </div>
+        {children}
+      </div>
+    </TaskTableCtx.Provider>
+  )
+}
+// "Due 09:05, 4 h 56 min late. Left undone…" -> "4h56 late"; "Due today." -> "Today". The time column already holds the time.
+function shortStatus(detail: string | null | undefined, mark?: 'done' | 'miss' | 'no', badge?: number): { text: string; tone: string } {
+  if (mark === 'done') return { text: 'Done', tone: 'text-green-700' }
+  if (mark === 'no') return { text: 'Not done', tone: 'text-gray-600' }
+  const d = String(detail ?? '')
+  const hm = /(\d+)\s*h\s*(\d+)\s*min late/.exec(d), m = /(\d+)\s*min late/.exec(d), h = /(\d+)\s*h late/.exec(d)
+  if (hm) return { text: `${hm[1]}h${hm[2].padStart(2, '0')} late`, tone: 'text-red-600' }
+  if (h) return { text: `${h[1]}h late`, tone: 'text-red-600' }
+  if (m) return { text: `${m[1]}m late`, tone: 'text-red-600' }
+  if (mark === 'miss') return { text: 'Missed', tone: 'text-red-600' }
+  if (badge && badge > 1) return { text: String(badge), tone: 'text-[#14213D]' }
+  if (/^Due today/i.test(d)) return { text: 'Today', tone: 'text-amber-700' }
+  if (/target reached/i.test(d)) return { text: 'Reached', tone: 'text-green-700' }
+  if (/to go before Sunday/i.test(d)) { const n = /^([\d.]+) to go/.exec(d); return { text: n ? `${n[1]} to go` : 'To go', tone: 'text-amber-700' } }
+  return { text: '', tone: 'text-gray-500' }
+}
 export function TaskRow({ time, title, who, type, detail, stripe, bg, mark, badge, onClick, lawHref }: {
   time?: string | null; title: string; who?: string | null; type?: string | null; detail?: string | null
   stripe: string; bg: string; mark?: 'done' | 'miss' | 'no'; badge?: number; onClick?: () => void; lawHref?: string
 }) {
-  // A table line: a narrow colour stripe, TIME, the TASK (two lines at most), WHO and type, then the mark and the details link. Small type, no empty gaps.
+  const { hideWho } = useContext(TaskTableCtx)
   const [at, len] = String(time ?? '').split(' · ')
+  const timed = /^\d{1,2}:\d{2}/.test(at ?? '')
   const text = title.replace(/\s+(?=\(\d+\)\s)/g, ' ')
+  const st = shortStatus(detail, mark, badge)
+  // A line of explanation only where it adds something (not "Due 09:05, late": the time and status say that).
+  const note = !timed && detail && !/^Due \d|^Due today|target reached/i.test(detail) ? detail : ''
+  const kind = type && !/^(Recurring task|Task \(done on a schedule\)|Weekly target)$/i.test(type) ? type : ''
+  const doneBg = mark === 'done' ? 'bg-green-50/60' : 'bg-white'
+  void bg
   return (
-    <div className={`relative flex items-stretch border-b border-gray-200 last:border-b-0 ${bg}`}>
-      <span className={`w-1 shrink-0 ${stripe}`} />
-      <button type="button" onClick={onClick} onContextMenu={e => e.preventDefault()} disabled={!onClick} className="grid min-h-[2rem] min-w-0 flex-1 select-none grid-cols-[2.6rem_minmax(0,1fr)_auto] items-start gap-x-1.5 px-1.5 py-1 text-left active:opacity-70 disabled:active:opacity-100">
-        <span className="leading-none">
-          <span className="block text-[11px] font-extrabold text-gray-700">{at || ' '}</span>
-          {len ? <span className="block text-[9px] font-semibold text-gray-500">{len}</span> : null}
+    <div className={`grid grid-cols-[3px_2.9rem_minmax(0,1fr)_auto_1.75rem] items-stretch border-t border-gray-100 ${doneBg}`}>
+      <span className={stripe} />
+      <button type="button" onClick={onClick} onContextMenu={e => e.preventDefault()} disabled={!onClick} className="col-span-3 grid min-w-0 select-none grid-cols-[2.9rem_minmax(0,1fr)_auto] items-start text-left active:bg-blue-50 disabled:active:bg-transparent">
+        <span className="px-1.5 py-1 leading-none">
+          <span className="block text-[11px] font-bold tabular-nums text-gray-800">{timed ? at : (at || '')}</span>
+          {len ? <span className="block text-[9px] text-gray-500">{len.replace(' min', 'm')}</span> : null}
         </span>
-        <span className="min-w-0">
-          <span className="line-clamp-2 block break-words text-[11px] font-semibold leading-[1.15] text-gray-900">{text}</span>
-          {detail ? <span className="line-clamp-1 block text-[10px] leading-tight text-gray-500">{detail}</span> : null}
+        <span className="min-w-0 px-1 py-1">
+          <span className="line-clamp-2 block break-words text-[12px] leading-[1.2] text-gray-900">{text}</span>
+          {(note || kind || (!hideWho && who)) ? <span className="line-clamp-1 block text-[10px] leading-tight text-gray-500">{[!hideWho && who ? who : '', kind, note].filter(Boolean).join(' · ')}</span> : null}
         </span>
-        <span className="flex max-w-[5.2rem] flex-col items-end leading-tight">
-          {who ? <span className="max-w-full truncate text-[10px] font-bold text-indigo-800">{who}</span> : null}
-          {type && type !== 'Recurring task' ? <span className="max-w-full truncate text-[9px] font-semibold text-gray-500">{type}</span> : null}
-          {badge && badge > 1 ? <span className="mt-px rounded-full bg-[#14213D] px-1 text-[9px] font-bold text-white">{badge}</span> : null}
-        </span>
+        <span className={`whitespace-nowrap px-1 py-1 text-right text-[11px] font-bold tabular-nums ${st.tone}`}>{st.text}</span>
       </button>
-      <span className="flex w-6 shrink-0 flex-col items-center justify-start gap-0.5 pt-1">
-        {mark ? <span className={`text-[13px] font-black leading-none ${mark === 'done' ? 'text-green-600' : mark === 'miss' ? 'text-red-600' : 'text-gray-500'}`}>{mark === 'done' ? '✓' : mark === 'miss' ? '✗' : '–'}</span> : null}
-        {lawHref ? <a href={lawHref} title="The details of this task" aria-label="The details of this task" onClick={e => { e.stopPropagation(); if (openTaskCard(lawHref)) e.preventDefault() }} className="text-[12px] leading-none text-blue-700">ⓘ</a> : null}
+      <span className="flex items-start justify-center pt-0.5">
+        {lawHref
+          ? <a href={lawHref} title="The task's card" aria-label="The task's card" onClick={e => { e.stopPropagation(); if (openTaskCard(lawHref)) e.preventDefault() }} className="rounded px-1 text-[15px] font-black leading-5 text-gray-500 active:bg-gray-200">⋮</a>
+          : onClick ? <button type="button" onClick={onClick} title="Open" aria-label="Open" className="rounded px-1 text-[15px] font-black leading-5 text-gray-400 active:bg-gray-200">⋮</button> : null}
       </span>
     </div>
   )

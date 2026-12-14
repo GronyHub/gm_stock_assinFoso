@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import type { MyDayItem } from '@/lib/myDay'
 import { addDays, CHECKLIST_START } from '@/lib/dailyChecksShared'
 import DateStrip from '@/components/DateStrip'
-import TaskTile, { TaskRow, DensityToggle, tileGrid, useTileDensity, type TileDensity } from '@/components/TaskTile'
+import TaskTile, { TaskRow, TaskTable, DensityToggle, tileGrid, useTileDensity, type TileDensity } from '@/components/TaskTile'
 import MyDayClient from '@/app/(protected)/my-day/MyDayClient'
 
 // Waiting for me: the same date strip as Waiting for team, filtered to one person. Today is their live list; another date holds only their own duties
@@ -11,7 +11,7 @@ import MyDayClient from '@/app/(protected)/my-day/MyDayClient'
 export default function PersonWaiting({ forName = '', onNavigate }: { forName?: string; onNavigate?: (i: MyDayItem) => void }) {
   const today = new Date().toISOString().slice(0, 10)
   const [sel, setSel] = useState(today)
-  const [density, setDensity] = useTileDensity()
+  const density: TileDensity = 'full'   // always the table: tiles were dropped on 14 Dec 2026
   const past: string[] = []
   for (let d = addDays(today, -1); d >= CHECKLIST_START && past.length < 60; d = addDays(d, -1)) past.unshift(d)
   const ahead: string[] = []
@@ -19,9 +19,8 @@ export default function PersonWaiting({ forName = '', onNavigate }: { forName?: 
   const dates = [...past, today, ...ahead]
   return (
     <div>
-      <div className="sticky top-0 z-20 flex items-start gap-1 bg-white px-2 pb-1 pt-1">   {/* stays on screen while the tiles scroll under it */}
+      <div className="sticky top-0 z-20 flex items-start gap-1 bg-white px-2 pb-0.5 pt-0.5">   {/* stays on screen while the tiles scroll under it */}
         <DateStrip dates={dates} sel={sel} today={today} onSel={setSel} />
-        <DensityToggle density={density} onChange={setDensity} />
       </div>
       {sel === today
         ? <MyDayClient key={`${forName}`} forName={forName} onNavigate={onNavigate} density={density} lens="all" />
@@ -54,13 +53,13 @@ export function PersonDayTiles({ person, date, density }: { person: string; date
           ))}
         </div>)}
       {items && shown.length > 0 && density === 'full' && (
-        <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
+        <TaskTable hideWho={true}>
           {shown.map(i => (
             <TaskRow key={i.key} time={i.time} title={i.title} detail={i.detail} who={i.who} type={i.type}
               mark={i.state === 'done' ? 'done' : i.state === 'not' ? 'no' : i.state === 'miss' || i.state === 'late' ? 'miss' : undefined}
               stripe={i.state === 'done' ? 'bg-green-500' : i.state === 'not' ? 'bg-gray-400' : i.state === 'miss' ? 'bg-red-500' : 'bg-gray-300'}
               bg={i.state === 'done' ? 'bg-green-50' : i.state === 'not' ? 'bg-gray-100' : i.state === 'miss' ? 'bg-red-50' : 'bg-white'} />))}
-        </div>)}
+        </TaskTable>)}
       {items && shown.length > 0 && density !== 'full' && (
         <div className={tileGrid(density)}>
           {shown.map(i => (

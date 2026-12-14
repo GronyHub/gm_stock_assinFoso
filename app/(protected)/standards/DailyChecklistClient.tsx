@@ -7,7 +7,7 @@ import GroupForm from '@/components/GroupForm'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { LAW_CATEGORIES, LAW_TYPES } from '@/lib/lawCategories'
 import { lawPageHref } from '@/lib/lawAreas'
-import TaskTile, { TaskRow, tileGrid, type TileDensity } from '@/components/TaskTile'
+import TaskTile, { TaskRow, TaskTable, tileGrid, type TileDensity } from '@/components/TaskTile'
 import type { Duty } from '@/lib/duties'
 import {
   CHECK_SECTIONS, CHECKLIST_START, FREQUENCIES, NOT_AVAILABLE_REASONS, NOT_WORKING_REASONS, PERIOD_WORD, PROPERTY_LOCATIONS, WEEKDAY_LABEL,
@@ -192,13 +192,13 @@ export default function DailyChecklistClient({ canManage, embedded = false, extr
             ))}
           </div>
           {density === 'full' ? (
-            <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
+            <TaskTable hideWho={!!person || !!inlineFor}>
               {pastDuties.filter(d => pastFilter === 'all' || d.state === pastFilter).map(d => (
                 <TaskRow key={d.key} time={d.kind === 'task' ? fmt(d.shown ?? d.due) + (d.mins ? ` · ${d.mins} min` : '') : d.time || undefined} title={d.title} who={d.by ? nm(d.by) : whoOfDuty(d)} type={typeOf(d)} badge={d.count}
                   detail={d.detail ?? d.note ?? null} mark={d.state === 'done' ? 'done' : d.state === 'miss' ? 'miss' : 'no'}
                   stripe={d.state === 'done' ? 'bg-green-500' : d.state === 'no' ? 'bg-gray-400' : 'bg-red-500'} bg={d.state === 'done' ? 'bg-green-50' : d.state === 'no' ? 'bg-gray-100' : 'bg-red-50'}
                   onClick={tileOf(d) ? () => setSheet(tileOf(d)!) : tapDuty(d)} lawHref={lawPageHref(d.lawId, d.category)} />))}
-            </div>
+            </TaskTable>
           ) : (
           <div className={tileGrid(density)}>
             {pastDuties.filter(d => pastFilter === 'all' || d.state === pastFilter).map(d => (
@@ -230,10 +230,10 @@ export default function DailyChecklistClient({ canManage, embedded = false, extr
           {!person && <div className={`${tileGrid(density)} empty:hidden`}><ClosingReportCard density={density} closer={roles.closer} />{extras}</div>}
           {person && dayList.length === 0 && <p className="rounded-lg bg-gray-50 p-3 text-xs font-semibold text-gray-600">Nothing falls on {nm(person)} today yet. Tasks are shared out by the rota once they are at work.</p>}
           {density === 'full' ? (
-            <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
+            <TaskTable hideWho={!!person || !!inlineFor}>
               {dayList.filter(x => todayFilter === 'all' || (todayFilter === 'waiting' && (x.st === 'now' || x.st === 'later')) || (todayFilter === 'overdue' && x.st === 'late') || (todayFilter === 'done' && (x.st === 'done' || x.st === 'no'))).map(({ d, st }, idx, arr) => (
                 <Fragment key={d.key}>
-                  {d.category === 'Weekly target' && arr[idx - 1]?.d.category !== 'Weekly target' && <p className="mt-2 rounded-lg bg-indigo-900 px-3 py-1.5 text-[12px] font-extrabold uppercase tracking-wide text-white">Weekly targets (Monday to Sunday)</p>}
+                  {d.category === 'Weekly target' && arr[idx - 1]?.d.category !== 'Weekly target' && <p className="bg-[#14213D] px-2 py-1 text-[10px] font-extrabold uppercase tracking-wide text-white">Weekly targets (Monday to Sunday)</p>}
                 <TaskRow time={d.kind === 'task' ? fmt(d.shown ?? d.due) + (d.mins ? ` · ${d.mins} min` : '') : d.time || undefined} title={d.title} who={d.by ? nm(d.by) : whoOfDuty(d)} type={typeOf(d)} badge={d.count}
                   detail={d.detail ?? d.note ?? null} mark={st === 'done' ? 'done' : st === 'no' ? 'no' : st === 'late' ? 'miss' : undefined}
                   stripe={st === 'done' && d.awaiting ? 'bg-amber-400' : st === 'done' ? 'bg-green-500' : st === 'no' ? 'bg-gray-400' : st === 'late' ? 'bg-red-500' : st === 'now' ? 'bg-amber-400' : 'bg-gray-400'}
@@ -241,7 +241,7 @@ export default function DailyChecklistClient({ canManage, embedded = false, extr
                   onClick={tileOf(d) ? () => setSheet(tileOf(d)!) : tapDuty(d)} lawHref={lawPageHref(d.lawId, d.category)} />
                 </Fragment>
               ))}
-            </div>
+            </TaskTable>
           ) : (
           <div className={tileGrid(density)}>
             {dayList.filter(x => todayFilter === 'all' || (todayFilter === 'waiting' && (x.st === 'now' || x.st === 'later')) || (todayFilter === 'overdue' && x.st === 'late') || (todayFilter === 'done' && (x.st === 'done' || x.st === 'no'))).map(({ d, st }) => (
