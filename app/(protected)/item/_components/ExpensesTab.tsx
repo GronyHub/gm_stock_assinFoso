@@ -192,7 +192,7 @@ const EMPTY_FORM = {
 
 const RELATED_EXPENSE_REASONS = ['Repairs', 'Spare Part', 'Delivery', 'Installation', 'Maintenance', 'Upgrade']
 
-const PROPERTY_TYPES = ['Printer', 'Computer', 'Banners', 'Seating', 'Tables', 'Lamination']
+import { usePropertyTypes, propertyTypesNow } from '@/lib/usePropertyTypes'
 
 // Clicking the header opens a dropdown of every distinct value in that
 // column -- picking one filters the table down to just that value; "All"
@@ -609,7 +609,7 @@ function ExpenseTable({ rows = [], groupedRows, highlightId, editId, confirmDele
                     }}
                       className={`${inputCls} text-[12px]`}>
                       <option value="">Select…</option>
-                      {PROPERTY_TYPES.map(type => <option key={type} value={type}>{type}</option>)}
+                      {propertyTypesNow().map(type => <option key={type} value={type}>{type}</option>)}
                     </select>
                   </div>
                   {form.property_type && (
@@ -868,6 +868,7 @@ export default function ExpensesTab({
   accountFilter = null, setAccountFilter = () => {},
   onAccountOptionsChange,
 }: Props) {
+  usePropertyTypes()   // the shop's list of property types (a shop setting)
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)

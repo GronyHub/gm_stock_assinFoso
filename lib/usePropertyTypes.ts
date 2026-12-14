@@ -1,0 +1,37 @@
+'use client'
+import { useEffect, useState } from 'react'
+
+// The shop's property types (Printer, Computer...): a shop setting the owner and Joe can add to from any Type picker. Loaded once and shared.
+const DEFAULT = ['Printer', 'Computer', 'Banners', 'Seating', 'Tables', 'Lamination']
+let cached: { types: string[]; canEdit: boolean } | null = null
+let loading: Promise<void> | null = null
+const listeners = new Set<() => void>()
+function load() {
+  if (!loading) loading = fetch('/api/shop-settings', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => {
+    const d = j?.data ?? j
+    cached = { types: Array.isArray(d?.propertyTypes) && d.propertyTypes.length ? d.propertyTypes : DEFAULT, canEdit: !!d?.canEditTypes }
+    listeners.forEach(f => f())
+  }).catch(() => { cached = { types: DEFAULT, canEdit: false } })
+  return loading
+}
+export const NEW_TYPE = '__new_type'
+// Asks for the new type's name, saves it to the shop list and returns it (null when cancelled or refused).
+export async function addPropertyType(): Promise<string | null> {
+  const name = typeof window !== 'undefined' ? window.prompt('New property type (for example: Camera, Fan, Generator):')?.trim() : ''
+  if (!name) return null
+  const cur = cached?.types ?? DEFAULT
+  if (cur.some(t => t.toLowerCase() === name.toLowerCase())) return cur.find(t => t.toLowerCase() === name.toLowerCase())!
+  const r = await fetch('/api/shop-settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ propertyTypes: [...cur, name] }) }).catch(() => null)
+  if (!r || !r.ok) { const j = await r?.json().catch(() => null); window.alert(j?.error ?? 'Could not add the type.'); return null }
+  cached = { types: [...cur, name], canEdit: cached?.canEdit ?? true }
+  listeners.forEach(f => f())
+  return name
+}
+export function usePropertyTypes(): { types: string[]; canEdit: boolean } {
+  const [, bump] = useState(0)
+  useEffect(() => { const f = () => bump(n => n + 1); listeners.add(f); if (!cached) void load(); return () => { listeners.delete(f) } }, [])
+  return cached ?? { types: DEFAULT, canEdit: false }
+}
+// For lists built outside a component (column renders): the current list.
+export const propertyTypesNow = () => cached?.types ?? DEFAULT
+export const canEditPropertyTypesNow = () => !!cached?.canEdit

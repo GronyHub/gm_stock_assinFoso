@@ -1,4 +1,5 @@
 'use client'
+import { usePropertyTypes, propertyTypesNow, canEditPropertyTypesNow, addPropertyType, NEW_TYPE } from '@/lib/usePropertyTypes'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
 import { c0, c2, dash, dropJson, how, useJson, InlineField, patchRecord } from './HubListKit'
@@ -19,15 +20,16 @@ const dayLabel = (iso: string) => { if (!iso) return '—'; const d = new Date(i
 const dateLabel = (iso: string, prec?: string | null) => { if (!iso) return 'Unknown'; const d = new Date(iso.slice(0, 10) + 'T00:00:00Z'); return prec === 'year' ? `about ${d.getUTCFullYear()}` : prec === 'month' ? `about ${MON[d.getUTCMonth()]} '${String(d.getUTCFullYear()).slice(2)}` : dayLabel(iso) }
 const owned = (iso: string) => { if (!iso) return ''; const days = Math.floor((Date.now() - new Date(iso.slice(0, 10) + 'T00:00:00Z').getTime()) / 86400000); return days < 60 ? `${days}d` : days < 730 ? `${Math.round(days / 30.4)}mo` : `${(days / 365).toFixed(1)}y` }
 const STATUS: Record<string, string> = { at_shop: 'At shop', not_at_shop: 'Not at shop', spoilt: 'Spoilt' }
-const PROPERTY_TYPES = ['Printer', 'Computer', 'Banners', 'Seating', 'Tables', 'Lamination']
 const LOCATIONS = Array.from({ length: 10 }, (_, i) => `Grony ${i + 1}`)
 const NOT_WORKING_REASONS = ['Faulty - Needs Repair', 'Condemned - Beyond Repairs']
 const NOT_AVAILABLE_REASONS = ['Spoilt and thrown away', 'Stolen', "At Grony's House"]
 const flagCell = (on: boolean, tone = 'text-red-600') => (on ? <span className={`font-bold ${tone}`}>⚠</span> : dash)
 const savePropRow = (r: Row, body: Record<string, unknown>) => patchRecord(`/api/properties/${r.raw!.id}`, body, ['/api/properties', '/api/expenses'])
+// The Type picker's choices: the shop's list (Settings first: a shop setting), plus "+ New type…" for the owner and Joe.
+const typeOptions = (): [string, string][] => [...propertyTypesNow().map(t => [t, t] as [string, string]), ...(canEditPropertyTypesNow() ? [[NEW_TYPE, '+ New type…'] as [string, string]] : [])]
 const COLS: Record<string, EngineCol<Row>> = {
   name: { align: 'left', label: 'Property', w: 130, tip: 'What it is', render: r => (r.isTotal ? null : <span className="block truncate text-gray-900">{r.name}</span>), sort: r => (r.isTotal ? null : r.name.toLowerCase()) },
-  type: { align: 'left', label: 'Type', w: 80, tip: 'The kind of equipment', render: r => (r.isTotal ? null : r.type ? <span className="block truncate text-gray-700">{r.type}</span> : r.raw ? <InlineField kind="select" placeholder="kind?" options={PROPERTY_TYPES.map(t => [t, t])} save={v => savePropRow(r, { property_type: v })} /> : null), sort: r => (r.isTotal ? null : r.type.toLowerCase()) },
+  type: { align: 'left', label: 'Type', w: 80, tip: 'The kind of equipment', render: r => (r.isTotal ? null : r.type ? <span className="block truncate text-gray-700">{r.type}</span> : r.raw ? <InlineField kind="select" placeholder="kind?" options={typeOptions()} save={async v => { const t = v === NEW_TYPE ? await addPropertyType() : v; return t ? savePropRow(r, { property_type: t }) : 'No type added.' }} /> : null), sort: r => (r.isTotal ? null : r.type.toLowerCase()) },
   cost: { label: 'Cost', w: 70, tip: 'What it cost', render: r => (r.cost == null ? dash : <span className={r.isTotal ? 'font-semibold text-blue-700' : 'text-gray-800'}>{r.isTotal ? c0(r.cost) : c2(r.cost)}</span>), sort: r => r.cost },
   status: { label: 'Status', w: 74, tip: 'At the shop, not at the shop, or spoilt', render: r => (r.isTotal ? null : <span className={r.status === 'at_shop' ? 'text-gray-700' : 'font-semibold text-red-600'}>{STATUS[r.status] ?? r.status}</span>), sort: r => (r.isTotal ? null : r.status) },
   avail: { label: 'Avail.', w: 56, tip: 'Whether it is available', render: r => (r.isTotal ? null : r.avail ? (r.avail === 'available' ? <span className="font-semibold text-emerald-700">Yes</span> : <span className="font-semibold text-red-600">Away</span>) : r.raw ? <InlineField kind="select" placeholder="here?" options={[['available', 'Available'], ['not_available', 'Away']]} save={v => savePropRow(r, { availability: v })} /> : dash), sort: r => (r.isTotal ? null : r.avail) },
@@ -74,6 +76,7 @@ const BASE_CHIPS: EngineChip<Row>[] = [
 ]
 
 export default function HubPropertiesList() {
+  usePropertyTypes()   // re-draws when the shop's list of types changes
   const { data, loading, reload } = useJson<Prop[]>('/api/properties', [])
   const [showStock, setShowStock] = useState(false)
   const [sel, setSel] = useState<Prop | null>(null)
@@ -128,6 +131,7 @@ const KIND: Record<string, { label: string; tone: string }> = {
 const NOTE_KINDS = ['note', 'repair_sent', 'repaired', 'moved', 'lost', 'found', 'sold']
 const when = (iso: string) => { const d = new Date(iso); return `${d.getDate()} ${MON[d.getMonth()]} '${String(d.getFullYear()).slice(2)}, ${d.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }).replace(' ', '')}` }
 function PropertySheet({ p, onClose, onSaved }: { p: Prop; onClose: () => void; onSaved: () => void }) {
+  usePropertyTypes()   // re-draws when the shop's list of types changes
   const [type, setType] = useState(p.property_type ?? '')
   const [status, setStatus] = useState(p.property_status ?? 'at_shop')
   const [avail, setAvail] = useState(p.availability ?? '')
@@ -201,9 +205,10 @@ function PropertySheet({ p, onClose, onSaved }: { p: Prop; onClose: () => void; 
         </div>}
         <div>
           <label className={lab}>Type</label>
-          <select value={type} onChange={e => setType(e.target.value)} className={box}>
+          <select value={type} onChange={e => { const v = e.target.value; if (v === NEW_TYPE) void addPropertyType().then(t => { if (t) setType(t) }); else setType(v) }} className={box}>
             <option value="">What kind?</option>
-            {(type && !PROPERTY_TYPES.includes(type) ? [type, ...PROPERTY_TYPES] : PROPERTY_TYPES).map(t => <option key={t} value={t}>{t}</option>)}
+            {(type && !propertyTypesNow().includes(type) ? [type, ...propertyTypesNow()] : propertyTypesNow()).map(t => <option key={t} value={t}>{t}</option>)}
+            {canEditPropertyTypesNow() && <option value={NEW_TYPE}>+ New type…</option>}
           </select>
         </div>
         <div>
@@ -282,6 +287,7 @@ function PropertySheet({ p, onClose, onSaved }: { p: Prop; onClose: () => void; 
 // The one place a property is entered. Bought: the money going out is recorded for it (an expense, kept out of the Expenses list). Owned before the app: no money entry, so no account balance moves.
 // The date can be exact, a month, a year or unknown (unknown only for a property owned before the app).
 function NewPropertySheet({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  usePropertyTypes()   // re-draws when the shop's list of types changes
   const { data: session } = useSession()
   const mgr = isOwnerLevel(session?.user as never)
   const { data: shopSet, reload: reloadSet } = useJson<{ propertiesSeparate?: boolean; data?: { propertiesSeparate?: boolean } }>('/api/shop-settings', {})
@@ -310,7 +316,7 @@ function NewPropertySheet({ onClose, onSaved }: { onClose: () => void; onSaved: 
       <div className="max-h-[92vh] w-full space-y-3 overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-2"><p className="text-[17px] font-bold text-gray-900">＋ New property</p><button type="button" onClick={onClose} className="shrink-0 rounded-lg bg-gray-100 px-3 py-1.5 text-sm font-semibold text-gray-700">Close</button></div>
         <div><label className={lab}>What is it?</label><input value={name} onChange={e => setName(e.target.value)} placeholder="For example: HP LaserJet printer" className={box} /></div>
-        <div><label className={lab}>Type</label><select value={type} onChange={e => setType(e.target.value)} className={box}><option value="">What kind?</option>{PROPERTY_TYPES.map(t => <option key={t} value={t}>{t}</option>)}</select></div>
+        <div><label className={lab}>Type</label><select value={type} onChange={e => { const v = e.target.value; if (v === NEW_TYPE) void addPropertyType().then(t => { if (t) setType(t) }); else setType(v) }} className={box}><option value="">What kind?</option>{propertyTypesNow().map(t => <option key={t} value={t}>{t}</option>)}{canEditPropertyTypesNow() && <option value={NEW_TYPE}>+ New type…</option>}</select></div>
         <label className="flex items-start gap-3 rounded-xl bg-gray-50 p-3 text-base font-semibold text-gray-800"><input type="checkbox" checked={ownedBefore} onChange={e => { setOwnedBefore(e.target.checked); if (!e.target.checked && prec === 'unknown') setPrec('exact') }} className="mt-0.5 h-5 w-5" /><span>Owned before the app<span className="block text-[12px] font-normal text-gray-500">Records the property only. No money entry, so no account balance changes.</span></span></label>
         <div>
           <label className={lab}>When did we get it?</label>
