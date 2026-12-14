@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
+import { useSession } from 'next-auth/react'
 import type { MyDayItem } from '@/lib/myDay'
 import ClockNotices from '@/components/ClockNotices'
 import PenaltyDecisions from '@/components/PenaltyDecisions'
@@ -15,6 +16,11 @@ const TAG = { now: 'Now', soon: 'Today', later: 'Any time' } as const
 // everyone: the Team page's Tasks, every person's rows in one table with a Who column (read-only, like a person's page); extraTools sit on the table's button row.
 export default function MyDayClient({ onNavigate, forName = '', lens = 'todo', team = false, everyone = false, extraTools, density: densityProp }: { onNavigate?: (i: MyDayItem) => void; forName?: string; lens?: 'todo' | 'notdone' | 'all'; team?: boolean; everyone?: boolean; extraTools?: React.ReactNode; density?: TileDensity } = {}) {
   const [items, setItems] = useState<MyDayItem[] | null>(null)
+  // The owner and Joe may record a staff member's task for them and change a task in its rule (14 Dec 2026).
+  const { data: session } = useSession()
+  const su = session?.user as { username?: string | null; name?: string | null; role?: string | null } | undefined
+  const meName = String(su?.username ?? su?.name ?? '').toLowerCase()
+  const boss = su?.role === 'owner' || meName === 'joe'
   const [ownDensity, setDensity] = useTileDensity()
   const [filter, setFilter] = useState<'all' | 'waiting' | 'overdue' | 'done'>('all')
   const density = densityProp ?? ownDensity
@@ -46,6 +52,14 @@ export default function MyDayClient({ onNavigate, forName = '', lens = 'todo', t
     if (onNavigate) { onNavigate(i); return }
     if (viewing) { const t = taskId(i); if (t) open(`/todo?tile=${t}`); else if (i.href) open(i.href); return }
     if (i.hub) window.parent.postMessage({ type: 'open-personal', tab: i.hub }, window.location.origin); else if (i.href) window.location.href = i.href
+  }
+  // A checklist task on today's list is recorded on its own line: your own always; someone else's only by the owner or Joe (saved as ticked for them).
+  const rowWho = (i: MyDayItem) => (everyone ? i.key.split(':')[0] : who || meName)
+  const actOf = (i: MyDayItem) => {
+    if (!i.tile || i.tile.kind === 'properties' || i.state === 'miss') return undefined
+    const p = rowWho(i), mine = !p || p === meName
+    if (!mine && !boss) return undefined
+    return { tileId: i.tile.id, tap: i.tile.kind === 'tap', recorded: i.state === 'done' || i.state === 'not', forWho: mine ? undefined : p }
   }
   // CCTV reviews keep their duty tile (no separate card any more).
   const everything = items?.filter(i => !(i.inline && !viewing && lens !== 'notdone' && !i.key.startsWith('cctv-'))) ?? []
@@ -82,7 +96,7 @@ export default function MyDayClient({ onNavigate, forName = '', lens = 'todo', t
       {items === null && <p className="text-sm text-gray-500">Loading…</p>}
       {items && !shown.length && <p className="rounded-xl bg-green-50 p-3 text-sm font-bold text-green-800">✅ {team || lens === 'notdone' ? 'Nothing is overdue.' : `Nothing is waiting${everyone ? ' for anyone' : who ? ` for ${name}` : ' for you'}.`}</p>}
       {density === 'full' ? (
-        <TaskEngineList tools={<>{extraTools}{who && (lens === 'notdone' ? shown.length > 0 : true) && <button type="button" onClick={() => void remind()} title={`Remind ${name}`} aria-label={`Remind ${name}`} className="chip-xs flex h-5 shrink-0 items-center rounded-full border border-white/50 px-1 text-[10px]">🔔<span className="hidden sm:inline"> Remind {name}</span></button>}<button type="button" onClick={() => void load()} title="Refresh" aria-label="Refresh" className="chip-xs flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white/50 p-0 text-[10px]">↻<span className="hidden sm:inline"> Refresh</span></button></>} persistKey={`tlist-${everyone ? 'team' : who || 'me'}`} hideWho={everyone ? false : !!who || !team} emptyText="Nothing waiting." rows={shown.map(i => lineOf({ key: i.key, time: i.time ?? (i.state ? '' : TAG[i.urgency]), title: i.title, who: i.who, type: i.type, category: i.category, page: i.page, detail: i.detail, count: i.count,
+        <TaskEngineList tools={<>{extraTools}{who && (lens === 'notdone' ? shown.length > 0 : true) && <button type="button" onClick={() => void remind()} title={`Remind ${name}`} aria-label={`Remind ${name}`} className="chip-xs flex h-5 shrink-0 items-center rounded-full border border-white/50 px-1 text-[10px]">🔔<span className="hidden sm:inline"> Remind {name}</span></button>}<button type="button" onClick={() => void load()} title="Refresh" aria-label="Refresh" className="chip-xs flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white/50 p-0 text-[10px]">↻<span className="hidden sm:inline"> Refresh</span></button></>} persistKey={`tlist-${everyone ? 'team' : who || 'me'}`} hideWho={everyone ? false : !!who || !team} emptyText="Nothing waiting." onChanged={() => void load()} rows={shown.map(i => lineOf({ act: actOf(i), lawHref: i.lawId ? `/laws?law=${i.lawId}&embed=1` : undefined, editHref: boss && i.lawId ? `/laws?law=${i.lawId}` : undefined, key: i.key, time: i.time ?? (i.state ? '' : TAG[i.urgency]), title: i.title, who: i.who, type: i.type, category: i.category, page: i.page, detail: i.detail, count: i.count,
             mark: i.state === 'done' ? 'done' : i.state === 'not' ? 'no' : isOver(i) ? 'miss' : undefined, onOpen: canTap(i) ? () => go(i) : undefined }))} />
       ) : (
       <div className={tileGrid(density)}>

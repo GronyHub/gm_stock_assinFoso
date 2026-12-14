@@ -13,7 +13,9 @@ import { clearMyDayCache } from '@/lib/myDay'
 
 const HM = /^([01]\d|2[0-3]):[0-5]\d$/
 
-// POST { tile_id, value?: 'Done' | 'Not done', done_at?, note?, answer?, persons?, about_staff?, photo_url? }
+// POST { tile_id, value?: 'Done' | 'Not done', done_at?, note?, answer?, persons?, about_staff?, photo_url?, for? }
+// for: the owner or Joe records a staff member's task for them (from the Team or person Tasks table). It is saved under that person, with
+// extra.ticked_by naming who really ticked it, and the work minutes go to that person.
 // Always recorded for today, with the server's clock and the signed-in person's name. Question, person and entry
 // tiles carry their answer in `extra` and are also written into the matching Grony Manage log, so those pages keep
 // their history. Only someone clocked in at the shop can tick tasks (the owner is exempt).
@@ -49,10 +51,17 @@ export async function POST(req: NextRequest) {
     }
     // Anyone clocked in may do a tile that is not named for them (it counts as done for the day); only a tile reserved for the managers needs a manager.
     if (t.assignment === 'managers' && !isOwnerLevel(session.user as never) && !isManagerName(actorKey(session.user as never))) return badRequest('This one is for the manager. Ask Joe or Bino.')
-    const actor = getActorName(session)
+    const me = getActorName(session)
+    const forWho = typeof b.for === 'string' ? b.for.trim().toLowerCase() : ''
+    if (forWho && forWho !== me.toLowerCase()) {
+      if (!isOwnerLevel(session.user as never)) return badRequest('Only the owner and Joe can record a task for someone else.')
+      if (!(await import('@/lib/staffList')).ACTIVE_STAFF.includes(forWho)) return badRequest('Unknown staff member.')
+    }
+    const actor = forWho || me
     const now = new Date()
     const doneAt = typeof b.done_at === 'string' && HM.test(b.done_at) && Number(b.done_at.slice(0, 2)) * 60 + Number(b.done_at.slice(3)) <= now.getUTCHours() * 60 + now.getUTCMinutes() ? b.done_at : null
     const extra: Record<string, unknown> = doneAt ? { done_at: doneAt } : {}
+    if (actor !== me) extra.ticked_by = me
     let note: string | null = b.note ? String(b.note).slice(0, 500) : null
     const photo = typeof b.photo_url === 'string' && b.photo_url ? String(b.photo_url).slice(0, 500) : null
     const aboutStaff = typeof b.about_staff === 'string' && b.about_staff.trim() ? String(b.about_staff).trim().slice(0, 60) : null
@@ -107,10 +116,11 @@ export async function POST(req: NextRequest) {
     const persons = extra.persons ? Object.entries(extra.persons as Record<string, string>).map(([n, v]) => `${n} ${v === 'ok' ? 'yes' : 'NO'}`).join(', ') : ''
     const reply = [t.kind === 'question' ? (extra.answer === 'issue' ? 'Issue' : 'All good') : '', persons, note ?? '', photo ? 'photo attached' : ''].filter(Boolean).join(' — ')
     const what = `${String(t.title).slice(0, 120)}${reply ? ' — ' + reply.slice(0, 200) : ''}`
-    if (b.value === 'Not done') void recordActivity(actor, 'marked a task not done', what)
-    else void sql`INSERT INTO activity_logs (staff_name, action, details) VALUES (${actor}, 'did a task', ${what})`.catch(() => {})
+    const byNote = actor !== me ? ` (ticked for them by ${me})` : ''
+    if (b.value === 'Not done') void recordActivity(actor, 'marked a task not done' + byNote, what)
+    else void sql`INSERT INTO activity_logs (staff_name, action, details) VALUES (${actor}, ${'did a task' + byNote}, ${what})`.catch(() => {})
     // One push: a reported problem always reaches the owner and Joe (with the problem in it); a plain tick follows the notify_input switch.
-    const head = `${actor.charAt(0).toUpperCase() + actor.slice(1)}: ${b.value === 'Not done' ? 'task marked not done' : 'task done'}`
+    const head = `${actor.charAt(0).toUpperCase() + actor.slice(1)}: ${b.value === 'Not done' ? 'task marked not done' : 'task done'}${byNote}`
     if (problem) void notifyManagement(actor, head, `${what} — ${actor} reported: ${problem}`.slice(0, 500))
     else void notifyInput(actor, head, what)
 

@@ -18,7 +18,8 @@ export type Duty = {
   shown?: number                                                          // the time written in the law, in minutes after midnight: the time that is shown and that the list is ordered by
   owner: string | null; role: 'Opener' | 'Closer' | 'Joe' | null    // owner = the one person it falls on (lower case)
   category: string | null; lawType: string | null; lawId: number | null
-  state: DutyState; by?: string; note?: string | null; at?: string  // who ended it, with the reason, and when
+  state: DutyState; tickedBy?: string; by?: string; note?: string | null; at?: string  // who ended it, with the reason, and when
+  tileKind?: string    // a checklist task's form: tap (yes / not done), question, persons, entry, properties
   page?: string        // the app page it belongs to (fix tasks: the list they are fixed on)
   mgr?: boolean        // only managers and owners see this one: the app marks it with a padlock for them
   awaiting?: boolean   // ticked, and a supervisor has yet to confirm it was really done
@@ -70,8 +71,8 @@ export async function dutiesForDate(date: string): Promise<Duty[]> {
     else if (noClockIn) state = 'later'
     else { const mins = nowMin - d; state = mins >= 15 ? 'late' : mins >= 0 ? 'now' : 'later' }
     const rej = rejected.get(t.id), awaiting = !!ev && state === 'done' && ev.extra?.confirm === 'pending'
-    out.push({ kind: 'task', key: `t${t.id}`, id: t.id, title: t.title, time: t.time, mins: t.minutes ?? undefined, due: d, shown: Number(t.time.slice(0, 2)) * 60 + Number(t.time.slice(3)), owner: owner ?? null, role, category: t.category, lawType: t.law_type, lawId: t.law_id, state, awaiting,
-      by: ev && (state === 'done' || state === 'no') ? ev.recorded_by : undefined, note: awaiting ? 'Done. Waiting for the supervisor to confirm.' : rej && !ev ? `Not accepted${rej.extra?.rejected_by ? ` by ${rej.extra.rejected_by}` : ''}: ${rej.extra?.reject_note ?? 'it was not done'}. Do it again.` : ev?.note ?? null, at: ev && (state === 'done' || state === 'no') ? hhmm(new Date(ev.recorded_at)) : undefined })
+    out.push({ kind: 'task', key: `t${t.id}`, id: t.id, tileKind: t.kind, title: t.title, time: t.time, mins: t.minutes ?? undefined, due: d, shown: Number(t.time.slice(0, 2)) * 60 + Number(t.time.slice(3)), owner: owner ?? null, role, category: t.category, lawType: t.law_type, lawId: t.law_id, state, awaiting,
+      by: ev && (state === 'done' || state === 'no') ? ev.recorded_by : undefined, tickedBy: ev && (state === 'done' || state === 'no') ? (ev.extra as { ticked_by?: string } | null)?.ticked_by : undefined, note: awaiting ? 'Done. Waiting for the supervisor to confirm.' : rej && !ev ? `Not accepted${rej.extra?.rejected_by ? ` by ${rej.extra.rejected_by}` : ''}: ${rej.extra?.reject_note ?? 'it was not done'}. Do it again.` : ev?.note ?? null, at: ev && (state === 'done' || state === 'no') ? hhmm(new Date(ev.recorded_at)) : undefined })
   }
   return out.sort((x, y) => (x.shown ?? x.due) - (y.shown ?? y.due) || x.id - y.id)
 }

@@ -11,13 +11,16 @@ export type TaskLine = {
   key: string; time: string; mins?: string; title: string; who?: string; kind?: string; from?: string; status: string; tone: string; note?: string
   onOpen?: () => void; lawHref?: string
   rank?: number   // for sorting by status: 0 late or missed, 1 due now or today, 2 later or planned, 3 done
-  act?: { tileId: number; tap: boolean; recorded: boolean }   // a task that can be recorded right on its line (a plain Yes / Not done task); other kinds open their form with Answer
+  act?: { tileId: number; tap: boolean; recorded: boolean; forWho?: string }   // a task that can be recorded right on its line (a plain Yes / Not done task); other kinds open their form with Answer.
+  // forWho: the owner or Joe recording a staff member's task for them (saved under that person, marked as ticked by the owner or Joe)
+  editHref?: string   // the owner and Joe: the task's rule, to change the task itself
 }
 const dash = <span className="text-gray-300">—</span>
 // Records a plain task from its line: Done, Done earlier (a time), or Not done (with the reason the rules ask for). The list is then reloaded.
 let changed: (() => void) | undefined
-async function recordTap(tileId: number, value: 'Done' | 'Not done', extra: { note?: string; done_at?: string } = {}) {
-  const r = await fetch('/api/daily-checks/tap', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tile_id: tileId, value, ...extra }) }).catch(() => null)
+async function recordTap(tileId: number, value: 'Done' | 'Not done', extra: { note?: string; done_at?: string } = {}, forWho?: string) {
+  if (forWho && !window.confirm(`Record this for ${forWho.charAt(0).toUpperCase() + forWho.slice(1)}? It is saved as ticked by you.`)) return
+  const r = await fetch('/api/daily-checks/tap', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tile_id: tileId, value, ...extra, ...(forWho ? { for: forWho } : {}) }) }).catch(() => null)
   if (!r || !r.ok) { const j = await r?.json().catch(() => null); window.alert(j?.error ?? 'Could not record it.'); return }
   changed?.()
 }
@@ -32,9 +35,9 @@ const SORTS: SortOption[] = [
   { id: 'task', label: 'Task', hint: 'A to Z', key: '__left', dir: 1 },
 ]
 const COLS: Record<string, EngineCol<TaskLine>> = {
-  yes: { label: 'Done', w: 40, tip: 'Record it as done now (a task with a form opens it: Answer)', render: r => (!r.act ? dash : r.act.recorded ? <span className="font-bold text-green-700">✓</span> : r.act.tap ? <button type="button" onClick={e => { e.stopPropagation(); void recordTap(r.act!.tileId, 'Done') }} className={`${btn} bg-green-600 text-white`}>✓</button> : <button type="button" onClick={e => { e.stopPropagation(); r.onOpen?.() }} className={`${btn} bg-blue-600 text-white`}>Answer</button>) },
-  no: { label: 'Not', w: 36, tip: 'Not done, with the reason (a real reason excuses the point)', render: r => (r.act?.tap && !r.act.recorded ? <button type="button" onClick={e => { e.stopPropagation(); const why = window.prompt('Why was it not done? (a real reason excuses the point)')?.trim(); if (why && why.length >= 4) void recordTap(r.act!.tileId, 'Not done', { note: why }); else if (why) window.alert('Write the reason in a few words.') }} className={`${btn} bg-gray-500 text-white`}>✗</button> : dash) },
-  earlier: { label: 'Earlier', w: 46, tip: 'It was done earlier: give the time', render: r => (r.act?.tap && !r.act.recorded ? <button type="button" onClick={e => { e.stopPropagation(); const t = window.prompt('What time was it done? (for example 09:40)')?.trim(); if (!t) return; if (!/^\d{1,2}:\d{2}$/.test(t)) { window.alert('Write the time like 09:40.'); return } void recordTap(r.act!.tileId, 'Done', { done_at: t.padStart(5, '0') }) }} className={`${btn} bg-indigo-100 text-indigo-800`}>⏱</button> : dash) },
+  yes: { label: 'Done', w: 40, tip: 'Record it as done now (a task with a form opens it: Answer)', render: r => (!r.act ? dash : r.act.recorded ? <span className="font-bold text-green-700">✓</span> : r.act.tap ? <button type="button" onClick={e => { e.stopPropagation(); void recordTap(r.act!.tileId, 'Done', {}, r.act!.forWho) }} className={`${btn} bg-green-600 text-white`}>✓</button> : <button type="button" onClick={e => { e.stopPropagation(); r.onOpen?.() }} className={`${btn} bg-blue-600 text-white`}>Answer</button>) },
+  no: { label: 'Not', w: 36, tip: 'Not done, with the reason (a real reason excuses the point)', render: r => (r.act?.tap && !r.act.recorded ? <button type="button" onClick={e => { e.stopPropagation(); const why = window.prompt('Why was it not done? (a real reason excuses the point)')?.trim(); if (why && why.length >= 4) void recordTap(r.act!.tileId, 'Not done', { note: why }, r.act!.forWho); else if (why) window.alert('Write the reason in a few words.') }} className={`${btn} bg-gray-500 text-white`}>✗</button> : dash) },
+  earlier: { label: 'Earlier', w: 46, tip: 'It was done earlier: give the time', render: r => (r.act?.tap && !r.act.recorded ? <button type="button" onClick={e => { e.stopPropagation(); const t = window.prompt('What time was it done? (for example 09:40)')?.trim(); if (!t) return; if (!/^\d{1,2}:\d{2}$/.test(t)) { window.alert('Write the time like 09:40.'); return } void recordTap(r.act!.tileId, 'Done', { done_at: t.padStart(5, '0') }, r.act!.forWho) }} className={`${btn} bg-indigo-100 text-indigo-800`}>⏱</button> : dash) },
   time: { label: 'Time', w: 40, tip: 'When it is due', render: r => <span className="font-bold tabular-nums text-gray-800">{r.time || '—'}</span>, sort: r => mins(r.time) },
   status: { label: 'Status', w: 58, tip: 'Late, due today, done', render: r => (r.status ? <span className={`font-bold ${r.tone}`}>{r.status}</span> : dash), sort: r => (r.rank ?? 2) * 10000 + mins(r.time) },
   takes: { label: 'Takes', w: 38, tip: 'How long it takes', render: r => (r.mins ? <span className="text-gray-600">{r.mins}</span> : dash) },
@@ -43,18 +46,21 @@ const COLS: Record<string, EngineCol<TaskLine>> = {
   who: { align: 'left', label: 'Who', w: 46, tip: 'Who it falls on', render: r => (r.who ? <span className="block truncate font-semibold text-indigo-800">{r.who}</span> : dash), sort: r => r.who ?? '' },
   note: { align: 'left', label: 'Note', w: 230, tip: 'More about it', render: r => (r.note ? <span className="block truncate text-gray-600">{r.note}</span> : dash) },
   card: { label: 'Card', w: 36, tip: "The task's own card: what, how, why, the rule", render: r => (r.lawHref ? <a href={r.lawHref} onClick={e => { e.stopPropagation(); if (openTaskCard(r.lawHref!)) e.preventDefault() }} className="font-bold text-blue-700">ⓘ</a> : dash) },
-  open: { label: 'Open', w: 40, tip: 'Open it to record or answer it', render: r => (r.onOpen ? <button type="button" onClick={e => { e.stopPropagation(); r.onOpen!() }} className="rounded bg-[#14213D] px-1.5 font-bold text-white">›</button> : dash) },
+  // Go: the page where the work is done (approvals, fix tasks, decisions). A task recorded on its own line (Done / Not / Earlier) has no Go.
+  go: { label: 'Go', w: 34, tip: 'Open the page where this is done', render: r => (r.onOpen && !r.act ? <button type="button" onClick={e => { e.stopPropagation(); r.onOpen!() }} className="rounded bg-[#14213D] px-1.5 font-bold text-white">→</button> : dash) },
+  edit: { label: 'Edit', w: 34, tip: 'Change the task itself, in its rule (owner and Joe)', render: r => (r.editHref ? <a href={r.editHref} onClick={e => e.stopPropagation()} className="font-bold text-blue-700">✎</a> : dash) },
 }
 const page = (title: string, line: string, keys: string[], wide = false): EnginePage => ({ title, line, keys, how: [], wide })
 export default function TaskEngineList({ rows, hideWho, persistKey, emptyText, onChanged, tools }: { rows: TaskLine[]; hideWho?: boolean; persistKey: string; emptyText?: string; onChanged?: () => void; tools?: ReactNode }) {
   changed = onChanged
   const canAct = rows.some(r => r.act)
   const pages = [
-    ...(canAct ? [page('Do', 'Record each task right here: ✓ done, ✗ not done (with the reason), ⏱ done earlier.', ['time', 'status', 'yes', 'no', 'earlier'])] : []),
+    // Do comes first: every choice the old pop-up gave is a column, so nothing needs opening (14 Dec 2026).
+    ...(canAct || rows.some(r => r.onOpen) ? [page('Do', 'Record each task right here: ✓ done, ✗ not done (with the reason), ⏱ done earlier; → opens the page where the rest are done.', [...(hideWho ? [] : ['who']), 'status', ...(canAct ? ['yes', 'no', 'earlier'] : []), 'go'])] : []),
     page('When', hideWho ? 'Time, status, kind and how long it takes.' : 'Who, time, status, kind and how long it takes.', hideWho ? ['time', 'status', 'kind', 'takes'] : ['who', 'time', 'status', 'kind', 'takes']),   // a team list: Who comes first, the rest is the same as a person's list
     page('Where from', 'The page or topic each task belongs to.', hideWho ? ['from', 'kind'] : ['who', 'from', 'kind']),
     page('Note', 'More about each task.', ['note'], true),
-    page('Card', 'The task card, and open it to record.', ['card', 'open']),
+    page('Card', 'The task card, and (owner and Joe) change the task in its rule.', rows.some(r => r.editHref) ? ['card', 'edit'] : ['card']),
   ]
   // Filters by status, kind, the page it comes from and (on team lists) who: one chip for each value the list holds.
   const uniq = (f: (r: TaskLine) => string | undefined) => Array.from(new Set(rows.map(f).filter((x): x is string => !!x))).sort()
@@ -77,7 +83,7 @@ export default function TaskEngineList({ rows, hideWho, persistKey, emptyText, o
 }
 
 // One task, whatever list it comes from, as a table line: the time split from its length, a short status (the time is not repeated), and the page it belongs to.
-export function lineOf(x: { key: string; time?: string | null; title: string; who?: string | null; type?: string | null; category?: string | null; page?: string | null; detail?: string | null; count?: number; mark?: 'done' | 'miss' | 'no'; fallback?: string; onOpen?: () => void; lawHref?: string; act?: TaskLine['act'] }): TaskLine {
+export function lineOf(x: { key: string; time?: string | null; title: string; who?: string | null; type?: string | null; category?: string | null; page?: string | null; detail?: string | null; count?: number; mark?: 'done' | 'miss' | 'no'; fallback?: string; onOpen?: () => void; lawHref?: string; editHref?: string; act?: TaskLine['act'] }): TaskLine {
   const st = shortStatus(x.detail, x.mark, x.count)
   const rank = x.mark === 'done' || x.mark === 'no' ? 3 : x.mark === 'miss' || /late|missed/i.test(st.text) ? 0 : /^(Now|Today|To confirm)$/i.test(st.text || x.fallback || '') || /^Today$/i.test(String(x.time ?? '')) ? 1 : 2
   const kind0 = x.type && !/^(Recurring task|Task \(done on a schedule\))$/i.test(x.type) ? x.type : 'Task'
@@ -87,6 +93,6 @@ export function lineOf(x: { key: string; time?: string | null; title: string; wh
   return {
     key: x.key, time: t || '', mins: m ? m.replace(/\s*min$/, 'm') : undefined, title: x.title, who: x.who ?? undefined, kind,
     from: x.page || (x.category ? pageOfArea(areaForCategory(x.category)?.key) : undefined) || teamPageOf(x.key, x.type),   // a real page name; decisions, approvals, assigned and rule tasks name the Team chip they come from
-    status: st.text || x.fallback || '', tone: st.tone, note: x.detail ?? undefined, onOpen: x.onOpen, lawHref: x.lawHref, act: x.act, rank,
+    status: st.text || x.fallback || '', tone: st.tone, note: x.detail ?? undefined, onOpen: x.onOpen, lawHref: x.lawHref, editHref: x.editHref, act: x.act, rank,
   }
 }

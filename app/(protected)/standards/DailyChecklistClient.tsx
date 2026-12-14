@@ -7,6 +7,7 @@ import GroupForm from '@/components/GroupForm'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { LAW_CATEGORIES, LAW_TYPES } from '@/lib/lawCategories'
 import { lawPageHref } from '@/lib/lawAreas'
+import { DayReportButton } from '@/components/DayReportSheet'
 import TaskEngineList, { lineOf } from '@/app/(protected)/item/_hub/TaskEngineList'
 import TaskTile, { TaskRow, TaskTable, tileGrid, type TileDensity } from '@/components/TaskTile'
 import type { Duty } from '@/lib/duties'
@@ -62,7 +63,6 @@ export default function DailyChecklistClient({ canManage, embedded = false, extr
   const [toast, setToast] = useState('')
   const [sheet, setSheet] = useState<CheckTile | null>(null)
   const [tickAsk, setTickAsk] = useState<{ d: Duty; busy: boolean; err: string } | null>(null)
-  const [reporting, setReporting] = useState(false)
   const [clock, setClock] = useState(() => nowHM())
   useEffect(() => { const t = setInterval(() => setClock(nowHM()), 30000); return () => clearInterval(t) }, [])
   // Who a task falls on and how it stands come from the server (the same duties calculation Waiting for me reads).
@@ -215,7 +215,7 @@ export default function DailyChecklistClient({ canManage, embedded = false, extr
           {!person && <div className={`${tileGrid(density)} empty:hidden`}><ClosingReportCard density={density} closer={roles.closer} />{extras}</div>}
           {person && dayList.length === 0 && <p className="rounded-lg bg-gray-50 p-3 text-xs font-semibold text-gray-600">Nothing falls on {nm(person)} today yet. Tasks are shared out by the rota once they are at work.</p>}
           {density === 'full' ? (
-            <TaskEngineList tools={canEdit ? <button type="button" onClick={() => setReporting(true)} title="Day report" aria-label="Day report" className="chip-xs flex h-5 shrink-0 items-center rounded-full border border-white/50 px-1.5 text-[10px] font-bold">Report</button> : null} persistKey="tlist-today" hideWho={!!person || !!inlineFor} rows={dayList.filter(x => todayFilter === 'all' || (todayFilter === 'waiting' && (x.st === 'now' || x.st === 'later')) || (todayFilter === 'overdue' && x.st === 'late') || (todayFilter === 'done' && (x.st === 'done' || x.st === 'no'))).map(({ d, st }) => lineOf({ key: d.key,
+            <TaskEngineList tools={<DayReportButton day={day ?? today} person={inlineFor ?? person ?? undefined} />} persistKey="tlist-today" hideWho={!!person || !!inlineFor} rows={dayList.filter(x => todayFilter === 'all' || (todayFilter === 'waiting' && (x.st === 'now' || x.st === 'later')) || (todayFilter === 'overdue' && x.st === 'late') || (todayFilter === 'done' && (x.st === 'done' || x.st === 'no'))).map(({ d, st }) => lineOf({ key: d.key,
                 time: d.kind === 'task' ? fmt(d.shown ?? d.due) + (d.mins ? ` · ${d.mins} min` : '') : d.time || undefined, title: d.title, who: d.by ? nm(d.by) : whoOfDuty(d), type: typeOf(d), category: d.category, page: d.page, detail: d.detail ?? d.note ?? null, count: d.count,
                 mark: st === 'done' ? 'done' : st === 'no' ? 'no' : st === 'late' ? 'miss' : undefined, fallback: st === 'now' ? 'Now' : st === 'later' ? 'Later' : d.awaiting ? 'To confirm' : '', onOpen: tileOf(d) ? () => setSheet(tileOf(d)!) : tapDuty(d), lawHref: lawPageHref(d.lawId, d.category),
                 act: tileOf(d) && (!locked || gated.includes(tileOf(d)!.id)) && tileOf(d)!.kind !== 'properties' ? { tileId: tileOf(d)!.id, tap: tileOf(d)!.kind === 'tap', recorded: st === 'done' || st === 'no' } : undefined }))} onChanged={() => void load(day)} />
@@ -260,7 +260,6 @@ export default function DailyChecklistClient({ canManage, embedded = false, extr
         ? <PropsSheet t={sheet} ev={latest(sheet)} isToday={isToday && (!locked || gated.includes(sheet.id))} canEdit={canEdit} onClose={() => setSheet(null)} onSaved={m => { flash(m); void load(day) }} />
         : <TileSheet t={sheet} ev={latest(sheet)} isToday={isToday && (!locked || gated.includes(sheet.id))} canEdit={canEdit} present={present} onClose={() => setSheet(null)} onSaved={m => { flash(m); void load(day) }} />)}
       {logging && <AdhocForm onClose={() => setLogging(false)} onSaved={m => { flash(m); setLogging(false); void load(day) }} />}
-      {reporting && <DayReport day={day ?? today} onClose={() => setReporting(false)} />}
       {toast && <div className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-gray-900 px-4 py-2 text-sm text-white">{toast}</div>}
     </div>
   )
@@ -437,65 +436,6 @@ function PropsSheet({ t, ev, isToday, canEdit, onClose, onSaved }: { t: CheckTil
   )
 }
 
-type Report = { day: string; total: number; done: number; adhoc: { id: number; category: string; note: string; minutes: number; credited: number; recorded_by: string }[]; people: { person: string; done: number; minutes: number }[]; missed: { id: number; section: string; time: string | null; icon: string; title: string }[] }
-function DayReport({ day, onClose }: { day: string; onClose: () => void }) {
-  const [r, setR] = useState<Report | null>(null)
-  const [err, setErr] = useState('')
-  useEffect(() => {
-    fetch(`/api/daily-checks/report?day=${day}`).then(async x => { const d = await x.json(); if (!x.ok) throw new Error(d.error ?? 'Could not load'); setR(d) }).catch(e => setErr((e as Error).message))
-  }, [day])
-  return (
-    <div className="fixed inset-0 z-50 flex items-end bg-black/40" onClick={onClose}>
-      <div className="mx-auto max-h-[90vh] w-full max-w-2xl space-y-3 overflow-y-auto rounded-t-3xl bg-white p-4 pb-8" onClick={e => e.stopPropagation()}>
-        <p className="text-base font-bold">Day report · {dayLabel(day)}</p>
-        {err && <p className="text-sm text-red-600">{err}</p>}
-        {!r && !err && <p className="text-sm text-gray-400">Loading…</p>}
-        {r && (<>
-          <p className="rounded-xl bg-gray-50 p-3 text-sm font-semibold">{r.done} of {r.total} daily tasks done{r.total - r.done ? `, ${r.total - r.done} missed` : ''}.</p>
-          <div>
-            <p className="mb-1 text-xs font-bold uppercase text-gray-500">Who did what</p>
-            {r.people.length === 0 && <p className="text-sm text-gray-400">Nothing ticked yet.</p>}
-            {r.people.map(p => (
-              <div key={p.person} className="flex items-center gap-2 border-b border-gray-100 py-1.5 text-sm">
-                <span className="font-semibold text-gray-900">{p.person}</span>
-                <span className="ml-auto text-gray-600">{p.done} tasks</span>
-                <span className="w-24 text-right font-semibold text-indigo-700">{Math.floor(p.minutes / 60)}hr {p.minutes % 60}min</span>
-              </div>
-            ))}
-          </div>
-          {r.adhoc.length > 0 && (
-            <div>
-              <p className="mb-1 text-xs font-bold uppercase text-indigo-700">Ad hoc work ({r.adhoc.length})</p>
-              <div className="space-y-1">
-                {r.adhoc.map(a => (
-                  <div key={a.id} className="rounded-lg bg-indigo-50 px-2 py-1 text-xs">
-                    <p><b>{a.recorded_by}</b> · {a.category} · asked {a.minutes} min, credited {a.credited} min</p>
-                    <p className="text-gray-800">{a.note}</p>
-                    <button type="button" className="mt-0.5 font-bold text-red-700 underline" onClick={async () => { if (!confirm('Remove this entry and its work time?')) return; await fetch(`/api/daily-checks/adhoc/${a.id}`, { method: 'DELETE' }); setR(prev => prev && { ...prev, adhoc: prev.adhoc.filter(x => x.id !== a.id) }) }}>Remove</button>
-                    <button type="button" className="ml-3 mt-0.5 font-bold text-blue-700 underline" onClick={async () => { const v = prompt('Credit how many minutes?', String(a.credited)); if (v == null) return; const n = Number(v); const res = await fetch(`/api/daily-checks/adhoc/${a.id}`, { method: 'PATCH', headers: json, body: JSON.stringify({ credited: n }) }); if (res.ok) setR(prev => prev && { ...prev, adhoc: prev.adhoc.map(x => x.id === a.id ? { ...x, credited: n } : x) }) }}>Change minutes</button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-          {r.missed.length > 0 && (
-            <div>
-              <p className="mb-1 text-xs font-bold uppercase text-red-600">Missed ({r.missed.length})</p>
-              <div className="max-h-72 space-y-1 overflow-y-auto">
-                {r.missed.map(m => (
-                  <div key={m.id} className="flex items-center gap-2 rounded-lg bg-red-50 px-2 py-1 text-xs">
-                    <span className="text-base">{m.icon}</span><span className="shrink-0 font-bold text-gray-500">{m.time ?? ''}</span><span className="font-semibold text-gray-900">{m.title}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </>)}
-        <button type="button" onClick={onClose} className="w-full py-2 text-sm font-semibold text-gray-500">Close</button>
-      </div>
-    </div>
-  )
-}
 
 const shrinkPhoto = async (file: File): Promise<File> => {
   try {
