@@ -12,7 +12,7 @@ export const DEFAULT_PROPERTY_TYPES = ['Printer', 'Computer', 'Banners', 'Seatin
 export async function GET() {
   const { session, error } = await requireAuth()
   if (error) return error
-  try { return success({ times: await timesDisplay(), propertiesSeparate: await getSetting<boolean>('properties_separate', true), propertyTypes: await getSetting<string[]>('property_types', DEFAULT_PROPERTY_TYPES), canEditTypes: isOwnerLevel(session.user as never) }) } catch (e) { return handleError('shop-settings GET', e) }
+  try { return success({ times: await timesDisplay(), propertiesSeparate: await getSetting<boolean>('properties_separate', true), propertyTypes: await getSetting<string[]>('property_types', DEFAULT_PROPERTY_TYPES), timesMissingFrom: await getSetting<string>('times_missing_from', '2025-05-14'), canEditTypes: isOwnerLevel(session.user as never) }) } catch (e) { return handleError('shop-settings GET', e) }
 }
 export async function PATCH(req: NextRequest) {
   const { session, error } = await requireAuth()
@@ -20,6 +20,11 @@ export async function PATCH(req: NextRequest) {
   if (!isOwnerLevel(session.user as never)) return badRequest('Only the owner and Joe change what the team sees.')
   try {
     const b = await req.json().catch(() => ({}))
+    // From which day "times missing" is counted (default 14 May 2025, the first day times were recorded).
+    if (typeof b.timesMissingFrom === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.timesMissingFrom)) {
+      await setSetting('times_missing_from', b.timesMissingFrom, actorKey(session.user as never))
+      return success({ timesMissingFrom: b.timesMissingFrom })
+    }
     // The list of property types (Settings first: the owner and Joe add one straight from the Type picker).
     if (Array.isArray(b.propertyTypes)) {
       const list = Array.from(new Set((b.propertyTypes as unknown[]).map(x => String(x).trim().slice(0, 40)).filter(Boolean)))

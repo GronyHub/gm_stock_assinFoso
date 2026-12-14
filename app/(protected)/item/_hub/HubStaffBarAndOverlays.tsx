@@ -95,6 +95,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
       : <p className="py-10 text-center text-sm text-gray-400">No staff profile is set up for your account.</p>)
     if (!person) return cm ? [
       { key: 'team', label: 'Team', node: <HubTeamList /> },
+      { key: 'teamtimes', label: 'Team times', node: <div className="p-2"><ShopTeamTimes username={username} role={role} canManage={!!isOwnerOrJoe} /></div> },   // everyone's times, day by day: where a past day's times are seen and corrected
       ...(canSeeTeam ? [{ key: 'pay', label: 'Team pay', node: staff('team_payments') }, { key: 'display', label: 'Display', node: staff('staff_display') }] : []),
       { key: 'training', label: 'Team training', node: <HubTrainingList mgr={!!isOwnerOrJoe} me={String(username ?? '').toLowerCase()} /> },
       { key: 'rota', label: 'Edit rota', node: <div className="p-2"><ShopRota canManage /></div> },

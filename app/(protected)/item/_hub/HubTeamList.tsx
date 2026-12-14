@@ -29,7 +29,6 @@ const COLS: Record<string, EngineCol<P>> = {
   nopoints: { label: 'Points', w: 52, tip: 'Penalty points that count', render: r => flag(r.points >= 10), sort: r => r.points },
 }
 const PAGES: EnginePage[] = [
-  { title: 'Who is in?', line: 'Tap a person to open them.', keys: ['state', 'in', 'out', 'today'], how: [how('Now', 'Working, on break, out for the day, or not in yet.'), how('In, Out', 'Clock-in and clock-out times today.'), how('Today', 'Hours worked today, not counting breaks.')] },
   { title: 'Behaviour', line: 'Points and lateness, last 30 days.', keys: ['points', 'pilot', 'late', 'absent'], how: [how('Points', 'Penalty points that count.'), how('Practice', 'Points in the learning period: recorded, not counted.'), how('Late, Absent', 'Without reporting it in the app.')] },
   { title: 'The last 30 days', line: 'Hours (breaks not counted), days and sales.', keys: ['hours', 'days', 'sales'], how: [how('Hours', 'Time worked, not counting breaks.'), how('Days', 'Days clocked in.'), how('Sales', 'What they tapped.')] },
 ]
@@ -66,6 +65,7 @@ export default function HubTeamList() {
           <p className="text-[15px] font-bold text-gray-900">Days with no times recorded</p>
           <button type="button" onClick={() => setTimesOpen(false)} className="rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button>
         </div>
+        <TimesFrom />
         <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-24 pt-2"><NoStaffTimesList dates={days} role={u.role ?? ''} username={u.username ?? ''} onFixed={d => setGone(g => [...g, d])} /></div>
       </div>
     )}
@@ -75,5 +75,19 @@ export default function HubTeamList() {
       edgeClass={r => (!r.in ? 'border-l-red-400' : r.onBreak ? 'border-l-blue-400' : r.points > 0 ? 'border-l-orange-400' : 'border-l-transparent')}
       emptyText={loading ? 'Loading…' : 'Nobody to show.'} />
     </>
+  )
+}
+
+// Settings first: "times missing" counts only from this day (default 14 May 2025, when times were first recorded). The owner and Joe change it here.
+function TimesFrom() {
+  const { data, reload } = useJson<{ timesMissingFrom?: string; canEditTypes?: boolean; data?: { timesMissingFrom?: string; canEditTypes?: boolean } }>('/api/shop-settings', {})
+  const d = data?.data ?? data ?? {}
+  const from = d.timesMissingFrom ?? '2025-05-14', can = !!d.canEditTypes
+  return (
+    <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-gray-100 bg-gray-50 px-3 py-1.5 text-[12px] text-gray-700">
+      <span>Counting days from</span>
+      {can ? <input type="date" defaultValue={from} onChange={async e => { if (!e.target.value) return; await fetch('/api/shop-settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ timesMissingFrom: e.target.value }) }); reload() }} className="rounded border border-gray-300 bg-white px-1 py-0.5 text-[12px]" /> : <b>{from}</b>}
+      <span className="text-gray-500">Times were first recorded on 14 May 2025. The list updates within 30 minutes.</span>
+    </div>
   )
 }

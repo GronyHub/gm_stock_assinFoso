@@ -150,6 +150,7 @@ export async function GET() {
   await ensureDismissedVcpJumpsTable()
   await ensureBillAttachmentsColumn()
 
+  const timesFrom = String(await getSetting<string>('times_missing_from', '2025-05-14').catch(() => '2025-05-14')).slice(0, 10)   // "times missing" counts only from this day (times were first recorded on 14 May 2025): a shop setting
   const belowDays = Math.max(1, Math.min(3650, Number(await getSetting<number>('below_cost_days', 30).catch(() => 30)) || 30))   // how far back "Sold below cost" looks
   const [
     noCash,
@@ -366,7 +367,7 @@ export async function GET() {
     safeQuery(() => sql`
       SELECT DISTINCT receipt_date::date::text AS missing_date
       FROM sales_receipts sr
-      WHERE sr.receipt_date::date < CURRENT_DATE
+      WHERE sr.receipt_date::date < CURRENT_DATE AND sr.receipt_date::date >= ${timesFrom}::date
         AND NOT EXISTS (
           SELECT 1 FROM staff_times st
           WHERE st.work_date = sr.receipt_date::date
