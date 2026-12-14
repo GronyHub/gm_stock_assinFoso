@@ -61,6 +61,8 @@ const GROUP_SECTIONS: Record<string, { heading: string; test: (k: string, label:
 }
 
 export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
+  const [pickedWho, setPickedWho] = useState('')   // the person a bottom-bar page (Tasks, Time, Points...) is showing: their photo is lit in the top row
+  useEffect(() => { const f = (e: Event) => setPickedWho(String((e as CustomEvent).detail ?? '')); window.addEventListener('who-picked', f); return () => window.removeEventListener('who-picked', f) }, [])
   const [pickTick, bump] = useState(0)   // re-opens the Tasks page on another person when a photo is tapped
   const [viewPerson, setViewPerson] = useState<string | null>(null)   // an owner or manager has tapped someone else's photo in the top row
   const [teamOpen, setTeamOpen] = useState(false)   // the owner's Team page (the bottom bar's Team tab opens it with this event)
@@ -163,8 +165,8 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
           {/* The thin who-is-in row at the very top of the phone app, on every page: photo ring, what each person recorded, worked / time in the shop, and the Shop total. Penalty points only for owners and managers. */}
           {!isDesktop && (
             <>
-              <div ref={barRef} id="top-who-row" className="sticky top-0 z-[75]"><PresentStaffBar activeStaff={personal?.name ?? viewPerson ?? (shop?.tab === 'todo' ? String(username ?? '') : null)} shopActive={shop?.tab === (isOwnerOrJoe ? 'b:tasks' : 'b:done')} waitingBy={{ ...(waitingBy ?? {}), [String(username ?? '').toLowerCase()]: { total: Number((h as any).myDayBadge ?? 0), now: Number((h as any).myDayUrgent ?? 0) } }} onOpenShop={() => { const t = isOwnerOrJoe ? 'b:tasks' : 'b:done'; if (shop?.tab === t) h.setShop(null); else openShop(t) }} roster={activeStaff} salesTotal={liveTapsStatus === 'ok' ? `₵${formatPrice(liveTodaySalesTotal)}` : '₵…'}
-                selfName={username} onOpenStaff={(n: string) => { const k = n.toLowerCase(); if (k === String(username ?? '').toLowerCase()) { setViewPerson(null); setTeamOpen(false); if (shop?.tab === 'todo') h.setShop(null); else openShop('todo') } else if (isOwnerOrJoe || canManage) { pendingWho['b:tasks'] = k; openShop('b:tasks'); bump(n => n + 1) } }} salesBy={salesByStaff} includeSelf showPoints={!!isOwnerOrJoe} /></div>
+              <div ref={barRef} id="top-who-row" className="sticky top-0 z-[75]"><PresentStaffBar activeStaff={personal?.name ?? viewPerson ?? (pickedWho && (shop?.tab?.startsWith('b:') || shop?.tab === 'times') ? pickedWho : null) ?? (shop?.tab === 'todo' ? String(username ?? '') : null)} shopActive={shop?.tab === (isOwnerOrJoe ? 'b:tasks' : 'b:done') && !pickedWho} waitingBy={{ ...(waitingBy ?? {}), [String(username ?? '').toLowerCase()]: { total: Number((h as any).myDayBadge ?? 0), now: Number((h as any).myDayUrgent ?? 0) } }} onOpenShop={() => { const t = isOwnerOrJoe ? 'b:tasks' : 'b:done'; if (shop?.tab === t) h.setShop(null); else openShop(t) }} roster={activeStaff} salesTotal={liveTapsStatus === 'ok' ? `₵${formatPrice(liveTodaySalesTotal)}` : '₵…'}
+                selfName={username} onOpenStaff={(n: string) => { const k = n.toLowerCase(); if (k === String(username ?? '').toLowerCase()) { setViewPerson(null); setTeamOpen(false); if (shop?.tab === 'todo') h.setShop(null); else openShop('todo') } else if (isOwnerOrJoe || canManage) { if (shop?.tab === 'b:tasks' && pickedWho === k) h.setShop(null); else { pendingWho['b:tasks'] = k; openShop('b:tasks'); bump(n => n + 1) } } }} salesBy={salesByStaff} includeSelf showPoints={!!isOwnerOrJoe} /></div>
               {viewPerson && <HubPersonPage canSeeAs={!!isOwnerOrJoe} key={viewPerson} name={viewPerson} onClose={() => setViewPerson(null)} sections={waitingSections({ person: viewPerson, self: String(username ?? '').toLowerCase(), canManage: true })} />}
             </>
           )}
@@ -342,6 +344,7 @@ let timesWho: string | null = null   // a link asked for this person's times
 function TimesPage({ who, boss, team, person }: { who: string; boss: boolean; team: React.ReactNode; person: (p: string) => React.ReactNode }) {
   // Staff land on their own times (where they clock in); the owner and Joe on Everyone.
   const [sel, setSel] = useState(() => { const w = timesWho; timesWho = null; return w && (boss || w === who) ? w : boss ? '' : who })
+  useEffect(() => { window.dispatchEvent(new CustomEvent('who-picked', { detail: sel })); return () => { window.dispatchEvent(new CustomEvent('who-picked', { detail: '' })) } }, [sel])
   const people = boss ? ACTIVE_STAFF_ORDERED : [who]
   return (<>
     <ChipLine title="Time" items={[{ key: '', label: 'Everyone' }, ...people.map(p => ({ key: p, label: p === who ? 'Me' : staffLabel(p) }))]} cur={sel} onPick={setSel} end={!sel ? <span id="time-tools" className="flex shrink-0 items-center gap-0.5" /> : undefined} />
@@ -365,6 +368,7 @@ const pendingWho: Record<string, string> = {}   // a link asked for this person 
 function WhoPage({ id, title, me, boss, everyone, person, end }: { id: string; title: string; me: string; boss: boolean; everyone: React.ReactNode | null; person: (p: string) => React.ReactNode; end?: (p: string) => React.ReactNode }) {
   const people = boss ? ACTIVE_STAFF_ORDERED : [me]
   const [sel, setSel] = useState(() => { const w = pendingWho[id]; delete pendingWho[id]; return w && people.includes(w) ? w : everyone ? '' : me })
+  useEffect(() => { window.dispatchEvent(new CustomEvent('who-picked', { detail: sel })); return () => { window.dispatchEvent(new CustomEvent('who-picked', { detail: '' })) } }, [sel])
   return (<>
     <ChipLine title={title} items={[...(everyone ? [{ key: '', label: 'Everyone' }] : []), ...people.map(p => ({ key: p, label: p === me ? 'Me' : staffLabel(p) }))]} cur={sel} onPick={setSel} end={sel && end ? end(sel) : undefined} />
     {sel ? person(sel) : everyone}

@@ -15,6 +15,8 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
   useEffect(() => { if (window.parent !== window) { setFramed(true); window.parent.postMessage({ type: 'close-embed' }, window.location.origin) } }, [])
   const manage = !!isOwnerOrJoe && !!(canSeeManage || canSeeTeam)
   const [pick360, setPick360] = useState(false)
+  // Any other page opening (a bottom tab, a top-row photo, the Team box) closes the Item 360 picker, which would otherwise stay on top of it.
+  useEffect(() => { if (shop) setPick360(false) }, [shop])
   const [teamOwnerOpen, setTeamOwnerOpen] = useState(false)   // the owner's Team page is open (it tells us with the 'team-state' event)
   useEffect(() => { const f = (e: Event) => setTeamOwnerOpen(!!(e as CustomEvent).detail); window.addEventListener('team-state', f); return () => window.removeEventListener('team-state', f) }, [])
   const [teamView, setTeamView] = useState(false)   // staff: the read-only Team page
@@ -87,7 +89,7 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
     <nav ref={rowRef} aria-label="Main tabs" className={`fixed inset-x-0 bottom-0 ${h.liveEditingGridItemId != null ? 'z-[75]' : 'z-40'} flex items-stretch overflow-x-auto border-t border-gray-300 bg-white pb-[env(safe-area-inset-bottom)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:hidden`}>
       {tabs.map(t => (
         <button key={t.key} type="button" aria-label={t.label} aria-current={t.active ? 'page' : undefined}
-          onClick={() => { h.setLiveEditingGridItemId(null); if (t.key !== 'team') { setTeamView(false); window.dispatchEvent(new CustomEvent('close-team')) } t.go(); onNavigate() }}
+          onClick={() => { h.setLiveEditingGridItemId(null); if (t.key !== 'item360') setPick360(false); if (t.key !== 'team') { setTeamView(false); window.dispatchEvent(new CustomEvent('close-team')) } t.go(); onNavigate() }}
           className={`relative flex min-h-[44px] min-w-[56px] flex-none flex-col items-center justify-center gap-0 px-1 pt-1 text-[10px] font-bold ${t.line ? 'border-l border-gray-300' : ''} ${t.active ? 'bg-[#14213D] text-white' : 'text-gray-600'}`}>
           {t.active && <span className="absolute inset-x-1 top-0 h-[4px] rounded-b bg-amber-400" aria-hidden="true" />}
           <span className="relative text-[15px] leading-none" aria-hidden="true">{t.icon}{t.lock && <span className="absolute -left-2.5 -top-0.5 text-[9px]" title="Managers and owners only: staff do not see this">🔒</span>}{(t.badge ?? 0) > 0 && <span className={`absolute -right-3 -top-1 min-w-[16px] leading-[16px] rounded-full px-1 text-center text-[10px] font-bold text-white ${t.urgent ? 'bg-red-600' : 'bg-amber-500'}`}>{t.badge}</span>}</span>
