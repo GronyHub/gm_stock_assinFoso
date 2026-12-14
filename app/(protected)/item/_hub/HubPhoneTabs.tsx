@@ -29,7 +29,8 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
     // Rota and Time: the team's shared pages, for everyone, first on the bar (14 Dec 2026). They are only here, not on the Team or person pages.
     { key: 'rota', icon: '🗓️', label: 'Rota', active: here(shop?.tab === 'rota'), go: () => openShop('rota') },
     { key: 'times', icon: '🕐', label: 'Time', active: here(shop?.tab === 'times'), go: () => openShop('times') },
-    ...(!canSeeCash ? [{ key: 'count', icon: '🔢', label: 'Count', active: here(paneActive(lossView === 'counts' || h.inCountTab)), go: page(() => pickLossView('counts')), line: true }] : []),
+    // Count: its own tab for everyone again (14 Dec 2026), right after Rota and Time.
+    { key: 'count', icon: '🔢', label: 'Count', active: here(paneActive(lossView === 'counts' || h.inCountTab)), go: page(() => pickLossView('counts')), line: true },
     ...(canSeeCash ? [
       { key: 'live', icon: '🛒', label: 'Live', active: here(paneActive(modeActive('sale')) && !h.countPage), go: goLive, line: true },
       { key: 'item360', icon: '🔎', label: 'Item 360', active: pick360 || h.liveEditingGridItemId != null, go: () => { goLive(); setPick360(true) } },
@@ -50,9 +51,6 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
     ...(manage ? ([['shop', '🧹', 'Shop checks'], ['adverts', '📢', 'Adverts']] as const).map(([g, icon, label], i) => (
       { key: 'manage-' + g, icon, label, active: !moreOpen && !!shop && shop.tab === 'manage' && h.manageGroup === g, go: () => { h.setManageGroup(g); openShop('manage') }, line: i === 0 }
     )) : []),
-    // Advert files (14 Dec 2026): the advert pages themselves (audio, Photoshop files, WhatsApp, cuttings, video, item photos, each channel), for everyone who makes adverts.
-    // Shown to whoever may open the Manage pages (Settings > Users & Roles).
-    ...(canSeeManage ? [{ key: 'advert-files', icon: '🗂️', label: 'Advert files', active: here(shop?.tab === 'm:advert'), go: () => openShop('m:advert'), line: !manage }] : []),
     { key: 'search', icon: '🔍', label: 'Search', active: false, go: () => h.setGlobalSearchOpen(true), line: true },
     // The Team's shared pages, for everyone, at the end of the bar (14 Dec 2026): each has a Who line (Everyone, then each person). Moved here from the Team and person pages.
     ...([['b:done', '✔', 'Done'], ['b:points', '⚖', 'Points'], ['b:rules', '📜', 'Tasks and rules'], ['b:training', '🎓', 'Training']] as const).map(([k, icon, label], i) => (
