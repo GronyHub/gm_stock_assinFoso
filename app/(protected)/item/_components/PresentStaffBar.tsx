@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { parseTimeMins } from '@/lib/staffTimes'
 import { usePolling } from '@/lib/usePolling'
 import StaffAvatar from '@/components/StaffAvatar'
-import { useTeamName } from '@/lib/usePropertyTypes'
+import { useTeamName, useTopRow, saveTopRow, type TopRow } from '@/lib/usePropertyTypes'
 
 type StaffRow = { staff_name: string; actual_in: string; actual_out: string | null; on_break: boolean; worked_seconds: number }
 type RosterEntry = { username: string; active: boolean; photo_url?: string | null }
@@ -76,6 +76,7 @@ export default function PresentStaffBar({ includeSelf, showPoints = true, roster
   // to, rather than costing its own extra row above this one.
   salesTotal?: string
 }) {
+  const top = useTopRow()   // what each box shows (Settings > Top row)
   const teamLabel = useTeamName()   // the Team box's name (Settings > Team box name; it was "Shop" until 14 Dec 2026)
   const [staff, setStaff] = useState<StaffRow[]>([])
   const [now, setNow] = useState(() => new Date())
@@ -191,21 +192,19 @@ export default function PresentStaffBar({ includeSelf, showPoints = true, roster
         {computed.filter(s => includeSelf || s.staff_name.toLowerCase() !== selfName.toLowerCase()).map(s => (
           <button key={s.staff_name} type="button" onClick={() => onOpenStaff(s.staff_name, 'times')}
             title={s.status === 'absent' ? 'Not clocked in today' : s.status === 'break' ? 'On break' : s.status === 'out' ? 'Clocked out' : 'View time details'}
-            className={`relative shrink-0 flex flex-col items-center justify-center gap-px ${includeSelf ? 'px-1' : 'px-1.5'} py-0.5 rounded-lg border shadow-sm transition ${activeStaff && activeStaff.toLowerCase() === s.staff_name.toLowerCase() ? 'border-[#14213D] bg-amber-100 ring-[3px] ring-[#14213D] shadow-md' : 'border-gray-300 bg-white hover:bg-gray-100 active:bg-gray-200'} ${s.status === 'absent' ? 'opacity-60' : ''}`}>
-            {(waitingBy?.[s.staff_name.toLowerCase()]?.total ?? 0) > 0 && <span title={`${waitingBy![s.staff_name.toLowerCase()].total} waiting for ${s.staff_name}${waitingBy![s.staff_name.toLowerCase()].now ? `, ${waitingBy![s.staff_name.toLowerCase()].now} overdue` : ''}`} className={`absolute ${includeSelf ? '-left-1 -top-1.5 min-w-[14px] text-[10px] leading-[14px]' : '-right-1 -top-1 min-w-[16px] text-[12px] leading-4'} z-10 rounded-full px-1 text-center font-extrabold text-white ${waitingBy![s.staff_name.toLowerCase()].now ? 'bg-red-600' : 'bg-amber-500'}`}>{waitingBy![s.staff_name.toLowerCase()].total > 99 ? '99+' : waitingBy![s.staff_name.toLowerCase()].total}</span>}
+            className={`relative shrink-0 flex flex-col items-center justify-center gap-px ${includeSelf ? 'px-1 pt-px pb-[3px]' : 'px-1.5 py-0.5'} rounded-lg border shadow-sm transition ${activeStaff && activeStaff.toLowerCase() === s.staff_name.toLowerCase() ? 'border-[#14213D] bg-amber-100 ring-[3px] ring-[#14213D] shadow-md' : 'border-gray-300 bg-white hover:bg-gray-100 active:bg-gray-200'} ${s.status === 'absent' ? 'opacity-60' : ''}`}>
+            {(!includeSelf || top.waiting) && (waitingBy?.[s.staff_name.toLowerCase()]?.total ?? 0) > 0 && <span title={`${waitingBy![s.staff_name.toLowerCase()].total} waiting for ${s.staff_name}${waitingBy![s.staff_name.toLowerCase()].now ? `, ${waitingBy![s.staff_name.toLowerCase()].now} overdue` : ''}`} className={`absolute ${includeSelf ? '-left-1 -top-1.5 min-w-[14px] text-[10px] leading-[14px]' : '-right-1 -top-1 min-w-[16px] text-[12px] leading-4'} z-10 rounded-full px-1 text-center font-extrabold text-white ${waitingBy![s.staff_name.toLowerCase()].now ? 'bg-red-600' : 'bg-amber-500'}`}>{waitingBy![s.staff_name.toLowerCase()].total > 99 ? '99+' : waitingBy![s.staff_name.toLowerCase()].total}</span>}
             {includeSelf ? (
-              <span className="flex items-center gap-1">
-                <span className="flex flex-col items-center leading-none">
-                  <span className={`shrink-0 rounded-full border-2 ${s.status === 'present' || s.status === 'break' ? 'border-green-500' : 'border-red-600'}`}><StaffAvatar name={s.staff_name} url={s.photo_url} size={18} /></span>
-                  <span className="mt-px flex items-center gap-0.5">
-                    <span className={`text-[9px] font-extrabold text-gray-700 ${s.status === 'absent' ? 'line-through' : ''}`}>{initialsOf(s.staff_name)}</span>
-                    {showPoints && pts[s.staff_name.toLowerCase()] !== undefined && <span title={`${s.staff_name}: penalty points so far`} className={`text-[9px] font-extrabold ${pts[s.staff_name.toLowerCase()] >= 20 ? 'text-red-600' : pts[s.staff_name.toLowerCase()] >= 10 ? 'text-amber-600' : 'text-green-600'}`}>⚖{pts[s.staff_name.toLowerCase()]}</span>}
-                  </span>
+              // One slim line (14 Dec 2026, half the old height): photo, today's sales, points (owner and Joe), and a thin bar under it for
+              // worked time against time at the shop. Initials and the waiting count only if switched on in Settings > Top row.
+              <span className="flex flex-col items-stretch">
+                <span className="flex items-center gap-0.5 leading-none">
+                  <span className={`shrink-0 rounded-full border-2 ${s.status === 'present' || s.status === 'break' ? 'border-green-500' : 'border-red-600'} ${s.status === 'absent' ? 'grayscale' : ''}`}><StaffAvatar name={s.staff_name} url={s.photo_url} size={14} /></span>
+                  {top.initials && <span className={`text-[9px] font-extrabold text-gray-700 ${s.status === 'absent' ? 'line-through' : ''}`}>{initialsOf(s.staff_name)}</span>}
+                  {top.sales && <span title="Sales this person has recorded today" className="text-[11px] font-extrabold text-green-700 whitespace-nowrap tabular-nums">₵{((salesBy ?? {})[s.staff_name.toLowerCase()] ?? 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>}
+                  {top.points && showPoints && pts[s.staff_name.toLowerCase()] !== undefined && <span title={`${s.staff_name}: penalty points so far`} className={`text-[9px] font-extrabold ${pts[s.staff_name.toLowerCase()] >= 20 ? 'text-red-600' : pts[s.staff_name.toLowerCase()] >= 10 ? 'text-amber-600' : 'text-green-600'}`}>⚖{pts[s.staff_name.toLowerCase()]}</span>}
                 </span>
-                <span className="flex flex-col items-start leading-[11px]">
-                  <span title="Sales this person has recorded today" className="text-[11px] font-extrabold text-green-700 whitespace-nowrap tabular-nums">₵{((salesBy ?? {})[s.staff_name.toLowerCase()] ?? 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
-                  <span className="text-[10px] text-gray-500 whitespace-nowrap tabular-nums">{s.status !== 'absent' && s.totalMins != null ? `${fmtShort(s.workedMins)}/${fmtShort(s.totalMins)}` : '–'}</span>
-                </span>
+                {top.timeBar && <TimeBar worked={s.workedMins} present={s.status !== 'absent' ? s.totalMins : null} />}
               </span>
             ) : (<>
             <span className="text-[12px] font-semibold text-gray-700 leading-tight whitespace-nowrap flex items-center gap-1">
@@ -221,13 +220,52 @@ export default function PresentStaffBar({ includeSelf, showPoints = true, roster
           </button>
         ))}
         <button type="button" onClick={() => onOpenShop?.()} title={`${teamLabel}: everyone's tasks, times, points and the rest (name set in Settings > Team box name)`}
-          className={`shrink-0 flex flex-col items-center justify-center gap-px ${includeSelf ? 'px-1' : 'px-1.5'} py-0.5 rounded-lg border shadow-sm transition ${shopActive ? 'border-[#14213D] bg-amber-100 ring-[3px] ring-[#14213D] shadow-md' : 'border-gray-300 bg-gray-100 hover:bg-gray-200 active:bg-gray-300'}`}>
-          <span className={includeSelf ? 'text-[10px] font-extrabold text-gray-700 leading-[11px]' : 'text-[12px] font-semibold text-gray-700 leading-tight whitespace-nowrap'}>{teamLabel.toUpperCase()}</span>
+          className={`relative shrink-0 flex flex-col items-center justify-center gap-px ${includeSelf ? 'px-1 pt-px pb-[3px]' : 'px-1.5 py-0.5'} rounded-lg border shadow-sm transition ${shopActive ? 'border-[#14213D] bg-amber-100 ring-[3px] ring-[#14213D] shadow-md' : 'border-gray-300 bg-gray-100 hover:bg-gray-200 active:bg-gray-300'}`}>
+          {includeSelf ? (<span className="flex flex-col items-stretch">
+            <span className="flex items-center gap-0.5 leading-none"><span className="text-[9px] font-extrabold text-gray-700">{teamLabel.toUpperCase()}</span>{top.sales && salesTotal && <span title="Today's total sales so far" className="text-[11px] font-extrabold text-green-700 whitespace-nowrap tabular-nums">{salesTotal}</span>}</span>
+            {top.timeBar && <TimeBar worked={totalWorkedMins} present={totalPresentMins || null} />}
+          </span>) : (<>
+          <span className="text-[12px] font-semibold text-gray-700 leading-tight whitespace-nowrap">{teamLabel.toUpperCase()}</span>
           {/* Today's total sales sits inside this box, like each person's own amount sits in theirs. */}
-          {salesTotal && <span title="Today's total sales so far" className={`${includeSelf ? 'text-[11px] leading-[11px]' : 'text-[12px] leading-tight'} font-extrabold text-green-700 whitespace-nowrap tabular-nums`}>{salesTotal}</span>}
-          {includeSelf ? <span className="text-[10px] leading-[11px] text-gray-500 whitespace-nowrap tabular-nums">{fmtShort(totalWorkedMins)}/{fmtShort(totalPresentMins)}</span> : <span className="text-[12px] text-gray-400 leading-tight whitespace-nowrap">{fmtHrMin(totalWorkedMins)}/{fmtHrMin(totalPresentMins)}</span>}
+          {salesTotal && <span title="Today's total sales so far" className="text-[12px] leading-tight font-extrabold text-green-700 whitespace-nowrap tabular-nums">{salesTotal}</span>}
+          <span className="text-[12px] text-gray-400 leading-tight whitespace-nowrap">{fmtHrMin(totalWorkedMins)}/{fmtHrMin(totalPresentMins)}</span>
+          </>)}
         </button>
       </div>
     </>
+  )
+}
+
+// Worked time against time at the shop, as a thin bar (14 Dec 2026): the share is in the bar's fill; hold a finger on it for the times.
+function TimeBar({ worked, present }: { worked: number; present: number | null }) {
+  if (!present) return <span className="absolute inset-x-1 bottom-px block h-[2px] rounded-full bg-gray-200" />
+  const pct = Math.max(0, Math.min(100, Math.round((worked / present) * 100)))
+  const h = (m: number) => `${Math.floor(m / 60)}h${String(Math.round(m % 60)).padStart(2, '0')}`
+  return (
+    <span title={`Worked ${h(worked)} of ${h(present)} at the shop (${pct}%)`} className="absolute inset-x-1 bottom-px block h-[2px] overflow-hidden rounded-full bg-gray-200">
+      <span className={`block h-full ${pct >= 60 ? 'bg-green-500' : pct >= 35 ? 'bg-amber-400' : 'bg-red-500'}`} style={{ width: `${pct}%` }} />
+    </span>
+  )
+}
+
+// Settings > Top row: tick what each box in the top photo row shows. Opened by the 'open-top-row-settings' event.
+const TOP_CHOICES: [keyof TopRow, string][] = [['sales', "Today's sales (₵)"], ['points', 'Penalty points (owner and Joe only)'], ['timeBar', 'Time bar: worked against time at the shop'], ['initials', 'Initials'], ['waiting', 'Count of waiting tasks']]
+export function TopRowSettings() {
+  const cur = useTopRow()
+  const [open, setOpen] = useState(false)
+  const [v, setV] = useState<TopRow>(cur)
+  useEffect(() => { const f = () => { setV(cur); setOpen(true) }; window.addEventListener('open-top-row-settings', f); return () => window.removeEventListener('open-top-row-settings', f) }, [cur])
+  if (!open) return null
+  return (
+    <div className="fixed inset-0 z-[95] flex items-end bg-black/40" onClick={() => setOpen(false)}>
+      <div role="dialog" aria-label="Top row" className="mx-auto w-full max-w-md space-y-1 rounded-t-2xl bg-white p-3 pb-6 text-gray-900" onClick={e => e.stopPropagation()}>
+        <p className="text-sm font-bold">Top row</p>
+        <p className="text-[12px] text-gray-500">What each photo box at the top shows, for everyone.</p>
+        {TOP_CHOICES.map(([k, label]) => (
+          <label key={k} className="flex items-center gap-2 border-b border-gray-100 py-1 text-[13px]"><input type="checkbox" checked={v[k]} onChange={e => setV(x => ({ ...x, [k]: e.target.checked }))} />{label}</label>
+        ))}
+        <button type="button" onClick={async () => { if (await saveTopRow(v)) setOpen(false) }} className="w-full rounded-xl bg-[#14213D] py-2 text-sm font-bold text-white">Save</button>
+      </div>
+    </div>
   )
 }

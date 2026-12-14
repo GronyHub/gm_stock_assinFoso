@@ -11,6 +11,7 @@ function load() {
   if (!loading) loading = fetch('/api/shop-settings', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => {
     const d = j?.data ?? j
     setTeamName(d?.teamName)
+    if (d?.topRow) topRow = { ...topRow, ...d.topRow }
     staffChips = Array.isArray(d?.teamStaffChips) ? d.teamStaffChips : staffChips
     cached = { types: Array.isArray(d?.propertyTypes) && d.propertyTypes.length ? d.propertyTypes : DEFAULT, canEdit: !!d?.canEditTypes }
     listeners.forEach(f => f())
@@ -65,4 +66,18 @@ export async function saveTeamStaffChips(list: string[]): Promise<boolean> {
   const r = await fetch('/api/shop-settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ teamStaffChips: list }) }).catch(() => null)
   if (!r || !r.ok) { const j = await r?.json().catch(() => null); window.alert(j?.error ?? 'Could not save.'); return false }
   staffChips = list; listeners.forEach(f => f()); return true
+}
+
+// What each box in the top photo row shows (Settings > Top row).
+export type TopRow = { sales: boolean; points: boolean; timeBar: boolean; initials: boolean; waiting: boolean }
+let topRow: TopRow = { sales: true, points: true, timeBar: true, initials: false, waiting: false }
+export function useTopRow(): TopRow {
+  const [, bump] = useState(0)
+  useEffect(() => { const f = () => bump(n => n + 1); listeners.add(f); if (!cached) void load(); return () => { listeners.delete(f) } }, [])
+  return topRow
+}
+export async function saveTopRow(v: TopRow): Promise<boolean> {
+  const r = await fetch('/api/shop-settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topRow: v }) }).catch(() => null)
+  if (!r || !r.ok) { const j = await r?.json().catch(() => null); window.alert(j?.error ?? 'Could not save.'); return false }
+  topRow = v; listeners.forEach(f => f()); return true
 }

@@ -12,11 +12,15 @@ export const DEFAULT_PROPERTY_TYPES = ['Printer', 'Computer', 'Banners', 'Seatin
 export const TEAM_STAFF_CHOICES = ['tasks', 'summary', 'dress', 'meeting', 'guide']   // Done, Points, Tasks and rules, Training, Rota and Time are bottom-bar pages for everyone
 export const DEFAULT_TEAM_STAFF_CHIPS: string[] = []
 
+// What each box in the top photo row shows (Settings > Top row). Default (14 Dec 2026): sales, points (owner and Joe only) and a thin time bar;
+// no initials and no count of waiting tasks.
+export const DEFAULT_TOP_ROW = { sales: true, points: true, timeBar: true, initials: false, waiting: false }
+
 // GET -- the shop-wide display settings everyone's pages follow. PATCH { times: { hidden: [names], hideEmpty } } -- the owner and Joe set them.
 export async function GET() {
   const { session, error } = await requireAuth()
   if (error) return error
-  try { return success({ times: await timesDisplay(), propertiesSeparate: await getSetting<boolean>('properties_separate', true), teamName: await getSetting<string>('team_name', 'Team'), teamStaffChips: (await getSetting<string[]>('team_staff_chips', DEFAULT_TEAM_STAFF_CHIPS)).filter(k => TEAM_STAFF_CHOICES.includes(k)), propertyTypes: await getSetting<string[]>('property_types', DEFAULT_PROPERTY_TYPES), timesMissingFrom: await getSetting<string>('times_missing_from', '2025-05-14'), canEditTypes: isOwnerLevel(session.user as never) }) } catch (e) { return handleError('shop-settings GET', e) }
+  try { return success({ times: await timesDisplay(), propertiesSeparate: await getSetting<boolean>('properties_separate', true), teamName: await getSetting<string>('team_name', 'Team'), topRow: { ...DEFAULT_TOP_ROW, ...(await getSetting<Partial<typeof DEFAULT_TOP_ROW>>('top_row', {})) }, teamStaffChips: (await getSetting<string[]>('team_staff_chips', DEFAULT_TEAM_STAFF_CHIPS)).filter(k => TEAM_STAFF_CHOICES.includes(k)), propertyTypes: await getSetting<string[]>('property_types', DEFAULT_PROPERTY_TYPES), timesMissingFrom: await getSetting<string>('times_missing_from', '2025-05-14'), canEditTypes: isOwnerLevel(session.user as never) }) } catch (e) { return handleError('shop-settings GET', e) }
 }
 export async function PATCH(req: NextRequest) {
   const { session, error } = await requireAuth()
@@ -29,6 +33,12 @@ export async function PATCH(req: NextRequest) {
       const list = (b.teamStaffChips as unknown[]).map(String).filter(k => TEAM_STAFF_CHOICES.includes(k))
       await setSetting('team_staff_chips', list, actorKey(session.user as never))
       return success({ teamStaffChips: list })
+    }
+    // What the top row shows.
+    if (b.topRow && typeof b.topRow === 'object') {
+      const v = Object.fromEntries(Object.keys(DEFAULT_TOP_ROW).map(k => [k, !!(b.topRow as Record<string, unknown>)[k]]))
+      await setSetting('top_row', v, actorKey(session.user as never))
+      return success({ topRow: v })
     }
     // The name of the Team box at the top and the Team page (default "Team"; it was "Shop" until 14 Dec 2026).
     if (typeof b.teamName === 'string') {

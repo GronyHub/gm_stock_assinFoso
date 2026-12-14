@@ -4,7 +4,7 @@ import HubAnalytics from './HubAnalytics'
 import HubStatusStrip from './HubStatusStrip'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import PresentStaffBar from '../_components/PresentStaffBar'
+import PresentStaffBar, { TopRowSettings } from '../_components/PresentStaffBar'
 import { setPageToolbarEl } from '@/lib/pageToolbar'
 import { TabErrorBoundary, GronyManageContent, StaffContent, MANAGE_VIEW_KEYS, TodayContent, ShopTeamTimes, StaffMemberPersonalTab, STAFF_ROSTER, formatPrice, type ShopTab } from './hubShared'
 import type { HubCtx } from './useHubState'
@@ -152,7 +152,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
     return () => window.removeEventListener('goto-page', f)
   }) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { window.dispatchEvent(new CustomEvent('waiting-view', { detail: personal?.tab === 'waiting' || shop?.tab === 'todo' })) }, [personal, shop])
-  return (<>{teamOpen && <HubTeamPage h={h} sections={waitingSections({ person: '', self: String(username ?? '').toLowerCase(), canManage: true })} onClose={() => setTeamOpen(false)} />}<div className="relative flex-1 min-w-0 min-h-0 flex flex-col">
+  return (<><TopRowSettings />{teamOpen && <HubTeamPage h={h} sections={waitingSections({ person: '', self: String(username ?? '').toLowerCase(), canManage: true })} onClose={() => setTeamOpen(false)} />}<div className="relative flex-1 min-w-0 min-h-0 flex flex-col">
           {/* Staff time bar + tab switcher: on desktop these portal into
               Nav's own top strip (see lib/navSlot.ts) instead of rendering
               here, reclaiming the two rows they used to occupy so
