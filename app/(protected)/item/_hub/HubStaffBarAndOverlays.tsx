@@ -99,6 +99,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
     ] : []
     const isSelf = person === self
     return [
+      ...(cm && !isSelf ? [tab('waiting', 'Tasks')] : []),   // their list, read only: what is on them today
       ...(cm || isSelf ? [{ key: 'summary', label: 'Summary', node: <PersonSummary who={person} /> }] : []),
       ...(isSelf ? [{ key: 'rota', label: 'Rota', node: <TeamBody h={h} rotaOnly /> }] : []),
       tab('times', 'Time'),
