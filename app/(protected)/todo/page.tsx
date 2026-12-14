@@ -9,5 +9,5 @@ export default async function TodoPage() {
   const session = await auth()
   if (!session) redirect('/login')
   const manager = isOwnerLevel(session.user as never)
-  return <WaitingForTeam canManage={manager} />
+  return <WaitingForTeam canManage={manager} meOnly noPeople />   // no row of faces: other people are reached from the photos at the top of the app
 }
