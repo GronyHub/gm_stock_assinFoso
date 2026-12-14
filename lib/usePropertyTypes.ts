@@ -11,6 +11,7 @@ function load() {
   if (!loading) loading = fetch('/api/shop-settings', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => {
     const d = j?.data ?? j
     setTeamName(d?.teamName)
+    staffChips = Array.isArray(d?.teamStaffChips) ? d.teamStaffChips : staffChips
     cached = { types: Array.isArray(d?.propertyTypes) && d.propertyTypes.length ? d.propertyTypes : DEFAULT, canEdit: !!d?.canEditTypes }
     listeners.forEach(f => f())
   }).catch(() => { cached = { types: DEFAULT, canEdit: false } })
@@ -51,4 +52,17 @@ export async function renameTeam(): Promise<void> {
   const r = await fetch('/api/shop-settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ teamName: name }) }).catch(() => null)
   if (!r || !r.ok) { const j = await r?.json().catch(() => null); window.alert(j?.error ?? 'Could not save the name.'); return }
   setTeamName(name); listeners.forEach(f => f())
+}
+
+// The Team page chips staff see (Settings > Team page for staff). Default: Done, Tasks and rules, Training.
+let staffChips: string[] = ['done', 'laws', 'training']
+export function useTeamStaffChips(): string[] {
+  const [, bump] = useState(0)
+  useEffect(() => { const f = () => bump(n => n + 1); listeners.add(f); if (!cached) void load(); return () => { listeners.delete(f) } }, [])
+  return staffChips
+}
+export async function saveTeamStaffChips(list: string[]): Promise<boolean> {
+  const r = await fetch('/api/shop-settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ teamStaffChips: list }) }).catch(() => null)
+  if (!r || !r.ok) { const j = await r?.json().catch(() => null); window.alert(j?.error ?? 'Could not save.'); return false }
+  staffChips = list; listeners.forEach(f => f()); return true
 }

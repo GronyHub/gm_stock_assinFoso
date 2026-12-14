@@ -110,6 +110,7 @@ export default function HubContentColumn({ h }: { h: HubCtx }) {
                 ...(h.canViewPortalAs ? [{ icon: '👁', label: 'View Portal As', detail: 'See the app as a staff member sees it', onClick: () => h.pickLossView('viewPortalAs') }] : []),
                 ...(h.canManage ? [{ icon: '↕️', label: 'Reorder & Rename Lists', detail: 'The order and names of the sidebar lists', onClick: () => h.pickLossView('reorderLists') },
                 ] : []),
+                ...(isOwnerLevel(h.session?.user as never) ? [{ icon: '🧑‍🤝‍🧑', label: 'Team page for staff', detail: 'Which Team page chips staff can open (default Done, Tasks and rules, Training)', onClick: () => { window.dispatchEvent(new CustomEvent('open-team-staff-chips')) } }] : []),
                 ...(isOwnerLevel(h.session?.user as never) ? [{ icon: '👥', label: 'Team box name', detail: 'The name of the box at the end of the top row and of the Team page (default Team)', onClick: () => { void renameTeam() } }] : []),
                 ...(isOwnerLevel(h.session?.user as never) ? [{ icon: '⏱️', label: 'Activity times', detail: 'The minutes each activity counts for in everyone\'s worked time', onClick: () => h.pickLossView('activityDurations') }] : []),
                 ...(isOwnerLevel(h.session?.user as never) ? [{ icon: '🔔', label: 'Push devices', detail: 'Which phones and computers get notifications', onClick: () => h.openEmbed('/notifications') }] : []),

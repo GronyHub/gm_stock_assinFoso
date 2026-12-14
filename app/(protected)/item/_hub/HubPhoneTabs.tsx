@@ -26,6 +26,9 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
   const here = (on: unknown) => !moreOpen && !!on
   type Tab = { key: string; lock?: boolean; badge?: number; urgent?: boolean; icon: string; label: string; active: boolean; go: () => void; line?: boolean }
   const tabs: Tab[] = [
+    // Rota and Time: the team's shared pages, for everyone, first on the bar (14 Dec 2026). They are only here, not on the Team or person pages.
+    { key: 'rota', icon: '🗓️', label: 'Rota', active: here(shop?.tab === 'rota'), go: () => openShop('rota') },
+    { key: 'times', icon: '🕐', label: 'Time', active: here(shop?.tab === 'times'), go: () => openShop('times') },
     ...(!canSeeCash ? [{ key: 'count', icon: '🔢', label: 'Count', active: here(paneActive(lossView === 'counts' || h.inCountTab)), go: page(() => pickLossView('counts')), line: true }] : []),
     ...(canSeeCash ? [
       { key: 'live', icon: '🛒', label: 'Live', active: here(paneActive(modeActive('sale')) && !h.countPage), go: goLive, line: true },

@@ -8,11 +8,15 @@ import { NextRequest } from 'next/server'
 // The kinds of property (equipment) the shop has: owner-editable, with the original six as the default.
 export const DEFAULT_PROPERTY_TYPES = ['Printer', 'Computer', 'Banners', 'Seating', 'Tables', 'Lamination']
 
+// The Team page chips staff may open (the owner and Joe see them all). Pay, Profile and Logs are never offered to staff.
+export const TEAM_STAFF_CHOICES = ['tasks', 'summary', 'penalties', 'training', 'dress', 'meeting', 'laws', 'done', 'guide']
+export const DEFAULT_TEAM_STAFF_CHIPS = ['done', 'laws', 'training']
+
 // GET -- the shop-wide display settings everyone's pages follow. PATCH { times: { hidden: [names], hideEmpty } } -- the owner and Joe set them.
 export async function GET() {
   const { session, error } = await requireAuth()
   if (error) return error
-  try { return success({ times: await timesDisplay(), propertiesSeparate: await getSetting<boolean>('properties_separate', true), teamName: await getSetting<string>('team_name', 'Team'), propertyTypes: await getSetting<string[]>('property_types', DEFAULT_PROPERTY_TYPES), timesMissingFrom: await getSetting<string>('times_missing_from', '2025-05-14'), canEditTypes: isOwnerLevel(session.user as never) }) } catch (e) { return handleError('shop-settings GET', e) }
+  try { return success({ times: await timesDisplay(), propertiesSeparate: await getSetting<boolean>('properties_separate', true), teamName: await getSetting<string>('team_name', 'Team'), teamStaffChips: await getSetting<string[]>('team_staff_chips', DEFAULT_TEAM_STAFF_CHIPS), propertyTypes: await getSetting<string[]>('property_types', DEFAULT_PROPERTY_TYPES), timesMissingFrom: await getSetting<string>('times_missing_from', '2025-05-14'), canEditTypes: isOwnerLevel(session.user as never) }) } catch (e) { return handleError('shop-settings GET', e) }
 }
 export async function PATCH(req: NextRequest) {
   const { session, error } = await requireAuth()
@@ -20,6 +24,12 @@ export async function PATCH(req: NextRequest) {
   if (!isOwnerLevel(session.user as never)) return badRequest('Only the owner and Joe change what the team sees.')
   try {
     const b = await req.json().catch(() => ({}))
+    // Which Team page chips staff see (Settings > Team page for staff).
+    if (Array.isArray(b.teamStaffChips)) {
+      const list = (b.teamStaffChips as unknown[]).map(String).filter(k => TEAM_STAFF_CHOICES.includes(k))
+      await setSetting('team_staff_chips', list, actorKey(session.user as never))
+      return success({ teamStaffChips: list })
+    }
     // The name of the Team box at the top and the Team page (default "Team"; it was "Shop" until 14 Dec 2026).
     if (typeof b.teamName === 'string') {
       const n = b.teamName.trim().slice(0, 20)
