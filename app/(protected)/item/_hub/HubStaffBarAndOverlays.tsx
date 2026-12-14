@@ -25,7 +25,8 @@ import { TeamBody } from './HubTeamReadOnly'
 import HubAdvertsList from './HubAdvertsList'
 import HubRulesList from './HubRulesList'
 import ShopRota from '../_components/ShopRota'
-import PromptJoe from '@/components/PromptJoe'
+import { PromptJoeButton } from '@/components/PromptJoe'
+import SubPages from './SubPages'
 import LawSearch from '@/components/LawSearch'
 import ActivityDurationsPanel from '../_components/ActivityDurationsPanel'
 import HubFilterBar from './HubFilterBar'
@@ -98,27 +99,21 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
       ? <StaffContent key={view} view={view as StaffView} viewingName={viewingName} role={role} username={username} canSeeTeam={canSeeTeam} canSeeUsers={canSeeUsers} canSeeRoles={canManage} canManage={canManage} staffRoster={STAFF_ROSTER} routablePages={routablePages} categoryIds={fixedCategoryIds} openAddSignal={staffTimeSignal} />
       : <p className="py-10 text-center text-sm text-gray-400">No staff profile is set up for your account.</p>)
     if (!person) return cm ? [
-      // Same names and order as each person's page (14 Dec 2026): a person's page is their slice of these. Team-only tools come after Profile.
-      { key: 'tasks', label: 'Tasks', node: <WaitingForTeam canManage /> },   // everyone's tasks today
+      // Same names and order as each person's page (14 Dec 2026): a person's page is their slice of these. Merged 14 Dec 2026: Display into Dress, HR into Profile,
+      // Notices and Questions into Tasks and rules, App info into Guide, Prompt Joe onto Tasks; Task times is in Settings > Activity times.
+      { key: 'tasks', label: 'Tasks', node: <>{role === 'owner' && <div className="flex justify-end border-b border-gray-200 px-2 py-1"><PromptJoeButton /></div>}<WaitingForTeam canManage /></> },   // everyone's tasks today
       { key: 'summary', label: 'Summary', node: <HubTeamList /> },
       { key: 'rota', label: 'Rota', node: <div className="p-2"><ShopRota canManage /></div> },
       { key: 'times', label: 'Time', node: <div className="p-2"><ShopTeamTimes username={username} role={role} canManage={!!isOwnerOrJoe} /></div> },   // everyone's times, day by day: where a past day's times are seen and corrected
       { key: 'penalties', label: 'Points', node: <iframe key="pen" src="/penalties" title="Penalty Points" className="h-[75vh] w-full border-0" /> },
       { key: 'training', label: 'Training', node: <HubTrainingList mgr={!!isOwnerOrJoe} me={String(username ?? '').toLowerCase()} /> },
-      ...(isOwnerOrJoe ? [{ key: 'hr', label: 'HR', node: <EachPerson render={n => <HrRecords person={n} />} /> }] : []),
-      { key: 'dress', label: 'Dress', node: <DressCodeFlagsPanel /> },
+      { key: 'dress', label: 'Dress and display', node: <><DressCodeFlagsPanel />{canSeeTeam && staff('staff_display')}</> },
       { key: 'meeting', label: 'Meeting', node: <div className="p-3"><StaffMeetingPanel staffRoster={STAFF_ROSTER} routablePages={routablePages} /></div> },
-      { key: 'laws', label: 'Tasks and rules', node: <div className="p-2"><LawSearch /></div> },
+      { key: 'laws', label: 'Tasks and rules', node: <SubPages pages={[{ key: 'search', label: 'Search', node: <div className="p-2"><LawSearch /></div> }, { key: 'all', label: 'All', node: <iframe key="not" src="/handbook-announcements" title="Tasks and notices" className="h-[75vh] w-full border-0" /> }, { key: 'questions', label: 'Questions', node: <iframe key="qg" src="/laws/groups" title="Question groups" className="h-[75vh] w-full border-0" /> }]} /> },
       { key: 'done', label: 'Done', node: <TodayContent /> },   // what the whole shop did (moved here from the bottom bar, 14 Dec 2026)
       ...(canSeeTeam ? [{ key: 'pay', label: 'Pay', node: staff('team_payments') }] : []),
-      ...(isOwnerOrJoe ? [{ key: 'profile', label: 'Profile', node: <EachPerson render={n => <PersonProfileView who={n} />} /> }] : []),
-      ...(canSeeTeam ? [{ key: 'display', label: 'Display', node: staff('staff_display') }] : []),
-      { key: 'notices', label: 'Notices', node: <iframe key="not" src="/handbook-announcements" title="Tasks and notices" className="h-[75vh] w-full border-0" /> },
-      { key: 'questions', label: 'Questions', node: <iframe key="qg" src="/laws/groups" title="Question groups" className="h-[75vh] w-full border-0" /> },
-      { key: 'guide', label: 'Guide', node: <iframe key="og" src="/owner-guide" title="Owner Guide" className="h-[75vh] w-full border-0" /> },
-      { key: 'appinfo', label: 'App info', node: <div className="p-2"><GronyManageContent view={'app_info' as ManageView} canManage={canManage} categoryIds={fixedCategoryIds} openerViolations={openerViolations} assignments={assignments} deadlines={deadlines} assignedBy={assignedBy} assignedOn={assignedOn} vSettings={vSettings} onGoToViolation={goToViolation} missingClosingReportsCount={0} onOpenStaff={() => openShop('times')} propertiesInitialTab={propertiesInitialTab} /></div> },
-      { key: 'prompt', label: 'Prompt Joe', node: <div className="p-2"><PromptJoe /></div> },
-      { key: 'tasktimes', label: 'Task times', node: <div className="max-w-md p-2"><ActivityDurationsPanel group="manage" /></div> },
+      ...(isOwnerOrJoe ? [{ key: 'profile', label: 'Profile', node: <EachPerson render={n => <><PersonProfileView who={n} /><HrRecords person={n} /></>} /> }] : []),
+      { key: 'guide', label: 'Guide', node: <SubPages pages={[{ key: 'guide', label: 'Guide', node: <iframe key="og" src="/owner-guide" title="Owner Guide" className="h-[75vh] w-full border-0" /> }, { key: 'appinfo', label: 'App info', node: <div className="p-2"><GronyManageContent view={'app_info' as ManageView} canManage={canManage} categoryIds={fixedCategoryIds} openerViolations={openerViolations} assignments={assignments} deadlines={deadlines} assignedBy={assignedBy} assignedOn={assignedOn} vSettings={vSettings} onGoToViolation={goToViolation} missingClosingReportsCount={0} onOpenStaff={() => openShop('times')} propertiesInitialTab={propertiesInitialTab} /></div> }]} /> },
       ...(canSeeTeam ? [{ key: 'logs', label: 'Logs', node: staff('logs') }] : []),
     ] : []
     const isSelf = person === self
@@ -129,9 +124,8 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
       tab('times', 'Time'),
       ...(cm || isSelf ? [tab('violations', 'Points')] : []),
       { key: 'training', label: 'Training', node: <TrainingRecords key={person + 'tr'} person={person} canRecord={!!cm && !!isOwnerOrJoe} /> },
-      ...((cm && isOwnerOrJoe) || isSelf ? [{ key: 'hr', label: 'HR', node: <HrRecords key={person + 'hr'} person={person} /> }] : []),
-      tab('dressCode', 'Dress'), tab('meeting', 'Meeting'), ...(isSelf || cm ? [tab('laws', 'Tasks and rules')] : []), ...(cm || isSelf ? [tab('done', 'Done')] : []),
-      ...(isSelf ? [tab('payslips', 'Pay'), tab('profile', 'Profile')] : cm && isOwnerOrJoe ? [tab('payslips', 'Pay'), { key: 'profile', label: 'Profile', node: <PersonProfileView who={person} /> }] : []),   // the owner and Joe see anyone's pay and profile, read only
+      tab('dressCode', 'Dress and display'), ...(isSelf || cm ? [tab('laws', 'Tasks and rules')] : []), ...(cm || isSelf ? [tab('done', 'Done')] : []),
+      ...(isSelf ? [tab('payslips', 'Pay'), { key: 'profile', label: 'Profile', node: <>{tab('profile', 'Profile').node}<HrRecords key={person + 'hr'} person={person} /></> }] : cm && isOwnerOrJoe ? [tab('payslips', 'Pay'), { key: 'profile', label: 'Profile', node: <><PersonProfileView who={person} /><HrRecords key={person + 'hr'} person={person} /></> }] : []),   // HR record under the profile (merged 14 Dec 2026)   // the owner and Joe see anyone's pay and profile, read only
       ...(cm && !isSelf ? [{ key: 'more', label: 'PIN', node: (
         <div className="space-y-2 p-3">
           <p className="text-[13px] text-gray-600">If {person.charAt(0).toUpperCase() + person.slice(1)} has forgotten their PIN, reset it. They choose a new one the next time they open their account.</p>
