@@ -228,20 +228,25 @@ export async function recheckMissed(day: string, note = 'Withdrawn: answered the
   }
 }
 
+let pilotChecked = false   // the one-time pilot claim is asked once per server start, not every tick
 const claim = async (key: string) => (await sql`INSERT INTO penalty_claims (key) VALUES (${key}) ON CONFLICT DO NOTHING RETURNING key`).length > 0
 
 // Once a minute from instrumentation.ts; it only does anything at 08:20 (Monday prompt), 19:20 and 19:30.
 export async function penaltiesTick(now = new Date()) {
   if (process.env.PENALTIES === 'off') return
+  // Neon cost (14 Dec 2026): this runs every minute, day and night. It touches the database only at the minutes it acts on, so the database can sleep in between.
+  const hm0 = `${String(now.getUTCHours()).padStart(2, '0')}:${String(now.getUTCMinutes()).padStart(2, '0')}`
+  if (!['08:20', '19:20', '19:30'].includes(hm0)) return
   // One-time pilot start (2026-11-12): lateness and absence points are charged from yesterday, and every pilot point is practice that never counts;
   // counting starts on the date the owner sets on the Penalty Points page (21 Nov 2026).
   await ensurePenalties()
-  if (await claim('attendance-pilot-2026-11-12')) {
+  if (!pilotChecked && await claim('attendance-pilot-2026-11-12')) {
     await sql`INSERT INTO penalty_settings (key, value) VALUES ('start_counting', '2026-11-16') ON CONFLICT (key) DO UPDATE SET value = '2026-11-16'`.catch(() => {})
     const { assessAttendance } = await import('@/lib/attendancePenalties')
     await assessAttendance('2026-11-11').catch(e => console.error('attendance backfill failed:', e instanceof Error ? e.message : String(e)))
   }
-  const hm = `${String(now.getUTCHours()).padStart(2, '0')}:${String(now.getUTCMinutes()).padStart(2, '0')}`
+  pilotChecked = true
+  const hm = hm0
   const day = dayKey(now)
   if (!(await isShopDay(day))) return
   if (hm === '08:20' && now.getUTCDay() === 1) {

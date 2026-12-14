@@ -163,10 +163,14 @@ const claim = async (key: string) => { await sql`CREATE TABLE IF NOT EXISTS pena
 // Timed reminders are shown on screen only (owner's rule: a push is only for something a person did), so nothing here pushes.
 export async function attendanceTick(now = new Date()) {
   if (process.env.ATTENDANCE === 'off') return
+  // Neon cost (14 Dec 2026): this runs every minute, day and night, but touches the database only at the minutes it acts on, so the database can sleep in between.
+  // Presence checks are expired every 5 minutes in the working day (06:00-21:00 UTC); one raised late at night is expired the next morning.
+  const hm = `${String(now.getUTCHours()).padStart(2, '0')}:${String(now.getUTCMinutes()).padStart(2, '0')}`
+  const h = now.getUTCHours(), expiry = h >= 6 && h < 21 && now.getUTCMinutes() % 5 === 0
+  if (!expiry && !['07:00', '07:10', '08:00', '19:25', '19:40', '23:30'].includes(hm)) return
   const day = now.toISOString().slice(0, 10)
   if (!(await isShopDay(day))) return
-  const hm = `${String(now.getUTCHours()).padStart(2, '0')}:${String(now.getUTCMinutes()).padStart(2, '0')}`
-  await (await import('./presenceCheck')).expireDue().catch(() => {})   // presence checks nobody confirmed in time (raised at any hour)
+  if (expiry) await (await import('./presenceCheck')).expireDue().catch(() => {})   // presence checks nobody confirmed in time
   // The daily flags law: the morning list at 08:00 and the check at 19:25. Progress through the day is on screen only (no timed push).
   // The 7pm "are you still at the shop?" question is on screen too (GET /api/clock/open-check).
   if (['08:00', '19:25'].includes(hm) && await claim(`flags:${hm}:${day}`)) {
