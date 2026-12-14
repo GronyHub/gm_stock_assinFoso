@@ -2,7 +2,7 @@
 import HubHome, { HubTeamPanel } from './HubHome'
 import HubAnalytics from './HubAnalytics'
 import HubStatusStrip from './HubStatusStrip'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import PresentStaffBar from '../_components/PresentStaffBar'
 import { setPageToolbarEl } from '@/lib/pageToolbar'
@@ -75,6 +75,17 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
     if (mine) { requestSection(personal.tab ?? 'tasks'); setPersonal(null); openShop('todo') }
     else if (!(isOwnerOrJoe || canManage)) setPersonal(null)
   }, [personal])   // eslint-disable-line react-hooks/exhaustive-deps
+  // The phone's back button closes the person page or the Team page (they are not Close-button pages any more: tap the lit photo or the Shop box again, or go back).
+  const overlayOpen = !!viewPerson || teamOpen
+  const pushedRef = useRef(false)
+  useEffect(() => {
+    if (overlayOpen && !pushedRef.current) { try { window.history.pushState({ gmOverlay: 1 }, '', window.location.href); pushedRef.current = true } catch { /* ignore */ } }
+    else if (!overlayOpen && pushedRef.current) { pushedRef.current = false; try { if ((window.history.state as { gmOverlay?: number } | null)?.gmOverlay) window.history.back() } catch { /* ignore */ } }
+  }, [overlayOpen])
+  useEffect(() => {
+    const f = () => { if (pushedRef.current) { pushedRef.current = false; setViewPerson(null); setTeamOpen(false) } }
+    window.addEventListener('popstate', f); return () => window.removeEventListener('popstate', f)
+  }, [])
   const mgr = !!isOwnerOrJoe && !!(canSeeManage || canSeeTeam)
   // The Waiting page's sections for one person (their summary, times, points, dress code, meeting, payslips and profile on their own page), or the team list for Everyone.
   const waitingSections = ({ person, self, canManage: cm }: { person: string; self: string; canManage: boolean }): WaitingSection[] => {
@@ -146,8 +157,8 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
           {/* The thin who-is-in row at the very top of the phone app, on every page: photo ring, what each person recorded, worked / time in the shop, and the Shop total. Penalty points only for owners and managers. */}
           {!isDesktop && (
             <>
-              <div ref={barRef} id="top-who-row" className="sticky top-0 z-[75]"><PresentStaffBar activeStaff={personal?.name ?? viewPerson ?? (shop?.tab === 'todo' ? String(username ?? '') : null)} shopActive={isOwnerOrJoe ? teamOpen : (!!shop && shop.tab === 'home')} waitingBy={{ ...(waitingBy ?? {}), [String(username ?? '').toLowerCase()]: { total: Number((h as any).myDayBadge ?? 0), now: Number((h as any).myDayUrgent ?? 0) } }} onOpenShop={() => { if (isOwnerOrJoe) { setViewPerson(null); window.dispatchEvent(new CustomEvent('open-team')) } else openShop('home') }} roster={activeStaff} salesTotal={liveTapsStatus === 'ok' ? `₵${formatPrice(liveTodaySalesTotal)}` : '₵…'}
-                selfName={username} onOpenStaff={(n: string) => { if (n.toLowerCase() === String(username ?? '').toLowerCase()) { setViewPerson(null); openShop('todo') } else if (isOwnerOrJoe || canManage) { setTeamOpen(false); setViewPerson(n.toLowerCase()) } }} salesBy={salesByStaff} includeSelf showPoints={!!isOwnerOrJoe} /></div>
+              <div ref={barRef} id="top-who-row" className="sticky top-0 z-[75]"><PresentStaffBar activeStaff={personal?.name ?? viewPerson ?? (shop?.tab === 'todo' ? String(username ?? '') : null)} shopActive={isOwnerOrJoe ? teamOpen : (!!shop && shop.tab === 'home')} waitingBy={{ ...(waitingBy ?? {}), [String(username ?? '').toLowerCase()]: { total: Number((h as any).myDayBadge ?? 0), now: Number((h as any).myDayUrgent ?? 0) } }} onOpenShop={() => { if (isOwnerOrJoe) { setViewPerson(null); if (teamOpen) setTeamOpen(false); else window.dispatchEvent(new CustomEvent('open-team')) } else if (shop?.tab === 'home') h.setShop(null); else openShop('home') }} roster={activeStaff} salesTotal={liveTapsStatus === 'ok' ? `₵${formatPrice(liveTodaySalesTotal)}` : '₵…'}
+                selfName={username} onOpenStaff={(n: string) => { const k = n.toLowerCase(); if (k === String(username ?? '').toLowerCase()) { setViewPerson(null); setTeamOpen(false); if (shop?.tab === 'todo') h.setShop(null); else openShop('todo') } else if (isOwnerOrJoe || canManage) { setTeamOpen(false); setViewPerson(cur => (cur === k ? null : k)) } }} salesBy={salesByStaff} includeSelf showPoints={!!isOwnerOrJoe} /></div>
               {viewPerson && <HubPersonPage canSeeAs={!!isOwnerOrJoe} key={viewPerson} name={viewPerson} onClose={() => setViewPerson(null)} sections={waitingSections({ person: viewPerson, self: String(username ?? '').toLowerCase(), canManage: true })} />}
             </>
           )}
