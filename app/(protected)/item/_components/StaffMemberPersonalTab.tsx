@@ -116,7 +116,7 @@ export default function StaffMemberPersonalTab({
       </div>}
 
       <div className="border border-gray-200 rounded-xl bg-white overflow-hidden">
-        {activeTab === 'laws' && (isSelf || mayView) && <PersonLaws staff={staffName.toLowerCase()} />}
+        {activeTab === 'laws' && (isSelf || mayView || role === 'owner' || username.toLowerCase() === 'joe') && <PersonLaws staff={staffName.toLowerCase()} />}
         {activeTab === 'done' && (isSelf || mayView) && <PersonRecord forStaff={staffName.toLowerCase()} />}
         {activeTab === 'waiting' && !isSelf && mayView && <PersonWaiting forName={staffName.toLowerCase()} />}
         {activeTab === 'waiting' && isSelf && (
@@ -134,7 +134,7 @@ export default function StaffMemberPersonalTab({
             <div className="rounded-xl border border-gray-200 p-3"><ManageLogPanel category="staff_display" label="Display incidents logged by managers" icon="📌" filterAboutStaff={staffName} /></div>
           </div>
         )}
-        {activeTab === 'payslips' && isSelf && <div className="p-2"><PayslipsTab role={role} username={username} viewingStaff={staffName} /></div>}
+        {activeTab === 'payslips' && (isSelf || role === 'owner' || username.toLowerCase() === 'joe') && <div className="p-2"><PayslipsTab role={role} username={username} viewingStaff={staffName} /></div>}
         {activeTab === 'profile' && isSelf && <div className="p-2"><ProfileTab /></div>}
         {activeTab === 'tasks' && <div className="p-3"><TasksView /></div>}
         {activeTab === 'dressCode' && <DressCodeFlagsPanel filterStaff={staffName} />}

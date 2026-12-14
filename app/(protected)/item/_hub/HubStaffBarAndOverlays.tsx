@@ -16,6 +16,7 @@ import TrainingRecords from './TrainingRecords'
 import HubTrainingList from './HubTrainingList'
 import HubTeamList from './HubTeamList'
 import HubPersonPage from './HubPersonPage'
+import PersonProfileView from '../_components/PersonProfileView'
 import { requestSection } from '@/lib/pendingSection'
 import { TeamBody } from './HubTeamReadOnly'
 import HubAdvertsList from './HubAdvertsList'
@@ -114,13 +115,13 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
     return [
       ...(cm && !isSelf ? [tab('waiting', 'Tasks')] : []),   // their list, read only: what is on them today
       ...(cm || isSelf ? [{ key: 'summary', label: 'Summary', node: <PersonSummary who={person} /> }] : []),
-      ...(isSelf ? [{ key: 'rota', label: 'Rota', node: <TeamBody h={h} rotaOnly /> }] : []),
+      ...(isSelf || cm ? [{ key: 'rota', label: 'Rota', node: <TeamBody h={h} rotaOnly /> }] : []),
       tab('times', 'Time'),
       ...(cm || isSelf ? [tab('violations', isSelf ? 'My points' : 'Points')] : []),
       { key: 'training', label: isSelf ? 'My training' : 'Training', node: <TrainingRecords key={person + 'tr'} person={person} canRecord={!!cm && !!isOwnerOrJoe} /> },
       ...((cm && isOwnerOrJoe) || isSelf ? [{ key: 'hr', label: 'HR', node: <HrRecords key={person + 'hr'} person={person} /> }] : []),
-      tab('dressCode', 'Dress'), tab('meeting', 'Meeting'), ...(isSelf ? [tab('laws', 'Tasks and rules')] : []), ...(cm || isSelf ? [tab('done', 'Done')] : []),
-      ...(isSelf ? [tab('payslips', 'My pay'), tab('profile', 'Profile')] : []),
+      tab('dressCode', 'Dress'), tab('meeting', 'Meeting'), ...(isSelf || cm ? [tab('laws', 'Tasks and rules')] : []), ...(cm || isSelf ? [tab('done', 'Done')] : []),
+      ...(isSelf ? [tab('payslips', 'My pay'), tab('profile', 'Profile')] : cm && isOwnerOrJoe ? [tab('payslips', 'Pay'), { key: 'profile', label: 'Profile', node: <PersonProfileView who={person} /> }] : []),   // the owner and Joe see anyone's pay and profile, read only
       ...(cm && !isSelf ? [{ key: 'more', label: 'PIN', node: (
         <div className="space-y-2 p-3">
           <p className="text-[13px] text-gray-600">If {person.charAt(0).toUpperCase() + person.slice(1)} has forgotten their PIN, reset it. They choose a new one the next time they open their account.</p>
