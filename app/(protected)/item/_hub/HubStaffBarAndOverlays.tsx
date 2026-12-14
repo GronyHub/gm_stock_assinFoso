@@ -135,7 +135,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
     return () => window.removeEventListener('goto-page', f)
   }) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { window.dispatchEvent(new CustomEvent('waiting-view', { detail: personal?.tab === 'waiting' || shop?.tab === 'todo' })) }, [personal, shop])
-  return (<>{teamOpen && <HubTeamPage h={h} sections={waitingSections({ person: '', self: String(username ?? '').toLowerCase(), canManage: true }).filter(x => x.key !== 'team')} onClose={() => setTeamOpen(false)} />}<div className="relative flex-1 min-w-0 min-h-0 flex flex-col">
+  return (<>{teamOpen && <HubTeamPage h={h} sections={waitingSections({ person: '', self: String(username ?? '').toLowerCase(), canManage: true }).map(x => x.key === 'team' ? { ...x, label: 'People' } : x)} onClose={() => setTeamOpen(false)} />}<div className="relative flex-1 min-w-0 min-h-0 flex flex-col">
           {/* Staff time bar + tab switcher: on desktop these portal into
               Nav's own top strip (see lib/navSlot.ts) instead of rendering
               here, reclaiming the two rows they used to occupy so
@@ -148,7 +148,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
             <>
               <div ref={barRef} id="top-who-row" className="sticky top-0 z-[75]"><PresentStaffBar activeStaff={personal?.name ?? viewPerson ?? (shop?.tab === 'todo' ? String(username ?? '') : null)} shopActive={isOwnerOrJoe ? teamOpen : (!!shop && shop.tab === 'home')} waitingBy={{ ...(waitingBy ?? {}), [String(username ?? '').toLowerCase()]: { total: Number((h as any).myDayBadge ?? 0), now: Number((h as any).myDayUrgent ?? 0) } }} onOpenShop={() => { if (isOwnerOrJoe) { setViewPerson(null); window.dispatchEvent(new CustomEvent('open-team')) } else openShop('home') }} roster={activeStaff} salesTotal={liveTapsStatus === 'ok' ? `₵${formatPrice(liveTodaySalesTotal)}` : '₵…'}
                 selfName={username} onOpenStaff={(n: string) => { if (n.toLowerCase() === String(username ?? '').toLowerCase()) { setViewPerson(null); openShop('todo') } else if (isOwnerOrJoe || canManage) { setTeamOpen(false); setViewPerson(n.toLowerCase()) } }} salesBy={salesByStaff} includeSelf showPoints={!!isOwnerOrJoe} /></div>
-              {viewPerson && <HubPersonPage key={viewPerson} name={viewPerson} onClose={() => setViewPerson(null)} sections={waitingSections({ person: viewPerson, self: String(username ?? '').toLowerCase(), canManage: true })} />}
+              {viewPerson && <HubPersonPage canSeeAs={!!isOwnerOrJoe} key={viewPerson} name={viewPerson} onClose={() => setViewPerson(null)} sections={waitingSections({ person: viewPerson, self: String(username ?? '').toLowerCase(), canManage: true })} />}
             </>
           )}
           {outerTab === 'loss' && isDesktop && navSlotEl && createPortal(
@@ -252,7 +252,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
                 </div>
               </>) : personal ? (<>
                 <div className="min-h-0 flex-1 overflow-y-auto">
-                  {(isOwnerOrJoe || canManage) && personal.name.toLowerCase() !== String(username ?? '').toLowerCase() && <HubPersonPage key={personal.name} name={personal.name} initial={personal.tab} onClose={() => setPersonal(null)} sections={waitingSections({ person: personal.name.toLowerCase(), self: String(username ?? '').toLowerCase(), canManage: true })} />}
+                  {(isOwnerOrJoe || canManage) && personal.name.toLowerCase() !== String(username ?? '').toLowerCase() && <HubPersonPage canSeeAs={!!isOwnerOrJoe} key={personal.name} name={personal.name} initial={personal.tab} onClose={() => setPersonal(null)} sections={waitingSections({ person: personal.name.toLowerCase(), self: String(username ?? '').toLowerCase(), canManage: true })} />}
                 </div>
               </>) : (<>
                 {!isDesktop && (
