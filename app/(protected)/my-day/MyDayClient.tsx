@@ -59,7 +59,8 @@ export default function MyDayClient({ onNavigate, forName = '', lens = 'todo', t
   return (
     <div className="mx-auto max-w-2xl space-y-1 py-1">
       {/* One compact row: counts on the left, refresh and remind as icons on phones (words from sm up). The tab already names the list. */}
-      <div className="flex items-center gap-1.5 px-2">
+      {(team || lens === 'notdone') && (
+        <div className="flex items-center gap-1.5 px-2">
         <p className="min-w-0 flex-1 text-xs font-semibold text-gray-700">
           {!(who || team || lens === 'notdone' || onNavigate) && <span className="mr-2 text-base font-extrabold text-[#14213D]">Me</span>}
           {!team && lens !== 'notdone' && items ? <span className="flex flex-nowrap gap-1 overflow-x-auto [scrollbar-width:none]">{([['all', 'Everything', everything.length], ['waiting', 'To do', everything.filter(isOpen).length], ['overdue', 'Overdue', everything.filter(isOver).length], ['done', 'Done', everything.filter(isDone).length]] as const).map(([k, label, n]) => (
@@ -71,6 +72,7 @@ export default function MyDayClient({ onNavigate, forName = '', lens = 'todo', t
         {who && (lens === 'notdone' ? shown.length > 0 : true) && <button type="button" onClick={() => void remind()} title={`Remind ${name}`} aria-label={`Remind ${name}`} className="shrink-0 rounded-lg bg-[#14213D] px-2 py-1 text-xs font-bold text-white">🔔<span className="hidden sm:inline"> Remind {name}</span></button>}
         <button type="button" onClick={() => void load()} title="Refresh" aria-label="Refresh" className="shrink-0 rounded-lg bg-gray-100 px-1.5 py-0.5 text-xs font-bold text-gray-700">↻<span className="hidden sm:inline"> Refresh</span></button>
       </div>
+      )}
       {msg && <p className="rounded-lg bg-gray-900 px-3 py-1.5 text-xs text-white">{msg}</p>}
       {!who && !team && lens !== 'notdone' && <ClockNotices onChange={() => void load()} />}
       {!who && !team && lens !== 'notdone' && <div className={tileGrid(density)}><ClockApprovals density={density} /></div>}
@@ -78,7 +80,7 @@ export default function MyDayClient({ onNavigate, forName = '', lens = 'todo', t
       {items === null && <p className="text-sm text-gray-500">Loading…</p>}
       {items && !shown.length && <p className="rounded-xl bg-green-50 p-3 text-sm font-bold text-green-800">✅ {team || lens === 'notdone' ? 'Nothing is overdue.' : `Nothing is waiting${who ? ` for ${name}` : ' for you'}.`}</p>}
       {density === 'full' ? (
-        <TaskEngineList persistKey={`tlist-${who || 'me'}`} hideWho={!!who || !team} emptyText="Nothing waiting." rows={shown.map(i => lineOf({ key: i.key, time: i.time ?? (i.state ? '' : TAG[i.urgency]), title: i.title, who: i.who, type: i.type, category: i.category, detail: i.detail, count: i.count,
+        <TaskEngineList tools={<>{who && (lens === 'notdone' ? shown.length > 0 : true) && <button type="button" onClick={() => void remind()} title={`Remind ${name}`} aria-label={`Remind ${name}`} className="chip-xs flex h-5 shrink-0 items-center rounded-full border border-white/50 px-1 text-[10px]">🔔<span className="hidden sm:inline"> Remind {name}</span></button>}<button type="button" onClick={() => void load()} title="Refresh" aria-label="Refresh" className="chip-xs flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white/50 p-0 text-[10px]">↻<span className="hidden sm:inline"> Refresh</span></button></>} persistKey={`tlist-${who || 'me'}`} hideWho={!!who || !team} emptyText="Nothing waiting." rows={shown.map(i => lineOf({ key: i.key, time: i.time ?? (i.state ? '' : TAG[i.urgency]), title: i.title, who: i.who, type: i.type, category: i.category, detail: i.detail, count: i.count,
             mark: i.state === 'done' ? 'done' : i.state === 'not' ? 'no' : isOver(i) ? 'miss' : undefined, onOpen: canTap(i) ? () => go(i) : undefined }))} />
       ) : (
       <div className={tileGrid(density)}>

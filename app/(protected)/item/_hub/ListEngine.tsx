@@ -93,6 +93,7 @@ export type EngineProps<T> = {
   rowProps?: (r: T) => Record<string, unknown>   // spread on both halves of a row (e.g. hold-to-select handlers)
   rowFill?: (r: T, idx: number) => string | undefined   // overrides the alternating fill (e.g. green when selected)
   titleExtra?: ReactNode                         // extra buttons on the title strip
+  searchToggle?: boolean                         // the search box stays hidden until the 🔍 on the title strip is tapped (saves a line)
   menuItems?: { label: string; icon?: string; onClick: () => void; on?: boolean }[]   // extra small icon buttons on the title strip (for example Pictures on/off)
   controlRef?: MutableRefObject<((chipKey: string) => void) | null>   // lets the list set the active chip from outside (the Today strip)
   pageFilter?: (r: T, pageIdx: number) => boolean   // a page that only makes sense for some rows (e.g. orders) shows only those rows
@@ -139,6 +140,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const FW = frozenCols.reduce((s, x) => s + x.col.w, 0)
   const W_ALL = W_LEFT + FW
   const [filter, setFilter] = useState('all')
+  const [searchOpen, setSearchOpen] = useState(false)
   // A fix task opened from elsewhere (a Waiting tile, the checklist): show its rows. The key may be the chip's own or the flag law's (mapped by flagKeyMap).
   useEffect(() => {
     const match = (k: string): string | null => p.chips.some(c => c.key === k) ? k : p.flagKeyMap?.[k] && p.chips.some(c => c.key === p.flagKeyMap![k]) ? p.flagKeyMap[k] : null
@@ -563,6 +565,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
           <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-bold">{lawsPage ? `📜 ${lawsLabel} tasks and rules` : `${pageIdx + 1}. ${help?.title}`}</span><span className="hidden truncate text-[11px] text-white/75 sm:block">{help?.line}</span></span>
           {p.slots && <div ref={titleRef} className="flex shrink-0 items-center gap-1" />}
                     {p.titleExtra}
+          {p.searchToggle && p.searchText && <button type="button" onClick={() => setSearchOpen(o => !o)} aria-label="Search this list" aria-pressed={searchOpen} className="chip-xs flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white/50 p-0 text-[10px] leading-none">🔍</button>}
           {p.childrenOf && !p.alwaysOpen && <button type="button" onClick={() => { setAllOpen(o => !o); setOpenKeys(new Set()) }} aria-pressed={allOpen} className="chip-sm flex h-6 shrink-0 items-center justify-center rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">{allOpen ? `▾ ${p.expandLabels?.[1] ?? 'Collapse'}` : `▸ ${p.expandLabels?.[0] ?? 'Expand'}`}</button>}
 {voice && <><audio ref={audioEl} src={voice.url} preload="none" onEnded={() => setPlaying(false)} /><button type="button" onClick={togglePlay} aria-label={playing ? 'Stop the instructions' : 'Play the instructions'} aria-pressed={playing} className={`flex h-6 shrink-0 items-center justify-center rounded-full border border-white/60 px-2 text-[11px] font-bold ${playing ? 'bg-white text-slate-800' : 'text-white'}`}>{playing ? '■ Stop' : '▶ Play'}</button></>}
           <span className="flex shrink-0 items-center gap-1">
@@ -572,7 +575,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
           </span>
           <span className="flex shrink-0 items-center gap-0.5" aria-label={`Page ${pageIdx + 1} of ${pages.length}`}>{p.lawsArea && !p.noLawsPage && <span aria-hidden="true" className={`h-1 rounded-full ${lawsPage ? 'w-3 bg-amber-300' : 'w-1 bg-amber-300/60'}`} />}{pages.map((_, i) => <span key={i} aria-hidden="true" className={`h-1 rounded-full ${!lawsPage && i === pageIdx ? 'w-3 bg-white' : 'w-1 bg-white/40'}`} />)}{p.sidePage && <span aria-hidden="true" className="h-1 w-1 rounded-full bg-sky-300/70" />}</span>
         </div>}
-        {p.searchText && !lawsPage && <div className="relative border-b border-gray-200 bg-white px-2 py-0.5"><input value={q} onChange={ev => setQ(ev.target.value)} placeholder="Search this list…" aria-label="Search this list" className="!min-h-0 h-6 w-full rounded-md border border-gray-300 bg-gray-50 px-2 pr-6 text-[12px] focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-400" />{q && <button type="button" onClick={() => setQ('')} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 text-[12px] text-gray-400">✕</button>}</div>}
+        {p.searchText && !lawsPage && (!p.searchToggle || searchOpen || q) && <div className="relative border-b border-gray-200 bg-white px-2 py-0.5"><input value={q} onChange={ev => setQ(ev.target.value)} placeholder="Search this list…" aria-label="Search this list" className="!min-h-0 h-6 w-full rounded-md border border-gray-300 bg-gray-50 px-2 pr-6 text-[12px] focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-400" />{q && <button type="button" onClick={() => setQ('')} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 text-[12px] text-gray-400">✕</button>}</div>}
         {!lawsPage && <div className="flex border-b border-gray-200 bg-gray-50">
           <div className="flex shrink-0" style={{ width: W_ALL }}>
           <div className={`flex shrink-0 text-[11px] font-bold uppercase text-gray-500 ${p.leftNames ? 'flex-col' : `${hh} items-center pl-2`}`} style={{ width: W_LEFT }}>

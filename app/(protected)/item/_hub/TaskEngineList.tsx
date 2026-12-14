@@ -1,4 +1,5 @@
 'use client'
+import type { ReactNode } from 'react'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage, type SortOption } from './ListEngine'
 import { openTaskCard, shortStatus } from '@/components/TaskTile'
 import { areaForCategory } from '@/lib/lawAreas'
@@ -44,7 +45,7 @@ const COLS: Record<string, EngineCol<TaskLine>> = {
   open: { label: 'Open', w: 40, tip: 'Open it to record or answer it', render: r => (r.onOpen ? <button type="button" onClick={e => { e.stopPropagation(); r.onOpen!() }} className="rounded bg-[#14213D] px-1.5 font-bold text-white">›</button> : dash) },
 }
 const page = (title: string, line: string, keys: string[], wide = false): EnginePage => ({ title, line, keys, how: [], wide })
-export default function TaskEngineList({ rows, hideWho, persistKey, emptyText, onChanged }: { rows: TaskLine[]; hideWho?: boolean; persistKey: string; emptyText?: string; onChanged?: () => void }) {
+export default function TaskEngineList({ rows, hideWho, persistKey, emptyText, onChanged, tools }: { rows: TaskLine[]; hideWho?: boolean; persistKey: string; emptyText?: string; onChanged?: () => void; tools?: ReactNode }) {
   changed = onChanged
   const canAct = rows.some(r => r.act)
   const pages = [
@@ -66,7 +67,7 @@ export default function TaskEngineList({ rows, hideWho, persistKey, emptyText, o
     ...(hideWho ? [] : uniq(r => r.who).map(w => ({ key: `w:${w}`, label: w, level: 'who', kind: 'info' as const, test: (r: TaskLine) => r.who === w }))),
   ]
   return (
-    <ListEngine<TaskLine> noFlagsColumn noLawsPage chips={chips} chipsOneLine levelLabels={{ status: 'STATUS', kind: 'KIND', from: 'FROM', who: 'WHO' }} sortOptions={SORTS} rows={rows} rowKey={r => r.key} persistKey={persistKey}
+    <ListEngine<TaskLine> searchToggle chipsSlotId={`tl-chips-${persistKey}`} titleExtra={<><span id={`tl-chips-${persistKey}`} className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]" />{tools}</>} noFlagsColumn noLawsPage chips={chips} chipsOneLine levelLabels={{ status: 'STATUS', kind: 'KIND', from: 'FROM', who: 'WHO' }} sortOptions={SORTS} rows={rows} rowKey={r => r.key} persistKey={persistKey}
       leftHeader="Task" leftWidth={150} leftSort={r => r.title.toLowerCase()} searchText={r => `${r.title} ${r.from ?? ''} ${r.kind ?? ''} ${r.who ?? ''}`}
       leftCell={r => <span className="line-clamp-2 min-w-0 pl-1.5 pr-1 text-[11px] leading-[12px] text-gray-900">{r.title}</span>}
       rowHeight={r => (r.title.length > 34 ? 28 : 22)}
