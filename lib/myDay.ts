@@ -19,7 +19,7 @@ import { ACTIVE_STAFF } from '@/lib/staffList'
 
 // "Waiting for me": everything the signed-in person owes or must decide, from every part of the app, in one list.
 // urgency: 'now' (overdue or blocking), 'soon' (due today or within 24 hours), 'later'. `href` opens in the hub's right pane; `hub` asks the hub to open a view.
-export type MyDayItem = { key: string; icon: string; title: string; detail: string; count: number; urgency: 'now' | 'soon' | 'later'; href?: string; hub?: string; state?: 'done' | 'not' | 'miss'; clear?: boolean; inline?: boolean; time?: string | null; who?: string; category?: string; type?: string }
+export type MyDayItem = { key: string; icon: string; title: string; detail: string; count: number; urgency: 'now' | 'soon' | 'later'; href?: string; hub?: string; state?: 'done' | 'not' | 'miss'; clear?: boolean; inline?: boolean; time?: string | null; who?: string; category?: string; type?: string; page?: string }
 const lawTypeLabel = (t: string | null | undefined) => LAW_TYPES.find(x => x.key === t)?.label
 const today = () => new Date().toISOString().slice(0, 10)
 const safe = async <T,>(f: () => Promise<T>, d: T): Promise<T> => { try { return await f() } catch { return d } }
@@ -81,7 +81,7 @@ async function myDayBuild(me: string, user: unknown, opts: DayOpts = {}): Promis
   const tasks = mine.filter(d => d.kind === 'task')
   const late = tasks.filter(d => d.state === 'late' || d.state === 'now')
   const cap = opts.lens === 'notdone' ? 500 : 8
-  const meta = (d: Duty) => ({ who: me1, category: d.category ?? undefined, type: d.typeLabel ?? lawTypeLabel(d.lawType) })
+  const meta = (d: Duty) => ({ who: me1, page: d.page, category: d.category ?? undefined, type: d.typeLabel ?? lawTypeLabel(d.lawType) })
   for (const d of late.slice(0, cap)) {
     const mins = nowMin - (d.shown ?? d.due)
     add({ key: `task-${d.id}`, icon: '⏳', title: d.title, time: hhmm(d.shown ?? d.due) + (d.mins ? ` · ${d.mins} min` : ''), ...meta(d), detail: `Due ${hhmm(d.shown ?? d.due)}${mins > 0 ? `, ${mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`} late` : ''}.${d.lawId != null ? ' Left undone at day end it costs a point.' : ''}`, count: 1, urgency: mins >= 30 ? 'now' : 'soon', href: `/todo?tile=${d.id}` })
@@ -143,7 +143,7 @@ export async function personDay(me: string, date: string, _user?: unknown): Prom
   const mine = all.filter(d => fallsOn(d, me))
   return mine.map(d => {
     const hh = d.kind === 'task' ? `${String(Math.floor((d.shown ?? d.due) / 60)).padStart(2, '0')}:${String((d.shown ?? d.due) % 60).padStart(2, '0')}` : d.time || undefined
-    const base = { key: `${d.state}-${d.key}`, title: d.title, time: hh, who: cap1(me), category: d.category ?? undefined, type: d.typeLabel ?? lawTypeLabel(d.lawType), count: 0, urgency: 'later' as const }
+    const base = { key: `${d.state}-${d.key}`, title: d.title, time: hh, who: cap1(me), page: d.page, category: d.category ?? undefined, type: d.typeLabel ?? lawTypeLabel(d.lawType), count: 0, urgency: 'later' as const }
     const by = d.by ? cap1(d.by) : cap1(me)
     if (d.state === 'plan') return { ...base, icon: '🕘', detail: d.detail ?? (d.kind === 'task' ? `Planned for ${hh}.` : 'Planned.') }
     if (d.state === 'done') return { ...base, icon: KIND_ICON[d.kind] ?? '✅', state: 'done' as const, detail: d.detail ?? `Done by ${by}${d.at ? ` at ${d.at}` : ''}.` }

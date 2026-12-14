@@ -188,7 +188,7 @@ export default function DailyChecklistClient({ canManage, embedded = false, extr
       {!settling && !isToday && day && (
         <div className="space-y-1">
           {density === 'full' ? (
-            <TaskEngineList persistKey="tlist-past" hideWho={!!person || !!inlineFor} rows={pastDuties.filter(d => pastFilter === 'all' || d.state === pastFilter).map(d => lineOf({ key: d.key, time: d.kind === 'task' ? fmt(d.shown ?? d.due) + (d.mins ? ` · ${d.mins} min` : '') : d.time || undefined, title: d.title, who: d.by ? nm(d.by) : whoOfDuty(d), type: typeOf(d), category: d.category, detail: d.detail ?? d.note ?? null, count: d.count,
+            <TaskEngineList persistKey="tlist-past" hideWho={!!person || !!inlineFor} rows={pastDuties.filter(d => pastFilter === 'all' || d.state === pastFilter).map(d => lineOf({ key: d.key, time: d.kind === 'task' ? fmt(d.shown ?? d.due) + (d.mins ? ` · ${d.mins} min` : '') : d.time || undefined, title: d.title, who: d.by ? nm(d.by) : whoOfDuty(d), type: typeOf(d), category: d.category, page: d.page, detail: d.detail ?? d.note ?? null, count: d.count,
                 mark: d.state === 'done' ? 'done' : d.state === 'miss' ? 'miss' : 'no', onOpen: tileOf(d) ? () => setSheet(tileOf(d)!) : tapDuty(d), lawHref: lawPageHref(d.lawId, d.category) }))} />
           ) : (
           <div className={tileGrid(density)}>
@@ -216,7 +216,7 @@ export default function DailyChecklistClient({ canManage, embedded = false, extr
           {person && dayList.length === 0 && <p className="rounded-lg bg-gray-50 p-3 text-xs font-semibold text-gray-600">Nothing falls on {nm(person)} today yet. Tasks are shared out by the rota once they are at work.</p>}
           {density === 'full' ? (
             <TaskEngineList tools={canEdit ? <button type="button" onClick={() => setReporting(true)} title="Day report" aria-label="Day report" className="chip-xs flex h-5 shrink-0 items-center rounded-full border border-white/50 px-1.5 text-[10px] font-bold">Report</button> : null} persistKey="tlist-today" hideWho={!!person || !!inlineFor} rows={dayList.filter(x => todayFilter === 'all' || (todayFilter === 'waiting' && (x.st === 'now' || x.st === 'later')) || (todayFilter === 'overdue' && x.st === 'late') || (todayFilter === 'done' && (x.st === 'done' || x.st === 'no'))).map(({ d, st }) => lineOf({ key: d.key,
-                time: d.kind === 'task' ? fmt(d.shown ?? d.due) + (d.mins ? ` · ${d.mins} min` : '') : d.time || undefined, title: d.title, who: d.by ? nm(d.by) : whoOfDuty(d), type: typeOf(d), category: d.category, detail: d.detail ?? d.note ?? null, count: d.count,
+                time: d.kind === 'task' ? fmt(d.shown ?? d.due) + (d.mins ? ` · ${d.mins} min` : '') : d.time || undefined, title: d.title, who: d.by ? nm(d.by) : whoOfDuty(d), type: typeOf(d), category: d.category, page: d.page, detail: d.detail ?? d.note ?? null, count: d.count,
                 mark: st === 'done' ? 'done' : st === 'no' ? 'no' : st === 'late' ? 'miss' : undefined, fallback: st === 'now' ? 'Now' : st === 'later' ? 'Later' : d.awaiting ? 'To confirm' : '', onOpen: tileOf(d) ? () => setSheet(tileOf(d)!) : tapDuty(d), lawHref: lawPageHref(d.lawId, d.category),
                 act: tileOf(d) && (!locked || gated.includes(tileOf(d)!.id)) && tileOf(d)!.kind !== 'properties' ? { tileId: tileOf(d)!.id, tap: tileOf(d)!.kind === 'tap', recorded: st === 'done' || st === 'no' } : undefined }))} onChanged={() => void load(day)} />
           ) : (

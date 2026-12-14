@@ -19,6 +19,7 @@ export type Duty = {
   owner: string | null; role: 'Opener' | 'Closer' | 'Joe' | null    // owner = the one person it falls on (lower case)
   category: string | null; lawType: string | null; lawId: number | null
   state: DutyState; by?: string; note?: string | null; at?: string  // who ended it, with the reason, and when
+  page?: string        // the app page it belongs to (fix tasks: the list they are fixed on)
   mgr?: boolean        // only managers and owners see this one: the app marks it with a padlock for them
   awaiting?: boolean   // ticked, and a supervisor has yet to confirm it was really done
 }
@@ -163,7 +164,7 @@ export async function personalDuties(): Promise<Duty[]> {
         const vs = parseViolations(l.violations as never), pts = vs.reduce((m, v) => Math.max(m, v.points || 0), 0), dis = vs.some(v => v.dismissal)
         const lock = lockLaws.includes(l.id) ? 'no clock-in until it is done' : gates[String(l.id)] === 'missed' ? 'no clock-in if missed until it is done' : gates[String(l.id)] === 'before' ? 'must be done before clocking in' : ''
         const know = [dis ? 'dismissal if not done' : pts > 0 ? `${pts} pt${pts === 1 ? '' : 's'} if not done` : '', lock, l.flag_per_day ? `at least ${Number(l.flag_per_day)} a day` : ''].filter(Boolean).join(' · ')
-        const base = { kind: 'standing' as const, id: -1, time: '', due: 24 * 60 + 3, role: null, category: 'Flag', lawType: 'flag' as const, lawId: l.id, typeLabel: 'Fix task', count: 0 }
+        const base = { kind: 'standing' as const, id: -1, time: '', due: 24 * 60 + 3, role: null, category: 'Flag', lawType: 'flag' as const, lawId: l.id, page: (await import('./taskPage')).pageOfFlag(f.page), typeLabel: 'Fix task', count: 0 }
         const share = chipOf(shares, l) as string[] | undefined, pos = chipOf(owners, l) as string | undefined
         const positions = share && (share.length > 1 || share[0] === 'staff') ? share : pos ? [pos] : null
         if (!positions) {   // no position chosen: it stays on the manager's Today, as before
@@ -209,7 +210,7 @@ export async function personalDuties(): Promise<Duty[]> {
         for (const [w, cnt] of mine) {
           if (cnt <= 0) continue
           if (mo2.includes(k) && !(hold2.ceo ?? []).includes(w) && !(hold2.manager ?? []).includes(w)) continue
-          out.push({ kind: 'standing', mgr: mo2.includes(k), key: `s:flag:${w}:${chip}`, id: -1, title: single ? `${c.label}: ${n} open` : `${c.label}: ${cnt} of the ${n} open rows are yours`, time: '', due: 24 * 60 + 3, owner: w, role: null, category: 'Flag', lawType: 'flag', lawId: null, typeLabel: 'Fix task', state: 'now', count: 0,
+          out.push({ kind: 'standing', mgr: mo2.includes(k), page: (await import('./taskPage')).pageOfFlag(list), key: `s:flag:${w}:${chip}`, id: -1, title: single ? `${c.label}: ${n} open` : `${c.label}: ${cnt} of the ${n} open rows are yours`, time: '', due: 24 * 60 + 3, owner: w, role: null, category: 'Flag', lawType: 'flag', lawId: null, typeLabel: 'Fix task', state: 'now', count: 0,
             detail: `As last counted on the ${list === 'live' ? 'Live list' : 'list'} at ${stamp}. Tap to open ${single ? 'the rows' : 'your rows'} and fix them.` })
         }
       }

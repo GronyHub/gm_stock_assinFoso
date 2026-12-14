@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage, type SortOption } from './ListEngine'
 import { openTaskCard, shortStatus } from '@/components/TaskTile'
 import { areaForCategory } from '@/lib/lawAreas'
+import { pageOfArea } from '@/lib/taskPage'
 
 // The task lists (Me, a person's Tasks, past and coming days) on the same list engine as the cash and stock lists: edge to edge, very small type,
 // the task frozen on the left and swipe pages for the rest: When (time, status, how long), Where from (the page or topic, the kind, who), Note, and Card.
@@ -76,14 +77,14 @@ export default function TaskEngineList({ rows, hideWho, persistKey, emptyText, o
 }
 
 // One task, whatever list it comes from, as a table line: the time split from its length, a short status (the time is not repeated), and the page it belongs to.
-export function lineOf(x: { key: string; time?: string | null; title: string; who?: string | null; type?: string | null; category?: string | null; detail?: string | null; count?: number; mark?: 'done' | 'miss' | 'no'; fallback?: string; onOpen?: () => void; lawHref?: string; act?: TaskLine['act'] }): TaskLine {
+export function lineOf(x: { key: string; time?: string | null; title: string; who?: string | null; type?: string | null; category?: string | null; page?: string | null; detail?: string | null; count?: number; mark?: 'done' | 'miss' | 'no'; fallback?: string; onOpen?: () => void; lawHref?: string; act?: TaskLine['act'] }): TaskLine {
   const [t, m] = String(x.time ?? '').split(' · ')
   const st = shortStatus(x.detail, x.mark, x.count)
   const rank = x.mark === 'done' || x.mark === 'no' ? 3 : x.mark === 'miss' || /late|missed/i.test(st.text) ? 0 : /^(Now|Today|To confirm)$/i.test(st.text || x.fallback || '') || /^Today$/i.test(String(x.time ?? '')) ? 1 : 2
   const kind = x.type && !/^(Recurring task|Task \(done on a schedule\))$/i.test(x.type) ? x.type : 'Task'
   return {
     key: x.key, time: t || '', mins: m ? m.replace(/\s*min$/, 'm') : undefined, title: x.title, who: x.who ?? undefined, kind,
-    from: x.category ? (areaForCategory(x.category)?.label ?? x.category) : undefined,
+    from: x.page || (x.category ? pageOfArea(areaForCategory(x.category)?.key) : undefined) || 'Me',   // a real page name; decisions, approvals and assigned tasks are done on Me
     status: st.text || x.fallback || '', tone: st.tone, note: x.detail ?? undefined, onOpen: x.onOpen, lawHref: x.lawHref, act: x.act, rank,
   }
 }
