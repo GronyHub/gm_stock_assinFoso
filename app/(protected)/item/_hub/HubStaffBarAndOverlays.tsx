@@ -28,6 +28,7 @@ import ShopRota from '../_components/ShopRota'
 import PersonWaiting from '@/components/PersonWaiting'
 import TeamTaskTools from '@/components/TeamTaskTools'
 import SubPages from './SubPages'
+import AdvertFilesPage from '@/components/AdvertFilesPage'
 import LawSearch from '@/components/LawSearch'
 import ActivityDurationsPanel from '../_components/ActivityDurationsPanel'
 import HubFilterBar from './HubFilterBar'
@@ -233,6 +234,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
                     if (shop.tab === 'b:meeting') return <WhoPage key="m" id="b:meeting" title="Meeting" me={me} boss={boss} everyone={boss ? team('meeting') : null} person={pt('meeting')} />
                     if (shop.tab === 'b:pay') return <WhoPage key="pa" id="b:pay" title="Pay" me={me} boss={boss} everyone={canSeeTeam ? team('pay') : null} person={w => one(w, 'payslips')} />
                     if (shop.tab === 'b:profile') return <WhoPage key="pr" id="b:profile" title="Profile" me={me} boss={boss} everyone={boss ? team('profile') : null} person={w => <>{one(w, 'profile')}{w !== me && boss ? one(w, 'more') : null}</>} />
+                    if (shop.tab === 'b:advertfiles') return <><ChipLine title="Advert files" items={[]} cur="" onPick={() => {}} /><AdvertFilesPage /></>
                     if (shop.tab === 'b:guide' && boss) return <><ChipLine title="Guide" items={[]} cur="" onPick={() => {}} />{team('guide')}</>
                     if (shop.tab === 'b:logs' && canSeeTeam) return <><ChipLine title="Logs" items={[]} cur="" onPick={() => {}} />{team('logs')}</>
                     if (shop.tab === 'b:training') return <WhoPage key="t" id="b:training" title="Training" me={me} boss={boss} everyone={<HubTrainingList mgr={boss} me={me} />} person={w => <TrainingRecords key={w + 'tr'} person={w} canRecord={boss} />} />

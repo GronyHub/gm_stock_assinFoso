@@ -51,5 +51,5 @@ export const proxy = auth(req => {
 })
 
 export const config = {
-  matcher: ['/((?!api/auth|api/public|adverts|login|_next/static|_next/image|favicon.ico).*)'],
+  matcher: ['/((?!api/auth|api/public|api/advert-files|adverts|login|_next/static|_next/image|favicon.ico).*)'],
 }

@@ -1,8 +1,8 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
 
-type Ad = { key: string; file: string; square?: string; guide?: boolean; note?: string; title: string; icon: string; pitch: string; words: string[] }
-const ADS: Ad[] = [
+export type Ad = { key: string; file: string; square?: string; guide?: boolean; note?: string; title: string; icon: string; pitch: string; words: string[] }
+export const ADS: Ad[] = [
   { key: 'intro', file: 'Grony_Staff_Intro.mp4', title: 'START HERE: how to use these videos', icon: '🎓', pitch: '', words: [], guide: true },
   { key: 'cs', file: 'Grony_Customer_Service_TV.mp4', title: 'Customer Service Code (shop TV)', icon: '🤝', pitch: '', words: [], guide: true, note: 'The whole Customer Service Code, section by section, read aloud by a female voice, about 5 minutes. Each rule appears on screen as it is spoken. Download it and add it to the shop TV playlist, or watch it here any time.' },
   { key: 'all', file: 'Grony_All_Services.mp4', square: 'Grony_All_Services_square.mp4', title: 'All our services', icon: '📣', pitch: 'all our services: computers, training, printing, materials, software, websites, photo, sound, video and hiring', words: [] },
