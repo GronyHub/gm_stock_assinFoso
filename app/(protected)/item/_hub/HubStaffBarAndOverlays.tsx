@@ -17,6 +17,9 @@ import HubTrainingList from './HubTrainingList'
 import HubTeamList from './HubTeamList'
 import HubPersonPage from './HubPersonPage'
 import PersonProfileView from '../_components/PersonProfileView'
+import DressCodeFlagsPanel from '../_components/DressCodeFlagsPanel'
+import StaffMeetingPanel from '../_components/StaffMeetingPanel'
+import { ACTIVE_STAFF_ORDERED, staffLabel } from '@/lib/staffList'
 import { requestSection } from '@/lib/pendingSection'
 import { TeamBody } from './HubTeamReadOnly'
 import HubAdvertsList from './HubAdvertsList'
@@ -95,21 +98,28 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
       ? <StaffContent key={view} view={view as StaffView} viewingName={viewingName} role={role} username={username} canSeeTeam={canSeeTeam} canSeeUsers={canSeeUsers} canSeeRoles={canManage} canManage={canManage} staffRoster={STAFF_ROSTER} routablePages={routablePages} categoryIds={fixedCategoryIds} openAddSignal={staffTimeSignal} />
       : <p className="py-10 text-center text-sm text-gray-400">No staff profile is set up for your account.</p>)
     if (!person) return cm ? [
+      // Same names and order as each person's page (14 Dec 2026): a person's page is their slice of these. Team-only tools come after Profile.
+      { key: 'tasks', label: 'Tasks', node: <WaitingForTeam canManage /> },   // everyone's tasks today
+      { key: 'summary', label: 'Summary', node: <HubTeamList /> },
+      { key: 'rota', label: 'Rota', node: <div className="p-2"><ShopRota canManage /></div> },
+      { key: 'times', label: 'Time', node: <div className="p-2"><ShopTeamTimes username={username} role={role} canManage={!!isOwnerOrJoe} /></div> },   // everyone's times, day by day: where a past day's times are seen and corrected
+      { key: 'penalties', label: 'Points', node: <iframe key="pen" src="/penalties" title="Penalty Points" className="h-[75vh] w-full border-0" /> },
+      { key: 'training', label: 'Training', node: <HubTrainingList mgr={!!isOwnerOrJoe} me={String(username ?? '').toLowerCase()} /> },
+      ...(isOwnerOrJoe ? [{ key: 'hr', label: 'HR', node: <EachPerson render={n => <HrRecords person={n} />} /> }] : []),
+      { key: 'dress', label: 'Dress', node: <DressCodeFlagsPanel /> },
+      { key: 'meeting', label: 'Meeting', node: <div className="p-3"><StaffMeetingPanel staffRoster={STAFF_ROSTER} routablePages={routablePages} /></div> },
+      { key: 'laws', label: 'Tasks and rules', node: <div className="p-2"><LawSearch /></div> },
       { key: 'done', label: 'Done', node: <TodayContent /> },   // what the whole shop did (moved here from the bottom bar, 14 Dec 2026)
-      { key: 'team', label: 'Team', node: <HubTeamList /> },
-      { key: 'teamtimes', label: 'Team times', node: <div className="p-2"><ShopTeamTimes username={username} role={role} canManage={!!isOwnerOrJoe} /></div> },   // everyone's times, day by day: where a past day's times are seen and corrected
-      ...(canSeeTeam ? [{ key: 'pay', label: 'Team pay', node: staff('team_payments') }, { key: 'display', label: 'Display', node: staff('staff_display') }] : []),
-      { key: 'training', label: 'Team training', node: <HubTrainingList mgr={!!isOwnerOrJoe} me={String(username ?? '').toLowerCase()} /> },
-      { key: 'rota', label: 'Edit rota', node: <div className="p-2"><ShopRota canManage /></div> },
+      ...(canSeeTeam ? [{ key: 'pay', label: 'Pay', node: staff('team_payments') }] : []),
+      ...(isOwnerOrJoe ? [{ key: 'profile', label: 'Profile', node: <EachPerson render={n => <PersonProfileView who={n} />} /> }] : []),
+      ...(canSeeTeam ? [{ key: 'display', label: 'Display', node: staff('staff_display') }] : []),
       { key: 'notices', label: 'Notices', node: <iframe key="not" src="/handbook-announcements" title="Tasks and notices" className="h-[75vh] w-full border-0" /> },
       { key: 'questions', label: 'Questions', node: <iframe key="qg" src="/laws/groups" title="Question groups" className="h-[75vh] w-full border-0" /> },
-      { key: 'laws', label: 'Find a task or rule', node: <div className="p-2"><LawSearch /></div> },
       { key: 'guide', label: 'Guide', node: <iframe key="og" src="/owner-guide" title="Owner Guide" className="h-[75vh] w-full border-0" /> },
       { key: 'appinfo', label: 'App info', node: <div className="p-2"><GronyManageContent view={'app_info' as ManageView} canManage={canManage} categoryIds={fixedCategoryIds} openerViolations={openerViolations} assignments={assignments} deadlines={deadlines} assignedBy={assignedBy} assignedOn={assignedOn} vSettings={vSettings} onGoToViolation={goToViolation} missingClosingReportsCount={0} onOpenStaff={() => openShop('times')} propertiesInitialTab={propertiesInitialTab} /></div> },
       { key: 'prompt', label: 'Prompt Joe', node: <div className="p-2"><PromptJoe /></div> },
       { key: 'tasktimes', label: 'Task times', node: <div className="max-w-md p-2"><ActivityDurationsPanel group="manage" /></div> },
       ...(canSeeTeam ? [{ key: 'logs', label: 'Logs', node: staff('logs') }] : []),
-      { key: 'penalties', label: 'Team points', node: <iframe key="pen" src="/penalties" title="Penalty Points" className="h-[75vh] w-full border-0" /> },
     ] : []
     const isSelf = person === self
     return [
@@ -117,11 +127,11 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
       ...(cm || isSelf ? [{ key: 'summary', label: 'Summary', node: <PersonSummary who={person} /> }] : []),
       ...(isSelf || cm ? [{ key: 'rota', label: 'Rota', node: <TeamBody h={h} rotaOnly /> }] : []),
       tab('times', 'Time'),
-      ...(cm || isSelf ? [tab('violations', isSelf ? 'My points' : 'Points')] : []),
-      { key: 'training', label: isSelf ? 'My training' : 'Training', node: <TrainingRecords key={person + 'tr'} person={person} canRecord={!!cm && !!isOwnerOrJoe} /> },
+      ...(cm || isSelf ? [tab('violations', 'Points')] : []),
+      { key: 'training', label: 'Training', node: <TrainingRecords key={person + 'tr'} person={person} canRecord={!!cm && !!isOwnerOrJoe} /> },
       ...((cm && isOwnerOrJoe) || isSelf ? [{ key: 'hr', label: 'HR', node: <HrRecords key={person + 'hr'} person={person} /> }] : []),
       tab('dressCode', 'Dress'), tab('meeting', 'Meeting'), ...(isSelf || cm ? [tab('laws', 'Tasks and rules')] : []), ...(cm || isSelf ? [tab('done', 'Done')] : []),
-      ...(isSelf ? [tab('payslips', 'My pay'), tab('profile', 'Profile')] : cm && isOwnerOrJoe ? [tab('payslips', 'Pay'), { key: 'profile', label: 'Profile', node: <PersonProfileView who={person} /> }] : []),   // the owner and Joe see anyone's pay and profile, read only
+      ...(isSelf ? [tab('payslips', 'Pay'), tab('profile', 'Profile')] : cm && isOwnerOrJoe ? [tab('payslips', 'Pay'), { key: 'profile', label: 'Profile', node: <PersonProfileView who={person} /> }] : []),   // the owner and Joe see anyone's pay and profile, read only
       ...(cm && !isSelf ? [{ key: 'more', label: 'PIN', node: (
         <div className="space-y-2 p-3">
           <p className="text-[13px] text-gray-600">If {person.charAt(0).toUpperCase() + person.slice(1)} has forgotten their PIN, reset it. They choose a new one the next time they open their account.</p>
@@ -149,7 +159,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
     return () => window.removeEventListener('goto-page', f)
   }) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { window.dispatchEvent(new CustomEvent('waiting-view', { detail: personal?.tab === 'waiting' || shop?.tab === 'todo' })) }, [personal, shop])
-  return (<>{teamOpen && <HubTeamPage h={h} sections={waitingSections({ person: '', self: String(username ?? '').toLowerCase(), canManage: true }).map(x => x.key === 'team' ? { ...x, label: 'People' } : x)} onClose={() => setTeamOpen(false)} />}<div className="relative flex-1 min-w-0 min-h-0 flex flex-col">
+  return (<>{teamOpen && <HubTeamPage h={h} sections={waitingSections({ person: '', self: String(username ?? '').toLowerCase(), canManage: true })} onClose={() => setTeamOpen(false)} />}<div className="relative flex-1 min-w-0 min-h-0 flex flex-col">
           {/* Staff time bar + tab switcher: on desktop these portal into
               Nav's own top strip (see lib/navSlot.ts) instead of rendering
               here, reclaiming the two rows they used to occupy so
@@ -301,4 +311,11 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
           <PartyOpener />
           <HubGridItemEditor h={h} />
         </div></>)
+}
+
+// One block per person working here now, for a Team page that shows everyone's copy of a person-page section (HR, Profile).
+function EachPerson({ render }: { render: (who: string) => React.ReactNode }) {
+  return <div className="divide-y divide-gray-200">{ACTIVE_STAFF_ORDERED.map(n => (
+    <section key={n}><h3 className="bg-[#14213D] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">{staffLabel(n)}</h3>{render(n)}</section>
+  ))}</div>
 }
