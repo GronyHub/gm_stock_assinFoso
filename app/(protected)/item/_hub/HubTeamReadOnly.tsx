@@ -112,7 +112,9 @@ export function RotaMonth() {
     return () => { live = false }
   }, [ym])
   const today = ymd(now)
-  const days = Array.from({ length: new Date(Date.UTC(ym.y, ym.m, 0)).getUTCDate() }, (_, i) => `${ym.y}-${String(ym.m).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`)
+  // Past days are left out (14 Dec 2026): the rota shows what is still to come, so staff always see their next shifts. What happened is on Time.
+  const days = Array.from({ length: new Date(Date.UTC(ym.y, ym.m, 0)).getUTCDate() }, (_, i) => `${ym.y}-${String(ym.m).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`).filter(d => d >= today)
+  const atNow = ym.y === now.getUTCFullYear() && ym.m === now.getUTCMonth() + 1
   // Columns: everyone with a shift this month, in the order the rota lists them.
   const people = Array.from(new Set((shifts ?? []).map(s => s.staff_name.toLowerCase())))
   const cell = (p: string, d: string) => shifts?.find(s => s.staff_name.toLowerCase() === p && s.rota_date === d)
@@ -123,7 +125,7 @@ export function RotaMonth() {
     <div>
       <div className="flex items-center gap-1 bg-gray-100 px-1.5 py-1">
         <p className="min-w-0 flex-1 text-[12px] font-bold text-gray-700">{FMON[ym.m - 1]} {ym.y}</p>
-        <button type="button" onClick={() => move(-1)} aria-label="Earlier month" className="rounded bg-white px-2 text-[13px] font-bold text-gray-700 ring-1 ring-gray-300">‹</button>
+        <button type="button" disabled={atNow} onClick={() => move(-1)} aria-label="Earlier month" className="rounded bg-white px-2 text-[13px] font-bold text-gray-700 ring-1 ring-gray-300 disabled:opacity-30">‹</button>
         <button type="button" onClick={() => setYm({ y: now.getUTCFullYear(), m: now.getUTCMonth() + 1 })} className="rounded bg-white px-2 text-[11px] font-bold text-gray-700 ring-1 ring-gray-300">This month</button>
         <button type="button" onClick={() => move(1)} aria-label="Later month" className="rounded bg-white px-2 text-[13px] font-bold text-gray-700 ring-1 ring-gray-300">›</button>
       </div>
@@ -138,11 +140,11 @@ export function RotaMonth() {
           </tr></thead>
           <tbody className="divide-y divide-gray-100">
             <tr className="border-y-2 border-gray-300 bg-gray-100">
-              <td className="px-1.5 py-0.5 text-[12px] font-bold leading-tight text-gray-600">{FMON[ym.m - 1]} {ym.y}<br />Planned</td>
+              <td className="px-1.5 py-0.5 text-[12px] font-bold leading-tight text-gray-600">{FMON[ym.m - 1]} {ym.y}<br />Planned, whole month</td>
               {people.map(p => <td key={p} className="px-0.5 py-0.5 text-center text-[12px] font-bold text-gray-700">{total(p) ? hm(total(p)) : '—'}</td>)}
             </tr>
             {days.map(d => (
-              <tr key={d} className={d === today ? 'bg-blue-50' : d < today ? 'opacity-60' : ''}>
+              <tr key={d} className={d === today ? 'bg-blue-50' : ''}>
                 <td className={`px-1.5 py-0 leading-tight ${d === today ? 'font-bold text-blue-800' : 'text-gray-600'}`}>{label(d)}</td>
                 {people.map(p => {
                   const c = cell(p, d)

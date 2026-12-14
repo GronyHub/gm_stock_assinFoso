@@ -247,6 +247,29 @@ export function TimesTab({ username, role, openAddSignal, viewingStaff, readOnly
   // "Report late or absent" from the clock-out card opens this panel.
   useEffect(() => { const f = (e: Event) => { (e as CustomEvent).detail.handled = true; setAbsOpen(true) }; window.addEventListener('open-absence-report', f); return () => window.removeEventListener('open-absence-report', f) }, [])
   const [absences, setAbsences] = useState<{ staff_name: string; start_date: string; end_date: string }[]>([])
+  // Beside each recorded day (14 Dec 2026): the rota's planned hours, a reported absence or lateness, and the points those times earned.
+  type Extras = { rota: { staff: string; date: string; sched_in: string | null; sched_out: string | null; is_off: boolean }[]; reports: { staff: string; start_date: string; end_date: string; type: string; expected_time: string | null }[]; points: { staff: string; day: string; points: number; reasons: string }[] }
+  const [extras, setExtras] = useState<Extras | null>(null)
+  useEffect(() => { fetch('/api/staff-times/extras', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => setExtras((j?.data ?? j) as Extras)).catch(() => {}) }, [])
+  const short = (t: string | null) => String(t ?? '').replace(':00', '').replace(/\s*(am|pm)$/i, (_m, x: string) => x[0].toLowerCase())
+  const extraLine = (who: string, date: string, worked: boolean) => {
+    if (!extras) return null
+    const w = who.toLowerCase()
+    const r = extras.rota.find(x => x.staff === w && x.date === date)
+    const rep = extras.reports.find(x => x.staff === w && x.start_date <= date && x.end_date >= date)
+    const pt = extras.points.find(x => x.staff === w && x.day === date)
+    const planned = r && !r.is_off && r.sched_in
+    const noShow = planned && !worked && !rep && date < new Date().toISOString().slice(0, 10)
+    if (!r && !rep && !pt) return null
+    return (
+      <span className="block text-[10px] leading-[12px] text-gray-500" title={[planned ? `Rota ${r!.sched_in} to ${r!.sched_out}` : r?.is_off ? 'Off on the rota' : '', rep ? `Reported ${rep.type}${rep.expected_time ? ` (expected ${rep.expected_time})` : ''}` : noShow ? 'Not here and not reported' : '', pt ? `${pt.points} point${pt.points === 1 ? '' : 's'}: ${pt.reasons}` : ''].filter(Boolean).join(' · ')}>
+        {planned ? <span className="text-blue-700">{short(r!.sched_in)}–{short(r!.sched_out)}</span> : r?.is_off ? <span>off</span> : null}
+        {rep && <span className="ml-0.5 font-bold text-amber-700">{rep.type === 'late' ? '⏰rep' : '📣rep'}</span>}
+        {noShow && <span className="ml-0.5 font-bold text-red-600">✗</span>}
+        {pt && pt.points > 0 && <span className="ml-0.5 font-bold text-red-600">⚖{pt.points}</span>}
+      </span>
+    )
+  }
   useEffect(() => { fetch('/api/shop-settings').then(r => r.ok ? r.json() : null).then(d => d?.times && setDisplay(d.times)).catch(() => {}) }, [])
   useEffect(() => { try { setOwnerSeeAll(localStorage.getItem('timesOwnerSeeAll') === '1') } catch { /* private window */ } }, [])
   const loadAbsences = () => fetch('/api/rota/absences').then(r => r.ok ? r.json() : []).then(d => setAbsences(Array.isArray(d) ? d.filter((a: { absence_type?: string | null }) => a.absence_type !== 'late') : [])).catch(() => {})
@@ -441,6 +464,7 @@ export function TimesTab({ username, role, openAddSignal, viewingStaff, readOnly
     const absent = (n: string, d: string) => absences.some(a => a.staff_name.toLowerCase() === n.toLowerCase() && a.start_date <= d && a.end_date >= d)
     return (
       <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
+        {extras && <p className="border-b border-gray-100 px-1.5 py-0.5 text-[10px] text-gray-500">Under each day: <span className="text-blue-700">rota hours</span> · 📣rep absence reported · ⏰rep lateness reported · <span className="font-bold text-red-600">✗</span> not here, not reported · <span className="font-bold text-red-600">⚖</span> points for those times</p>}
         <table className="w-full text-[12px] table-fixed">
           <colgroup>
             <col style={{width:'22%'}} />
@@ -528,6 +552,7 @@ export function TimesTab({ username, role, openAddSignal, viewingStaff, readOnly
                           {dayDurationLabel(cellData?.in, cellData?.out) && (
                             <span className="text-[12px] text-gray-400">{dayDurationLabel(cellData?.in, cellData?.out)}</span>
                           )}
+                          {extraLine(s, date, !!cellData?.in)}
                         </div>
                       )
                       return (
