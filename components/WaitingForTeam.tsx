@@ -15,6 +15,7 @@ import ClockNotices from '@/components/ClockNotices'
 import PenaltyDecisions from '@/components/PenaltyDecisions'
 import DateStrip from '@/components/DateStrip'
 import WorkloadStrip from '@/components/WorkloadStrip'
+import TaskEngineList, { lineOf } from '@/app/(protected)/item/_hub/TaskEngineList'
 import TaskTile, { TaskRow, TaskTable, tileGrid, type TileDensity } from '@/components/TaskTile'
 import { LAW_TYPES } from '@/lib/lawCategories'
 import { ACTIVE_STAFF } from '@/lib/staffList'
@@ -139,7 +140,7 @@ export default function WaitingForTeam({ canManage, below, noPeople, sections, r
             <button key={n || 'all'} type="button" onClick={() => { whoTouched.current = true; setWho(n) }} className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-bold ${person === n ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{n ? nm(n) : 'Everyone'}</button>
           ))}
         </div>)}
-      <div className="px-2 pt-0.5"><button type="button" onClick={() => { const d = { handled: false }; window.dispatchEvent(new CustomEvent('open-absence-report', { detail: d })); if (!d.handled) window.location.href = '/item?me=times' }} className="rounded-full bg-amber-100 px-3 py-1 text-[12px] font-bold text-amber-900">🙋 Report late or absent</button></div>
+      <div className="px-2 pt-0.5"><button type="button" onClick={() => { const d = { handled: false }; window.dispatchEvent(new CustomEvent('open-absence-report', { detail: d })); if (!d.handled) window.location.href = '/item?me=times' }} className="rounded-full bg-amber-100 px-2 py-0 text-[11px] font-bold text-amber-900">🙋 Report late or absent</button></div>
       </div>
       {sel === today && person !== '' && person !== self && <SupervisorBreak staffName={person} />}
       {/* My greeting, my avatar and my clock row belong to my own page: they are not shown while another person is picked. */}
@@ -196,12 +197,9 @@ export default function WaitingForTeam({ canManage, below, noPeople, sections, r
               {fduties && BANDS.map(b => { const rows = fduties.filter(mine).filter(d => b.test(d)); if (!rows.length) return null; return (
                 <div key={b.key}>
                   <p className="mb-0.5 text-[12px] font-extrabold uppercase tracking-wide text-gray-500">{b.label}</p>
-                  <TaskTable hideWho={!!person}>{rows.map(d => {
-                    const whoL = (d.role && d.role !== 'Joe' ? `${d.role}${d.owner ? ` · ${nm(d.owner)}` : ''}` : d.owner ? nm(d.owner) : d.role ?? 'Everyone')
-                    return <TaskRow key={d.key} time={d.kind === 'task' ? `${String(Math.floor((d.shown ?? d.due) / 60)).padStart(2, '0')}:${String((d.shown ?? d.due) % 60).padStart(2, '0')}${d.mins ? ` · ${d.mins} min` : ''}` : d.time || undefined} title={`${canManage && (d.mgr || d.role === 'Joe') ? '🔒 ' : ''}${d.title}`} who={whoL} type={d.typeLabel ?? LAW_TYPES.find(x => x.key === d.lawType)?.label}
-                      badge={d.count} detail={d.detail ?? d.note} stripe={d.kind === 'oneoff' || d.kind === 'job' ? 'bg-indigo-400' : d.kind === 'periodic' ? 'bg-amber-400' : 'bg-gray-300'} bg="bg-white"
-                      onClick={d.kind === 'task' && sel > today ? () => openFuture(d) : d.kind === 'task' || d.kind === 'periodic' ? () => setPeek(d) : d.href ? () => go(d.href!) : undefined} lawHref={lawPageHref(d.lawId, d.category) ?? undefined} />
-                  })}</TaskTable>
+                  <TaskEngineList persistKey="tasks-coming" hideWho={!!person} rows={rows.map(d => lineOf({ key: d.key, time: d.kind === 'task' ? `${String(Math.floor((d.shown ?? d.due) / 60)).padStart(2, '0')}:${String((d.shown ?? d.due) % 60).padStart(2, '0')}${d.mins ? ` · ${d.mins} min` : ''}` : d.time || undefined,
+                    title: `${canManage && (d.mgr || d.role === 'Joe') ? '🔒 ' : ''}${d.title}`, who: d.role && d.role !== 'Joe' ? `${d.role}${d.owner ? ` · ${nm(d.owner)}` : ''}` : d.owner ? nm(d.owner) : d.role ?? 'Everyone', type: d.typeLabel ?? LAW_TYPES.find(x => x.key === d.lawType)?.label, category: d.category, detail: d.detail ?? d.note, count: d.count, fallback: 'Planned',
+                    onOpen: d.kind === 'task' && sel > today ? () => openFuture(d) : d.kind === 'task' || d.kind === 'periodic' ? () => setPeek(d) : d.href ? () => go(d.href!) : undefined, lawHref: lawPageHref(d.lawId, d.category) ?? undefined }))} />
                 </div>) })}
             </div>)}
       </div>}

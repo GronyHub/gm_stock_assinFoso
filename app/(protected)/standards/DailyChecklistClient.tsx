@@ -7,6 +7,7 @@ import GroupForm from '@/components/GroupForm'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { LAW_CATEGORIES, LAW_TYPES } from '@/lib/lawCategories'
 import { lawPageHref } from '@/lib/lawAreas'
+import TaskEngineList, { lineOf } from '@/app/(protected)/item/_hub/TaskEngineList'
 import TaskTile, { TaskRow, TaskTable, tileGrid, type TileDensity } from '@/components/TaskTile'
 import type { Duty } from '@/lib/duties'
 import {
@@ -185,20 +186,15 @@ export default function DailyChecklistClient({ canManage, embedded = false, extr
       {error && <p className="mx-3 mb-2 text-sm text-red-600">{error}</p>}
       {settling && !error && <p className="px-3 text-sm text-gray-400">Loading…</p>}
       {!settling && !isToday && day && (
-        <div className="space-y-1.5 px-2">
-          <div className="flex flex-nowrap gap-1 overflow-x-auto">
+        <div className="space-y-1">
+          <div className="flex flex-nowrap gap-1 overflow-x-auto px-2">
             {([['all', 'Everything', pastDuties.length], ['done', 'Done', pastDuties.filter(x => x.state === 'done').length], ['no', 'Marked not done', pastDuties.filter(x => x.state === 'no').length], ['miss', 'Not done at all', pastDuties.filter(x => x.state === 'miss').length]] as const).map(([k, label, n]) => (
               <button key={k} type="button" onClick={() => setPastFilter(k)} className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-bold ${pastFilter === k ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'}`}>{label} {n}</button>
             ))}
           </div>
           {density === 'full' ? (
-            <TaskTable hideWho={!!person || !!inlineFor}>
-              {pastDuties.filter(d => pastFilter === 'all' || d.state === pastFilter).map(d => (
-                <TaskRow key={d.key} time={d.kind === 'task' ? fmt(d.shown ?? d.due) + (d.mins ? ` · ${d.mins} min` : '') : d.time || undefined} title={d.title} who={d.by ? nm(d.by) : whoOfDuty(d)} type={typeOf(d)} badge={d.count}
-                  detail={d.detail ?? d.note ?? null} mark={d.state === 'done' ? 'done' : d.state === 'miss' ? 'miss' : 'no'}
-                  stripe={d.state === 'done' ? 'bg-green-500' : d.state === 'no' ? 'bg-gray-400' : 'bg-red-500'} bg={d.state === 'done' ? 'bg-green-50' : d.state === 'no' ? 'bg-gray-100' : 'bg-red-50'}
-                  onClick={tileOf(d) ? () => setSheet(tileOf(d)!) : tapDuty(d)} lawHref={lawPageHref(d.lawId, d.category)} />))}
-            </TaskTable>
+            <TaskEngineList persistKey="tasks-past" hideWho={!!person || !!inlineFor} rows={pastDuties.filter(d => pastFilter === 'all' || d.state === pastFilter).map(d => lineOf({ key: d.key, time: d.kind === 'task' ? fmt(d.shown ?? d.due) + (d.mins ? ` · ${d.mins} min` : '') : d.time || undefined, title: d.title, who: d.by ? nm(d.by) : whoOfDuty(d), type: typeOf(d), category: d.category, detail: d.detail ?? d.note ?? null, count: d.count,
+                mark: d.state === 'done' ? 'done' : d.state === 'miss' ? 'miss' : 'no', onOpen: tileOf(d) ? () => setSheet(tileOf(d)!) : tapDuty(d), lawHref: lawPageHref(d.lawId, d.category) }))} />
           ) : (
           <div className={tileGrid(density)}>
             {pastDuties.filter(d => pastFilter === 'all' || d.state === pastFilter).map(d => (
@@ -222,26 +218,17 @@ export default function DailyChecklistClient({ canManage, embedded = false, extr
             {canEdit && <button type="button" onClick={() => setReporting(true)} className="ml-auto shrink-0 whitespace-nowrap px-1 text-[12px] font-bold text-blue-700 underline">Day report</button>}
       </div>}
       {!settling && isToday && (
-        <div className="mx-2 mb-2 space-y-1.5 rounded-xl border border-[#14213D] bg-white p-1">
-          {dayStart == null && <p className="text-xs font-semibold text-gray-600">Nobody has clocked in yet: tasks start with the first clock-in.</p>}
-          {locked && <p className="rounded-lg bg-amber-50 p-2 text-xs font-semibold text-amber-800">You are not clocked in. Clock in first, then you can tick tasks. You can still read them.</p>}
-          {dayStart != null && late.length === 0 && dueNow.length === 0 && <p className="text-xs font-semibold text-green-700">Nothing late. {next.length ? 'Later tasks are below.' : 'All timed tasks are done.'}</p>}
+        <div className="mb-2 space-y-1">
+          {dayStart == null && <p className="px-2 text-[11px] font-semibold text-gray-600">Nobody has clocked in yet: tasks start with the first clock-in.</p>}
+          {locked && <p className="bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-800">You are not clocked in. Clock in first, then you can tick tasks. You can still read them.</p>}
+          {dayStart != null && late.length === 0 && dueNow.length === 0 && <p className="px-2 text-[11px] font-semibold text-green-700">Nothing late. {next.length ? 'Later tasks are below.' : 'All timed tasks are done.'}</p>}
           {/* The decisions and day duties that matter most (clock times and CCTV for the owner and Joe, the closing report, pending jobs) come first, above the timed tasks. */}
           {!person && <div className={`${tileGrid(density)} empty:hidden`}><ClosingReportCard density={density} closer={roles.closer} />{extras}</div>}
           {person && dayList.length === 0 && <p className="rounded-lg bg-gray-50 p-3 text-xs font-semibold text-gray-600">Nothing falls on {nm(person)} today yet. Tasks are shared out by the rota once they are at work.</p>}
           {density === 'full' ? (
-            <TaskTable hideWho={!!person || !!inlineFor}>
-              {dayList.filter(x => todayFilter === 'all' || (todayFilter === 'waiting' && (x.st === 'now' || x.st === 'later')) || (todayFilter === 'overdue' && x.st === 'late') || (todayFilter === 'done' && (x.st === 'done' || x.st === 'no'))).map(({ d, st }, idx, arr) => (
-                <Fragment key={d.key}>
-                  {d.category === 'Weekly target' && arr[idx - 1]?.d.category !== 'Weekly target' && <p className="bg-[#14213D] px-2 py-1 text-[10px] font-extrabold uppercase tracking-wide text-white">Weekly targets (Monday to Sunday)</p>}
-                <TaskRow time={d.kind === 'task' ? fmt(d.shown ?? d.due) + (d.mins ? ` · ${d.mins} min` : '') : d.time || undefined} title={d.title} who={d.by ? nm(d.by) : whoOfDuty(d)} type={typeOf(d)} badge={d.count}
-                  detail={d.detail ?? d.note ?? null} mark={st === 'done' ? 'done' : st === 'no' ? 'no' : st === 'late' ? 'miss' : undefined}
-                  stripe={st === 'done' && d.awaiting ? 'bg-amber-400' : st === 'done' ? 'bg-green-500' : st === 'no' ? 'bg-gray-400' : st === 'late' ? 'bg-red-500' : st === 'now' ? 'bg-amber-400' : 'bg-gray-400'}
-                  bg={st === 'done' && !d.awaiting ? 'bg-green-50' : st === 'late' ? 'bg-red-50' : st === 'now' || (st === 'done' && d.awaiting) ? 'bg-amber-50' : 'bg-white'}
-                  onClick={tileOf(d) ? () => setSheet(tileOf(d)!) : tapDuty(d)} lawHref={lawPageHref(d.lawId, d.category)} />
-                </Fragment>
-              ))}
-            </TaskTable>
+            <TaskEngineList persistKey="tasks-today" hideWho={!!person || !!inlineFor} rows={dayList.filter(x => todayFilter === 'all' || (todayFilter === 'waiting' && (x.st === 'now' || x.st === 'later')) || (todayFilter === 'overdue' && x.st === 'late') || (todayFilter === 'done' && (x.st === 'done' || x.st === 'no'))).map(({ d, st }) => lineOf({ key: d.key,
+                time: d.kind === 'task' ? fmt(d.shown ?? d.due) + (d.mins ? ` · ${d.mins} min` : '') : d.time || undefined, title: d.title, who: d.by ? nm(d.by) : whoOfDuty(d), type: typeOf(d), category: d.category, detail: d.detail ?? d.note ?? null, count: d.count,
+                mark: st === 'done' ? 'done' : st === 'no' ? 'no' : st === 'late' ? 'miss' : undefined, fallback: st === 'now' ? 'Now' : st === 'later' ? 'Later' : d.awaiting ? 'To confirm' : '', onOpen: tileOf(d) ? () => setSheet(tileOf(d)!) : tapDuty(d), lawHref: lawPageHref(d.lawId, d.category) }))} />
           ) : (
           <div className={tileGrid(density)}>
             {dayList.filter(x => todayFilter === 'all' || (todayFilter === 'waiting' && (x.st === 'now' || x.st === 'later')) || (todayFilter === 'overdue' && x.st === 'late') || (todayFilter === 'done' && (x.st === 'done' || x.st === 'no'))).map(({ d, st }) => (

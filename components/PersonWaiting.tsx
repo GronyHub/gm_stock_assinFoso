@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import type { MyDayItem } from '@/lib/myDay'
 import { addDays, CHECKLIST_START } from '@/lib/dailyChecksShared'
 import DateStrip from '@/components/DateStrip'
+import TaskEngineList, { lineOf } from '@/app/(protected)/item/_hub/TaskEngineList'
 import TaskTile, { TaskRow, TaskTable, DensityToggle, tileGrid, useTileDensity, type TileDensity } from '@/components/TaskTile'
 import MyDayClient from '@/app/(protected)/my-day/MyDayClient'
 
@@ -53,13 +54,8 @@ export function PersonDayTiles({ person, date, density }: { person: string; date
           ))}
         </div>)}
       {items && shown.length > 0 && density === 'full' && (
-        <TaskTable hideWho={true}>
-          {shown.map(i => (
-            <TaskRow key={i.key} time={i.time} title={i.title} detail={i.detail} who={i.who} type={i.type}
-              mark={i.state === 'done' ? 'done' : i.state === 'not' ? 'no' : i.state === 'miss' || i.state === 'late' ? 'miss' : undefined}
-              stripe={i.state === 'done' ? 'bg-green-500' : i.state === 'not' ? 'bg-gray-400' : i.state === 'miss' ? 'bg-red-500' : 'bg-gray-300'}
-              bg={i.state === 'done' ? 'bg-green-50' : i.state === 'not' ? 'bg-gray-100' : i.state === 'miss' ? 'bg-red-50' : 'bg-white'} />))}
-        </TaskTable>)}
+        <TaskEngineList persistKey="tasks-day" hideWho rows={shown.map(i => lineOf({ key: i.key, time: i.time, title: i.title, who: i.who, type: i.type, category: i.category, detail: i.detail,
+            mark: i.state === 'done' ? 'done' : i.state === 'not' ? 'no' : i.state === 'miss' || i.state === 'late' ? 'miss' : undefined }))} />)}
       {items && shown.length > 0 && density !== 'full' && (
         <div className={tileGrid(density)}>
           {shown.map(i => (

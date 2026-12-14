@@ -4,6 +4,7 @@ import type { MyDayItem } from '@/lib/myDay'
 import ClockNotices from '@/components/ClockNotices'
 import PenaltyDecisions from '@/components/PenaltyDecisions'
 import ClockApprovals from '@/components/ClockApprovals'
+import TaskEngineList, { lineOf } from '@/app/(protected)/item/_hub/TaskEngineList'
 import TaskTile, { TaskRow, TaskTable, DensityToggle, tileGrid, useTileDensity, type TileDensity } from '@/components/TaskTile'
 
 
@@ -77,14 +78,8 @@ export default function MyDayClient({ onNavigate, forName = '', lens = 'todo', t
       {items === null && <p className="text-sm text-gray-500">Loading…</p>}
       {items && !shown.length && <p className="rounded-xl bg-green-50 p-3 text-sm font-bold text-green-800">✅ {team || lens === 'notdone' ? 'Nothing is overdue.' : `Nothing is waiting${who ? ` for ${name}` : ' for you'}.`}</p>}
       {density === 'full' ? (
-        <TaskTable hideWho={!!who || !team}>
-          {shown.map(i => (
-            <TaskRow key={i.key} time={i.time ?? (i.state ? undefined : TAG[i.urgency])} title={i.title} detail={i.detail} who={i.who} type={i.type} badge={i.count}
-              mark={i.state === 'done' ? 'done' : i.state === 'not' ? 'no' : isOver(i) ? 'miss' : undefined}
-              stripe={i.state === 'done' ? 'bg-green-500' : i.state === 'not' ? 'bg-gray-400' : i.urgency === 'now' ? 'bg-red-500' : i.urgency === 'soon' ? 'bg-amber-500' : 'bg-gray-300'}
-              bg={i.state === 'done' ? 'bg-green-50' : i.state === 'not' ? 'bg-gray-100' : i.urgency === 'now' ? 'bg-red-50' : i.urgency === 'soon' ? 'bg-amber-50' : 'bg-white'}
-              onClick={canTap(i) ? () => go(i) : undefined} />))}
-        </TaskTable>
+        <TaskEngineList persistKey={`tasks-${who || 'me'}`} hideWho={!!who || !team} emptyText="Nothing waiting." rows={shown.map(i => lineOf({ key: i.key, time: i.time ?? (i.state ? '' : TAG[i.urgency]), title: i.title, who: i.who, type: i.type, category: i.category, detail: i.detail, count: i.count,
+            mark: i.state === 'done' ? 'done' : i.state === 'not' ? 'no' : isOver(i) ? 'miss' : undefined, onOpen: canTap(i) ? () => go(i) : undefined }))} />
       ) : (
       <div className={tileGrid(density)}>
         {shown.map(i => (

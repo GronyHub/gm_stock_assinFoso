@@ -1,0 +1,51 @@
+'use client'
+import ListEngine, { type EngineCol, type EnginePage } from './ListEngine'
+import { openTaskCard, shortStatus } from '@/components/TaskTile'
+import { areaForCategory } from '@/lib/lawAreas'
+
+// The task lists (Me, a person's Tasks, past and coming days) on the same list engine as the cash and stock lists: edge to edge, very small type,
+// the task frozen on the left and swipe pages for the rest: When (time, status, how long), Where from (the page or topic, the kind, who), Note, and Card.
+export type TaskLine = {
+  key: string; time: string; mins?: string; title: string; who?: string; kind?: string; from?: string; status: string; tone: string; note?: string
+  onOpen?: () => void; lawHref?: string
+}
+const dash = <span className="text-gray-300">—</span>
+const COLS: Record<string, EngineCol<TaskLine>> = {
+  time: { label: 'Time', w: 40, tip: 'When it is due', render: r => <span className="font-bold tabular-nums text-gray-800">{r.time || '—'}</span>, sort: r => r.time },
+  status: { label: 'Status', w: 58, tip: 'Late, due today, done', render: r => (r.status ? <span className={`font-bold ${r.tone}`}>{r.status}</span> : dash), sort: r => r.status },
+  takes: { label: 'Takes', w: 38, tip: 'How long it takes', render: r => (r.mins ? <span className="text-gray-600">{r.mins}</span> : dash) },
+  from: { align: 'left', label: 'From', w: 96, tip: 'The page or topic the task belongs to', render: r => (r.from ? <span className="block truncate text-gray-800">{r.from}</span> : dash), sort: r => r.from ?? '' },
+  kind: { align: 'left', label: 'Kind', w: 84, tip: 'Task, decision, review, fix task...', render: r => (r.kind ? <span className="block truncate text-gray-600">{r.kind}</span> : dash), sort: r => r.kind ?? '' },
+  who: { align: 'left', label: 'Who', w: 64, tip: 'Who it falls on', render: r => (r.who ? <span className="block truncate font-semibold text-indigo-800">{r.who}</span> : dash), sort: r => r.who ?? '' },
+  note: { align: 'left', label: 'Note', w: 230, tip: 'More about it', render: r => (r.note ? <span className="block truncate text-gray-600">{r.note}</span> : dash) },
+  card: { label: 'Card', w: 36, tip: "The task's own card: what, how, why, the rule", render: r => (r.lawHref ? <a href={r.lawHref} onClick={e => { e.stopPropagation(); if (openTaskCard(r.lawHref!)) e.preventDefault() }} className="font-bold text-blue-700">ⓘ</a> : dash) },
+  open: { label: 'Open', w: 40, tip: 'Open it to record or answer it', render: r => (r.onOpen ? <button type="button" onClick={e => { e.stopPropagation(); r.onOpen!() }} className="rounded bg-[#14213D] px-1.5 font-bold text-white">›</button> : dash) },
+}
+const page = (title: string, line: string, keys: string[], wide = false): EnginePage => ({ title, line, keys, how: [], wide })
+export default function TaskEngineList({ rows, hideWho, persistKey, emptyText }: { rows: TaskLine[]; hideWho?: boolean; persistKey: string; emptyText?: string }) {
+  const pages = [
+    page('When', 'Time, status and how long it takes.', ['time', 'status', 'takes']),
+    page('Where from', 'The page or topic each task belongs to.', hideWho ? ['from', 'kind'] : ['from', 'kind', 'who']),
+    page('Note', 'More about each task.', ['note'], true),
+    page('Card', 'The task card, and open it to record.', ['card', 'open']),
+  ]
+  return (
+    <ListEngine<TaskLine> noFlagsColumn noLawsPage hideAllChip chips={[]} rows={rows} rowKey={r => r.key} persistKey={persistKey}
+      leftHeader="Task" leftWidth={168} leftSort={r => r.title.toLowerCase()} searchText={r => `${r.title} ${r.from ?? ''} ${r.kind ?? ''} ${r.who ?? ''}`}
+      leftCell={r => <span className="line-clamp-2 min-w-0 pl-1.5 pr-1 text-[11px] leading-[12px] text-gray-900">{r.title}</span>}
+      rowHeight={r => (r.title.length > 34 ? 28 : 22)}
+      cols={COLS} pages={pages} onRowClick={r => r.onOpen?.()} emptyText={emptyText ?? 'Nothing here.'} />
+  )
+}
+
+// One task, whatever list it comes from, as a table line: the time split from its length, a short status (the time is not repeated), and the page it belongs to.
+export function lineOf(x: { key: string; time?: string | null; title: string; who?: string | null; type?: string | null; category?: string | null; detail?: string | null; count?: number; mark?: 'done' | 'miss' | 'no'; fallback?: string; onOpen?: () => void; lawHref?: string }): TaskLine {
+  const [t, m] = String(x.time ?? '').split(' · ')
+  const st = shortStatus(x.detail, x.mark, x.count)
+  const kind = x.type && !/^(Recurring task|Task \(done on a schedule\))$/i.test(x.type) ? x.type : 'Task'
+  return {
+    key: x.key, time: t || '', mins: m ? m.replace(/\s*min$/, 'm') : undefined, title: x.title, who: x.who ?? undefined, kind,
+    from: x.category ? (areaForCategory(x.category)?.label ?? x.category) : undefined,
+    status: st.text || x.fallback || '', tone: st.tone, note: x.detail ?? undefined, onOpen: x.onOpen, lawHref: x.lawHref,
+  }
+}

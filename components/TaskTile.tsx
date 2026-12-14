@@ -75,7 +75,7 @@ export function TaskTable({ children, hideWho = false, className = '' }: { child
   )
 }
 // "Due 09:05, 4 h 56 min late. Left undone…" -> "4h56 late"; "Due today." -> "Today". The time column already holds the time.
-function shortStatus(detail: string | null | undefined, mark?: 'done' | 'miss' | 'no', badge?: number): { text: string; tone: string } {
+export function shortStatus(detail: string | null | undefined, mark?: 'done' | 'miss' | 'no', badge?: number): { text: string; tone: string } {
   if (mark === 'done') return { text: 'Done', tone: 'text-green-700' }
   if (mark === 'no') return { text: 'Not done', tone: 'text-gray-600' }
   const d = String(detail ?? '')
