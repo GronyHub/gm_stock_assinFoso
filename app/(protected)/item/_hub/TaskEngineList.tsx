@@ -78,10 +78,12 @@ export default function TaskEngineList({ rows, hideWho, persistKey, emptyText, o
 
 // One task, whatever list it comes from, as a table line: the time split from its length, a short status (the time is not repeated), and the page it belongs to.
 export function lineOf(x: { key: string; time?: string | null; title: string; who?: string | null; type?: string | null; category?: string | null; page?: string | null; detail?: string | null; count?: number; mark?: 'done' | 'miss' | 'no'; fallback?: string; onOpen?: () => void; lawHref?: string; act?: TaskLine['act'] }): TaskLine {
-  const [t, m] = String(x.time ?? '').split(' · ')
   const st = shortStatus(x.detail, x.mark, x.count)
   const rank = x.mark === 'done' || x.mark === 'no' ? 3 : x.mark === 'miss' || /late|missed/i.test(st.text) ? 0 : /^(Now|Today|To confirm)$/i.test(st.text || x.fallback || '') || /^Today$/i.test(String(x.time ?? '')) ? 1 : 2
-  const kind = x.type && !/^(Recurring task|Task \(done on a schedule\))$/i.test(x.type) ? x.type : 'Task'
+  const kind0 = x.type && !/^(Recurring task|Task \(done on a schedule\))$/i.test(x.type) ? x.type : 'Task'
+  const kind = ({ 'Assigned task': 'Assigned', 'Weekly target': 'Target' } as Record<string, string>)[kind0] ?? kind0   // short enough for the Kind column
+  const time0 = String(x.time ?? '') === 'Any time' ? 'Any' : x.time
+  const [t, m] = String(time0 ?? '').split(' · ')
   return {
     key: x.key, time: t || '', mins: m ? m.replace(/\s*min$/, 'm') : undefined, title: x.title, who: x.who ?? undefined, kind,
     from: x.page || (x.category ? pageOfArea(areaForCategory(x.category)?.key) : undefined) || teamPageOf(x.key, x.type),   // a real page name; decisions, approvals, assigned and rule tasks name the Team chip they come from

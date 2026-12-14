@@ -9,7 +9,7 @@ import TaskTile, { TaskRow, TaskTable, DensityToggle, tileGrid, useTileDensity, 
 
 
 const TONE = { now: 'border-red-300 bg-red-50', soon: 'border-amber-300 bg-amber-50', later: 'border-gray-200 bg-white' } as const
-const TAG = { now: 'Now', soon: 'Today', later: 'When you can' } as const
+const TAG = { now: 'Now', soon: 'Today', later: 'Any time' } as const
 
 // Waiting for me: everything the signed-in person owes or must decide, from every part of the app, most urgent first.
 // everyone: the Team page's Tasks, every person's rows in one table with a Who column (read-only, like a person's page); extraTools sit on the table's button row.

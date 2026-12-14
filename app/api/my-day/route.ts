@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
       const self = actorKey(user as never), d = q.get('date') ?? '', todayKey = new Date().toISOString().slice(0, 10)
       const people = [self, ...viewablePeople(user)].filter((n, i, a) => n && a.indexOf(n) === i)
       const lists = await Promise.all(people.map(async n => {
-        const its = /^\d{4}-\d{2}-\d{2}$/.test(d) && d !== todayKey ? await personDay(n, d, user) : await myDay(n, user, { viewing: n !== self, lens: 'all' })
+        const its = /^\d{4}-\d{2}-\d{2}$/.test(d) && d !== todayKey ? await personDay(n, d, user) : await myDay(n, user, { viewing: n !== self, lens: 'all', plain: true })
         return its.map(i => ({ ...i, key: `${n}:${i.key}`, who: staffLabel(n) }))
       }))
       return success({ items: lists.flat() })
