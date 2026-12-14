@@ -51,6 +51,9 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
       { key: 'manage-' + g, icon, label, active: !moreOpen && !!shop && shop.tab === 'manage' && h.manageGroup === g, go: () => { h.setManageGroup(g); openShop('manage') }, line: i === 0 }
     )) : []),
     { key: 'search', icon: '🔍', label: 'Search', active: false, go: () => h.setGlobalSearchOpen(true), line: true },
+    // The Team's shared pages, for everyone, at the end of the bar (14 Dec 2026): each has a Who line (Everyone, then each person). Moved here from the Team and person pages.
+    ...([['b:done', '✔', 'Done'], ['b:points', '⚖', 'Points'], ['b:rules', '📜', 'Tasks and rules'], ['b:training', '🎓', 'Training']] as const).map(([k, icon, label], i) => (
+      { key: k, icon, label, active: here(shop?.tab === k), go: () => openShop(k), line: i === 0 })),
   ]
   // Keep the page you are on in view when the row first shows and when you move between pages.
   // While the Team page is open it is the one highlighted bar button: nothing else looks selected behind it.

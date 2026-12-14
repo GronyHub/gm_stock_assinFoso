@@ -54,8 +54,8 @@ export async function renameTeam(): Promise<void> {
   setTeamName(name); listeners.forEach(f => f())
 }
 
-// The Team page chips staff see (Settings > Team page for staff). Default: Done, Tasks and rules, Training.
-let staffChips: string[] = ['done', 'laws', 'training']
+// The Team page chips staff see (Settings > Team page for staff). Default none: staff use the bottom-bar team pages.
+let staffChips: string[] = []
 export function useTeamStaffChips(): string[] {
   const [, bump] = useState(0)
   useEffect(() => { const f = () => bump(n => n + 1); listeners.add(f); if (!cached) void load(); return () => { listeners.delete(f) } }, [])

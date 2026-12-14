@@ -9,14 +9,14 @@ import { NextRequest } from 'next/server'
 export const DEFAULT_PROPERTY_TYPES = ['Printer', 'Computer', 'Banners', 'Seating', 'Tables', 'Lamination']
 
 // The Team page chips staff may open (the owner and Joe see them all). Pay, Profile and Logs are never offered to staff.
-export const TEAM_STAFF_CHOICES = ['tasks', 'summary', 'penalties', 'training', 'dress', 'meeting', 'laws', 'done', 'guide']
-export const DEFAULT_TEAM_STAFF_CHIPS = ['done', 'laws', 'training']
+export const TEAM_STAFF_CHOICES = ['tasks', 'summary', 'dress', 'meeting', 'guide']   // Done, Points, Tasks and rules, Training, Rota and Time are bottom-bar pages for everyone
+export const DEFAULT_TEAM_STAFF_CHIPS: string[] = []
 
 // GET -- the shop-wide display settings everyone's pages follow. PATCH { times: { hidden: [names], hideEmpty } } -- the owner and Joe set them.
 export async function GET() {
   const { session, error } = await requireAuth()
   if (error) return error
-  try { return success({ times: await timesDisplay(), propertiesSeparate: await getSetting<boolean>('properties_separate', true), teamName: await getSetting<string>('team_name', 'Team'), teamStaffChips: await getSetting<string[]>('team_staff_chips', DEFAULT_TEAM_STAFF_CHIPS), propertyTypes: await getSetting<string[]>('property_types', DEFAULT_PROPERTY_TYPES), timesMissingFrom: await getSetting<string>('times_missing_from', '2025-05-14'), canEditTypes: isOwnerLevel(session.user as never) }) } catch (e) { return handleError('shop-settings GET', e) }
+  try { return success({ times: await timesDisplay(), propertiesSeparate: await getSetting<boolean>('properties_separate', true), teamName: await getSetting<string>('team_name', 'Team'), teamStaffChips: (await getSetting<string[]>('team_staff_chips', DEFAULT_TEAM_STAFF_CHIPS)).filter(k => TEAM_STAFF_CHOICES.includes(k)), propertyTypes: await getSetting<string[]>('property_types', DEFAULT_PROPERTY_TYPES), timesMissingFrom: await getSetting<string>('times_missing_from', '2025-05-14'), canEditTypes: isOwnerLevel(session.user as never) }) } catch (e) { return handleError('shop-settings GET', e) }
 }
 export async function PATCH(req: NextRequest) {
   const { session, error } = await requireAuth()

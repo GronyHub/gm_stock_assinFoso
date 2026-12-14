@@ -15,8 +15,8 @@ export default function HubTeamPage({ h, sections, onClose }: { h: HubCtx; secti
   const cur = all.find(s => s.key === key) ?? all[0]
   return (
     <div className="fixed inset-x-0 top-[var(--toprow-h,0px)] bottom-[var(--tabs-h,56px)] z-[74] flex flex-col bg-white" role="dialog" aria-label="Team">
-      <ChipLine title={teamLabel} items={all} cur={cur.key} onPick={setKey} />
-      <div className="min-h-0 flex-1 overflow-y-auto pb-4">{cur.node}</div>
+      <ChipLine title={teamLabel} items={all} cur={cur?.key ?? ""} onPick={setKey} />
+      <div className="min-h-0 flex-1 overflow-y-auto pb-4">{cur ? cur.node : <p className="p-3 text-sm text-gray-500">Nothing here for you yet. Done, Points, Tasks and rules, Training, Rota and Time are on the bottom bar.</p>}</div>
     </div>
   )
 }
