@@ -88,7 +88,7 @@ async function computeReconciliation(): Promise<ReconciledCount[]> {
   // activity on the days in between just never got counted against it.
   const dayRows = await sql`
     WITH daily_counts AS (
-      SELECT item_id, count_date::date AS d, SUM(quantity_counted) AS qty_counted, MAX(notes) AS notes
+      SELECT item_id, count_date::date AS d, SUM(quantity_counted) AS qty_counted, MAX(notes) AS notes, MAX(counted_at) FILTER (WHERE COALESCE(notes, '') NOT ILIKE '%PACK RESET%') AS cat
       FROM stock_counts GROUP BY item_id, count_date::date
     ),
     -- eff_d is the date a count is actually reconciled/reported against:
@@ -101,11 +101,12 @@ async function computeReconciliation(): Promise<ReconciledCount[]> {
     dated_counts AS (
       SELECT item_id, d,
              CASE WHEN d >= ${SHIFT_START}::date AND d < ${SHIFT_END}::date THEN d - 1 ELSE d END AS eff_d,
-             qty_counted, notes
+             qty_counted, notes, cat
       FROM daily_counts
     ),
     counts_seq AS (
-      SELECT item_id, d, eff_d, qty_counted, notes,
+      SELECT item_id, d, eff_d, qty_counted, notes, cat,
+             LAG(cat) OVER (PARTITION BY item_id ORDER BY d) AS prev_cat,
              LAG(eff_d) OVER (PARTITION BY item_id ORDER BY d) AS prev_d,
              LAG(qty_counted) OVER (PARTITION BY item_id ORDER BY d) AS prev_count
       FROM dated_counts
@@ -117,34 +118,31 @@ async function computeReconciliation(): Promise<ReconciledCount[]> {
             cs.prev_count
             + COALESCE((
                 SELECT SUM(bl.quantity) FROM bill_lines bl JOIN bills b ON b.id = bl.bill_id
-                WHERE bl.item_id = cs.item_id AND b.bill_date::date > cs.prev_d AND b.bill_date::date <= cs.eff_d
+                WHERE bl.item_id = cs.item_id AND gm_after_count(b.bill_date::date, b.imported_at, cs.prev_d, cs.prev_cat) AND NOT gm_after_count(b.bill_date::date, b.imported_at, cs.eff_d, cs.cat)
               ), 0)
             + COALESCE((
                 SELECT SUM(srl.quantity * COALESCE(i2.units_per_pack, 1))
-                FROM sales_receipt_lines srl
-                JOIN sales_receipts sr ON sr.id = srl.receipt_id
+                FROM sales_events srl
                 JOIN items i2 ON i2.id = srl.item_id
                 WHERE i2.converts_to_item_id = cs.item_id
                   AND COALESCE(i2.product_type, 'goods') <> 'service'
-                  AND sr.customer_name = 'Grony Multimedia as Customer'
-                  AND sr.receipt_date::date > cs.prev_d AND sr.receipt_date::date <= cs.eff_d
+                  AND srl.customer_name = 'Grony Multimedia as Customer'
+                  AND gm_after_count(srl.receipt_date::date, srl.at, cs.prev_d, cs.prev_cat) AND NOT gm_after_count(srl.receipt_date::date, srl.at, cs.eff_d, cs.cat)
               ), 0)
             - COALESCE((
                 SELECT SUM(srl.quantity)
-                FROM sales_receipt_lines srl
-                JOIN sales_receipts sr ON sr.id = srl.receipt_id
+                FROM sales_events srl
                 WHERE srl.item_id = cs.item_id
-                  AND sr.receipt_date::date > cs.prev_d AND sr.receipt_date::date <= cs.eff_d
+                  AND gm_after_count(srl.receipt_date::date, srl.at, cs.prev_d, cs.prev_cat) AND NOT gm_after_count(srl.receipt_date::date, srl.at, cs.eff_d, cs.cat)
               ), 0)
             - COALESCE((
                 SELECT SUM(srl.quantity * COALESCE(i2.units_per_pack, 1))
-                FROM sales_receipt_lines srl
-                JOIN sales_receipts sr ON sr.id = srl.receipt_id
+                FROM sales_events srl
                 JOIN items i2 ON i2.id = srl.item_id
                 WHERE i2.converts_to_item_id = cs.item_id
                   AND i2.product_type = 'service'
-                  AND (sr.customer_name IS NULL OR sr.customer_name <> 'Grony Multimedia as Customer')
-                  AND sr.receipt_date::date > cs.prev_d AND sr.receipt_date::date <= cs.eff_d
+                  AND (srl.customer_name IS NULL OR srl.customer_name <> 'Grony Multimedia as Customer')
+                  AND gm_after_count(srl.receipt_date::date, srl.at, cs.prev_d, cs.prev_cat) AND NOT gm_after_count(srl.receipt_date::date, srl.at, cs.eff_d, cs.cat)
               ), 0)
           )
         ELSE NULL END AS expected

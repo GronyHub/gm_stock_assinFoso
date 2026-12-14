@@ -38,7 +38,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
   // Keep the previous value so the count cell can show its edit history.
   const [before] = await sql`
-    SELECT item_id, count_date::date::text AS count_date, quantity_counted, counted_by
+    SELECT item_id, count_date::date::text AS count_date, quantity_counted, counted_by, CASE WHEN COALESCE(notes, '') ILIKE '%PACK RESET%' THEN NULL ELSE counted_at END AS counted_at
     FROM stock_counts WHERE id = ${countId}
   `
 
@@ -48,7 +48,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     // Deepening a loss (or creating one) on edit needs the same acknowledgement
     // as a fresh count: a reason, plus the manager's response for non-managers.
     const isManager = isOwnerLevel(session.user as any)
-    const expected = await expectedStockAt(before.item_id, before.count_date)
+    const expected = await expectedStockAt(before.item_id, before.count_date, (before as { counted_at?: string | Date | null }).counted_at ?? null)
     const lossQty = expected !== null ? parseFloat((expected - Number(quantity_counted)).toFixed(4)) : 0
     const worsens = Number(quantity_counted) < Number(before.quantity_counted)
     // More than the system expects is allowed: saved as counted and recorded as a gain.
