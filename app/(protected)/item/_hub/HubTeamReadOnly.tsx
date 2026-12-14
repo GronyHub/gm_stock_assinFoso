@@ -62,12 +62,12 @@ export function TeamBody({ h, onPerson, rotaOnly }: { h: HubCtx; onPerson?: (nam
           <button type="button" onClick={() => setOffset(0)} className="mx-1 rounded bg-white px-2 py-0.5 text-[11px] font-bold text-gray-700 ring-1 ring-gray-300">This week</button>
           <button type="button" onClick={() => setOffset(o => o + 1)} aria-label="Later week" className="rounded bg-white px-2 py-0.5 text-[13px] font-bold text-gray-700 ring-1 ring-gray-300">›</button>
         </div>
-        <div className="overflow-x-auto px-2 py-2">
+        <div className="overflow-x-auto py-1">
           <table className="w-full min-w-[360px] border-collapse text-center text-[11px]">
             <thead><tr><th className="w-14 text-left font-bold text-gray-500" />{week.map((d, i) => <th key={d} className={`px-0.5 pb-1 font-bold ${d === today ? 'text-blue-700' : 'text-gray-500'}`}>{DAY[i]}<span className="block text-[10px] font-normal">{d.slice(8)}</span></th>)}</tr></thead>
             <tbody>{roster.map(s => (
               <tr key={s.username} className="border-t border-gray-100">
-                <td className="py-1.5 text-left text-[12px] font-bold text-gray-800">{cap(s.username)}</td>
+                <td className="py-1.5 pl-1.5 text-left text-[12px] font-bold text-gray-800">{cap(s.username)}</td>
                 {week.map(d => { const c = cell(s.username, d), off = !c || c.is_off || !c.sched_in
                   return <td key={d} className={`px-0.5 py-1.5 ${d === today ? 'bg-blue-50' : ''}`}>{off ? <span className="text-gray-300">{c?.is_off ? 'Off' : '—'}</span> : <span className="font-semibold text-gray-900">{hh(c!.sched_in)}<span className="block">{hh(c!.sched_out)}</span>{c!.role && <span className="block text-[9px] font-bold uppercase text-indigo-700">{c!.role}</span>}</span>}</td> })}
               </tr>))}</tbody>
