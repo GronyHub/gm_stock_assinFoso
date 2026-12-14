@@ -52,7 +52,8 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
   ]
   // Keep the page you are on in view when the row first shows and when you move between pages.
   // While the Team page is open it is the one highlighted bar button: nothing else looks selected behind it.
-  if (teamView || teamOwnerOpen) tabs.forEach(t => { t.active = t.key === 'team' })
+  // Only one place is selected at a time: while a page from the top row is open (Me, a person, Team) no bottom button is lit.
+  if (teamView || teamOwnerOpen || shop?.tab === 'todo') tabs.forEach(t => { t.active = false })
   const rowRef = useRef<HTMLElement | null>(null)
   const activeKey = tabs.find(t => t.active)?.key
   // The bar's height, so things that sit just above it (Live's search bar) know where to stand.
@@ -75,8 +76,8 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
       {tabs.map(t => (
         <button key={t.key} type="button" aria-label={t.label} aria-current={t.active ? 'page' : undefined}
           onClick={() => { h.setLiveEditingGridItemId(null); if (t.key !== 'team') { setTeamView(false); window.dispatchEvent(new CustomEvent('close-team')) } t.go(); onNavigate() }}
-          className={`relative flex min-h-[44px] min-w-[56px] flex-none flex-col items-center justify-center gap-0 px-1 pt-1 text-[10px] font-bold ${t.line ? 'border-l border-gray-300' : ''} ${t.active ? 'bg-blue-50 text-blue-700' : 'text-gray-600'}`}>
-          {t.active && <span className="absolute inset-x-3 top-0 h-[3px] rounded-b bg-blue-600" aria-hidden="true" />}
+          className={`relative flex min-h-[44px] min-w-[56px] flex-none flex-col items-center justify-center gap-0 px-1 pt-1 text-[10px] font-bold ${t.line ? 'border-l border-gray-300' : ''} ${t.active ? 'bg-[#14213D] text-white' : 'text-gray-600'}`}>
+          {t.active && <span className="absolute inset-x-1 top-0 h-[4px] rounded-b bg-amber-400" aria-hidden="true" />}
           <span className="relative text-[15px] leading-none" aria-hidden="true">{t.icon}{t.lock && <span className="absolute -left-2.5 -top-0.5 text-[9px]" title="Managers and owners only: staff do not see this">🔒</span>}{(t.badge ?? 0) > 0 && <span className={`absolute -right-3 -top-1 min-w-[16px] leading-[16px] rounded-full px-1 text-center text-[10px] font-bold text-white ${t.urgent ? 'bg-red-600' : 'bg-amber-500'}`}>{t.badge}</span>}</span>
           <span className="whitespace-nowrap">{t.label}</span>
         </button>

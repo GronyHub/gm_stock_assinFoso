@@ -189,7 +189,7 @@ export default function PresentStaffBar({ includeSelf, showPoints = true, roster
         {computed.filter(s => includeSelf || s.staff_name.toLowerCase() !== selfName.toLowerCase()).map(s => (
           <button key={s.staff_name} type="button" onClick={() => onOpenStaff(s.staff_name, 'times')}
             title={s.status === 'absent' ? 'Not clocked in today' : s.status === 'break' ? 'On break' : s.status === 'out' ? 'Clocked out' : 'View time details'}
-            className={`relative shrink-0 flex flex-col items-center justify-center gap-px ${includeSelf ? 'px-1' : 'px-1.5'} py-0.5 rounded-lg border shadow-sm transition ${activeStaff && activeStaff.toLowerCase() === s.staff_name.toLowerCase() ? 'border-blue-600 bg-blue-100 ring-2 ring-blue-500' : 'border-gray-300 bg-white hover:bg-gray-100 active:bg-gray-200'} ${s.status === 'absent' ? 'opacity-60' : ''}`}>
+            className={`relative shrink-0 flex flex-col items-center justify-center gap-px ${includeSelf ? 'px-1' : 'px-1.5'} py-0.5 rounded-lg border shadow-sm transition ${activeStaff && activeStaff.toLowerCase() === s.staff_name.toLowerCase() ? 'border-[#14213D] bg-amber-100 ring-[3px] ring-[#14213D] shadow-md' : 'border-gray-300 bg-white hover:bg-gray-100 active:bg-gray-200'} ${s.status === 'absent' ? 'opacity-60' : ''}`}>
             {(waitingBy?.[s.staff_name.toLowerCase()]?.total ?? 0) > 0 && <span title={`${waitingBy![s.staff_name.toLowerCase()].total} waiting for ${s.staff_name}${waitingBy![s.staff_name.toLowerCase()].now ? `, ${waitingBy![s.staff_name.toLowerCase()].now} overdue` : ''}`} className={`absolute ${includeSelf ? '-left-1 -top-1.5 min-w-[14px] text-[10px] leading-[14px]' : '-right-1 -top-1 min-w-[16px] text-[12px] leading-4'} z-10 rounded-full px-1 text-center font-extrabold text-white ${waitingBy![s.staff_name.toLowerCase()].now ? 'bg-red-600' : 'bg-amber-500'}`}>{waitingBy![s.staff_name.toLowerCase()].total > 99 ? '99+' : waitingBy![s.staff_name.toLowerCase()].total}</span>}
             {includeSelf ? (
               <span className="flex items-center gap-1">
@@ -219,7 +219,7 @@ export default function PresentStaffBar({ includeSelf, showPoints = true, roster
           </button>
         ))}
         <button type="button" onClick={() => onOpenShop?.()} title="The Shop: Done, Tasks and rules, Times"
-          className={`shrink-0 flex flex-col items-center justify-center gap-px ${includeSelf ? 'px-1' : 'px-1.5'} py-0.5 rounded-lg border shadow-sm transition ${shopActive ? 'border-blue-600 bg-blue-100 ring-2 ring-blue-500' : 'border-gray-300 bg-gray-100 hover:bg-gray-200 active:bg-gray-300'}`}>
+          className={`shrink-0 flex flex-col items-center justify-center gap-px ${includeSelf ? 'px-1' : 'px-1.5'} py-0.5 rounded-lg border shadow-sm transition ${shopActive ? 'border-[#14213D] bg-amber-100 ring-[3px] ring-[#14213D] shadow-md' : 'border-gray-300 bg-gray-100 hover:bg-gray-200 active:bg-gray-300'}`}>
           <span className={includeSelf ? 'text-[10px] font-extrabold text-gray-700 leading-[11px]' : 'text-[12px] font-semibold text-gray-700 leading-tight whitespace-nowrap'}>SHOP</span>
           {/* Today's total sales sits inside this box, like each person's own amount sits in theirs. */}
           {salesTotal && <span title="Today's total sales so far" className={`${includeSelf ? 'text-[11px] leading-[11px]' : 'text-[12px] leading-tight'} font-extrabold text-green-700 whitespace-nowrap tabular-nums`}>{salesTotal}</span>}
