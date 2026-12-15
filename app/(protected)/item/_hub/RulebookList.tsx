@@ -32,7 +32,7 @@ export default function RulebookList({ mode, person, boss, tools }: { mode: 'rul
     return !a || /^(all|everyone|any|staff|opener|closer)$/.test(a) || a.includes(person) || (a.includes('manager') && (isManagerName(person) || person === 'grony'))
   }
   const rows: Row[] = (laws ?? []).filter(l => (!l.status || l.status === 'live') && types.includes(String(l.law_type)) && forPerson(l)).map(l => ({
-    key: String(l.id), id: l.id, title: t(l.title) || t(l.text).slice(0, 90), text: t(l.text), page: pageOfLaw(l.category, l.subcategory) ?? 'Team',
+    key: String(l.id), id: l.id, title: t(l.text) || t(l.title), text: t(l.text), page: pageOfLaw(l.category, l.subcategory) ?? 'Team',
     kind: KIND[String(l.law_type)] ?? 'Rule', pts: l.points, who: whoOf(l), when: whenOf(l), mins: l.minutes ?? undefined, dos: t(l.dos), donts: t(l.donts), quiz: Number(l.quiz_n ?? 0), card: `/laws?law=${l.id}&embed=1`,
   }))
   const COLS: Record<string, EngineCol<Row>> = {
@@ -51,8 +51,8 @@ export default function RulebookList({ mode, person, boss, tools }: { mode: 'rul
   }
   const page = (title: string, line: string, keys: string[], wide = false): EnginePage => ({ title, line, keys, how: [], wide })
   const pages = mode === 'rules'
-    ? [page('Rule', 'The page it belongs to, who checks it, the points if broken.', ['page', 'kind', 'pts', 'who']), page('What it says', 'The rule in full.', ['text'], true), page('Do and don\'t', 'What to do and what not to do.', ['dos', 'donts'], true), page('Card', 'Its card, the quiz and (owner and Joe) change it.', ['card', 'quiz', ...(boss ? ['edit'] : [])])]
-    : [page('When', 'When it comes round, the page, the kind and the points if missed.', ['when', 'page', 'kind', 'pts']), page('Who', 'Who does it and how long it takes.', ['who', 'mins']), page('What it says', 'The task in full.', ['text'], true), page('Card', 'Its card and (owner and Joe) change it.', ['card', ...(boss ? ['edit'] : [])])]
+    ? [page('Rule', 'The page it belongs to, who checks it, the points if broken.', ['page', 'kind', 'pts', 'who']), page('Do and don\'t', 'What to do and what not to do.', ['dos', 'donts'], true), page('Card', 'Its card, the quiz and (owner and Joe) change it.', ['card', 'quiz', ...(boss ? ['edit'] : [])])]
+    : [page('When', 'When it comes round, the page, the kind and the points if missed.', ['when', 'page', 'kind', 'pts']), page('Who', 'Who does it and how long it takes.', ['who', 'mins']), page('Card', 'Its card and (owner and Joe) change it.', ['card', ...(boss ? ['edit'] : [])])]
   const uniq = (f: (r: Row) => string) => Array.from(new Set(rows.map(f).filter(Boolean))).sort()
   const chips: EngineChip<Row>[] = [
     ...uniq(r => r.page).map(p => ({ key: `p:${p}`, label: p, level: 'page', kind: 'info' as const, test: (r: Row) => r.page === p })),
@@ -70,9 +70,10 @@ export default function RulebookList({ mode, person, boss, tools }: { mode: 'rul
   return (
     <ListEngine<Row> searchToggle chipsSlotId={`${pk}-chips`} titleExtra={<><span id={`${pk}-chips`} className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]" />{tools}</>} noFlagsColumn noLawsPage chips={chips} chipsOneLine
       levelLabels={{ page: 'PAGE', kind: mode === 'rules' ? 'CHECKED BY' : 'KIND', who: 'WHO' }} sortOptions={SORTS} rows={rows} rowKey={r => r.key} persistKey={pk}
-      leftHeader={mode === 'rules' ? 'Rule' : 'Task'} leftWidth={150} leftSort={r => r.title.toLowerCase()} searchText={r => `${r.title} ${r.text} ${r.page} ${r.kind} ${r.who} ${r.dos} ${r.donts}`}
-      leftCell={r => <span className="line-clamp-2 min-w-0 pl-1.5 pr-1 text-[11px] leading-[12px] text-gray-900">{r.title}</span>}
-      rowHeight={r => (r.title.length > 34 ? 28 : 22)} cols={COLS} pages={pages} onRowClick={r => { if (!openTaskCard(r.card)) window.location.href = r.card }}
+      leftHeader={mode === 'rules' ? 'Rule' : 'Task'} leftWidth={210} leftSort={r => r.title.toLowerCase()} searchText={r => `${r.title} ${r.text} ${r.page} ${r.kind} ${r.who} ${r.dos} ${r.donts}`}
+      // The whole rule, wrapped over as many lines as it needs (15 Dec 2026: the separate "What it says" column only repeated it).
+      leftCell={r => <span className="block min-w-0 whitespace-normal break-words py-0.5 pl-1.5 pr-1 text-[11px] leading-[13px] text-gray-900">{r.title}</span>}
+      rowHeight={r => 6 + 13 * Math.max(1, Math.ceil(r.title.length / 34))} cols={COLS} pages={pages} onRowClick={r => { if (!openTaskCard(r.card)) window.location.href = r.card }}
       emptyText={mode === 'rules' ? 'No rules here.' : 'No set tasks here.'} />
   )
 }
