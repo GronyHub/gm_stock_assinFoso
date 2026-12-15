@@ -491,7 +491,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
     let raf = 0
     const update = () => {
       raf = 0
-      const base = sticky.getBoundingClientRect().top + sticky.offsetHeight - (stripEl.current?.offsetHeight ?? 0)
+      const base = sticky.getBoundingClientRect().bottom   // the strip overlays below the headers and takes no room, so it never moves the rows
       let key: string | null = null
       root.querySelectorAll<HTMLElement>('[data-gband]').forEach(el => { if (el.getBoundingClientRect().top <= base + 1) key = el.getAttribute('data-gband') })
       setStickKey(k => (k === key ? k : key))
@@ -624,7 +624,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
             </div>
           </div>
         </div>}
-        {stickBand && !lawsPage && <div ref={stripEl} className="border-y-2 border-red-500 bg-slate-100">{p.leftCell(stickBand.row, 0, { depth: 0, hasChildren: false, expanded: false, toggle: () => {} })}</div>}
+        {stickBand && !lawsPage && <div ref={stripEl} className="absolute inset-x-0 top-full z-20 border-y-2 border-red-500 bg-slate-100">{p.leftCell(stickBand.row, 0, { depth: 0, hasChildren: false, expanded: false, toggle: () => {} })}</div>}
       </div>
       {!lawsPage && p.belowChips?.(filter)}
       {lawsPage && (p.lawsArea || (sideOn && p.sidePage)) && (
@@ -642,7 +642,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
         {/* The frozen columns never scroll, so a swipe to the right on them is what opens the laws; the scrolling columns only ever scroll. */}
         <div className="shrink-0" style={{ width: W_ALL }} onTouchStart={ev => { drag.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, done: false } }} onTouchMove={ev => { const d = drag.current; if (!d || d.done || !(p.lawsArea || p.onFrozenSwipe || p.sidePage)) return; const dx = ev.touches[0].clientX - d.x, dy = Math.abs(ev.touches[0].clientY - d.y); if (dy >= 30) return; if (dx > 60) { d.done = true; if (p.lawsArea && !p.noLawsPage) setLawsPage(true); else p.onFrozenSwipe?.(1) } else if (dx < -60) { d.done = true; if (p.sidePage) openSide(); else p.onFrozenSwipe?.(-1) } }} onTouchEnd={() => { drag.current = null }}>
           {visible.slice(0, shown).map(({ row: r, depth, band }, i) => (
-            <div key={p.rowKey(r)} {...(band ? { 'data-gband': p.rowKey(r) } : {})} onClick={() => rowTap(r)} {...(p.rowProps?.(r) ?? {})} style={p.rowHeight ? { height: p.rowHeight(r, pages[pageIdx]?.keys ?? [], pageW) } : undefined} className={`flex ${p.rowHeight ? '' : 'h-6'} cursor-pointer select-none items-center ${band ? 'border-y-2 border-red-500' : 'border-b border-slate-200'} text-[11px] [-webkit-touch-callout:none] active:bg-blue-100 ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
+            <div key={p.rowKey(r)} {...(band ? { 'data-gband': p.rowKey(r) } : {})} onClick={() => rowTap(r)} {...(p.rowProps?.(r) ?? {})} style={p.rowHeight ? { height: p.rowHeight(r, pages[pageIdx]?.keys ?? [], pageW) } : undefined} className={`flex ${p.rowHeight ? '' : 'h-6'} cursor-pointer select-none items-center ${band ? 'border-y-2 border-red-500 bg-slate-100' : 'border-b border-slate-200'} text-[11px] [-webkit-touch-callout:none] active:bg-blue-100 ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
               {frozenCols.length === 0
                 ? p.leftCell(r, i, { depth, hasChildren: kids(r).length > 0, expanded: isOpen(r), toggle: () => toggleKey(p.rowKey(r)) })
                 : <>
@@ -655,7 +655,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
         <div ref={wrapEl} onScroll={e => { const sl = e.currentTarget.scrollLeft; if (hdrInner.current) hdrInner.current.style.transform = `translateX(${-sl}px)`; const i = Math.max(0, Math.min(pages.length - 1, Math.max(0, pageXs.reduce((acc, x, k) => (sl + pageW / 3 >= x ? k : acc), 0)))); setPageIdx(q => (q === i ? q : i)) }} className="min-w-0 flex-1 snap-x snap-mandatory overflow-x-auto">
           <div style={{ width: totalW }}>
             {visible.slice(0, shown).map(({ row: r, band }, i) => (
-              <div key={p.rowKey(r)} onClick={() => rowTap(r)} {...(p.rowProps?.(r) ?? {})} style={p.rowHeight ? { height: p.rowHeight(r, pages[pageIdx]?.keys ?? [], pageW) } : undefined} className={`flex ${p.rowHeight ? '' : 'h-6'} cursor-pointer select-none items-center ${band ? 'border-y-2 border-red-500' : 'border-b border-slate-200'} text-[11px] tabular-nums [-webkit-touch-callout:none] [&_input]:select-text ${p.rowStrike?.(r) ? '[&_*]:line-through [&_*]:decoration-gray-400 text-gray-400' : ''} ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
+              <div key={p.rowKey(r)} onClick={() => rowTap(r)} {...(p.rowProps?.(r) ?? {})} style={p.rowHeight ? { height: p.rowHeight(r, pages[pageIdx]?.keys ?? [], pageW) } : undefined} className={`flex ${p.rowHeight ? '' : 'h-6'} cursor-pointer select-none items-center ${band ? 'border-y-2 border-red-500 bg-slate-100' : 'border-b border-slate-200'} text-[11px] tabular-nums [-webkit-touch-callout:none] [&_input]:select-text ${p.rowStrike?.(r) ? '[&_*]:line-through [&_*]:decoration-gray-400 text-gray-400' : ''} ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
                 {laid.map((pg, pi) => (
                   <div key={pi} className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageWs[pi] }}>
                     {pages[pi]?.custom ? p.customCell?.(r) : pg.map(({ key, col, w }) => <span key={key} className={`shrink-0 px-0.5 ${col.align === 'left' ? 'text-left' : 'text-right'}`} style={{ width: w }}>{cell(col, r)}</span>)}

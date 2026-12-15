@@ -124,7 +124,7 @@ export default function RulebookList({ mode, person, boss, tools }: { mode: 'rul
   if (d === null) return <p className="px-2 py-3 text-[13px] text-gray-400">Loading…</p>
   const nSug = rows.filter(r => r.tasks.some(b => b.suggested) || r.rule?.suggested).length
   const perPage = new Map<string, { r: number; t: number }>()
-  for (const r of rows) { const c = perPage.get(r.page) ?? { r: 0, t: 0 }; if (r.isRule) c.r++; else c.t++; perPage.set(r.page, c) }
+  for (const r of rows) { if (r.empty) continue; const c = perPage.get(r.page) ?? { r: 0, t: 0 }; if (r.isRule) c.r++; else c.t++; perPage.set(r.page, c) }
   const accept = async () => { if (window.confirm(`Accept all ${d.suggestions.length} suggested links? You can still remove any one afterwards.`) && await patch({ action: 'accept-all' })) load() }
   return (
     <>
@@ -133,13 +133,13 @@ export default function RulebookList({ mode, person, boss, tools }: { mode: 'rul
         leftHeader={mode === 'rules' ? 'Rule' : mode === 'tasks' ? 'Task' : 'Rule or task'} leftWidth={mode === 'rules' ? 170 : mode === 'both' ? 200 : 180} leftSort={r => r.title.toLowerCase()} searchText={r => `${r.title} ${r.page} ${r.kind} ${r.who} ${r.tasks.map(b => b.title).join(' ')} ${r.rule?.text ?? ''}`}
         // The whole rule (or task), wrapped over as many lines as it needs; the row is as tall as the longer of that and its stacked tasks.
         leftCell={r => (r.band != null
-          ? <span className="block min-w-0 truncate bg-slate-100 pl-1.5 text-[10px] font-extrabold uppercase tracking-wide leading-[14px] text-[#14213D]">{r.page} Page · {perPage.get(r.page)?.r ?? 0} R · {perPage.get(r.page)?.t ?? 0} T</span>
+          ? <span className="block min-w-0 truncate pl-1.5 text-[10px] font-extrabold uppercase tracking-wide leading-[14px] text-[#14213D]">{r.page} Page · {perPage.get(r.page)?.r ?? 0} R · {perPage.get(r.page)?.t ?? 0} T</span>
           : r.empty
           ? <span className="flex min-w-0 items-center gap-2 pl-1.5 text-[11px] italic leading-[16px] text-gray-400">Nothing yet{canEdit && <button type="button" onClick={e => { e.stopPropagation(); setMoveHere(r.page) }} className="not-italic font-bold text-blue-600">＋ Move one here</button>}</span>
           : <span className="flex min-w-0 items-start gap-1 py-0.5 pl-1.5 pr-1 text-[11px] leading-[13px] text-gray-900">
               {mode === 'both' && <span title={r.isRule ? 'Rule' : 'Task'} className={`mt-px shrink-0 rounded px-1 text-[9px] font-extrabold leading-[12px] ${r.isRule ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'}`}>{r.isRule ? 'R' : 'T'}</span>}
               <span className="min-w-0 whitespace-normal break-words">{r.title}</span></span>)}
-        rowHeight={r => (r.band != null ? 14 : r.empty ? 18 : 6 + LINE * Math.max(1, Math.ceil(r.title.length / (mode === 'rules' ? 28 : mode === 'both' ? 26 : 30)), r.tasks.length))}
+        rowHeight={r => (r.band != null ? 20 : r.empty ? 18 : 6 + LINE * Math.max(1, Math.ceil(r.title.length / (mode === 'rules' ? 28 : mode === 'both' ? 26 : 30)), r.tasks.length))}
         {...(mode === 'both' ? { groupKey: (r: Row) => r.page, groupRow: (r: Row): Row => ({ ...r, key: `band:${r.page}`, band: 1, tasks: [], rule: null }) } : {})} cols={COLS} pages={pages} onRowClick={r => { if (r.band != null || r.empty) return; if (!openTaskCard(r.card)) window.location.href = r.card }}
         emptyText={mode === 'rules' ? 'No rules here.' : mode === 'tasks' ? 'No set tasks here.' : 'No rules or tasks here.'} />
       {sheetRow && <LinkSheet mode={sheetRow.isRule ? 'rules' : 'tasks'} row={sheetRow} data={d} onClose={() => setSheet(null)} onChanged={load} onSettings={id => setSettingsFor(id)} />}
