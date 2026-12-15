@@ -120,14 +120,14 @@ async function myDayBuild(me: string, user: unknown, opts: DayOpts = {}): Promis
   // Standing duties and the personal items that wait until dealt with. Cards that answer the item right here (clock notices, approvals, questions, CCTV, sanctions) hide their tile.
   const STAND: Record<string, { href?: string; hub?: string; inline?: boolean; own?: string }> = {
     cctv: { href: '/cctv-review' }, approve: { hub: 'waiting', inline: true },
-    mytasks: { hub: 'tasks', own: 'Tasks assigned to you' }, queries: { inline: true, own: 'Questions waiting for your answer' }, ack: { hub: 'violations', own: 'Penalty points logged against you' },
+    mytasks: { hub: 'tasks', own: 'Tasks assigned to you' }, mytask: { hub: 'tasks' }, queries: { inline: true, own: 'Questions waiting for your answer' }, ack: { hub: 'violations', own: 'Penalty points logged against you' },
     'clock-prev': { inline: true, own: 'You did not clock out' }, 'clock-auto': { inline: true, own: 'Check your clock times' }, sanctions: { href: '/penalties', inline: true },
     violations: { href: '/penalties', inline: true }, drafts: { href: '/laws-drafts' }, 'pending-jobs': { href: '/pending-jobs' },
   }
   for (const d of mine.filter(x => x.kind === 'standing')) {
     const k = d.key.split(':')[1], m = STAND[k] ?? {}
     const done = d.state === 'done'
-    add({ key: `${k}-${d.key.split(':').slice(2).join('-')}`, icon: ({ sign: '✍', quiz: '📝', cctv: '🎥', approve: '🕐', mytasks: '📌', queries: '❓', ack: '⚖', sanctions: '⚖', violations: '⚖', drafts: '📜', 'pending-jobs': '🧾' } as Record<string, string>)[k] ?? '🕐',
+    add({ key: `${k}-${d.key.split(':').slice(2).join('-')}`, icon: ({ sign: '✍', quiz: '📝', cctv: '🎥', approve: '🕐', mytasks: '📌', mytask: '📌', queries: '❓', ack: '⚖', sanctions: '⚖', violations: '⚖', drafts: '📜', 'pending-jobs': '🧾' } as Record<string, string>)[k] ?? '🕐',
       title: !opts.viewing && !opts.plain && m.own ? m.own : d.title, detail: d.detail ?? '', count: done ? 0 : d.count ?? 1, state: done ? 'done' : undefined, urgency: urg(d), href: m.href, hub: m.hub, inline: m.inline, ...meta(d) })
   }
   const order = { now: 0, soon: 1, later: 2 }

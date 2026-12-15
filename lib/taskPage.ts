@@ -21,7 +21,7 @@ export const pageOfFlag = (flagPage: string | null | undefined) => (flagPage ? F
 const TEAM_CHIP: Record<string, string> = {
   'clock-prev': 'Time', 'clock-auto': 'Time', 'extra-time': 'Time', approve: 'Time', cctv: 'Time', queries: 'Time',
   ack: 'Points', sanctions: 'Points', violations: 'Points',
-  mytasks: 'Tasks', confirm: 'Tasks',
+  mytasks: 'Tasks', mytask: 'Tasks', confirm: 'Tasks',
   drafts: 'Tasks and rules', deadline: 'Tasks and rules', target: 'Tasks and rules', tick: 'Tasks and rules',
   cashdiff: '', 'pending-jobs': '',
 }

@@ -99,10 +99,17 @@ export async function personalDuties(): Promise<Duty[]> {
   const mk = (key: keyof typeof PERSONAL, owner: string | null, count: number, late: boolean, extra?: string): Duty => ({ kind: 'standing', key: `s:${key}:${owner ?? 'team'}`, id: -1, title: PERSONAL[key].title, time: '', due: 24 * 60 + 1, owner, role: null,
     category: 'Standing duty', lawType: null, lawId: null, href: STAND_HREF[key], typeLabel: PERSONAL[key].type, mgr: ['Decision', 'Confirm'].includes(PERSONAL[key].type), state: late ? 'late' : 'now', count, detail: `${PERSONAL[key].detail}${extra ? ' ' + extra : ''}` })
   try {
-    // A one-off to-do due today has its own tile (otherDuties), so it is not counted here too.
-    const r = await sql`SELECT LOWER(assigned_to) AS p, COUNT(*)::int AS n, MIN(substr(due_date::text, 1, 10)) AS first_due FROM custom_tasks WHERE assigned_to IS NOT NULL AND NOT COALESCE(done, false) AND (due_date IS NULL OR substr(due_date::text, 1, 10) <= ${todayKey})
-      AND NOT (COALESCE(submenu, '') = 'To do' AND substr(due_date::text, 1, 10) = ${todayKey}) GROUP BY 1`
-    for (const x of r) if (num(x.n) > 0) out.push(mk('mytasks', String(x.p), num(x.n), !!x.first_due && String(x.first_due) < todayKey, x.first_due && String(x.first_due) < todayKey ? 'One or more are past their due date.' : ''))
+    // Each assigned to-do is its own row (15 Dec 2026; it used to be one "Tasks assigned" row with a count), so it reads like every other task.
+    // A one-off to-do due today has its own tile (otherDuties), so it is not listed here too. App tasks (the app's own build list for the owner)
+    // are not shop work: they are on Guide > App tasks.
+    const r = await sql`SELECT id, LOWER(assigned_to) AS p, title, notes, substr(due_date::text, 1, 10) AS due FROM custom_tasks WHERE assigned_to IS NOT NULL AND NOT COALESCE(done, false)
+      AND COALESCE(task_type, '') <> 'App task' AND (due_date IS NULL OR substr(due_date::text, 1, 10) <= ${todayKey})
+      AND NOT (COALESCE(submenu, '') = 'To do' AND substr(due_date::text, 1, 10) = ${todayKey}) ORDER BY due_date NULLS LAST, id LIMIT 300`
+    for (const x of r) {
+      const late = !!x.due && String(x.due) < todayKey
+      out.push({ ...mk('mytasks', String(x.p), 1, late, ''), key: `s:mytask:${String(x.p)}:${x.id}`, title: String(x.title), typeLabel: 'To-do', mgr: false,
+        detail: `${x.notes ? String(x.notes).slice(0, 300) : 'A to-do given to them.'}${x.due ? ` Due ${x.due}.` : ''}` })
+    }
   } catch { /* leave out */ }
   try { const r = await sql`SELECT staff AS p, COUNT(*)::int AS n FROM staff_queries WHERE status = 'open' GROUP BY 1`; for (const x of r) if (num(x.n) > 0) out.push(mk('queries', String(x.p), num(x.n), true)) } catch { /* leave out */ }
   try { const r = await sql`SELECT staff AS p, COUNT(*)::int AS n FROM staff_penalties WHERE status IN ('active', 'pending') AND source = 'manual' AND ack_at IS NULL AND created_at > now() - interval '30 days' GROUP BY 1`; for (const x of r) if (num(x.n) > 0) out.push(mk('ack', String(x.p), num(x.n), false)) } catch { /* leave out */ }

@@ -28,6 +28,8 @@ import ShopRota from '../_components/ShopRota'
 import PersonWaiting from '@/components/PersonWaiting'
 import TeamTaskTools from '@/components/TeamTaskTools'
 import SubPages from './SubPages'
+import RulebookList from './RulebookList'
+import AppTasksList from '@/components/AppTasksList'
 import AdvertFilesPage from '@/components/AdvertFilesPage'
 import LawSearch from '@/components/LawSearch'
 import ActivityDurationsPanel from '../_components/ActivityDurationsPanel'
@@ -117,7 +119,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
       { key: 'meeting', label: 'Meeting', node: <div className="p-3"><StaffMeetingPanel staffRoster={STAFF_ROSTER} routablePages={routablePages} /></div> },
       ...(canSeeTeam ? [{ key: 'pay', label: 'Pay', node: staff('team_payments') }] : []),
       ...(isOwnerOrJoe ? [{ key: 'profile', label: 'Profile', node: <EachPerson render={n => <><PersonProfileView who={n} /><HrRecords person={n} /></>} /> }] : []),
-      { key: 'guide', label: 'Guide', node: <SubPages pages={[{ key: 'guide', label: 'Guide', node: <iframe key="og" src="/owner-guide" title="Owner Guide" className="h-[75vh] w-full border-0" /> }, { key: 'appinfo', label: 'App info', node: <div className="p-2"><GronyManageContent view={'app_info' as ManageView} canManage={canManage} categoryIds={fixedCategoryIds} openerViolations={openerViolations} assignments={assignments} deadlines={deadlines} assignedBy={assignedBy} assignedOn={assignedOn} vSettings={vSettings} onGoToViolation={goToViolation} missingClosingReportsCount={0} onOpenStaff={() => openShop('times')} propertiesInitialTab={propertiesInitialTab} /></div> }]} /> },
+      { key: 'guide', label: 'Guide', node: <SubPages pages={[{ key: 'guide', label: 'Guide', node: <iframe key="og" src="/owner-guide" title="Owner Guide" className="h-[75vh] w-full border-0" /> }, { key: 'appinfo', label: 'App info', node: <div className="p-2"><GronyManageContent view={'app_info' as ManageView} canManage={canManage} categoryIds={fixedCategoryIds} openerViolations={openerViolations} assignments={assignments} deadlines={deadlines} assignedBy={assignedBy} assignedOn={assignedOn} vSettings={vSettings} onGoToViolation={goToViolation} missingClosingReportsCount={0} onOpenStaff={() => openShop('times')} propertiesInitialTab={propertiesInitialTab} /></div> }, { key: 'apptasks', label: 'App tasks', node: <AppTasksList /> }]} /> },
     ] : []
     const isSelf = person === self
     return [
@@ -235,12 +237,19 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
                     const pt = (key: string) => (w: string) => <StaffMemberPersonalTab key={w + key} hideTabs staffName={w} initialTab={key as never} username={h.username} role={h.role} canManage={h.canManage} staffRoster={STAFF_ROSTER} routablePages={h.routablePages} categoryIds={h.fixedCategoryIds} />
                     if (shop.tab === 'b:done') return <WhoPage key="d" id="b:done" title="Done" me={me} boss={boss} everyone={<TodayContent />} person={pt('done')} />
                     if (shop.tab === 'b:points') return <WhoPage key="p" id="b:points" title="Points" me={me} boss={boss} everyone={boss ? <iframe key="pen" src="/penalties" title="Penalty Points" className="h-[75vh] w-full border-0" /> : null} person={pt('violations')} />
-                    if (shop.tab === 'b:rules') return <WhoPage key="r" id="b:rules" title="Tasks and rules" me={me} boss={boss} everyone={<SubPages pages={[{ key: 'search', label: 'Rules', node: <div className="p-2"><LawSearch /></div> }, ...(boss ? [{ key: 'all', label: 'To-dos', node: <iframe key="not" src="/handbook-announcements" title="Tasks and notices" className="h-[75vh] w-full border-0" /> }, { key: 'questions', label: 'Questions', node: <iframe key="qg" src="/laws/groups" title="Question groups" className="h-[75vh] w-full border-0" /> }] : [])]} />} person={pt('laws')} />
+                    // Rules only (15 Dec 2026): the 97 rules that are kept or broken, never done. Tasks are on Tasks; to-dos are rows there too.
+                    if (shop.tab === 'b:rules') {
+                      const ruleTools = boss ? <>
+                        <button type="button" onClick={() => setShop({ tab: 'laws', src: '/laws' })} title="Add or change a rule (the rulebook by topic)" aria-label="Add a rule" className="chip-xs flex h-5 shrink-0 items-center rounded-full border border-white/50 px-1 text-[10px]">＋</button>
+                        <button type="button" onClick={() => setShop({ tab: 'laws', src: '/laws/groups' })} title="Question groups: rules turned into quiz questions for staff" aria-label="Question groups" className="chip-xs flex h-5 shrink-0 items-center rounded-full border border-white/50 px-1 text-[10px]">❓</button>
+                      </> : null
+                      return <WhoPage key="r" id="b:rules" title="Rules" me={me} boss={boss} everyone={<RulebookList mode="rules" boss={boss} tools={ruleTools} />} person={w => <RulebookList key={w} mode="rules" person={w} boss={boss} />} />
+                    }
                     // The rest of the old Team page (14 Dec 2026): the same contents, now each a bottom-bar page with a Who line.
                     const team = (k: string) => waitingSections({ person: '', self: me, canManage: true }).find(x => x.key === k)?.node ?? null
                     const one = (w: string, k: string) => waitingSections({ person: w, self: me, canManage: boss || !!canManage }).find(x => x.key === k)?.node ?? <p className="p-3 text-sm text-gray-500">Nothing to show here.</p>
                     const seeAs = (w: string) => (boss && w !== me ? <button type="button" title={`See the app as ${staffLabel(w)}`} aria-label={`See the app as ${staffLabel(w)}`} onClick={() => { void fetch('/api/impersonate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: w }) }).then(r => { if (r.ok) window.location.href = '/item' }) }} className="shrink-0 rounded-full bg-amber-100 px-1.5 text-[12px] leading-5">👁</button> : null)
-                    if (shop.tab === 'b:tasks') return <WhoPage key={'k' + pickTick} id="b:tasks" title="Tasks" me={me} boss={boss} end={seeAs} everyone={boss ? team('tasks') : null} person={w => (w === me ? <PersonWaiting /> : <PersonWaiting forName={w} />)} />
+                    if (shop.tab === 'b:tasks') return <WhoPage key={'k' + pickTick} id="b:tasks" title="Tasks" me={me} boss={boss} end={seeAs} extra={boss ? [{ key: '__set', label: 'All set tasks', node: <RulebookList mode="tasks" boss={boss} /> }] : undefined} everyone={boss ? team('tasks') : null} person={w => (w === me ? <PersonWaiting /> : <PersonWaiting forName={w} />)} />
                     if (shop.tab === 'b:summary') return <WhoPage key="s" id="b:summary" title="Summary" me={me} boss={boss} everyone={boss ? team('summary') : null} person={w => <PersonSummary key={w} who={w} />} />
                     if (shop.tab === 'b:dress') return <WhoPage key="dr" id="b:dress" title="Dress and display" me={me} boss={boss} everyone={boss ? team('dress') : null} person={w => one(w, 'dressCode')} />
                     if (shop.tab === 'b:meeting') return <WhoPage key="m" id="b:meeting" title="Meeting" me={me} boss={boss} everyone={boss ? team('meeting') : null} person={pt('meeting')} />
@@ -353,7 +362,7 @@ let timesWho: string | null = null   // a link asked for this person's times
 function TimesPage({ who, boss, team, person }: { who: string; boss: boolean; team: React.ReactNode; person: (p: string) => React.ReactNode }) {
   // Staff land on their own times (where they clock in); the owner and Joe on Everyone.
   const [sel, setSel] = useState(() => { const w = timesWho; timesWho = null; return w && (boss || w === who) ? w : boss ? '' : who })
-  useEffect(() => { window.dispatchEvent(new CustomEvent('who-picked', { detail: sel })); return () => { window.dispatchEvent(new CustomEvent('who-picked', { detail: '' })) } }, [sel])
+  useEffect(() => { window.dispatchEvent(new CustomEvent('who-picked', { detail: sel.startsWith('__') ? '' : sel })); return () => { window.dispatchEvent(new CustomEvent('who-picked', { detail: '' })) } }, [sel])
   const people = boss ? ACTIVE_STAFF_ORDERED : [who]
   return (<>
     <ChipLine title="Time" items={[{ key: '', label: 'Everyone' }, ...people.map(p => ({ key: p, label: p === who ? 'Me' : staffLabel(p) }))]} cur={sel} onPick={setSel} end={!sel ? <span id="time-tools" className="flex shrink-0 items-center gap-0.5" /> : undefined} />
@@ -374,12 +383,13 @@ function RotaPage({ boss, week, plan }: { boss: boolean; week: React.ReactNode; 
 
 // A bottom-bar page with a Who line: Everyone (when there is a whole-team view) and then each person (the owner and Joe) or Me (staff).
 const pendingWho: Record<string, string> = {}   // a link asked for this person on that page
-function WhoPage({ id, title, me, boss, everyone, person, end }: { id: string; title: string; me: string; boss: boolean; everyone: React.ReactNode | null; person: (p: string) => React.ReactNode; end?: (p: string) => React.ReactNode }) {
+// extra: more chips after the people, each with its own page (Tasks: All set tasks).
+function WhoPage({ id, title, me, boss, everyone, person, end, extra }: { id: string; title: string; me: string; boss: boolean; everyone: React.ReactNode | null; person: (p: string) => React.ReactNode; end?: (p: string) => React.ReactNode; extra?: { key: string; label: string; node: React.ReactNode }[] }) {
   const people = boss ? ACTIVE_STAFF_ORDERED : [me]
   const [sel, setSel] = useState(() => { const w = pendingWho[id]; delete pendingWho[id]; return w && people.includes(w) ? w : everyone ? '' : me })
-  useEffect(() => { window.dispatchEvent(new CustomEvent('who-picked', { detail: sel })); return () => { window.dispatchEvent(new CustomEvent('who-picked', { detail: '' })) } }, [sel])
+  useEffect(() => { window.dispatchEvent(new CustomEvent('who-picked', { detail: sel.startsWith('__') ? '' : sel })); return () => { window.dispatchEvent(new CustomEvent('who-picked', { detail: '' })) } }, [sel])
   return (<>
-    <ChipLine title={title} items={[...(everyone ? [{ key: '', label: 'Everyone' }] : []), ...people.map(p => ({ key: p, label: p === me ? 'Me' : staffLabel(p) }))]} cur={sel} onPick={setSel} end={sel && end ? end(sel) : undefined} />
-    {sel ? person(sel) : everyone}
+    <ChipLine title={title} items={[...(everyone ? [{ key: '', label: 'Everyone' }] : []), ...people.map(p => ({ key: p, label: p === me ? 'Me' : staffLabel(p) })), ...(extra ?? []).map(x => ({ key: x.key, label: x.label }))]} cur={sel} onPick={setSel} end={sel && end && !sel.startsWith('__') ? end(sel) : undefined} />
+    {extra?.find(x => x.key === sel)?.node ?? (sel ? person(sel) : everyone)}
   </>)
 }
