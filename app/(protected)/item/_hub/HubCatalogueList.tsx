@@ -108,6 +108,8 @@ FIX.pack = WHY('Pack usage over what was given', 'Count the packs to find a shor
 const WHY_PATTERN: Record<string, string> = { review: 'NEEDS REVIEW', dup: 'DUPLICATE', unlinked: 'UNLINKED', svc: 'SERVICE VIOLATION', empty: 'EMPTY DATA', alias: 'ALIAS NEEDS CHECK', notes: 'LEDGER NOTES', gmcstock: 'GMC STOCK', pack: 'USAGE EXCEEDS PACK' }
 // A flag law's key to the list's filter chip, so a "Today" chip lands on the right rows.
 // A fix task and the check that goes with it: its "to confirm" side in the To do list (No group <-> Group right).
+// Fix tasks whose figures are made on another page: their card has a button that opens that page, where the real fix is done.
+const SOURCE_OF_CHIP: Record<string, 'bills' | 'log'> = { nocp: 'bills', acpeq: 'bills', below: 'log', unlinked: 'log', unkqty: 'log' }
 const PAIR: Record<string, string> = { nogrp: 'grpok', nosp: 'spok' }
 // A fix-task rule's flag key -> the Live chip whose ⓘ card shows it.
 const FLAG_TO_FILTER: Record<string, string> = { needs_review: 'review', cost_gte_sp: 'cost', neg_soh: 'due', vcp_jump: 'vcp', no_sp: 'nosp', no_cp: 'nocp', no_group: 'nogrp', to_count: 'due', net_loss: 'loss', empty_row: 'empty', net_gain: 'gain', service_violation: 'svc', duplicates: 'dup', unlinked_named: 'unlinked', low_confidence_alias: 'alias', prezoho_notes: 'notes', gmc_overage: 'pack' }
@@ -476,7 +478,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     if (countMode || !session || allRows.length === 0) return
     const payload: Record<string, { label: string; ids: number[] }> = {}
     for (const f of FILTERS) {
-      if (['neg', 'over90', 'never', 'grpok', 'spok', 'due'].includes(f.key)) continue
+      if (['neg', 'over90', 'never', 'grpok', 'spok', 'due', 'vcp'].includes(f.key)) continue
       const test = checkKinds.includes(f.key) ? (r: Row) => f.test(r) && !confirmed(f.key, r) && !leftOut(f.key, r) : (r: Row) => f.test(r) && !leftOut(f.key, r)
       payload[f.key] = { label: f.label, ids: allRows.filter(r => test(r)).map(r => Number(r.item.id)).filter(Number.isFinite).sort((a, b) => a - b) }
     }
@@ -502,7 +504,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     gmcstock: 'Stock kept for use in the shop (GMC) that is running low.',
   }
   // On Live, Negative / Over 90d / Never counted are not separate tasks: they are rows of To count.
-  const chips: EngineChip<Row>[] = FILTERS.filter(f => countMode ? COUNT_KEYS.includes(f.key) : !['due', 'neg', 'over90', 'never'].includes(f.key)).map(f => {
+  const chips: EngineChip<Row>[] = FILTERS.filter(f => countMode ? COUNT_KEYS.includes(f.key) : !['due', 'neg', 'over90', 'never', 'vcp'].includes(f.key)).map(f => {
     const fx = countMode ? undefined : FIX[f.key]
     return { key: f.key, label: f.label, level: 'items', kind: f.kind, about: ABOUT[f.key], pair: PAIR[f.key], hideRow: f.key === 'grpok' || f.key === 'spok', tool: f.key === 'due' ? { icon: '📋', label: 'Count records and history', onClick: () => { setRecMode('list'); setRecordsOpen(true) } } : undefined, test: checkKinds.includes(f.key) ? (r: Row) => f.test(r) && !confirmed(f.key, r) && !leftOut(f.key, r) : (r: Row) => f.test(r) && !leftOut(f.key, r), sort: FIX_SORT[f.key] ?? (f.key === 'neg' ? { key: 'soh', dir: 1 } : f.key === 'over90' ? { key: 'dueorder', dir: -1 } : undefined),
       fix: fx ? { title: fx.title, line: fx.line, keys: [...fx.keys.map(k => (k === 'why' ? 'why_' + f.key : k)), ...(checkKinds.includes(f.key) ? ['ok'] : [])] as string[], how: fx.how } : undefined }
@@ -645,7 +647,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   return (
     <div className="col-span-2 sm:col-span-3 md:col-span-6">
       <ListEngine<Row> searching={!!String(h.liveItemPickerQuery ?? '').trim()} noFlagsColumn rowStrike={r => r.item.product_type !== 'service' && r.soh === 0} chipRows={countMode ? undefined : chipRows} sortOptions={countMode ? undefined : LIVE_SORTS} excludeOptions={excludeOptions} lawsArea={countMode ? "counts" : "items,counts"} sidePage={countMode ? { label: 'Count records and analytics', render: back => <CountSide h={h} back={back} /> } : { label: 'Analytics', render: () => <LiveSide /> }} rows={rows} persistKey="live" rowKey={r => String(r.item.id)} leftHeader="Item" leftWidth={W_NAME} leftSort={r => r.item.name.toLowerCase()}
-        noLawsPage={!countMode} columnOf={k => { const c = COLUMN_OF_CHIP[k]; if (!c) return null; return { label: c === 'eint' ? 'Count every' : COLUMN_FIXES[c]?.label ?? c, open: () => window.dispatchEvent(new CustomEvent(c === 'eint' ? 'open-count-criteria' : 'open-column-settings', { detail: { col: c } })) } }} flagKeyMap={LAW_TO_CHIP} chipsSlotId={countMode ? undefined : 'live-chip-slot'} menuItems={[{ label: picsOn ? 'Hide item pictures' : 'Show item pictures', icon: '🖼', on: picsOn, onClick: togglePics }]} leftCell={leftCell} cols={cols} pages={pages} chips={chips} levelLabels={{ items: 'ITEMS' }} extrasLabel="ELSEWHERE" extras={EXTRAS} chipsOneLine
+        noLawsPage={!countMode} sourceOf={k => { const to = SOURCE_OF_CHIP[k]; if (!to) return null; return { label: to === 'bills' ? 'Bills' : 'Sales Log', open: () => (h as never as { jumpToLiveSaleTab: (v: string) => void }).jumpToLiveSaleTab(to) } }} columnOf={k => { const c = COLUMN_OF_CHIP[k]; if (!c) return null; return { label: c === 'eint' ? 'Count every' : COLUMN_FIXES[c]?.label ?? c, open: () => window.dispatchEvent(new CustomEvent(c === 'eint' ? 'open-count-criteria' : 'open-column-settings', { detail: { col: c } })) } }} flagKeyMap={LAW_TO_CHIP} chipsSlotId={countMode ? undefined : 'live-chip-slot'} menuItems={[{ label: picsOn ? 'Hide item pictures' : 'Show item pictures', icon: '🖼', on: picsOn, onClick: togglePics }]} leftCell={leftCell} cols={cols} pages={pages} chips={chips} levelLabels={{ items: 'ITEMS' }} extrasLabel="ELSEWHERE" extras={EXTRAS} chipsOneLine
         customHeader={customHeader} customCell={customCell}
         rowProps={r => pressProps(r.item.id)} rowFill={r => (liveSelectedIds.includes(r.item.id) ? 'bg-green-100' : undefined)}
         chipGroups={undefined} onShownRows={rs => { liveOrder.ids = rs.map(r => r.item.id) }} onFilterChange={k => { liveFilterRef.current = k }} onRowClick={r => { setLiveGridEditStartTab('overview'); openEditGridItem(r.item.id) }}
