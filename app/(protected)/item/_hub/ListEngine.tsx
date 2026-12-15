@@ -31,7 +31,8 @@ export type EngineCol<T> = { label: string; w: number; fixed?: boolean;   // fix
   tip?: string; names?: [string, string]; align?: 'left';   // align: a text column reads from the left, header and cells alike
     // names: a column with two meanings: the day name on a white band, the sale name on a pale blue band
   render: (r: T) => ReactNode; sort?: (r: T) => number | string | null
-  from?: { page: string; go: (r: T) => void } }   // from: this figure is made on another page; the header shows ↗ and a tap on a figure opens that page
+  from?: { page: string; go: (r: T) => void }
+  settings?: { event: string; label: string } }   // settings: the owner long-presses the header to open this column's settings (the window event names the dialog)   // from: this figure is made on another page; the header shows ↗ and a tap on a figure opens that page
 export type EnginePage = { title: string; line: string; keys: string[]; how: { what: string; text: string }[]; custom?: boolean; wide?: boolean }   // custom: the list draws this page itself (e.g. Live's sale boxes)
 export type EngineChip<T> = { key: string; label: string; level?: string; kind: 'flag' | 'info'; test: (r: T) => boolean; fix?: EnginePage; sort?: { key: string; dir: 1 | -1 }; about?: string ; pair?: string; hideRow?: boolean; tool?: { icon: string; label: string; onClick: () => void }}   // about: what the filter means (the ⓘ beside it in the Show list)
 
@@ -456,17 +457,23 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const dualHdr = Object.values(p.cols).some(c => c.names)
   const hh = dualHdr ? 'h-10' : 'h-8'
   const ind = (key: string) => (sort?.key === key ? (sort.dir === -1 ? '▼' : '▲') : '')
+  // Long press on a header (owner and Joe) opens that column's settings, when the column has some (15 Dec 2026). A faint gear marks such a header.
+  const hdrPress = useRef<{ t: ReturnType<typeof setTimeout> | null; fired: boolean }>({ t: null, fired: false })
+  const openColSettings = (col: EngineCol<T>) => { hdrPress.current.fired = true; try { navigator.vibrate?.(30) } catch {} ; window.dispatchEvent(new CustomEvent(col.settings!.event)) }
+  const stopPress = () => { if (hdrPress.current.t) { clearTimeout(hdrPress.current.t); hdrPress.current.t = null } }
   const head = (key: string, col: EngineCol<T>, w: number) => (
-    <button key={key} type="button" title={col.from ? `${col.tip ?? ''} (From the ${col.from.page} page: tap a figure to open it.)` : col.tip} disabled={!col.sort}
-      onClick={() => setSort(s => s?.key === key ? (s.dir === -1 ? { key, dir: 1 } : null) : { key, dir: -1 })}
+    <button key={key} type="button" title={col.from ? `${col.tip ?? ''} (From the ${col.from.page} page: tap a figure to open it.)` : col.settings && owner ? `${col.tip ?? ''} Hold to change its settings: ${col.settings.label}.` : col.tip} disabled={!col.sort}
+      {...(col.settings && owner ? { onPointerDown: () => { hdrPress.current.fired = false; stopPress(); hdrPress.current.t = setTimeout(() => openColSettings(col), 550) }, onPointerUp: stopPress, onPointerLeave: stopPress, onPointerCancel: stopPress, onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); stopPress(); openColSettings(col) } } : {})}
+      onClick={() => { if (hdrPress.current.fired) { hdrPress.current.fired = false; return } setSort(s => s?.key === key ? (s.dir === -1 ? { key, dir: 1 } : null) : { key, dir: -1 }) }}
       style={{ width: w }}
-      className={`flex shrink-0 flex-col whitespace-nowrap ${col.align === 'left' ? 'text-left' : 'text-right'} font-bold uppercase tracking-tight ${dualHdr ? 'h-10' : 'h-8'} ${sort?.key === key ? 'text-blue-700' : 'text-gray-500'} ${fixPage && !p.lockFilter && fixPage.keys.find(k => !(p.frozen ?? []).includes(k)) === key ? 'rounded bg-amber-100 !text-amber-900' : ''}`}>
+      className={`relative flex shrink-0 select-none flex-col whitespace-nowrap ${col.align === 'left' ? 'text-left' : 'text-right'} font-bold uppercase tracking-tight ${dualHdr ? 'h-10' : 'h-8'} ${sort?.key === key ? 'text-blue-700' : 'text-gray-500'} ${fixPage && !p.lockFilter && fixPage.keys.find(k => !(p.frozen ?? []).includes(k)) === key ? 'rounded bg-amber-100 !text-amber-900' : ''}`}>
       {col.names
         ? <>
             <span className={`flex h-5 items-center ${col.align === 'left' ? 'justify-start' : 'justify-end'} border-b border-white px-0.5 text-[9px] leading-none ${sort?.key === key ? 'bg-white' : 'bg-white text-slate-700'}`}>{col.names[0]}{ind(key)}</span>
             <span className={`flex h-5 items-center ${col.align === 'left' ? 'justify-start' : 'justify-end'} bg-sky-100 px-0.5 text-[9px] leading-none text-sky-800`}>{col.names[1]}</span>
           </>
         : <span className={`flex flex-1 items-center ${col.align === 'left' ? 'justify-start' : 'justify-end'} px-0.5 text-[10px] leading-[1.05] ${dualHdr ? 'bg-gray-100' : ''}`}>{(() => { const ws = col.label.split(' '); return ws.length > 1 && col.label.length > 6 ? <span className="flex flex-col" style={{ textAlign: col.align === 'left' ? 'left' : 'right' }}><span>{ws[0]}</span><span>{ws.slice(1).join(' ')}</span></span> : col.label })()}{col.from && <span aria-hidden="true" className="ml-0.5 text-[10px] font-extrabold text-indigo-500">↗</span>}{ind(key)}</span>}
+      {col.settings && owner && <span aria-hidden="true" className="pointer-events-none absolute right-0 top-0 text-[8px] leading-none text-gray-300">⚙</span>}
     </button>
   )
   // A figure made on another page is a link to that page.
