@@ -260,6 +260,8 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
                     if (shop.tab === 'b:profile') return <WhoPage key="pr" id="b:profile" title="Profile" me={me} boss={boss} everyone={boss ? team('profile') : null} person={w => <>{one(w, 'profile')}{w !== me && boss ? one(w, 'more') : null}</>} />
                     if (shop.tab === 'b:advertfiles') return <><ChipLine title="Advert files" items={[]} cur="" onPick={() => {}} /><AdvertFilesPage /></>
                     if (shop.tab === 'b:guide' && boss) return <><ChipLine title="Guide" items={[]} cur="" onPick={() => {}} />{team('guide')}</>
+                    // Rules and tasks (15 Dec 2026): every rule (R) and task (T) in one list, grouped by the app page it belongs to.
+                    if (shop.tab === 'b:rulestasks') return <WhoPage key="rt" id="b:rulestasks" title="Rules and tasks" me={me} boss={boss} everyone={<RulebookList mode="both" boss={boss} />} person={w => <RulebookList key={w} mode="both" person={w} boss={boss} />} />
                     if (shop.tab === 'b:training') return <WhoPage key="t" id="b:training" title="Training" me={me} boss={boss} everyone={<HubTrainingList mgr={boss} me={me} />} person={w => <TrainingRecords key={w + 'tr'} person={w} canRecord={boss} />} />
                     return null
                   })()}
