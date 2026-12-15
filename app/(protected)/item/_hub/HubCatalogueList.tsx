@@ -515,7 +515,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   // On Live, Negative / Over 90d / Never counted are not separate tasks: they are rows of To count.
   const chips: EngineChip<Row>[] = FILTERS.filter(f => countMode ? COUNT_KEYS.includes(f.key) : !['due', 'neg', 'over90', 'never', 'vcp', 'below', 'unlinked', 'unkqty'].includes(f.key)).map(f => {
     const fx = countMode ? undefined : FIX[f.key]
-    return { key: f.key, label: f.label, level: 'items', kind: f.kind, about: ABOUT[f.key], pair: PAIR[f.key], hideRow: f.key === 'grpok' || f.key === 'spok', tool: f.key === 'due' ? { icon: '📋', label: 'Count records and history', onClick: () => { setRecMode('list'); setRecordsOpen(true) } } : undefined, test: checkKinds.includes(f.key) ? (r: Row) => f.test(r) && !confirmed(f.key, r) && !leftOut(f.key, r) : (r: Row) => f.test(r) && !leftOut(f.key, r), sort: FIX_SORT[f.key] ?? (f.key === 'neg' ? { key: 'soh', dir: 1 } : f.key === 'over90' ? { key: 'dueorder', dir: -1 } : undefined),
+    return { key: f.key, label: f.label, level: 'items', kind: f.kind, about: ABOUT[f.key], pair: PAIR[f.key],  tool: f.key === 'due' ? { icon: '📋', label: 'Count records and history', onClick: () => { setRecMode('list'); setRecordsOpen(true) } } : undefined, test: checkKinds.includes(f.key) ? (r: Row) => f.test(r) && !confirmed(f.key, r) && !leftOut(f.key, r) : (r: Row) => f.test(r) && !leftOut(f.key, r), sort: FIX_SORT[f.key] ?? (f.key === 'neg' ? { key: 'soh', dir: 1 } : f.key === 'over90' ? { key: 'dueorder', dir: -1 } : undefined),
       fix: fx ? { title: fx.title, line: fx.line, keys: [...fx.keys.map(k => (k === 'why' ? 'why_' + f.key : k)), ...(checkKinds.includes(f.key) ? ['ok'] : [])] as string[], how: fx.how } : undefined }
   })
 
