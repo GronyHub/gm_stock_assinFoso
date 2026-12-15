@@ -13,6 +13,8 @@ export const pageOfLaw = (category: string | null | undefined, subcategory: stri
   const a = LAW_AREAS.find(x => lawInArea(x, { category, subcategory: subcategory ?? null })) ?? LAW_AREAS.find(x => x.match.some(m => m.cat === category))
   return a ? AREA_PAGE[a.key] : undefined
 }
+// Every page name a rule or task can sit under (Rules and tasks > Page: move to another page).
+export const PAGE_NAMES = Array.from(new Set([...Object.values(AREA_PAGE), ...Object.values(FLAG_PAGE), 'Team', 'Time', 'Done', 'Points', 'Rota'])).sort()
 export const pageOfArea = (areaKey: string | null | undefined) => (areaKey ? AREA_PAGE[areaKey] : undefined)
 export const pageOfFlag = (flagPage: string | null | undefined) => (flagPage ? FLAG_PAGE[flagPage] ?? 'Live' : undefined)
 

@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage, type SortOption } from './ListEngine'
 import { openTaskCard } from '@/components/TaskTile'
 import { pageOfLaw } from '@/lib/taskPage'
+import { ASSIGNMENTS } from '@/lib/assignment'
+import { ACTIVE_STAFF, staffLabel } from '@/lib/staffList'
 import { isManagerName } from '@/lib/signers'
 
 // The rulebook as a table (15 Dec 2026), in the same layout as the Tasks list. Rules and tasks are different things, but each rule can name the tasks that keep it:
@@ -13,16 +15,17 @@ import { isManagerName } from '@/lib/signers'
 //  - mode 'both' (Rules and tasks, 15 Dec 2026): every rule (R) and task (T) in one list, grouped by the app page it belongs to, the first column holding the
 //    wording with its R or T marker and the other columns the usual ones (when, for, takes, points, kind, and the linked task or rule).
 // person: only what that person is answerable for.
-type Law = { id: number; law_type: string; category: string | null; sub: string; text: string; title: string | null; audience: string | null; assignment: string | null; points: number | null
+type Law = { month_day?: number | null; id: number; law_type: string; category: string | null; sub: string; text: string; title: string | null; audience: string | null; assignment: string | null; points: number | null
   frequency: string | null; days: string | null; law_time: string | null; minutes: number | null; flag_per_day: number | null; target_n: number | null; target_scale: string | null }
-type Data = { rules: Law[]; tasks: Law[]; links: { rule: number; task: number }[]; suggestions: { rule: number; task: number }[]; canEdit: boolean }
+type Data = { rules: Law[]; tasks: Law[]; links: { rule: number; task: number }[]; suggestions: { rule: number; task: number }[]; pages?: Record<number, string>; pageNames?: string[]; canEdit: boolean }
 type TaskBit = { id: number; title: string; when: string; who: string; mins: number | null; pts: number | null; suggested: boolean }
 type Row = { isRule: boolean; band?: number; key: string; id: number; title: string; page: string; kind: string; pts: number | null; who: string; when: string; mins?: number; text: string; card: string; tasks: TaskBit[]; rule?: { id: number; text: string; suggested: boolean } | null }
 const KIND: Record<string, string> = { standing: 'Rule', app: 'Checked by app', recurring: 'Task', flag: 'Fix task', target: 'Weekly task' }
 const dash = <span className="text-gray-300">—</span>
 const t = (s: string | null | undefined) => String(s ?? '').replace(/\s+/g, ' ').trim()
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
-const whoOf = (l: Law) => (l.audience === 'managers' ? 'Managers' : t(l.assignment) && !/^(all|everyone|any)$/i.test(t(l.assignment)) ? cap(t(l.assignment)) : 'Everyone')
+const WHO: Record<string, string> = { managers: 'Manager', ceo: 'Grony', opener: 'Opener', closer: 'Closer', staff: 'Staff', everyone: 'Everyone', all: 'Everyone' }
+const whoOf = (l: Law) => { const a = t(l.assignment).toLowerCase(); return a.startsWith('person:') ? cap(a.slice(7)) : WHO[a] ?? (l.audience === 'managers' ? 'Managers' : a ? cap(a) : 'Everyone') }
 const whenOf = (l: Law) => (l.law_type === 'flag' ? 'When rows exist' : l.law_type === 'target' ? 'Weekly target' : [t(l.law_time).slice(0, 5), cap(t(l.frequency)), t(l.days)].filter(Boolean).join(' · '))
 const nameOf = (l: Law) => t(l.title) || t(l.text).slice(0, 80)
 const LINE = 13
@@ -36,6 +39,8 @@ async function patch(body: Record<string, unknown>) {
 export default function RulebookList({ mode, person, boss, tools }: { mode: 'rules' | 'tasks' | 'both'; person?: string; boss: boolean; tools?: ReactNode }) {
   const [d, setD] = useState<Data | null>(null)
   const [sheet, setSheet] = useState<number | null>(null)   // the rule (or task) whose links are being changed
+  const [pageSheet, setPageSheet] = useState<number | null>(null)   // the rule or task being moved to another page
+  const [settingsFor, setSettingsFor] = useState<number | null>(null)   // the task whose settings are being changed
   const load = useCallback(() => { fetch('/api/rule-links', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => setD((j?.data ?? j) as Data)).catch(() => setD({ rules: [], tasks: [], links: [], suggestions: [], canEdit: false })) }, [])
   useEffect(load, [load])
   const canEdit = boss && !!d?.canEdit
@@ -52,17 +57,19 @@ export default function RulebookList({ mode, person, boss, tools }: { mode: 'rul
     const mkRule = (l: Law): Row => {
       const mine = d.links.filter(k => k.rule === l.id).map(k => taskById.get(k.task)).filter((x): x is Law => !!x).map(x => bit(x, false))
       const sug = d.suggestions.filter(k => k.rule === l.id).map(k => taskById.get(k.task)).filter((x): x is Law => !!x).map(x => bit(x, true))
-      return { isRule: true, key: String(l.id), id: l.id, title: t(l.text) || t(l.title), text: t(l.text), page: pageOfLaw(l.category, l.sub) ?? 'Team', kind: KIND[l.law_type] ?? 'Rule', pts: l.points, who: whoOf(l), when: '', card: `/laws?law=${l.id}&embed=1`, tasks: [...mine, ...sug] }
+      return { isRule: true, key: String(l.id), id: l.id, title: t(l.text) || t(l.title), text: t(l.text), page: d.pages?.[l.id] ?? pageOfLaw(l.category, l.sub) ?? 'Team', kind: KIND[l.law_type] ?? 'Rule', pts: l.points, who: whoOf(l), when: '', card: `/laws?law=${l.id}&embed=1`, tasks: [...mine, ...sug] }
     }
     const mkTask = (l: Law): Row => {
       const link = d.links.find(k => k.task === l.id), sug = d.suggestions.find(k => k.task === l.id)
       const rid = link?.rule ?? sug?.rule, rl = rid ? ruleById.get(rid) : undefined
-      return { isRule: false, key: String(l.id), id: l.id, title: nameOf(l), text: t(l.text), page: pageOfLaw(l.category, l.sub) ?? 'Team', kind: KIND[l.law_type] ?? 'Task', pts: l.points, who: whoOf(l), when: whenOf(l), mins: l.minutes ?? undefined, card: `/laws?law=${l.id}&embed=1`, tasks: [], rule: rl ? { id: rl.id, text: t(rl.text), suggested: !link } : null }
+      return { isRule: false, key: String(l.id), id: l.id, title: nameOf(l), text: t(l.text), page: d.pages?.[l.id] ?? pageOfLaw(l.category, l.sub) ?? 'Team', kind: KIND[l.law_type] ?? 'Task', pts: l.points, who: whoOf(l), when: whenOf(l), mins: l.minutes ?? undefined, card: `/laws?law=${l.id}&embed=1`, tasks: [], rule: rl ? { id: rl.id, text: t(rl.text), suggested: !link } : null }
     }
     if (mode === 'rules') return d.rules.filter(forPerson).map(mkRule)
     if (mode === 'tasks') return d.tasks.filter(forPerson).map(mkTask)
     // Both: grouped by page (A to Z, Team last), the rules of a page first and then its tasks.
-    return [...d.rules.filter(forPerson).map(mkRule), ...d.tasks.filter(forPerson).map(mkTask)]
+    // A task linked to a rule is shown beside that rule (Task / Rule column), not again as a row of its own.
+    const rules = d.rules.filter(forPerson), shown = new Set(rules.map(x => x.id))
+    return [...rules.map(mkRule), ...d.tasks.filter(forPerson).filter(x => !d.links.some(k => k.task === x.id && shown.has(k.rule))).map(mkTask)]
       .sort((x, y) => (x.page === 'Team' ? 1 : 0) - (y.page === 'Team' ? 1 : 0) || x.page.localeCompare(y.page) || Number(y.isRule) - Number(x.isRule))
   }, [d, mode, person])   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -77,7 +84,7 @@ export default function RulebookList({ mode, person, boss, tools }: { mode: 'rul
       : <span onClick={e => tapCell(r, e)} className={`block truncate ${canEdit ? 'cursor-pointer' : ''} ${r.rule?.suggested ? 'italic text-gray-400' : 'text-gray-800'}`}>{r.rule ? `${r.rule.suggested ? '? ' : ''}${r.rule.text}` : canEdit ? <span className="not-italic text-blue-600">＋ rule</span> : dash}</span>) },
     taskwho: { align: 'left', label: 'Who', w: 70, tip: 'Who does each task', render: r => (stack(r, b => b.who) ?? dash) },
     takes: { label: 'Takes', w: 40, tip: 'Minutes each task takes', render: r => (mode === 'rules' ? (stack(r, b => (b.mins ? `${b.mins}m` : '—')) ?? dash) : r.mins ? <span className="text-gray-600">{r.mins}m</span> : dash) },
-    page: { align: 'left', label: 'Page', w: 80, tip: 'The page it belongs to', render: r => <span className="block truncate text-gray-800">{r.page}</span>, sort: r => r.page },
+    page: { align: 'left', label: 'Page', w: 96, tip: canEdit ? 'The page it belongs to. Tap to move it to another page' : 'The page it belongs to', render: r => <span onClick={e => { if (canEdit) { e.stopPropagation(); setPageSheet(r.id) } }} className={`block truncate text-gray-800 ${canEdit ? 'cursor-pointer underline decoration-dotted decoration-gray-400' : ''}`}>{r.page}</span>, sort: r => r.page },
     kind: { align: 'left', label: mode === 'rules' ? 'Checked by' : 'Kind', w: mode === 'both' ? 92 : 76, tip: mode === 'rules' ? 'Who checks it is kept: staff and supervisors, or the app itself' : 'Rule, rule checked by the app, task on a schedule, fix task, or weekly task', render: r => <span className="block truncate text-gray-600">{mode === 'rules' ? (r.kind === 'Checked by app' ? 'App' : 'Staff') : r.kind}</span>, sort: r => r.kind },
     pts: { label: 'Pts', w: 30, tip: 'Penalty points if it is broken or missed', render: r => (r.pts ? <span className="font-bold text-red-600">{r.pts}</span> : dash), sort: r => r.pts ?? 0 },
     who: { align: 'left', label: 'For', w: 64, tip: 'Who it is for', render: r => <span className="block truncate text-indigo-800">{r.who}</span>, sort: r => r.who },
@@ -89,7 +96,7 @@ export default function RulebookList({ mode, person, boss, tools }: { mode: 'rul
   for (const c of Object.values(COLS)) { const r0 = c.render; c.render = r => (r.band != null ? null : r0(r)) }   // a page's name band has no cells
   const page = (title: string, line: string, keys: string[], wide = false): EnginePage => ({ title, line, keys, how: [], wide })
   const pages = mode === 'both'
-    ? [page('When', 'When it comes round, who it is for, how long it takes and the points if broken or missed.', ['when', 'who', 'takes', 'pts']), page('Kind', 'What kind it is, and the tasks that keep a rule or the rule a task keeps.', ['kind', 'link'], true), page('Card', 'Its card and (owner and Joe) change it, including the schedule.', ['card', ...(boss ? ['edit'] : [])])]
+    ? [page('When', 'When it comes round, who it is for, how long it takes and the points if broken or missed.', ['when', 'who', 'takes', 'pts']), page('Kind', 'What kind it is, the page it sits under (tap to move it), and the tasks that keep a rule or the rule a task keeps.', ['kind', 'page', 'link'], true), page('Card', 'Its card and (owner and Joe) change it, including the schedule.', ['card', ...(boss ? ['edit'] : [])])]
     : mode === 'rules'
     ? [page('Task', 'The tasks that keep the rule, when each comes round, who does it and how long it takes.', ['task', 'when', 'taskwho', 'takes'], true), page('Rule', 'The page it belongs to, who checks it, the points if broken.', ['page', 'kind', 'pts', 'who']), page('Card', 'Its card and (owner and Joe) change it.', ['card', ...(boss ? ['edit'] : [])])]
     : [page('When', 'When it comes round, the page, the kind, the points if missed, and how long it takes.', ['when', 'page', 'kind', 'pts', 'takes']), page('Rule', 'The rule it keeps.', ['rule'], true), page('Who', 'Who does it.', ['who']), page('Card', 'Its card and (owner and Joe) change it, including the schedule.', ['card', ...(boss ? ['edit'] : [])])]
@@ -129,13 +136,15 @@ export default function RulebookList({ mode, person, boss, tools }: { mode: 'rul
         rowHeight={r => (r.band != null ? 14 : 6 + LINE * Math.max(1, Math.ceil(r.title.length / (mode === 'rules' ? 28 : mode === 'both' ? 26 : 30)), r.tasks.length))}
         {...(mode === 'both' ? { groupKey: (r: Row) => r.page, groupRow: (r: Row): Row => ({ ...r, key: `band:${r.page}`, band: 1, tasks: [], rule: null }) } : {})} cols={COLS} pages={pages} onRowClick={r => { if (r.band != null) return; if (!openTaskCard(r.card)) window.location.href = r.card }}
         emptyText={mode === 'rules' ? 'No rules here.' : mode === 'tasks' ? 'No set tasks here.' : 'No rules or tasks here.'} />
-      {sheetRow && <LinkSheet mode={sheetRow.isRule ? 'rules' : 'tasks'} row={sheetRow} data={d} onClose={() => setSheet(null)} onChanged={load} />}
+      {sheetRow && <LinkSheet mode={sheetRow.isRule ? 'rules' : 'tasks'} row={sheetRow} data={d} onClose={() => setSheet(null)} onChanged={load} onSettings={id => setSettingsFor(id)} />}
+      {pageSheet != null && <PageSheet id={pageSheet} data={d} onClose={() => setPageSheet(null)} onChanged={load} />}
+      {settingsFor != null && <TaskSettings task={d.tasks.find(x => x.id === settingsFor) ?? null} onClose={() => setSettingsFor(null)} onChanged={load} />}
     </>
   )
 }
 
 // The sheet that links tasks to a rule (mode rules) or picks the rule for a task (mode tasks).
-function LinkSheet({ mode, row, data, onClose, onChanged }: { mode: 'rules' | 'tasks'; row: Row; data: Data; onClose: () => void; onChanged: () => void }) {
+function LinkSheet({ mode, row, data, onClose, onChanged, onSettings }: { mode: 'rules' | 'tasks'; row: Row; data: Data; onClose: () => void; onChanged: () => void; onSettings: (taskId: number) => void }) {
   const [q, setQ] = useState('')
   const linked = new Set((mode === 'rules' ? data.links.filter(k => k.rule === row.id).map(k => k.task) : data.links.filter(k => k.task === row.id).map(k => k.rule)))
   const sug = new Set(mode === 'rules' ? data.suggestions.filter(k => k.rule === row.id).map(k => k.task) : data.suggestions.filter(k => k.task === row.id).map(k => k.rule))
@@ -145,13 +154,15 @@ function LinkSheet({ mode, row, data, onClose, onChanged }: { mode: 'rules' | 't
   const list = pool.filter(x => !ql || `${x.title ?? ''} ${x.text} ${x.category ?? ''} ${x.sub}`.toLowerCase().includes(ql))
     .sort((a, b) => (Number(linked.has(b.id)) - Number(linked.has(a.id))) || (Number(sug.has(b.id)) - Number(sug.has(a.id))) || (Number(b.category === me?.category) - Number(a.category === me?.category)) || (Number(b.sub === me?.sub) - Number(a.sub === me?.sub)))
     .slice(0, 80)
-  const act = async (id: number, action: 'add' | 'remove' | 'dismiss') => { if (await patch({ rule: mode === 'rules' ? row.id : id, task: mode === 'rules' ? id : row.id, action })) onChanged() }
+  // Adding a task to a rule opens that task's settings straight away, so it is placed beside the rule and assigned in one go.
+  const act = async (id: number, action: 'add' | 'remove' | 'dismiss') => { if (await patch({ rule: mode === 'rules' ? row.id : id, task: mode === 'rules' ? id : row.id, action })) { onChanged(); if (action === 'add' && mode === 'rules') onSettings(id) } }
   return (
     <div className="fixed inset-0 z-[90] flex items-end bg-black/40" onClick={onClose}>
       <div role="dialog" aria-label="Link" className="mx-auto flex max-h-[85vh] w-full max-w-md flex-col rounded-t-2xl bg-white text-gray-900" onClick={e => e.stopPropagation()}>
         <div className="border-b border-gray-200 px-3 py-2">
           <p className="text-[11px] font-bold uppercase text-gray-500">{mode === 'rules' ? 'Tasks that keep this rule' : 'The rule this task keeps'}</p>
           <p className="line-clamp-2 text-[13px] font-semibold">{row.title}</p>
+          {mode === 'tasks' && <button type="button" onClick={() => onSettings(row.id)} className="mt-1 rounded bg-gray-100 px-2 py-0.5 text-[11px] font-bold text-gray-800">⚙ This task's settings (when, who, how long)</button>}
           <input value={q} onChange={e => setQ(e.target.value)} placeholder={mode === 'rules' ? 'Search tasks' : 'Search rules'} className="mt-1 w-full rounded border border-gray-300 px-2 py-1 text-[13px]" />
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
@@ -164,7 +175,7 @@ function LinkSheet({ mode, row, data, onClose, onChanged }: { mode: 'rules' | 't
                   <p className="truncate text-[10px] text-gray-500">{pageOfLaw(x.category, x.sub) ?? ''}{mode === 'rules' ? ` · ${whenOf(x)}` : ''}{s ? ' · suggested' : ''}</p>
                 </div>
                 {on
-                  ? <button type="button" onClick={() => void act(x.id, 'remove')} className="rounded bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-600">Remove</button>
+                  ? <span className="flex gap-1">{mode === 'rules' && <button type="button" onClick={() => onSettings(x.id)} className="rounded bg-gray-100 px-2 py-0.5 text-[11px] font-bold text-gray-800">⚙</button>}<button type="button" onClick={() => void act(x.id, 'remove')} className="rounded bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-600">Remove</button></span>
                   : <span className="flex gap-1"><button type="button" onClick={() => void act(x.id, 'add')} className="rounded bg-green-600 px-2 py-0.5 text-[11px] font-bold text-white">{s ? 'Accept' : 'Add'}</button>{s && <button type="button" onClick={() => void act(x.id, 'dismiss')} className="rounded bg-gray-100 px-2 py-0.5 text-[11px] font-bold text-gray-700">No</button>}</span>}
               </div>
             )
@@ -175,6 +186,64 @@ function LinkSheet({ mode, row, data, onClose, onChanged }: { mode: 'rules' | 't
           <a href="/laws" className="text-[11px] font-bold text-blue-700">＋ A new {mode === 'rules' ? 'task' : 'rule'} is made in the rulebook ↗</a>
           <button type="button" onClick={onClose} className="ml-auto rounded-xl bg-[#14213D] px-4 py-1.5 text-sm font-bold text-white">Done</button>
         </div>
+      </div>
+    </div>
+  )
+}
+
+// Move a rule or task to the page it belongs to (the page its topic gives it is only the starting point).
+function PageSheet({ id, data, onClose, onChanged }: { id: number; data: Data; onClose: () => void; onChanged: () => void }) {
+  const law = [...data.rules, ...data.tasks].find(x => x.id === id)
+  const auto = law ? pageOfLaw(law.category, law.sub) ?? 'Team' : 'Team', cur = data.pages?.[id] ?? auto
+  const go = async (page: string) => { if (await patch({ action: 'page', law: id, page })) { onChanged(); onClose() } }
+  return (
+    <div className="fixed inset-0 z-[90] flex items-end bg-black/40" onClick={onClose}>
+      <div role="dialog" aria-label="Move to a page" className="mx-auto flex max-h-[80vh] w-full max-w-md flex-col rounded-t-2xl bg-white text-gray-900" onClick={e => e.stopPropagation()}>
+        <div className="border-b border-gray-200 px-3 py-2"><p className="text-[11px] font-bold uppercase text-gray-500">Move to a page</p><p className="line-clamp-2 text-[13px] font-semibold">{law ? t(law.text) || nameOf(law) : ''}</p></div>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {(data.pageNames ?? []).map(p => (
+            <button key={p} type="button" onClick={() => void go(p === auto ? '' : p)} className={`flex w-full items-center gap-2 border-b border-gray-100 px-3 py-1.5 text-left text-[13px] ${p === cur ? 'bg-green-50 font-bold' : ''}`}>
+              <span className="w-4">{p === cur ? '✓' : ''}</span>{p}{p === auto && <span className="text-[10px] text-gray-400">(its topic's page)</span>}
+            </button>))}
+        </div>
+        <div className="p-2"><button type="button" onClick={onClose} className="w-full rounded-xl bg-gray-100 py-1.5 text-sm font-bold text-gray-700">Close</button></div>
+      </div>
+    </div>
+  )
+}
+
+// A task's settings: how often, the time, the days, the day of the month, how long it takes, and who does it. The daily checklist follows at once.
+const DAYS: [string, string][] = [['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']]
+function TaskSettings({ task, onClose, onChanged }: { task: Law | null; onClose: () => void; onChanged: () => void }) {
+  const [f, setF] = useState(() => ({ frequency: t(task?.frequency) || 'daily', time: t(task?.law_time).slice(0, 5), days: t(task?.days).split(',').map(x => x.trim()).filter(Boolean), minutes: String(task?.minutes ?? 5), month_day: String(task?.month_day ?? ''), assignment: t(task?.assignment) || 'managers' }))
+  if (!task) return null
+  const recurring = task.law_type === 'recurring'
+  const person = f.assignment.startsWith('person:') ? f.assignment.slice(7) : ''
+  const save = async () => { if (await patch({ action: 'settings', task: task.id, ...f, days: f.days })) { onChanged(); onClose() } }
+  const lab = 'block text-[10px] font-semibold text-gray-600'
+  return (
+    <div className="fixed inset-0 z-[95] flex items-end bg-black/40" onClick={onClose}>
+      <div role="dialog" aria-label="Task settings" className="mx-auto w-full max-w-md space-y-2 rounded-t-2xl bg-white p-3 pb-5 text-gray-900" onClick={e => e.stopPropagation()}>
+        <p className="text-[11px] font-bold uppercase text-gray-500">Task settings</p>
+        <p className="line-clamp-2 text-[13px] font-semibold">{nameOf(task)}</p>
+        {recurring && <>
+          <div className="grid grid-cols-3 gap-2">
+            <label className={lab}>How often<select value={f.frequency} onChange={e => setF(x => ({ ...x, frequency: e.target.value }))} className="mt-px w-full rounded border border-gray-300 px-1 py-1 text-[13px] font-normal text-gray-900"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>
+            <label className={lab}>Time<input type="time" value={f.time} onChange={e => setF(x => ({ ...x, time: e.target.value }))} className="mt-px w-full rounded border border-gray-300 px-1 py-1 text-[13px] font-normal text-gray-900" /></label>
+            <label className={lab}>Minutes<input type="number" min={1} value={f.minutes} onChange={e => setF(x => ({ ...x, minutes: e.target.value }))} className="mt-px w-full rounded border border-gray-300 px-1 py-1 text-[13px] font-normal text-gray-900" /></label>
+          </div>
+          {f.frequency !== 'monthly'
+            ? <div><span className={lab}>Days{f.frequency === 'daily' ? ' (none ticked: every day)' : ''}</span><div className="mt-0.5 flex gap-1">{DAYS.map(([k, l]) => <button key={k} type="button" onClick={() => setF(x => ({ ...x, days: x.days.includes(k) ? x.days.filter(d => d !== k) : [...x.days, k] }))} className={`flex-1 rounded py-1 text-[11px] font-bold ${f.days.includes(k) ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{l}</button>)}</div></div>
+            : <label className={lab}>Day of the month<input type="number" min={1} max={31} value={f.month_day} onChange={e => setF(x => ({ ...x, month_day: e.target.value }))} className="mt-px w-24 rounded border border-gray-300 px-1 py-1 text-[13px] font-normal text-gray-900" /></label>}
+        </>}
+        <label className={lab}>Who does it
+          <select value={person ? 'person' : f.assignment} onChange={e => setF(x => ({ ...x, assignment: e.target.value === 'person' ? `person:${ACTIVE_STAFF[0]}` : e.target.value }))} className="mt-px w-full rounded border border-gray-300 px-1 py-1 text-[13px] font-normal text-gray-900">
+            {ASSIGNMENTS.filter(a => a.key !== 'all').map(a => <option key={a.key} value={a.key}>{a.label}</option>)}
+          </select></label>
+        {person && <label className={lab}>Which person<select value={person} onChange={e => setF(x => ({ ...x, assignment: `person:${e.target.value}` }))} className="mt-px w-full rounded border border-gray-300 px-1 py-1 text-[13px] font-normal text-gray-900">{ACTIVE_STAFF.map(n => <option key={n} value={n}>{staffLabel(n)}</option>)}</select></label>}
+        {!recurring && <p className="text-[11px] text-gray-500">This is a {task.law_type === 'flag' ? 'fix task' : 'weekly task'}: the app works out when it is due, so only who does it can be set here.</p>}
+        <p className="text-[10px] text-gray-400">The points and the wording are changed with ✎ Edit on the Card page.</p>
+        <div className="flex gap-2"><button type="button" onClick={() => void save()} className="flex-1 rounded-xl bg-green-600 py-2 text-sm font-bold text-white">Save</button><button type="button" onClick={onClose} className="rounded-xl bg-gray-100 px-4 py-2 text-sm font-bold text-gray-700">Cancel</button></div>
       </div>
     </div>
   )

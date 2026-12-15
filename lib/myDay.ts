@@ -51,6 +51,8 @@ function lawPages(): Promise<Map<number, string>> {
     const rows = await sql`SELECT id, category, subcategory FROM page_laws WHERE status = 'live'` as unknown as { id: number; category: string | null; subcategory: string | null }[]
     const m = new Map<number, string>()
     for (const r of rows) { const pg = pageOfLaw(r.category, r.subcategory); if (pg) m.set(r.id, pg) }
+    // A page the owner moved a rule or task to (Rules and tasks > Page) wins over the topic's page.
+    try { for (const o of await sql`SELECT law_id, page FROM law_page_override` as unknown as { law_id: number; page: string }[]) m.set(o.law_id, o.page) } catch { /* no overrides yet */ }
     return m
   })().catch(() => new Map<number, string>())
   lawPageCache = { at: Date.now(), p }
