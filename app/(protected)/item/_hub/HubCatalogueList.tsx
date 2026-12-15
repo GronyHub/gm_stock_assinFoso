@@ -1,6 +1,6 @@
 'use client'
 import { LAW_TO_CHIP } from '@/lib/flagChipMap'
-import { COLS, STORY } from './liveColumns'
+import { COLS, STORY, ORIGIN } from './liveColumns'
 import { isExcluded, type FixExclusion } from '@/lib/fixExclusions'
 import PageAnalytics from '@/components/PageAnalytics'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -392,7 +392,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   // The description the engine draws from.
   const cols: Record<string, EngineCol<Row>> = (() => {   // rebuilt on every draw so the cells always use the latest handlers
     const o: Record<string, EngineCol<Row>> = {}
-    for (const [k, c] of Object.entries(COLS)) o[k] = { label: c.label, w: c.w, tip: c.tip, align: ['egrp', 'ptype', 'esp', 'unit', 'upp', 'tunit', 'gmc', 'packof', 'eint', 'pack'].includes(k) ? 'left' as const : undefined, render: r => statCell(k, r), sort: r => sortVal(k, r), ...(k === 'eint' ? { settings: { event: 'open-count-criteria', label: 'Automatic counting' } } : {}) }
+    for (const [k, c] of Object.entries(COLS)) o[k] = { label: c.label, w: c.w, tip: c.tip, align: ['egrp', 'ptype', 'esp', 'unit', 'upp', 'tunit', 'gmc', 'packof', 'eint', 'pack'].includes(k) ? 'left' as const : undefined, render: r => statCell(k, r), sort: r => sortVal(k, r), ...(k === 'eint' ? { settings: { event: 'open-count-criteria', label: 'Automatic counting' } } : {}), ...(ORIGIN[k] ? { origin: { made: ORIGIN[k].made, links: ORIGIN[k].links.map(l => ({ label: l.label, go: () => { if (l.go === 'count') h.openCountList(); else (h as never as { jumpToLiveSaleTab: (v: string) => void }).jumpToLiveSaleTab(l.go) } })) } } : {}) }
     for (const k of Object.keys(WHY_PATTERN)) o['why_' + k] = { label: 'What is wrong', w: 200, tip: 'The detail of this fix task on the item', render: r => statCell('why_' + k, r) }
     for (const k of checkKinds) {
       const nm = FILTERS.find(f => f.key === k)?.label ?? k

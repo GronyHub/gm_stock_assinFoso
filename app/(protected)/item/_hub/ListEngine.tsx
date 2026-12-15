@@ -32,7 +32,8 @@ export type EngineCol<T> = { label: string; w: number; fixed?: boolean;   // fix
     // names: a column with two meanings: the day name on a white band, the sale name on a pale blue band
   render: (r: T) => ReactNode; sort?: (r: T) => number | string | null
   from?: { page: string; go: (r: T) => void }
-  settings?: { event: string; label: string } }   // settings: the owner long-presses the header to open this column's settings (the window event names the dialog)   // from: this figure is made on another page; the header shows ↗ and a tap on a figure opens that page
+  settings?: { event: string; label: string }
+  origin?: { made: string; links: { label: string; go: () => void }[] } }   // origin: a calculated column: read-only here; the owner holds the header to see where it is made and open that page   // settings: the owner long-presses the header to open this column's settings (the window event names the dialog)   // from: this figure is made on another page; the header shows ↗ and a tap on a figure opens that page
 export type EnginePage = { title: string; line: string; keys: string[]; how: { what: string; text: string }[]; custom?: boolean; wide?: boolean }   // custom: the list draws this page itself (e.g. Live's sale boxes)
 export type EngineChip<T> = { key: string; label: string; level?: string; kind: 'flag' | 'info'; test: (r: T) => boolean; fix?: EnginePage; sort?: { key: string; dir: 1 | -1 }; about?: string ; pair?: string; hideRow?: boolean; tool?: { icon: string; label: string; onClick: () => void }}   // about: what the filter means (the ⓘ beside it in the Show list)
 
@@ -459,11 +460,12 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const ind = (key: string) => (sort?.key === key ? (sort.dir === -1 ? '▼' : '▲') : '')
   // Long press on a header (owner and Joe) opens that column's settings, when the column has some (15 Dec 2026). A faint gear marks such a header.
   const hdrPress = useRef<{ t: ReturnType<typeof setTimeout> | null; fired: boolean }>({ t: null, fired: false })
-  const openColSettings = (col: EngineCol<T>) => { hdrPress.current.fired = true; try { navigator.vibrate?.(30) } catch {} ; window.dispatchEvent(new CustomEvent(col.settings!.event)) }
+  const [originCol, setOriginCol] = useState<EngineCol<T> | null>(null)
+  const openColSettings = (col: EngineCol<T>) => { hdrPress.current.fired = true; try { navigator.vibrate?.(30) } catch {} ; if (col.settings) window.dispatchEvent(new CustomEvent(col.settings.event)); else if (col.origin) setOriginCol(col) }
   const stopPress = () => { if (hdrPress.current.t) { clearTimeout(hdrPress.current.t); hdrPress.current.t = null } }
   const head = (key: string, col: EngineCol<T>, w: number) => (
-    <button key={key} type="button" title={col.from ? `${col.tip ?? ''} (From the ${col.from.page} page: tap a figure to open it.)` : col.settings && owner ? `${col.tip ?? ''} Hold to change its settings: ${col.settings.label}.` : col.tip} disabled={!col.sort}
-      {...(col.settings && owner ? { onPointerDown: () => { hdrPress.current.fired = false; stopPress(); hdrPress.current.t = setTimeout(() => openColSettings(col), 550) }, onPointerUp: stopPress, onPointerLeave: stopPress, onPointerCancel: stopPress, onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); stopPress(); openColSettings(col) } } : {})}
+    <button key={key} type="button" title={col.from ? `${col.tip ?? ''} (From the ${col.from.page} page: tap a figure to open it.)` : col.settings && owner ? `${col.tip ?? ''} Hold to change its settings: ${col.settings.label}.` : col.origin ? `${col.tip ?? ''} (Calculated: ${col.origin.made}${owner ? ' Hold to open where it is made.' : ''})` : col.tip} disabled={!col.sort}
+      {...((col.settings || col.origin) && owner ? { onPointerDown: () => { hdrPress.current.fired = false; stopPress(); hdrPress.current.t = setTimeout(() => openColSettings(col), 550) }, onPointerUp: stopPress, onPointerLeave: stopPress, onPointerCancel: stopPress, onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); stopPress(); openColSettings(col) } } : {})}
       onClick={() => { if (hdrPress.current.fired) { hdrPress.current.fired = false; return } setSort(s => s?.key === key ? (s.dir === -1 ? { key, dir: 1 } : null) : { key, dir: -1 }) }}
       style={{ width: w }}
       className={`relative flex shrink-0 select-none flex-col whitespace-nowrap ${col.align === 'left' ? 'text-left' : 'text-right'} font-bold uppercase tracking-tight ${dualHdr ? 'h-10' : 'h-8'} ${sort?.key === key ? 'text-blue-700' : 'text-gray-500'} ${fixPage && !p.lockFilter && fixPage.keys.find(k => !(p.frozen ?? []).includes(k)) === key ? 'rounded bg-amber-100 !text-amber-900' : ''}`}>
@@ -473,6 +475,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
             <span className={`flex h-5 items-center ${col.align === 'left' ? 'justify-start' : 'justify-end'} bg-sky-100 px-0.5 text-[9px] leading-none text-sky-800`}>{col.names[1]}</span>
           </>
         : <span className={`flex flex-1 items-center ${col.align === 'left' ? 'justify-start' : 'justify-end'} px-0.5 text-[10px] leading-[1.05] ${dualHdr ? 'bg-gray-100' : ''}`}>{(() => { const ws = col.label.split(' '); return ws.length > 1 && col.label.length > 6 ? <span className="flex flex-col" style={{ textAlign: col.align === 'left' ? 'left' : 'right' }}><span>{ws[0]}</span><span>{ws.slice(1).join(' ')}</span></span> : col.label })()}{col.from && <span aria-hidden="true" className="ml-0.5 text-[10px] font-extrabold text-indigo-500">↗</span>}{ind(key)}</span>}
+      {col.origin && <span aria-hidden="true" className="pointer-events-none absolute right-0 top-0 text-[8px] font-bold leading-none text-sky-500">↗</span>}
       {col.settings && owner && <span aria-hidden="true" className="pointer-events-none absolute right-0 top-0 text-[8px] leading-none text-gray-300">⚙</span>}
     </button>
   )
@@ -688,6 +691,16 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
           <div className="min-h-0 flex-1 overflow-y-auto">{mediaAreas.length > 1 && <div className="flex flex-wrap gap-1 px-2 pt-2">{mediaAreas.map(x => <button key={x.key} type="button" onClick={() => setVideoOn(x.key)} className={`rounded-full px-3 py-1 text-[12px] font-bold ${videoOn === x.key ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{x.icon} {x.label}</button>)}</div>}<AreaMedia key={videoOn} areaKey={videoOn} /></div>
         </div>
       )}
+      {originCol?.origin && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[90] flex items-end bg-black/40" onClick={() => setOriginCol(null)}>
+          <div role="dialog" aria-label={`${originCol.label}: where it is made`} className="mx-auto w-full max-w-md rounded-t-2xl bg-white p-4 text-gray-900" onClick={e => e.stopPropagation()}>
+            <p className="text-[15px] font-bold">{originCol.label} <span className="text-sky-600">↗ calculated</span></p>
+            <p className="mt-1 text-[13px] text-gray-700">{originCol.origin.made}</p>
+            <p className="mt-1 text-[12px] text-gray-500">It cannot be typed over here. Change the real values where they are made; this figure follows.</p>
+            <div className="mt-3 flex flex-wrap gap-2">{originCol.origin.links.map(l => <button key={l.label} type="button" onClick={() => { setOriginCol(null); l.go() }} className="rounded-full border border-sky-600 bg-sky-50 px-3 py-1.5 text-[13px] font-bold text-sky-800">Open {l.label} ↗</button>)}</div>
+            <button type="button" onClick={() => setOriginCol(null)} className="mt-3 w-full rounded-xl bg-gray-100 py-2 text-sm font-bold text-gray-700">Close</button>
+          </div>
+        </div>, document.body)}
       {lawDraft && <LawEditor kind={lawKind} d={lawDraft} tasks={[]} subs={Array.from(new Set(pageLaws.map(l => l.subcategory).filter(Boolean) as string[]))} onClose={() => { setLawDraft(null); setLawKind(undefined) }} onSaved={() => { setLawDraft(null); setLawKind(undefined); dropJson(`/api/page-laws?cats=${encodeURIComponent(lawCats)}`); reloadLaws(); dropJson('/api/flag-law-links'); reloadLinks() }} />}
       {detailLaw && <TaskRuleCard law={detailLaw} extra={owner && detailLaw.law_type === 'target' ? <CatchUpSettings part="lock" /> : undefined} onClose={() => setDetailLaw(null)} onChanged={() => { dropJson(`/api/page-laws?cats=${encodeURIComponent(lawCats)}`); reloadLaws() }} />}
       {rulesOpen && <RulesWindow owner={owner} linkedFix={new Set(p.chips.filter(c => c.kind === 'flag').map(c => lawForChip(c.key)?.id).filter((x): x is number => !!x))} laws={pageLaws} areaKeys={lawAreaList.map(a => a.key)} who={whoOfLaw} onClose={() => setRulesOpen(false)} onLaw={l => { setRulesOpen(false); setDetailLaw(l) }} />}

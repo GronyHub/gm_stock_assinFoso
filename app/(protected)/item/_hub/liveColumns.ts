@@ -44,3 +44,23 @@ export const STORY: { title: string; keys: string[]; wide?: boolean }[] = [
   { title: 'Stock and money', keys: ['sold90', 'lastsold', 'soh', 'acp', 'margin', 'netc'] },
   { title: 'About the item', keys: ['egrp', 'ptype', 'eint', 'pack'], wide: true },
 ]
+
+// Columns that are calculated here, not typed here (15 Dec 2026): where each figure is made. The header shows a small arrow; the owner and Joe hold the header
+// to see where it comes from and open that page, where the real values are changed. go: which page the link opens.
+export type OriginGo = 'bills' | 'log' | 'count'
+export const ORIGIN: Record<string, { made: string; links: { label: string; go: OriginGo }[] }> = {
+  soh: { made: 'Worked out from Bills (stock in), Sales (stock out) and Counts (corrections).', links: [{ label: 'Counts', go: 'count' }, { label: 'Bills', go: 'bills' }, { label: 'Sales Log', go: 'log' }] },
+  acp: { made: 'The adjusted cost price, worked out from the item\'s Bills.', links: [{ label: 'Bills', go: 'bills' }] },
+  vcpval: { made: 'The cost on the latest Bill that has this item.', links: [{ label: 'Bills', go: 'bills' }] },
+  margin: { made: 'Worked out from the selling price (SP column here) and the cost (Bills).', links: [{ label: 'Bills', go: 'bills' }] },
+  tied: { made: 'Worked out: stock times cost. The cost comes from Bills.', links: [{ label: 'Bills', go: 'bills' }] },
+  sold90: { made: 'Counted from Sales: units sold in the last 90 days.', links: [{ label: 'Sales Log', go: 'log' }] },
+  lastsold: { made: 'Taken from Sales: days since the last sale.', links: [{ label: 'Sales Log', go: 'log' }] },
+  avgmo: { made: 'Worked out from Sales: units sold per month.', links: [{ label: 'Sales Log', go: 'log' }] },
+  daysleft: { made: 'Worked out: stock divided by the average sales per month.', links: [{ label: 'Sales Log', go: 'log' }] },
+  netc: { made: 'Worked out from Counts: the cedis lost or gained when counts differ from stock.', links: [{ label: 'Counts', go: 'count' }] },
+  netq: { made: 'Worked out from Counts: the units lost or gained.', links: [{ label: 'Counts', go: 'count' }] },
+  days: { made: 'Worked out from the last Count and how often it is counted.', links: [{ label: 'Counts', go: 'count' }] },
+  lastcnt: { made: 'Taken from Counts: the date of the last count.', links: [{ label: 'Counts', go: 'count' }] },
+  interval: { made: 'A copy of the Count every column.', links: [{ label: 'Counts', go: 'count' }] },
+}
