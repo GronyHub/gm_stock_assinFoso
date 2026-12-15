@@ -32,7 +32,7 @@ export type EngineCol<T> = { label: string; w: number; fixed?: boolean;   // fix
     // names: a column with two meanings: the day name on a white band, the sale name on a pale blue band
   render: (r: T) => ReactNode; sort?: (r: T) => number | string | null
   from?: { page: string; go: (r: T) => void }
-  settings?: { event: string; label: string }
+  settings?: { event: string; label: string; detail?: unknown }
   origin?: { made: string; links: { label: string; go: () => void }[] } }   // origin: a calculated column: read-only here; the owner holds the header to see where it is made and open that page   // settings: the owner long-presses the header to open this column's settings (the window event names the dialog)   // from: this figure is made on another page; the header shows ↗ and a tap on a figure opens that page
 export type EnginePage = { title: string; line: string; keys: string[]; how: { what: string; text: string }[]; custom?: boolean; wide?: boolean }   // custom: the list draws this page itself (e.g. Live's sale boxes)
 export type EngineChip<T> = { key: string; label: string; level?: string; kind: 'flag' | 'info'; test: (r: T) => boolean; fix?: EnginePage; sort?: { key: string; dir: 1 | -1 }; about?: string ; pair?: string; hideRow?: boolean; tool?: { icon: string; label: string; onClick: () => void }}   // about: what the filter means (the ⓘ beside it in the Show list)
@@ -461,7 +461,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   // Long press on a header (owner and Joe) opens that column's settings, when the column has some (15 Dec 2026). A faint gear marks such a header.
   const hdrPress = useRef<{ t: ReturnType<typeof setTimeout> | null; fired: boolean }>({ t: null, fired: false })
   const [originCol, setOriginCol] = useState<EngineCol<T> | null>(null)
-  const openColSettings = (col: EngineCol<T>) => { hdrPress.current.fired = true; try { navigator.vibrate?.(30) } catch {} ; if (col.settings) window.dispatchEvent(new CustomEvent(col.settings.event)); else if (col.origin) setOriginCol(col) }
+  const openColSettings = (col: EngineCol<T>) => { hdrPress.current.fired = true; try { navigator.vibrate?.(30) } catch {} ; if (col.settings) window.dispatchEvent(new CustomEvent(col.settings.event, { detail: col.settings.detail })); else if (col.origin) setOriginCol(col) }
   const stopPress = () => { if (hdrPress.current.t) { clearTimeout(hdrPress.current.t); hdrPress.current.t = null } }
   const head = (key: string, col: EngineCol<T>, w: number) => (
     <button key={key} type="button" title={col.from ? `${col.tip ?? ''} (From the ${col.from.page} page: tap a figure to open it.)` : col.settings && owner ? `${col.tip ?? ''} Hold to change its settings: ${col.settings.label}.` : col.origin ? `${col.tip ?? ''} (Calculated: ${col.origin.made}${owner ? ' Hold to open where it is made.' : ''})` : col.tip} disabled={!col.sort}

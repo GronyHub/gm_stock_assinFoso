@@ -1,5 +1,6 @@
 'use client'
 import CountCriteriaSettings from '@/components/CountCriteriaSettings'
+import ColumnSettings from '@/components/ColumnSettings'
 import HubItem360Picker from './HubItem360Picker'
 import HubTeamReadOnly from './HubTeamReadOnly'
 import HubCatchUpBanner from './HubCatchUpBanner'
@@ -95,6 +96,7 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
     <HubCatchUpBanner />
     {isOwnerOrJoe && <BottomBarSettings all={allTabs} saved={bb} />}
     {isOwnerOrJoe && <CountCriteriaSettings />}
+    {isOwnerOrJoe && <ColumnSettings />}
     <TaskRuleCardHost />
     {teamView && <HubTeamReadOnly h={h} onClose={() => setTeamView(false)} />}
     {pick360 && <HubItem360Picker h={h} onClose={() => setPick360(false)} />}

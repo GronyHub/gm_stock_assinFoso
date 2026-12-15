@@ -1,0 +1,60 @@
+'use client'
+import { useEffect, useState } from 'react'
+
+// The settings of an original column on the Live list (15 Dec 2026), opened by the gear on its header (event open-column-settings, detail { col }): the To fix task behind
+// the column. On or off, who it belongs to, and its points. A column with no task yet gets a general "empty" case, off until switched on here.
+type Info = { fix: { label: string; chip: string; generic?: boolean; what: string }; on: boolean; who: string[]; points: number | null; lawId: number | null }
+const POS: [string, string][] = [['ceo', 'CEO'], ['manager', 'Manager'], ['opener', 'Opener'], ['closer', 'Closer'], ['staff', 'All staff, each their own share']]
+
+export default function ColumnSettings() {
+  const [col, setCol] = useState<string | null>(null), [i, setI] = useState<Info | null>(null), [on, setOn] = useState(false), [who, setWho] = useState<string[]>([]), [pts, setPts] = useState<number | null>(null), [busy, setBusy] = useState(false), [bad, setBad] = useState(false)
+  useEffect(() => {
+    const f = (e: Event) => {
+      const c = String((e as CustomEvent).detail?.col ?? ''); if (!c) return
+      setCol(c); setI(null); setBad(false)
+      fetch(`/api/column-fixes?col=${encodeURIComponent(c)}`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const v = (j?.data ?? j) as Info | null; if (v?.fix) { setI(v); setOn(v.on); setWho(v.who); setPts(v.points) } else setBad(true) }).catch(() => setBad(true))
+    }
+    window.addEventListener('open-column-settings', f); return () => window.removeEventListener('open-column-settings', f)
+  }, [])
+  if (!col) return null
+  const save = async () => {
+    setBusy(true)
+    const r = await fetch('/api/column-fixes', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ col, on, who, ...(i?.lawId && pts != null ? { points: pts } : {}) }) }).catch(() => null)
+    setBusy(false)
+    if (!r || !r.ok) { const j = await r?.json().catch(() => null); window.alert(j?.error ?? 'Could not save.'); return }
+    window.dispatchEvent(new CustomEvent('column-fixes-saved')); setCol(null)
+  }
+  return (
+    <div className="fixed inset-0 z-[95] flex items-end bg-black/40" onClick={() => setCol(null)}>
+      <div role="dialog" aria-label="Column settings" className="mx-auto flex max-h-[88vh] w-full max-w-md flex-col rounded-t-2xl bg-white text-gray-900" onClick={e => e.stopPropagation()}>
+        <div className="border-b border-gray-200 px-3 py-2">
+          <p className="text-sm font-bold">{i ? i.fix.label : 'Column'}: settings</p>
+          <p className="text-[11px] text-gray-500">The To fix task behind this column. The same for everyone.</p>
+        </div>
+        {bad ? <p className="p-4 text-sm text-gray-600">This column has no settings yet.</p> : !i ? <p className="p-4 text-sm text-gray-500">Loading…</p> : (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="border-b border-gray-100 px-3 py-2">
+              <label className="flex items-center gap-2 text-[14px] font-bold text-gray-900"><input type="checkbox" checked={on} onChange={() => setOn(v => !v)} />{i.fix.generic ? 'Empty values are a To fix task' : 'This is a To fix task'}</label>
+              <p className="mt-1 text-[13px] text-gray-700">{i.fix.what}{i.fix.generic ? ' Off until you switch it on; then it shows in Tasks & Rules as a fix task named "' + i.fix.label + ' empty".' : ''}</p>
+            </div>
+            <div className={`border-b border-gray-100 px-3 py-2 ${on ? '' : 'opacity-40'}`}>
+              <p className="text-[14px] font-bold text-gray-900">Who it belongs to</p>
+              <div className="mt-1 flex flex-wrap gap-1.5">{POS.map(([k, l]) => <label key={k} className={`flex items-center gap-1 rounded-full border px-2.5 py-1 text-[13px] ${who.includes(k) ? 'border-green-700 bg-green-50 font-bold text-green-900' : 'border-gray-300 text-gray-700'}`}><input type="checkbox" className="h-4 w-4" checked={who.includes(k)} onChange={() => setWho(w => (w.includes(k) ? w.filter(x => x !== k) : [...w, k]))} />{l}</label>)}</div>
+              <p className="mt-1 text-[11px] text-gray-500">One position owns the whole task. Two or more, or All staff, share it.</p>
+            </div>
+            <div className={`border-b border-gray-100 px-3 py-2 ${on ? '' : 'opacity-40'}`}>
+              <p className="text-[14px] font-bold text-gray-900">Points</p>
+              {i.lawId && pts != null
+                ? <p className="mt-1 text-[13px] text-gray-700"><input type="number" inputMode="numeric" min={0} max={20} value={pts} onChange={e => setPts(Number(e.target.value))} className="w-16 rounded-lg border border-gray-300 px-2 py-1 text-center text-[14px]" /> point{pts === 1 ? '' : 's'} when it is not fixed (0 = no penalty)</p>
+                : <p className="mt-1 text-[12px] text-gray-500">{i.fix.generic ? 'This general case has no rule behind it yet, so it carries no points. Add a rule for it in Rules and tasks when you want points.' : 'No rule is on file for this one, so there are no points to set.'}</p>}
+            </div>
+          </div>
+        )}
+        <div className="flex gap-2 border-t border-gray-200 p-3">
+          <button type="button" disabled={busy || !i} onClick={() => void save()} className="flex-1 rounded-xl bg-[#14213D] py-2 text-sm font-bold text-white disabled:opacity-50">Save</button>
+          <button type="button" onClick={() => setCol(null)} className="rounded-xl bg-gray-100 px-4 py-2 text-sm font-bold text-gray-700">Cancel</button>
+        </div>
+      </div>
+    </div>
+  )
+}

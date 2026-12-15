@@ -1,6 +1,7 @@
 'use client'
 import { LAW_TO_CHIP } from '@/lib/flagChipMap'
 import { COLS, STORY, ORIGIN } from './liveColumns'
+import { COLUMN_FIXES, type ColumnFixCfg } from '@/lib/columnFixes'
 import { isExcluded, type FixExclusion } from '@/lib/fixExclusions'
 import PageAnalytics from '@/components/PageAnalytics'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -238,6 +239,13 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     load(); window.addEventListener('count-criteria-saved', load); return () => window.removeEventListener('count-criteria-saved', load)
   }, [])
   const fixAfter = fixCfg.fixOverdueDays
+  // The columns' To fix settings (hold a header): existing fix tasks switched off, and the general "empty" cases switched on.
+  const [colCfg, setColCfg] = useState<ColumnFixCfg>({ off: [], on: [] })
+  useEffect(() => {
+    const load = () => { fetch('/api/column-fixes', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const c = (j?.data ?? j)?.cfg; if (c) setColCfg({ off: c.off ?? [], on: c.on ?? [] }) }).catch(() => {}) }
+    load(); window.addEventListener('column-fixes-saved', load); return () => window.removeEventListener('column-fixes-saved', load)
+  }, [])
+  const colOff = (k: string) => colCfg.off.includes(k)
   const FILTERS: { key: string; label: string; kind: 'flag' | 'info'; test: (r: Row) => boolean }[] = [
     { key: 'due', kind: 'flag', label: 'To count', test: r => fixCfg.fixOn && r.item.product_type !== 'service' && ((r.due && (r.days == null || r.days >= fixAfter)) || r.soh < 0 || has(r, 'NEGATIVE STOCK')) },   // to count: due or overdue, plus anything below zero (the Count page only)
     { key: 'neg', kind: 'flag', label: 'Negative', test: r => r.item.product_type !== 'service' && (has(r, 'NEGATIVE STOCK') || r.soh < 0) },
@@ -248,9 +256,9 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     { key: 'below', kind: 'flag', label: 'Below cost', test: r => has(r, 'SOLD BELOW COST') },
     { key: 'vcp', kind: 'flag', label: 'VCP ↑', test: r => has(r, 'VCP JUMP') },
     { key: 'review', kind: 'flag', label: 'Review', test: r => has(r, 'NEEDS REVIEW') },
-    { key: 'nosp', kind: 'flag', label: 'No SP', test: r => r.nosp },
+    { key: 'nosp', kind: 'flag', label: 'No SP', test: r => !colOff('nosp') && r.nosp },
     { key: 'nocp', kind: 'flag', label: 'No CP', test: r => r.nocp },
-    { key: 'nogrp', kind: 'flag', label: 'No group', test: r => r.nogrp },
+    { key: 'nogrp', kind: 'flag', label: 'No group', test: r => !colOff('nogrp') && r.nogrp },
     { key: 'dup', kind: 'flag', label: 'Dupes', test: r => has(r, 'DUPLICATE') },
     { key: 'unlinked', kind: 'flag', label: 'Unlinked', test: r => has(r, 'UNLINKED') },
     { key: 'svc', kind: 'flag', label: 'Service', test: r => has(r, 'SERVICE VIOLATION') },
@@ -267,6 +275,16 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     { key: 'unkqty', kind: 'flag', label: 'Unknown qty', test: r => h.liveUnknownQtyIds.has(r.item.id) },
     { key: 'nophoto', kind: 'flag', label: 'No photo', test: r => !r.photo },
     { key: 'short', kind: 'flag', label: 'Low stock', test: r => r.daysleft != null && r.daysleft < 14 },
+    ...((): { key: string; kind: 'flag'; label: string; test: (r: Row) => boolean }[] => {
+      const goods = (r: Row) => r.item.product_type !== 'service'
+      const it = (r: Row) => r.item as { units_per_pack?: unknown; derived_from_item_id?: unknown }
+      const blank = (v: unknown) => v == null || String(v).trim() === ''
+      const T: Record<string, (r: Row) => boolean> = {
+        empty_unit: r => goods(r) && blank(infoVal('unit', r)), empty_upp: r => goods(r) && blank(it(r).units_per_pack), empty_tunit: r => blank(infoVal('tunit', r)),
+        empty_gmc: r => goods(r) && blank(infoVal('gmc', r)), empty_packof: r => blank(it(r).derived_from_item_id), empty_pack: r => goods(r) && blank(it(r).units_per_pack) && blank(infoVal('unit', r)),
+      }
+      return Object.values(COLUMN_FIXES).filter(f => f.generic && colCfg.on.includes(f.chip) && T[f.chip]).map(f => ({ key: f.chip, kind: 'flag' as const, label: `${f.label} empty`, test: T[f.chip] }))
+    })(),
   ]
   // The flags that are not about one item on this list (the old Flags page rows): tapping one opens the page where it is fixed, with the same count the Flags page showed.
   const vc = h.violationCounts as Record<string, number>
@@ -392,7 +410,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   // The description the engine draws from.
   const cols: Record<string, EngineCol<Row>> = (() => {   // rebuilt on every draw so the cells always use the latest handlers
     const o: Record<string, EngineCol<Row>> = {}
-    for (const [k, c] of Object.entries(COLS)) o[k] = { label: c.label, w: c.w, tip: c.tip, align: ['egrp', 'ptype', 'esp', 'unit', 'upp', 'tunit', 'gmc', 'packof', 'eint', 'pack'].includes(k) ? 'left' as const : undefined, render: r => statCell(k, r), sort: r => sortVal(k, r), ...(k === 'eint' ? { settings: { event: 'open-count-criteria', label: 'Automatic counting' } } : {}), ...(ORIGIN[k] ? { origin: { made: ORIGIN[k].made, links: ORIGIN[k].links.map(l => ({ label: l.label, go: () => { if (l.go === 'count') h.openCountList(); else (h as never as { jumpToLiveSaleTab: (v: string) => void }).jumpToLiveSaleTab(l.go) } })) } } : {}) }
+    for (const [k, c] of Object.entries(COLS)) o[k] = { label: c.label, w: c.w, tip: c.tip, align: ['egrp', 'ptype', 'esp', 'unit', 'upp', 'tunit', 'gmc', 'packof', 'eint', 'pack'].includes(k) ? 'left' as const : undefined, render: r => statCell(k, r), sort: r => sortVal(k, r), ...(k === 'eint' ? { settings: { event: 'open-count-criteria', label: 'Automatic counting' } } : COLUMN_FIXES[k] ? { settings: { event: 'open-column-settings', label: `${COLUMN_FIXES[k].label}: To fix`, detail: { col: k } } } : {}), ...(ORIGIN[k] ? { origin: { made: ORIGIN[k].made, links: ORIGIN[k].links.map(l => ({ label: l.label, go: () => { if (l.go === 'count') h.openCountList(); else (h as never as { jumpToLiveSaleTab: (v: string) => void }).jumpToLiveSaleTab(l.go) } })) } } : {}) }
     for (const k of Object.keys(WHY_PATTERN)) o['why_' + k] = { label: 'What is wrong', w: 200, tip: 'The detail of this fix task on the item', render: r => statCell('why_' + k, r) }
     for (const k of checkKinds) {
       const nm = FILTERS.find(f => f.key === k)?.label ?? k
