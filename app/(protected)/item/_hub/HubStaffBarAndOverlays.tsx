@@ -30,6 +30,7 @@ import TeamTaskTools from '@/components/TeamTaskTools'
 import SubPages from './SubPages'
 import RulebookList from './RulebookList'
 import AppTasksList from '@/components/AppTasksList'
+import WordingReview from '@/components/WordingReview'
 import { PersonContract, ContractsOverview } from '@/components/ContractPage'
 import AdvertFilesPage from '@/components/AdvertFilesPage'
 import LawSearch from '@/components/LawSearch'
@@ -121,7 +122,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
       { key: 'meeting', label: 'Meeting', node: <div className="p-3"><StaffMeetingPanel staffRoster={STAFF_ROSTER} routablePages={routablePages} /></div> },
       ...(canSeeTeam ? [{ key: 'pay', label: 'Pay', node: staff('team_payments') }] : []),
       ...(isOwnerOrJoe ? [{ key: 'profile', label: 'Profile', node: <EachPerson render={n => <><PersonProfileView who={n} /><HrRecords person={n} /></>} /> }] : []),
-      { key: 'guide', label: 'Guide', node: <SubPages pages={[{ key: 'guide', label: 'Guide', node: <iframe key="og" src="/owner-guide" title="Owner Guide" className="h-[75vh] w-full border-0" /> }, { key: 'appinfo', label: 'App info', node: <div className="p-2"><GronyManageContent view={'app_info' as ManageView} canManage={canManage} categoryIds={fixedCategoryIds} openerViolations={openerViolations} assignments={assignments} deadlines={deadlines} assignedBy={assignedBy} assignedOn={assignedOn} vSettings={vSettings} onGoToViolation={goToViolation} missingClosingReportsCount={0} onOpenStaff={() => openShop('times')} propertiesInitialTab={propertiesInitialTab} /></div> }, { key: 'apptasks', label: 'App tasks', node: <AppTasksList /> }]} /> },
+      { key: 'guide', label: 'Guide', node: <SubPages pages={[{ key: 'guide', label: 'Guide', node: <iframe key="og" src="/owner-guide" title="Owner Guide" className="h-[75vh] w-full border-0" /> }, { key: 'appinfo', label: 'App info', node: <div className="p-2"><GronyManageContent view={'app_info' as ManageView} canManage={canManage} categoryIds={fixedCategoryIds} openerViolations={openerViolations} assignments={assignments} deadlines={deadlines} assignedBy={assignedBy} assignedOn={assignedOn} vSettings={vSettings} onGoToViolation={goToViolation} missingClosingReportsCount={0} onOpenStaff={() => openShop('times')} propertiesInitialTab={propertiesInitialTab} /></div> }, { key: 'apptasks', label: 'App tasks', node: <AppTasksList /> }, { key: 'wording', label: 'Wording review', node: <WordingReview /> }]} /> },
     ] : []
     const isSelf = person === self
     return [
