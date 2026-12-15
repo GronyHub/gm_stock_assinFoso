@@ -123,6 +123,7 @@ export default function HubContentColumn({ h }: { h: HubCtx }) {
                 // Every shop-wide setting the owner and Joe change, in one place (15 Dec 2026). Each one applies to everyone.
                 ...(isOwnerLevel(h.session?.user as never) ? [
                   { icon: '📱', label: 'Bottom bar', detail: 'The order of the tabs, which show, and which only the owner and Joe see (padlock)', onClick: () => { window.dispatchEvent(new CustomEvent('open-bottom-bar-settings')) } },
+                  { icon: '🔢', label: 'Automatic counting', detail: 'What Automatic means for Count every: dormant, shop use, steady items, and the usual days', onClick: () => { window.dispatchEvent(new CustomEvent('open-count-criteria')) } },
                   { icon: '📝', label: 'Contract: conditions of service', detail: 'The conditions in every contract, and the employer line (Team > Contract)', onClick: () => { window.dispatchEvent(new CustomEvent('open-team', { detail: 'contract' })) } },
                   { icon: '🗂️', label: 'Adverts: Drive folders', detail: 'The Google Drive folders listed under Adverts > On Drive', onClick: () => { h.setShop({ tab: 'b:advertfiles' }) } },
                   { icon: '🏷️', label: 'Property types', detail: 'Add a kind of property (Printer, Computer...)', onClick: () => { void addPropertyType() } },

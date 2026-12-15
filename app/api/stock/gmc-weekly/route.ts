@@ -1,10 +1,12 @@
 import sql from '@/lib/db'
 import { openingCountItemIds, ensureCountCadenceColumns } from '@/lib/countRules'
 import { getGmcTargetSohMap } from '@/lib/gmcStock'
+import { getCountCriteria, queryCriteria } from '@/lib/countCriteria'
 import { NextResponse } from 'next/server'
 
 let cachedGmcWeekly: any = null
 let cachedGmcWeeklyTime = 0
+let cachedSig = ''
 const CACHE_TTL = 2 * 60 * 60 * 1000 // 2 hours
 
 // calculated_soh has no concept of a pack-open resetting the count, so it
@@ -31,7 +33,8 @@ async function withFreshGmcSoh(rows: any[]): Promise<any[]> {
 // item off this list too, until a bill brings it back.
 export async function GET() {
   const now = Date.now()
-  if (cachedGmcWeekly && now - cachedGmcWeeklyTime < CACHE_TTL) {
+  const cc = queryCriteria(await getCountCriteria()), sig = JSON.stringify(cc)   // the owner's Automatic criteria: a changed setting is never served from an old cache
+  if (cachedGmcWeekly && sig === cachedSig && now - cachedGmcWeeklyTime < CACHE_TTL) {
     return NextResponse.json(await withFreshGmcSoh(cachedGmcWeekly))
   }
 
@@ -42,7 +45,7 @@ export async function GET() {
       SELECT DISTINCT srl.item_id
       FROM sales_receipt_lines srl
       JOIN sales_receipts sr ON sr.id = srl.receipt_id
-      WHERE sr.customer_name = 'Grony Multimedia as Customer' AND srl.item_id IS NOT NULL
+      WHERE ${cc.gmcOn}::boolean AND sr.customer_name = 'Grony Multimedia as Customer' AND srl.item_id IS NOT NULL
     ),
     ranked AS (
       SELECT item_id, count_date::date AS d, quantity_counted,
@@ -51,10 +54,10 @@ export async function GET() {
     ),
     recent AS (
       SELECT item_id,
-             COUNT(*) FILTER (WHERE rn <= 2) AS n2,
-             BOOL_AND(quantity_counted = 0) FILTER (WHERE rn <= 2) AS zeros2,
-             MIN(d) FILTER (WHERE rn <= 2) AS since2
-      FROM ranked WHERE rn <= 2
+             COUNT(*) FILTER (WHERE rn <= ${cc.dn}) AS n2,
+             BOOL_AND(quantity_counted = 0) FILTER (WHERE rn <= ${cc.dn}) AS zeros2,
+             MIN(d) FILTER (WHERE rn <= ${cc.dn}) AS since2
+      FROM ranked WHERE rn <= ${cc.limit}
       GROUP BY item_id
     ),
     last_bill AS (
@@ -74,7 +77,7 @@ export async function GET() {
       c.last_count_date,
       CASE
         WHEN c.last_count_date IS NULL THEN NULL
-        ELSE (CURRENT_DATE - c.last_count_date::date - COALESCE(i.count_cadence_days, 7))
+        ELSE (CURRENT_DATE - c.last_count_date::date - COALESCE(i.count_cadence_days, ${cc.gmcDays}::int))
       END AS days_overdue
     FROM item_stock_summary s
     LEFT JOIN items i ON i.id = s.item_id
@@ -89,9 +92,9 @@ export async function GET() {
       AND COALESCE(i.product_type, 'goods') <> 'service'
       AND (s.cf_group IS NULL OR s.cf_group NOT ILIKE 'service%')
       AND COALESCE(i.count_excluded, false) = false
-      AND NOT (COALESCE(r.n2, 0) >= 2 AND COALESCE(r.zeros2, false) AND (lb.d IS NULL OR lb.d <= r.since2))
+      AND NOT (COALESCE(r.n2, 0) >= ${cc.dn} AND COALESCE(r.zeros2, false) AND (lb.d IS NULL OR lb.d <= r.since2))
       AND (c.last_count_date IS NULL
-       OR c.last_count_date::date <= CURRENT_DATE - COALESCE(i.count_cadence_days, 7))
+       OR c.last_count_date::date <= CURRENT_DATE - COALESCE(i.count_cadence_days, ${cc.gmcDays}::int))
     ORDER BY
       CASE WHEN c.last_count_date IS NULL THEN 999999
            ELSE (CURRENT_DATE - c.last_count_date::date)
@@ -99,6 +102,6 @@ export async function GET() {
       COALESCE(i.canonical_name, s.item_name) ASC
   `
   cachedGmcWeekly = rows
-  cachedGmcWeeklyTime = Date.now()
+  cachedGmcWeeklyTime = Date.now(); cachedSig = sig
   return NextResponse.json(await withFreshGmcSoh(rows))
 }

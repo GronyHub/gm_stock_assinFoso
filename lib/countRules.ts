@@ -1,6 +1,7 @@
 import sql from '@/lib/db'
 import { PACK_PAIRING_CHAINS } from '@/lib/stockGuard'
 import { once } from '@/lib/once'
+import { getCountCriteria, queryCriteria } from '@/lib/countCriteria'
 
 // 'excluded'/'dormant'/'daily'/'7'/'15'/'30'/a custom override -> the
 // plain-text label shown next to price/cost/stock in item pickers, and next
@@ -91,6 +92,7 @@ export const ensureCountCadenceColumns = once(ensureCountCadenceColumnsImpl)
 async function itemRows(itemIds: number[]) {
   if (itemIds.length === 0) return []
   await ensureCountCadenceColumns()
+  const cc = queryCriteria(await getCountCriteria())
   return await sql`
     WITH ranked AS (
       SELECT item_id, count_date::date AS d, quantity_counted,
@@ -100,13 +102,13 @@ async function itemRows(itemIds: number[]) {
     ),
     recent AS (
       SELECT item_id,
-             COUNT(*) FILTER (WHERE rn <= 2) AS n2,
-             BOOL_AND(quantity_counted = 0) FILTER (WHERE rn <= 2) AS zeros2,
-             MIN(d) FILTER (WHERE rn <= 2) AS since2,
-             COUNT(*) FILTER (WHERE rn <= 3) AS n3,
-             COUNT(DISTINCT quantity_counted) FILTER (WHERE rn <= 3) AS distinct3,
-             MIN(d) FILTER (WHERE rn <= 3) AS since3
-      FROM ranked WHERE rn <= 3
+             COUNT(*) FILTER (WHERE rn <= ${cc.dn}) AS n2,
+             BOOL_AND(quantity_counted = 0) FILTER (WHERE rn <= ${cc.dn}) AS zeros2,
+             MIN(d) FILTER (WHERE rn <= ${cc.dn}) AS since2,
+             COUNT(*) FILTER (WHERE rn <= ${cc.sn}) AS n3,
+             COUNT(DISTINCT quantity_counted) FILTER (WHERE rn <= ${cc.sn}) AS distinct3,
+             MIN(d) FILTER (WHERE rn <= ${cc.sn}) AS since3
+      FROM ranked WHERE rn <= ${cc.limit}
       GROUP BY item_id
     ),
     last_bill AS (
@@ -142,7 +144,7 @@ async function itemRows(itemIds: number[]) {
       AND s.cf_group IS DISTINCT FROM 'Large Format'
       AND COALESCE(i.product_type, 'goods') <> 'service'
       AND COALESCE(i.count_excluded, false) = false
-      AND NOT (COALESCE(r.n2, 0) >= 2 AND COALESCE(r.zeros2, false) AND (lb.d IS NULL OR lb.d <= r.since2))
+      AND NOT (COALESCE(r.n2, 0) >= ${cc.dn} AND COALESCE(r.zeros2, false) AND (lb.d IS NULL OR lb.d <= r.since2))
       AND (c.last_count_date IS NULL OR (CURRENT_DATE - c.last_count_date::date - cad.days) >= 0)
     ORDER BY COALESCE(i.canonical_name, s.item_name) ASC
   `
@@ -170,6 +172,7 @@ export async function blockingPackDailyIds(): Promise<number[]> {
 async function itemNamesOnly(ids: number[]): Promise<{ id: number; name: string }[]> {
   if (ids.length === 0) return []
   await ensureCountCadenceColumns()
+  const cc = queryCriteria(await getCountCriteria())
   const rows = await sql`
     WITH ranked AS (
       SELECT item_id, count_date::date AS d, quantity_counted,
@@ -179,10 +182,10 @@ async function itemNamesOnly(ids: number[]): Promise<{ id: number; name: string 
     ),
     recent AS (
       SELECT item_id,
-             COUNT(*) FILTER (WHERE rn <= 2) AS n2,
-             BOOL_AND(quantity_counted = 0) FILTER (WHERE rn <= 2) AS zeros2,
-             MIN(d) FILTER (WHERE rn <= 2) AS since2
-      FROM ranked WHERE rn <= 2
+             COUNT(*) FILTER (WHERE rn <= ${cc.dn}) AS n2,
+             BOOL_AND(quantity_counted = 0) FILTER (WHERE rn <= ${cc.dn}) AS zeros2,
+             MIN(d) FILTER (WHERE rn <= ${cc.dn}) AS since2
+      FROM ranked WHERE rn <= ${cc.dn}
       GROUP BY item_id
     ),
     last_bill AS (
@@ -200,7 +203,7 @@ async function itemNamesOnly(ids: number[]): Promise<{ id: number; name: string 
       AND s.cf_group IS DISTINCT FROM 'Large Format'
       AND COALESCE(i.product_type, 'goods') <> 'service'
       AND COALESCE(i.count_excluded, false) = false
-      AND NOT (COALESCE(r.n2, 0) >= 2 AND COALESCE(r.zeros2, false) AND (lb.d IS NULL OR lb.d <= r.since2))
+      AND NOT (COALESCE(r.n2, 0) >= ${cc.dn} AND COALESCE(r.zeros2, false) AND (lb.d IS NULL OR lb.d <= r.since2))
   `
   return rows as unknown as { id: number; name: string }[]
 }
@@ -273,6 +276,7 @@ export async function outstandingDailyItems() {
 export async function itemCountIntervalLabels(): Promise<Map<number, string>> {
   await ensureCountCadenceColumns()
   const blockingIds = await blockingPackDailyIds()
+  const cc = queryCriteria(await getCountCriteria())
   const rows = await sql`
     WITH ranked AS (
       SELECT item_id, count_date::date AS d, quantity_counted,
@@ -281,13 +285,13 @@ export async function itemCountIntervalLabels(): Promise<Map<number, string>> {
     ),
     recent AS (
       SELECT item_id,
-             COUNT(*) FILTER (WHERE rn <= 2) AS n2,
-             BOOL_AND(quantity_counted = 0) FILTER (WHERE rn <= 2) AS zeros2,
-             MIN(d) FILTER (WHERE rn <= 2) AS since2,
-             COUNT(*) FILTER (WHERE rn <= 3) AS n3,
-             COUNT(DISTINCT quantity_counted) FILTER (WHERE rn <= 3) AS distinct3,
-             MIN(d) FILTER (WHERE rn <= 3) AS since3
-      FROM ranked WHERE rn <= 3
+             COUNT(*) FILTER (WHERE rn <= ${cc.dn}) AS n2,
+             BOOL_AND(quantity_counted = 0) FILTER (WHERE rn <= ${cc.dn}) AS zeros2,
+             MIN(d) FILTER (WHERE rn <= ${cc.dn}) AS since2,
+             COUNT(*) FILTER (WHERE rn <= ${cc.sn}) AS n3,
+             COUNT(DISTINCT quantity_counted) FILTER (WHERE rn <= ${cc.sn}) AS distinct3,
+             MIN(d) FILTER (WHERE rn <= ${cc.sn}) AS since3
+      FROM ranked WHERE rn <= ${cc.limit}
       GROUP BY item_id
     ),
     last_bill AS (
@@ -299,23 +303,23 @@ export async function itemCountIntervalLabels(): Promise<Map<number, string>> {
       SELECT DISTINCT srl.item_id
       FROM sales_receipt_lines srl
       JOIN sales_receipts sr ON sr.id = srl.receipt_id
-      WHERE sr.customer_name = 'Grony Multimedia as Customer' AND srl.item_id IS NOT NULL
+      WHERE ${cc.gmcOn}::boolean AND sr.customer_name = 'Grony Multimedia as Customer' AND srl.item_id IS NOT NULL
     )
     SELECT
       i.id AS item_id,
       CASE
         WHEN COALESCE(i.count_excluded, false) THEN 'excluded'
-        WHEN COALESCE(r.n2, 0) >= 2 AND COALESCE(r.zeros2, false) AND (lb.d IS NULL OR lb.d <= r.since2) THEN 'dormant'
+        WHEN COALESCE(r.n2, 0) >= ${cc.dn} AND COALESCE(r.zeros2, false) AND (lb.d IS NULL OR lb.d <= r.since2) THEN 'dormant'
         -- User's explicit count_cadence_days setting takes priority over heuristics
         WHEN i.count_cadence_days = 1 THEN 'daily'
         WHEN i.count_cadence_days IS NOT NULL THEN i.count_cadence_days::text
         WHEN i.id = ANY(${DAILY_ITEM_IDS})
              AND i.canonical_name !~* 'cardboard' AND i.canonical_name !~* 'a4\s*sheet' THEN 'daily'
         WHEN i.converts_to_item_id = ANY(${blockingIds}) THEN 'daily'
-        WHEN i.id IN (SELECT item_id FROM gmc_items) THEN '7'
+        WHEN i.id IN (SELECT item_id FROM gmc_items) THEN ${String(cc.gmcDays)}::text
         ELSE (CASE
-          WHEN COALESCE(r.n3, 0) = 3 AND r.distinct3 = 1 AND (lb.d IS NULL OR lb.d <= r.since3)
-          THEN '30' ELSE '15'
+          WHEN COALESCE(r.n3, 0) = ${cc.sn} AND r.distinct3 = 1 AND (lb.d IS NULL OR lb.d <= r.since3)
+          THEN ${String(cc.steadyDays)}::text ELSE ${String(cc.normalDays)}::text
         END)
       END AS label
     FROM items i

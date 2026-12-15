@@ -1,9 +1,12 @@
 import sql from '@/lib/db'
 import { openingCountItemIds, ensureCountCadenceColumns } from '@/lib/countRules'
+import { getCountCriteria, queryCriteria } from '@/lib/countCriteria'
 import { NextResponse } from 'next/server'
+
 
 let cachedOverdue: any = null
 let cachedOverdueTime = 0
+let cachedSig = ''
 const CACHE_TTL = 2 * 60 * 60 * 1000 // 2 hours
 
 // The periodic (default 15-day) count list, with cadence rules:
@@ -21,7 +24,8 @@ const CACHE_TTL = 2 * 60 * 60 * 1000 // 2 hours
 //   for whenever the automatic relaxation guesses wrong for a specific item).
 export async function GET() {
   const now = Date.now()
-  if (cachedOverdue && now - cachedOverdueTime < CACHE_TTL) {
+  const cc = queryCriteria(await getCountCriteria()), sig = JSON.stringify(cc)   // the owner's Automatic criteria: a changed setting is never served from an old cache
+  if (cachedOverdue && sig === cachedSig && now - cachedOverdueTime < CACHE_TTL) {
     return NextResponse.json(cachedOverdue)
   }
 
@@ -35,14 +39,14 @@ export async function GET() {
     ),
     recent AS (
       SELECT item_id,
-             COUNT(*) FILTER (WHERE rn <= 2) AS n2,
-             BOOL_AND(quantity_counted = 0) FILTER (WHERE rn <= 2) AS zeros2,
-             MIN(d) FILTER (WHERE rn <= 2) AS since2,
-             COUNT(*) FILTER (WHERE rn <= 3) AS n3,
-             COUNT(DISTINCT quantity_counted) FILTER (WHERE rn <= 3) AS distinct3,
-             MIN(d) FILTER (WHERE rn <= 3) AS since3
+             COUNT(*) FILTER (WHERE rn <= ${cc.dn}) AS n2,
+             BOOL_AND(quantity_counted = 0) FILTER (WHERE rn <= ${cc.dn}) AS zeros2,
+             MIN(d) FILTER (WHERE rn <= ${cc.dn}) AS since2,
+             COUNT(*) FILTER (WHERE rn <= ${cc.sn}) AS n3,
+             COUNT(DISTINCT quantity_counted) FILTER (WHERE rn <= ${cc.sn}) AS distinct3,
+             MIN(d) FILTER (WHERE rn <= ${cc.sn}) AS since3
       FROM ranked
-      WHERE rn <= 3
+      WHERE rn <= ${cc.limit}
       GROUP BY item_id
     ),
     last_bill AS (
@@ -54,7 +58,7 @@ export async function GET() {
       SELECT DISTINCT srl.item_id
       FROM sales_receipt_lines srl
       JOIN sales_receipts sr ON sr.id = srl.receipt_id
-      WHERE sr.customer_name = 'Grony Multimedia as Customer' AND srl.item_id IS NOT NULL
+      WHERE ${cc.gmcOn}::boolean AND sr.customer_name = 'Grony Multimedia as Customer' AND srl.item_id IS NOT NULL
     ),
     lastc AS (
       SELECT item_id, MAX(count_date) AS last_count_date
@@ -78,8 +82,8 @@ export async function GET() {
     LEFT JOIN last_bill lb ON lb.item_id = s.item_id
     CROSS JOIN LATERAL (
       SELECT COALESCE(i.count_cadence_days, CASE
-        WHEN COALESCE(r.n3, 0) = 3 AND r.distinct3 = 1 AND (lb.d IS NULL OR lb.d <= r.since3)
-        THEN 30 ELSE 15
+        WHEN COALESCE(r.n3, 0) = ${cc.sn} AND r.distinct3 = 1 AND (lb.d IS NULL OR lb.d <= r.since3)
+        THEN ${cc.steadyDays}::int ELSE ${cc.normalDays}::int
       END) AS days
     ) cad
     WHERE s.item_id <> ALL(${openingIds})
@@ -92,7 +96,7 @@ export async function GET() {
       AND (s.cf_group IS NULL OR s.cf_group NOT ILIKE 'service%')
       AND s.item_id NOT IN (SELECT item_id FROM gmc_items)
       AND COALESCE(i.count_excluded, false) = false
-      AND NOT (COALESCE(r.n2, 0) >= 2 AND COALESCE(r.zeros2, false) AND (lb.d IS NULL OR lb.d <= r.since2))
+      AND NOT (COALESCE(r.n2, 0) >= ${cc.dn} AND COALESCE(r.zeros2, false) AND (lb.d IS NULL OR lb.d <= r.since2))
       AND (c.last_count_date IS NULL
        OR c.last_count_date::date <= CURRENT_DATE - cad.days)
     ORDER BY
@@ -102,6 +106,6 @@ export async function GET() {
       COALESCE(i.canonical_name, s.item_name) ASC
   `
   cachedOverdue = rows
-  cachedOverdueTime = Date.now()
+  cachedOverdueTime = Date.now(); cachedSig = sig
   return NextResponse.json(rows)
 }
