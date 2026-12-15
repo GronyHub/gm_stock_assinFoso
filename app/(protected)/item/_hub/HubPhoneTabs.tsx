@@ -36,7 +36,7 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
     { key: 'rota', icon: '🗓️', label: 'Rota', active: here(shop?.tab === 'rota'), go: () => openShop('rota') },
     { key: 'times', icon: '🕐', label: 'Time', active: here(shop?.tab === 'times'), go: () => openShop('times') },
     // Count: its own tab for everyone again (14 Dec 2026), right after Rota and Time.
-    { key: 'count', icon: '🔢', label: 'Count', active: here(paneActive(lossView === 'counts' || h.inCountTab)), go: page(() => pickLossView('counts')), line: true },
+    { key: 'count', icon: '🔢', label: 'Count', active: here(h.countPage || paneActive(lossView === 'counts' || h.inCountTab)), go: page(() => h.openCountList()), line: true },
     ...(canSeeCash ? [
       { key: 'live', icon: '🛒', label: 'Live', active: here(paneActive(modeActive('sale')) && !h.countPage), go: goLive, line: true },
       { key: 'item360', icon: '🔎', label: 'Item 360', active: pick360 || h.liveEditingGridItemId != null, go: () => { goLive(); setPick360(true) } },

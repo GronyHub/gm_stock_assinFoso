@@ -574,7 +574,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
               <div className={`flex items-center overflow-x-auto ${chipSlot ? 'gap-1.5' : 'gap-1'}`} role="group" aria-label="Filter rows">
                 {p.slots && <div ref={leadRef} className="flex shrink-0 items-center gap-1" />}
                 {allBtn}
-                {(flags.length > 0 || taskLaws.length > 0 || (!!lawCats && pageRules.length > 0)) && openBtn('flag', activeFlag ? <>🚩 {activeFlag.label} {count(activeFlag)}</> : <>✅ To do {flagTotal > 999 ? '999+' : flagTotal}</>, !!activeFlag, 'amber', 'Every fix task on this page, with how many rows each has')}
+                {(flags.length > 0 || taskLaws.length > 0 || (!!lawCats && pageRules.length > 0)) && openBtn('flag', activeFlag ? <>🚩 {activeFlag.label} {count(activeFlag)}</> : <>✅ Tasks &amp; Rules {flagTotal > 999 ? '999+' : flagTotal}</>, !!activeFlag, 'amber', 'Every fix task on this page, with how many rows each has')}
                 {activeBase && (sharePos(activeBase.key).length > 1 || sharePos(activeBase.key)[0] === 'staff') && (own?.me?.length ?? 0) > 0 && <button type="button" onClick={() => setMineOn(v => !v)} aria-pressed={mineOn} className={`${CHIP} ${mineOn ? 'border-green-700 bg-green-700 text-white' : 'border-green-500 bg-green-50 text-green-900'}`}>{mineOn ? '✓ ' : ''}Mine</button>}
                 {infos.length > 0 && openBtn('info', activeInfo ? <>{activeInfo.label} {count(activeInfo)}</> : <>Show</>, !!activeInfo, 'sky', 'Show only: filters that slice the list. Tap the ⓘ beside one to see what it means')}
                 {(p.views ?? []).length > 0 && !view && openBtn('views', <>{p.viewsLabel ?? 'Views'}</>, false, 'slate', 'Switch the whole list to another view')}

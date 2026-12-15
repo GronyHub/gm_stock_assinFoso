@@ -24,7 +24,7 @@ export default function PageToDo({ pages }: { pages: string[] }) {
   const head = 'bg-gray-100 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-slate-700'
   return (
     <>
-      <button type="button" aria-expanded={open} onClick={e => { setTop(e.currentTarget.getBoundingClientRect().bottom + 4); setOpen(v => !v) }} className="shrink-0 rounded-full border border-amber-400 bg-amber-50 px-2.5 py-0.5 text-[12px] font-bold text-amber-900">✅ To do {tasks.length}</button>
+      <button type="button" aria-expanded={open} onClick={e => { setTop(e.currentTarget.getBoundingClientRect().bottom + 4); setOpen(v => !v) }} className="shrink-0 rounded-full border border-amber-400 bg-amber-50 px-2.5 py-0.5 text-[12px] font-bold text-amber-900">✅ Tasks &amp; Rules {tasks.length}</button>
       {open && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-[80]" onClick={() => setOpen(false)}>
           <div className="absolute inset-x-2 max-h-[60vh] overflow-y-auto rounded-xl border border-gray-300 bg-white shadow-xl sm:inset-x-auto sm:left-4 sm:w-80" style={{ top }} onClick={e => e.stopPropagation()}>
