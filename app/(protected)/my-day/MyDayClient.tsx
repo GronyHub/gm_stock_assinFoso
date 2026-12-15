@@ -69,6 +69,13 @@ export default function MyDayClient({ onNavigate, forName = '', lens = 'todo', t
   const isOpen = (i: MyDayItem) => !i.state && !isOver(i)
   const filtered = filter === 'done' ? everything.filter(isDone) : filter === 'overdue' ? everything.filter(isOver) : filter === 'waiting' ? everything.filter(isOpen) : everything
   const shown = lens === 'notdone' || team ? everything : filtered
+  // The Everyone list (15 Dec 2026): a task that is on several people's lists (the same title, kind and state, for example Clock times to approve
+  // for Grony and Joe) shows once, under the first person, with the others named on it.
+  const listed: (MyDayItem & { also?: string[] })[] = everyone ? (() => {
+    const m = new Map<string, MyDayItem & { also?: string[] }>()
+    for (const i of shown) { const k = `${i.title}|${i.type ?? ''}|${i.state ?? ''}`, e = m.get(k); if (e) { if (i.who && i.who !== e.who) (e.also ??= []).push(i.who) } else m.set(k, { ...i }) }
+    return [...m.values()]
+  })() : shown
   const waiting = everything.filter(i => i.urgency !== 'later').reduce((n, i) => n + i.count, 0)
   const overdue = everything.filter(i => i.urgency === 'now').reduce((n, i) => n + i.count, 0)
   const name = who ? who.charAt(0).toUpperCase() + who.slice(1) : ''
@@ -96,8 +103,8 @@ export default function MyDayClient({ onNavigate, forName = '', lens = 'todo', t
       {items === null && <p className="text-sm text-gray-500">Loading…</p>}
       {items && !shown.length && <p className="rounded-xl bg-green-50 p-3 text-sm font-bold text-green-800">✅ {team || lens === 'notdone' ? 'Nothing is overdue.' : `Nothing is waiting${everyone ? ' for anyone' : who ? ` for ${name}` : ' for you'}.`}</p>}
       {density === 'full' ? (
-        <TaskEngineList tools={<>{extraTools}{who && (lens === 'notdone' ? shown.length > 0 : true) && <button type="button" onClick={() => void remind()} title={`Remind ${name}`} aria-label={`Remind ${name}`} className="chip-xs flex h-5 shrink-0 items-center rounded-full border border-white/50 px-1 text-[10px]">🔔<span className="hidden sm:inline"> Remind {name}</span></button>}<button type="button" onClick={() => void load()} title="Refresh" aria-label="Refresh" className="chip-xs flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white/50 p-0 text-[10px]">↻<span className="hidden sm:inline"> Refresh</span></button></>} persistKey={`tlist-${everyone ? 'team' : who || 'me'}`} hideWho={everyone ? false : !!who || !team} emptyText="Nothing waiting." onChanged={() => void load()} rows={shown.map(i => lineOf({ act: actOf(i), lawHref: i.lawId ? `/laws?law=${i.lawId}&embed=1` : undefined, editHref: boss && i.lawId ? `/laws?law=${i.lawId}` : undefined, key: i.key, time: i.time ?? (i.state ? '' : TAG[i.urgency]), title: i.title, who: i.who, type: i.type, category: i.category, page: i.page, detail: i.detail, count: i.count,
-            mark: i.state === 'done' ? 'done' : i.state === 'not' ? 'no' : isOver(i) ? 'miss' : undefined, onOpen: canTap(i) ? () => go(i) : undefined }))} />
+        <TaskEngineList tools={<>{extraTools}{who && (lens === 'notdone' ? shown.length > 0 : true) && <button type="button" onClick={() => void remind()} title={`Remind ${name}`} aria-label={`Remind ${name}`} className="chip-xs flex h-5 shrink-0 items-center rounded-full border border-white/50 px-1 text-[10px]">🔔<span className="hidden sm:inline"> Remind {name}</span></button>}<button type="button" onClick={() => void load()} title="Refresh" aria-label="Refresh" className="chip-xs flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white/50 p-0 text-[10px]">↻<span className="hidden sm:inline"> Refresh</span></button></>} persistKey={`tlist-${everyone ? 'team' : who || 'me'}`} hideWho={everyone ? false : !!who || !team} emptyText="Nothing waiting." bands={everyone} onChanged={() => void load()} rows={listed.map(i => ({ ...lineOf({ act: actOf(i), lawHref: i.lawId ? `/laws?law=${i.lawId}&embed=1` : undefined, editHref: boss && i.lawId ? `/laws?law=${i.lawId}` : undefined, key: i.key, time: i.time ?? (i.state ? '' : TAG[i.urgency]), title: i.title, who: i.who, type: i.type, category: i.category, page: i.page, detail: i.detail, count: i.count,
+            mark: i.state === 'done' ? 'done' : i.state === 'not' ? 'no' : isOver(i) ? 'miss' : undefined, onOpen: canTap(i) ? () => go(i) : undefined }), also: i.also?.join(', ') }))} />
       ) : (
       <div className={tileGrid(density)}>
         {shown.map(i => (

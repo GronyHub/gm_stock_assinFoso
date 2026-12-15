@@ -59,7 +59,7 @@ export function PersonDayTiles({ person, date, density, everyone = false, tools 
           ))}
         </div>)}
       {items && shown.length > 0 && density === 'full' && (
-        <TaskEngineList persistKey={everyone ? 'tlist-teamday' : 'tlist-day'} hideWho={!everyone} tools={tools} rows={shown.map(i => lineOf({ key: i.key, time: i.time, title: i.title, who: i.who, type: i.type, category: i.category, page: i.page, detail: i.detail,
+        <TaskEngineList persistKey={everyone ? 'tlist-teamday' : 'tlist-day'} hideWho={!everyone} bands={everyone} tools={tools} rows={shown.map(i => lineOf({ key: i.key, time: i.time, title: i.title, who: i.who, type: i.type, category: i.category, page: i.page, detail: i.detail,
             mark: i.state === 'done' ? 'done' : i.state === 'not' ? 'no' : i.state === 'miss' || i.state === 'late' ? 'miss' : undefined }))} />)}
       {items && shown.length > 0 && density !== 'full' && (
         <div className={tileGrid(density)}>

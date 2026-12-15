@@ -22,7 +22,7 @@ const TEAM_CHIP: Record<string, string> = {
   'clock-prev': 'Time', 'clock-auto': 'Time', 'extra-time': 'Time', approve: 'Time', cctv: 'Time', queries: 'Time',
   ack: 'Points', sanctions: 'Points', violations: 'Points',
   mytasks: 'Tasks', mytask: 'Tasks', confirm: 'Tasks',
-  drafts: 'Tasks and rules', deadline: 'Tasks and rules', target: 'Tasks and rules', tick: 'Tasks and rules',
+  drafts: 'Rules', deadline: 'Tasks', target: 'Tasks', tick: 'Tasks',
   cashdiff: '', 'pending-jobs': '',
 }
 const OWN_PAGE: Record<string, string> = { cashdiff: 'Cash left', 'pending-jobs': 'Customers' }
@@ -32,9 +32,10 @@ export function teamPageOf(key: string, type?: string | null): string {
   const kinds = [...Object.keys(OWN_PAGE), ...Object.keys(TEAM_CHIP)].sort((x, y) => y.length - x.length)
   const k = kinds.find(has) ?? ''
   if (OWN_PAGE[k]) return OWN_PAGE[k]
-  const chip = TEAM_CHIP[k] || (/(^|[:-])(task|tasknext|taskdone|t|p)-?\d+$/.test(key) ? 'Tasks and rules'
+  const chip = TEAM_CHIP[k] || (/(^|[:-])(task|tasknext|taskdone|t|p)-?\d+$/.test(key) ? 'Tasks'
     : type === 'Clock' ? 'Time' : type === 'Violation' ? 'Points' : type === 'Assigned task' || type === 'Confirm' ? 'Tasks' : '')
-  return chip ? `${teamName()} · ${chip}` : teamName()
+  // Time, Points, Tasks and Rules are bottom-bar pages of their own now (15 Dec 2026), so the page name stands alone.
+  return chip || teamName()
 }
 // The Team page's name as the owner set it (Settings > Team box name); "Team" until the shop settings have loaded.
 let TEAM_NAME = 'Team'

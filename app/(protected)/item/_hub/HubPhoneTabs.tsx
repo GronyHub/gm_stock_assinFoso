@@ -44,14 +44,15 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
         { key: 'bills', lock: true, icon: '📥', label: 'Bills', active: here(paneActive(modeActive('bills')) && !h.liveBillsShowPurchaseOrders), go: page(() => { goItemsMode('bills'); h.selectLiveBillsRadio('all') }) },
         { key: 'expenses', lock: true, icon: '💸', label: 'Non Prop. Exp.', active: here(paneActive(modeActive('expenses') || lossView === 'expenseOrders')), go: page(() => goItemsMode('expenses')) },
       ] : []),
-      { key: 'properties', icon: '🏠', label: 'Prop. Exp.', active: here(paneActive(lossView === 'properties')), go: page(() => pickLossView('properties')) },
+      // Prop. Exp.: its data is refused to staff, so only the owner and Joe get the tab, padlocked like the other owner-only tabs (15 Dec 2026).
+      ...(isOwnerOrJoe ? [{ key: 'properties', lock: true, icon: '🏠', label: 'Prop. Exp.', active: here(paneActive(lossView === 'properties')), go: page(() => pickLossView('properties')) }] : []),
       { key: 'cash', icon: '🏦', label: 'Cash left', active: here(paneActive((modeActive('log') && h.logLens === 'cash') || lossView === 'cab')), go: page(() => { h.setLogLens('cash'); goItemsMode('log') }), line: true },
       { key: 'profit', icon: '📊', label: 'Profit', active: here(paneActive(modeActive('log') && h.logLens === 'profit')), go: page(() => { h.setLogLens('profit'); goItemsMode('log') }) },
       { key: 'lossdate', icon: '📉', label: 'GDS LOSS', active: here(paneActive(lossView === 'pl' && h.plSubView === 'loss_by_date')), go: page(() => h.goLossSubView('loss_by_date')) },
     ] : []),
     // Manage is three buttons: the shop's checks, the adverts, and the rules. (The team is in Waiting.)
     ...(manage ? ([['shop', '🧹', 'Shop checks'], ['adverts', '📢', 'Adverts']] as const).map(([g, icon, label], i) => (
-      { key: 'manage-' + g, icon, label, active: !moreOpen && !!shop && shop.tab === 'manage' && h.manageGroup === g, go: () => { h.setManageGroup(g); openShop('manage') }, line: i === 0 }
+      { key: 'manage-' + g, lock: true, icon, label, active: !moreOpen && !!shop && shop.tab === 'manage' && h.manageGroup === g, go: () => { h.setManageGroup(g); openShop('manage') }, line: i === 0 }
     )) : []),
     // Advert files (14 Dec 2026): the shop's audio, photo and video adverts to play, view and send, and the Drive folders with the Photoshop masters. For everyone.
     { key: 'b:advertfiles', icon: '🗂️', label: 'Advert files', active: here(shop?.tab === 'b:advertfiles'), go: () => openShop('b:advertfiles'), line: !manage },
@@ -63,7 +64,7 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
     ...([['b:tasks', '📋', 'Tasks'], ['b:summary', '📊', 'Summary'], ['b:meeting', '🗣️', 'Meeting'],   // Dress and display, Pay and Profile are tabs of the Team page (15 Dec 2026)
      
       ...(isOwnerOrJoe ? [['b:guide', '📘', 'Guide'] as const] : [])] as const).map(([k, icon, label]) => (
-      { key: k, icon, label, active: here(shop?.tab === k), go: () => openShop(k) })),
+      { key: k, lock: k === 'b:guide', icon, label, active: here(shop?.tab === k), go: () => openShop(k) })),
   ]
   // Keep the page you are on in view when the row first shows and when you move between pages.
   // While the Team page is open it is the one highlighted bar button: nothing else looks selected behind it.

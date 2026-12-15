@@ -14,6 +14,8 @@ export type TaskLine = {
   act?: { tileId: number; tap: boolean; recorded: boolean; forWho?: string }   // a task that can be recorded right on its line (a plain Yes / Not done task); other kinds open their form with Answer.
   // forWho: the owner or Joe recording a staff member's task for them (saved under that person, marked as ticked by the owner or Joe)
   editHref?: string   // the owner and Joe: the task's rule, to change the task itself
+  band?: number       // a name band above a person's run of rows (the number of their rows); not a task
+  also?: string       // the same task is on other people's lists too (shown once, with their names)
 }
 const dash = <span className="text-gray-300">—</span>
 // Records a plain task from its line: Done, Done earlier (a time), or Not done (with the reason the rules ask for). The list is then reloaded.
@@ -42,6 +44,8 @@ const COLS: Record<string, EngineCol<TaskLine>> = {
   status: { label: 'Status', w: 58, tip: 'Late, due today, done', render: r => (r.status ? <span className={`font-bold ${r.tone}`}>{r.status}</span> : dash), sort: r => (r.rank ?? 2) * 10000 + mins(r.time) },
   takes: { label: 'Takes', w: 38, tip: 'How long it takes', render: r => (r.mins ? <span className="text-gray-600">{r.mins}</span> : dash) },
   from: { align: 'left', label: 'From', w: 96, tip: 'The page or topic the task belongs to', render: r => (r.from ? <span className="block truncate text-gray-800">{r.from}</span> : dash), sort: r => r.from ?? '' },
+  // From and kind in one column (15 Dec 2026: they read as one idea): "Time · Decision", "Live · Fix task".
+  fromkind: { align: 'left', label: 'From · Kind', w: 118, tip: 'The page it comes from, and what kind of task it is', render: r => <span className="block truncate"><span className="text-gray-800">{r.from}</span>{r.kind ? <span className="text-gray-500"> · {r.kind}</span> : null}</span>, sort: r => `${r.from ?? ''} ${r.kind ?? ''}` },
   kind: { align: 'left', label: 'Kind', w: 70, tip: 'Task, decision, review, fix task...', render: r => (r.kind ? <span className="block truncate text-gray-600">{r.kind}</span> : dash), sort: r => r.kind ?? '' },
   who: { align: 'left', label: 'Who', w: 46, tip: 'Who it falls on', render: r => (r.who ? <span className="block truncate font-semibold text-indigo-800">{r.who}</span> : dash), sort: r => r.who ?? '' },
   note: { align: 'left', label: 'Note', w: 230, tip: 'More about it', render: r => (r.note ? <span className="block truncate text-gray-600">{r.note}</span> : dash) },
@@ -50,15 +54,17 @@ const COLS: Record<string, EngineCol<TaskLine>> = {
   go: { label: 'Go', w: 34, tip: 'Open the page where this is done', render: r => (r.onOpen && !r.act ? <button type="button" onClick={e => { e.stopPropagation(); r.onOpen!() }} className="rounded bg-[#14213D] px-1.5 font-bold text-white">→</button> : dash) },
   edit: { label: 'Edit', w: 34, tip: 'Change the task itself, in its rule (owner and Joe)', render: r => (r.editHref ? <a href={r.editHref} onClick={e => e.stopPropagation()} className="font-bold text-blue-700">✎</a> : dash) },
 }
+for (const c of Object.values(COLS)) { const r0 = c.render; c.render = r => (r.band != null ? null : r0(r)) }
 const page = (title: string, line: string, keys: string[], wide = false): EnginePage => ({ title, line, keys, how: [], wide })
-export default function TaskEngineList({ rows, hideWho, persistKey, emptyText, onChanged, tools }: { rows: TaskLine[]; hideWho?: boolean; persistKey: string; emptyText?: string; onChanged?: () => void; tools?: ReactNode }) {
+// bands: the Everyone list: a thin name band above each person's rows replaces the Who column (15 Dec 2026).
+export default function TaskEngineList({ rows, hideWho, persistKey, emptyText, onChanged, tools, bands }: { rows: TaskLine[]; hideWho?: boolean; persistKey: string; emptyText?: string; onChanged?: () => void; tools?: ReactNode; bands?: boolean }) {
+  const noWhoCol = hideWho || bands
   changed = onChanged
   const canAct = rows.some(r => r.act)
   const pages = [
     // Do comes first: every choice the old pop-up gave is a column, so nothing needs opening (14 Dec 2026).
-    ...(canAct || rows.some(r => r.onOpen) ? [page('Do', 'Record each task right here: ✓ done, ✗ not done (with the reason), ⏱ done earlier; → opens the page where the rest are done.', [...(hideWho ? [] : ['who']), 'status', ...(canAct ? ['yes', 'no', 'earlier'] : []), 'go'])] : []),
-    page('When', hideWho ? 'Time, status, kind and how long it takes.' : 'Who, time, status, kind and how long it takes.', hideWho ? ['time', 'status', 'kind', 'takes'] : ['who', 'time', 'status', 'kind', 'takes']),   // a team list: Who comes first, the rest is the same as a person's list
-    page('Where from', 'The page or topic each task belongs to.', hideWho ? ['from', 'kind'] : ['who', 'from', 'kind']),
+    ...(canAct || rows.some(r => r.onOpen) ? [page('Do', 'Record each task right here: ✓ done, ✗ not done (with the reason), ⏱ done earlier; → opens the page where the rest are done.', [...(noWhoCol ? [] : ['who']), 'status', ...(canAct ? ['yes', 'no', 'earlier'] : []), 'go'])] : []),
+    page('When', 'Time, status, where it comes from and its kind, and how long it takes.', noWhoCol ? ['time', 'status', 'fromkind', 'takes'] : ['who', 'time', 'status', 'fromkind', 'takes']),   // a team list: Who comes first, the rest is the same as a person's list
     page('Note', 'More about each task.', ['note'], true),
     page('Card', 'The task card, and (owner and Joe) change the task in its rule.', rows.some(r => r.editHref) ? ['card', 'edit'] : ['card']),
   ]
@@ -76,8 +82,11 @@ export default function TaskEngineList({ rows, hideWho, persistKey, emptyText, o
   return (
     <ListEngine<TaskLine> searchToggle chipsSlotId={`tl-chips-${persistKey}`} titleExtra={<><span id={`tl-chips-${persistKey}`} className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]" />{tools}</>} noFlagsColumn noLawsPage chips={chips} chipsOneLine levelLabels={{ status: 'STATUS', kind: 'KIND', from: 'FROM', who: 'WHO' }} sortOptions={SORTS} rows={rows} rowKey={r => r.key} persistKey={persistKey}
       leftHeader="Task" leftWidth={150} leftSort={r => r.title.toLowerCase()} searchText={r => `${r.title} ${r.from ?? ''} ${r.kind ?? ''} ${r.who ?? ''}`}
-      leftCell={r => <span className="line-clamp-2 min-w-0 pl-1.5 pr-1 text-[11px] leading-[12px] text-gray-900">{r.title}</span>}
-      rowHeight={r => (r.title.length > 34 ? 28 : 22)}
+      leftCell={r => (r.band != null
+        ? <span className="block min-w-0 truncate bg-slate-100 pl-1.5 text-[10px] font-extrabold uppercase tracking-wide leading-[14px] text-[#14213D]">{r.title} · {r.band}</span>
+        : <span className="line-clamp-2 min-w-0 pl-1.5 pr-1 text-[11px] leading-[12px] text-gray-900">{r.title}{r.also ? <span className="text-[10px] text-gray-500"> · also {r.also}</span> : null}</span>)}
+      rowHeight={r => (r.band != null ? 14 : r.title.length + (r.also ? 10 : 0) > 34 ? 28 : 22)}
+      {...(bands ? { groupKey: (r: TaskLine) => r.who ?? '', groupRow: (r: TaskLine, n: number): TaskLine => ({ key: `band:${r.who ?? ''}`, title: r.who ?? '', time: '', status: '', tone: '', band: n }) } : {})}
       cols={COLS} pages={pages} onRowClick={r => r.onOpen?.()} emptyText={emptyText ?? 'Nothing here.'} />
   )
 }
