@@ -391,7 +391,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
         tops = [...tops].sort((a, b) => { const x = f(a), y = f(b); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * sort.dir })
       }
     }
-    const out: { row: T; depth: number }[] = []
+    const out: { row: T; depth: number; band?: boolean }[] = []
     const tot = p.totalOf && tops.length > 0 ? p.totalOf(tops) : null
     if (tot) out.push({ row: tot, depth: 0 })
     // Bands: a thin name row above each run of rows that share a key (the person, on the Everyone task list). Not while sorted: a sort mixes the runs.
@@ -400,7 +400,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
     if (gk) for (const r of tops) runN.set(gk(r), (runN.get(gk(r)) ?? 0) + 1)
     let lastG: string | null = null
     for (const r of tops) {
-      if (gk) { const g = gk(r); if (g !== lastG) { out.push({ row: p.groupRow!(r, runN.get(g) ?? 0), depth: 0 }); lastG = g } }
+      if (gk) { const g = gk(r); if (g !== lastG) { out.push({ row: p.groupRow!(r, runN.get(g) ?? 0), depth: 0, band: true }); lastG = g } }
       out.push({ row: r, depth: 0 })
       const ks = kids(r)
       if (ks.length === 0) continue
@@ -480,10 +480,31 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const chipSrc = todoAll ? p.chipRows! : everyRow
   const chipsOf = (kind: 'flag' | 'info') => (view ? [] : p.chips.filter(c => c.kind === kind && (filter === c.key || (todoAll && kind === 'flag' ? true : chipSrc.some(c.test)))))
   const help = pages[pageIdx]
+  // The page band that is above the column headers stays under them (15 Dec 2026), until the next page's band reaches the top and takes its place.
+  const rootEl = useRef<HTMLDivElement | null>(null), stickyEl = useRef<HTMLDivElement | null>(null), stripEl = useRef<HTMLDivElement | null>(null)
+  const [stickKey, setStickKey] = useState<string | null>(null)
+  useEffect(() => {
+    if (!p.groupKey || !rootEl.current || !stickyEl.current) return
+    const root = rootEl.current, sticky = stickyEl.current
+    let sc: HTMLElement | Window = window
+    for (let n: HTMLElement | null = sticky.parentElement; n; n = n.parentElement) { const o = getComputedStyle(n).overflowY; if (o === 'auto' || o === 'scroll') { sc = n; break } }
+    let raf = 0
+    const update = () => {
+      raf = 0
+      const base = sticky.getBoundingClientRect().top + sticky.offsetHeight - (stripEl.current?.offsetHeight ?? 0)
+      let key: string | null = null
+      root.querySelectorAll<HTMLElement>('[data-gband]').forEach(el => { if (el.getBoundingClientRect().top <= base + 1) key = el.getAttribute('data-gband') })
+      setStickKey(k => (k === key ? k : key))
+    }
+    const on = () => { if (!raf) raf = requestAnimationFrame(update) }
+    sc.addEventListener('scroll', on, { passive: true }); window.addEventListener('resize', on); update()
+    return () => { sc.removeEventListener('scroll', on); window.removeEventListener('resize', on); if (raf) cancelAnimationFrame(raf) }
+  }, [p.groupKey, visible.length])   // eslint-disable-line react-hooks/exhaustive-deps
+  const stickBand = stickKey ? visible.find(v => v.band && p.rowKey(v.row) === stickKey) : undefined
 
   return (
-    <div className="bg-white" style={{ paddingBottom: 'var(--live-search-h, 0px)' }}>
-      <div className="sticky top-0 z-20 bg-white">
+    <div ref={rootEl} className="bg-white" style={{ paddingBottom: 'var(--live-search-h, 0px)' }}>
+      <div ref={stickyEl} className="sticky top-0 z-20 bg-white">
         {p.topSlot}
         {hiddenByChip > 0 && active && <button type="button" onClick={() => { setView(null); setFilter('all') }} className="flex w-full items-center justify-between gap-2 border-b border-amber-300 bg-amber-100 px-3 py-1.5 text-left text-[12px] font-bold text-amber-900"><span>{hiddenByChip} more {hiddenByChip === 1 ? 'match' : 'matches'} your search but {hiddenByChip === 1 ? 'is' : 'are'} hidden by {active.label}</span><span className="shrink-0 underline">Show all</span></button>}
         {!p.lockFilter && !lawsPage && <div className={chipSlot ? 'hidden' : 'border-b border-gray-200 px-2 py-1'}>
@@ -603,6 +624,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
             </div>
           </div>
         </div>}
+        {stickBand && !lawsPage && <div ref={stripEl} className="border-y-2 border-red-500 bg-slate-100">{p.leftCell(stickBand.row, 0, { depth: 0, hasChildren: false, expanded: false, toggle: () => {} })}</div>}
       </div>
       {!lawsPage && p.belowChips?.(filter)}
       {lawsPage && (p.lawsArea || (sideOn && p.sidePage)) && (
@@ -619,8 +641,8 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
       {!lawsPage && <div className="flex">
         {/* The frozen columns never scroll, so a swipe to the right on them is what opens the laws; the scrolling columns only ever scroll. */}
         <div className="shrink-0" style={{ width: W_ALL }} onTouchStart={ev => { drag.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, done: false } }} onTouchMove={ev => { const d = drag.current; if (!d || d.done || !(p.lawsArea || p.onFrozenSwipe || p.sidePage)) return; const dx = ev.touches[0].clientX - d.x, dy = Math.abs(ev.touches[0].clientY - d.y); if (dy >= 30) return; if (dx > 60) { d.done = true; if (p.lawsArea && !p.noLawsPage) setLawsPage(true); else p.onFrozenSwipe?.(1) } else if (dx < -60) { d.done = true; if (p.sidePage) openSide(); else p.onFrozenSwipe?.(-1) } }} onTouchEnd={() => { drag.current = null }}>
-          {visible.slice(0, shown).map(({ row: r, depth }, i) => (
-            <div key={p.rowKey(r)} onClick={() => rowTap(r)} {...(p.rowProps?.(r) ?? {})} style={p.rowHeight ? { height: p.rowHeight(r, pages[pageIdx]?.keys ?? [], pageW) } : undefined} className={`flex ${p.rowHeight ? '' : 'h-6'} cursor-pointer select-none items-center border-b border-slate-200 text-[11px] [-webkit-touch-callout:none] active:bg-blue-100 ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
+          {visible.slice(0, shown).map(({ row: r, depth, band }, i) => (
+            <div key={p.rowKey(r)} {...(band ? { 'data-gband': p.rowKey(r) } : {})} onClick={() => rowTap(r)} {...(p.rowProps?.(r) ?? {})} style={p.rowHeight ? { height: p.rowHeight(r, pages[pageIdx]?.keys ?? [], pageW) } : undefined} className={`flex ${p.rowHeight ? '' : 'h-6'} cursor-pointer select-none items-center ${band ? 'border-y-2 border-red-500' : 'border-b border-slate-200'} text-[11px] [-webkit-touch-callout:none] active:bg-blue-100 ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
               {frozenCols.length === 0
                 ? p.leftCell(r, i, { depth, hasChildren: kids(r).length > 0, expanded: isOpen(r), toggle: () => toggleKey(p.rowKey(r)) })
                 : <>
@@ -632,8 +654,8 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
         </div>
         <div ref={wrapEl} onScroll={e => { const sl = e.currentTarget.scrollLeft; if (hdrInner.current) hdrInner.current.style.transform = `translateX(${-sl}px)`; const i = Math.max(0, Math.min(pages.length - 1, Math.max(0, pageXs.reduce((acc, x, k) => (sl + pageW / 3 >= x ? k : acc), 0)))); setPageIdx(q => (q === i ? q : i)) }} className="min-w-0 flex-1 snap-x snap-mandatory overflow-x-auto">
           <div style={{ width: totalW }}>
-            {visible.slice(0, shown).map(({ row: r }, i) => (
-              <div key={p.rowKey(r)} onClick={() => rowTap(r)} {...(p.rowProps?.(r) ?? {})} style={p.rowHeight ? { height: p.rowHeight(r, pages[pageIdx]?.keys ?? [], pageW) } : undefined} className={`flex ${p.rowHeight ? '' : 'h-6'} cursor-pointer select-none items-center border-b border-slate-200 text-[11px] tabular-nums [-webkit-touch-callout:none] [&_input]:select-text ${p.rowStrike?.(r) ? '[&_*]:line-through [&_*]:decoration-gray-400 text-gray-400' : ''} ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
+            {visible.slice(0, shown).map(({ row: r, band }, i) => (
+              <div key={p.rowKey(r)} onClick={() => rowTap(r)} {...(p.rowProps?.(r) ?? {})} style={p.rowHeight ? { height: p.rowHeight(r, pages[pageIdx]?.keys ?? [], pageW) } : undefined} className={`flex ${p.rowHeight ? '' : 'h-6'} cursor-pointer select-none items-center ${band ? 'border-y-2 border-red-500' : 'border-b border-slate-200'} text-[11px] tabular-nums [-webkit-touch-callout:none] [&_input]:select-text ${p.rowStrike?.(r) ? '[&_*]:line-through [&_*]:decoration-gray-400 text-gray-400' : ''} ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
                 {laid.map((pg, pi) => (
                   <div key={pi} className="flex shrink-0 snap-start snap-always items-center" style={{ width: pageWs[pi] }}>
                     {pages[pi]?.custom ? p.customCell?.(r) : pg.map(({ key, col, w }) => <span key={key} className={`shrink-0 px-0.5 ${col.align === 'left' ? 'text-left' : 'text-right'}`} style={{ width: w }}>{cell(col, r)}</span>)}

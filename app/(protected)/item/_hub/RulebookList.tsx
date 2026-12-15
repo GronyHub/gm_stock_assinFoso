@@ -133,7 +133,7 @@ export default function RulebookList({ mode, person, boss, tools }: { mode: 'rul
         leftHeader={mode === 'rules' ? 'Rule' : mode === 'tasks' ? 'Task' : 'Rule or task'} leftWidth={mode === 'rules' ? 170 : mode === 'both' ? 200 : 180} leftSort={r => r.title.toLowerCase()} searchText={r => `${r.title} ${r.page} ${r.kind} ${r.who} ${r.tasks.map(b => b.title).join(' ')} ${r.rule?.text ?? ''}`}
         // The whole rule (or task), wrapped over as many lines as it needs; the row is as tall as the longer of that and its stacked tasks.
         leftCell={r => (r.band != null
-          ? <span className="block min-w-0 truncate bg-slate-100 pl-1.5 text-[10px] font-extrabold uppercase tracking-wide leading-[14px] text-[#14213D]">{r.page} · {perPage.get(r.page)?.r ?? 0} R · {perPage.get(r.page)?.t ?? 0} T</span>
+          ? <span className="block min-w-0 truncate bg-slate-100 pl-1.5 text-[10px] font-extrabold uppercase tracking-wide leading-[14px] text-[#14213D]">{r.page} Page · {perPage.get(r.page)?.r ?? 0} R · {perPage.get(r.page)?.t ?? 0} T</span>
           : r.empty
           ? <span className="flex min-w-0 items-center gap-2 pl-1.5 text-[11px] italic leading-[16px] text-gray-400">Nothing yet{canEdit && <button type="button" onClick={e => { e.stopPropagation(); setMoveHere(r.page) }} className="not-italic font-bold text-blue-600">＋ Move one here</button>}</span>
           : <span className="flex min-w-0 items-start gap-1 py-0.5 pl-1.5 pr-1 text-[11px] leading-[13px] text-gray-900">
