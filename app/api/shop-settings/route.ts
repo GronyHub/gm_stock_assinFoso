@@ -20,7 +20,7 @@ export const DEFAULT_TOP_ROW = { sales: true, points: true, timeBar: true, initi
 export async function GET() {
   const { session, error } = await requireAuth()
   if (error) return error
-  try { return success({ times: await timesDisplay(), propertiesSeparate: await getSetting<boolean>('properties_separate', true), teamName: await getSetting<string>('team_name', 'Team'), topRow: { ...DEFAULT_TOP_ROW, ...(await getSetting<Partial<typeof DEFAULT_TOP_ROW>>('top_row', {})) }, teamStaffChips: (await getSetting<string[]>('team_staff_chips', DEFAULT_TEAM_STAFF_CHIPS)).filter(k => TEAM_STAFF_CHOICES.includes(k)), propertyTypes: await getSetting<string[]>('property_types', DEFAULT_PROPERTY_TYPES), timesMissingFrom: await getSetting<string>('times_missing_from', '2025-05-14'), canEditTypes: isOwnerLevel(session.user as never) }) } catch (e) { return handleError('shop-settings GET', e) }
+  try { return success({ times: await timesDisplay(), propertiesSeparate: await getSetting<boolean>('properties_separate', true), teamName: await getSetting<string>('team_name', 'Team'), bottomBar: await getSetting<{ order: string[]; hidden: string[]; ownerOnly: string[] } | null>('bottom_bar', null), topRow: { ...DEFAULT_TOP_ROW, ...(await getSetting<Partial<typeof DEFAULT_TOP_ROW>>('top_row', {})) }, teamStaffChips: (await getSetting<string[]>('team_staff_chips', DEFAULT_TEAM_STAFF_CHIPS)).filter(k => TEAM_STAFF_CHOICES.includes(k)), propertyTypes: await getSetting<string[]>('property_types', DEFAULT_PROPERTY_TYPES), timesMissingFrom: await getSetting<string>('times_missing_from', '2025-05-14'), canEditTypes: isOwnerLevel(session.user as never) }) } catch (e) { return handleError('shop-settings GET', e) }
 }
 export async function PATCH(req: NextRequest) {
   const { session, error } = await requireAuth()
@@ -33,6 +33,13 @@ export async function PATCH(req: NextRequest) {
       const list = (b.teamStaffChips as unknown[]).map(String).filter(k => TEAM_STAFF_CHOICES.includes(k))
       await setSetting('team_staff_chips', list, actorKey(session.user as never))
       return success({ teamStaffChips: list })
+    }
+    // The bottom bar (Settings > Bottom bar): the order of the tabs, which are hidden for everyone, and which only the owner and Joe see (padlocked).
+    if (b.bottomBar && typeof b.bottomBar === 'object') {
+      const list = (x: unknown) => (Array.isArray(x) ? x.map(String).filter(k => /^[a-z0-9:_-]{1,40}$/i.test(k)).slice(0, 80) : [])
+      const v = { order: list(b.bottomBar.order), hidden: list(b.bottomBar.hidden), ownerOnly: list(b.bottomBar.ownerOnly) }
+      await setSetting('bottom_bar', v, actorKey(session.user as never))
+      return success({ bottomBar: v })
     }
     // What the top row shows.
     if (b.topRow && typeof b.topRow === 'object') {

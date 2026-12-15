@@ -12,6 +12,7 @@ function load() {
     const d = j?.data ?? j
     setTeamName(d?.teamName)
     if (d?.topRow) topRow = { ...topRow, ...d.topRow }
+    if (d?.bottomBar) bottomBar = d.bottomBar
     staffChips = Array.isArray(d?.teamStaffChips) ? d.teamStaffChips : staffChips
     cached = { types: Array.isArray(d?.propertyTypes) && d.propertyTypes.length ? d.propertyTypes : DEFAULT, canEdit: !!d?.canEditTypes }
     listeners.forEach(f => f())
@@ -80,4 +81,18 @@ export async function saveTopRow(v: TopRow): Promise<boolean> {
   const r = await fetch('/api/shop-settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topRow: v }) }).catch(() => null)
   if (!r || !r.ok) { const j = await r?.json().catch(() => null); window.alert(j?.error ?? 'Could not save.'); return false }
   topRow = v; listeners.forEach(f => f()); return true
+}
+
+// The bottom bar as the owner set it (Settings > Bottom bar); null until set, when the app's own order applies.
+export type BottomBar = { order: string[]; hidden: string[]; ownerOnly: string[] }
+let bottomBar: BottomBar | null = null
+export function useBottomBar(): BottomBar | null {
+  const [, bump] = useState(0)
+  useEffect(() => { const f = () => bump(n => n + 1); listeners.add(f); if (!cached) void load(); return () => { listeners.delete(f) } }, [])
+  return bottomBar
+}
+export async function saveBottomBar(v: BottomBar): Promise<boolean> {
+  const r = await fetch('/api/shop-settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bottomBar: v }) }).catch(() => null)
+  if (!r || !r.ok) { const j = await r?.json().catch(() => null); window.alert(j?.error ?? 'Could not save.'); return false }
+  bottomBar = v; listeners.forEach(f => f()); return true
 }

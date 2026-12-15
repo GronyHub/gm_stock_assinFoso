@@ -7,11 +7,11 @@ import { ChipLine } from './HubPersonPage'
 // The Team page for the owner and Joe: who is in and the rota first, then the manager tools (team list, pay, display, training, rota, notices, questions, penalties and the rest).
 // A padlock on a section means staff cannot see it (they get only Who is in and the rota).
 // A person's own pages are not here: to see those, use Settings > View Portal As.
-export default function HubTeamPage({ h, sections, onClose }: { h: HubCtx; sections: { key: string; label: string; node: ReactNode }[]; onClose: () => void }) {
+export default function HubTeamPage({ h, sections, onClose, startKey }: { h: HubCtx; sections: { key: string; label: string; node: ReactNode }[]; onClose: () => void; startKey?: string }) {
   // Who is in is the photo row at the top of the app (tap a photo for that person's page, with See as there), and the rota is on Me: the Team page is only the owner's tools.
   const teamLabel = useTeamName()
   const all = sections
-  const [key, setKey] = useState(sections[0]?.key ?? '')
+  const [key, setKey] = useState(startKey ?? sections[0]?.key ?? '')
   const cur = all.find(s => s.key === key) ?? all[0]
   return (
     <div className="fixed inset-x-0 top-[var(--toprow-h,0px)] bottom-[var(--tabs-h,56px)] z-[74] flex flex-col bg-white" role="dialog" aria-label="Team">

@@ -64,13 +64,14 @@ const GROUP_SECTIONS: Record<string, { heading: string; test: (k: string, label:
 }
 
 export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
+  const [teamTab, setTeamTab] = useState<string | undefined>(undefined)   // the Team page tab a link asked for (Settings > Contract conditions)
   const [pickedWho, setPickedWho] = useState('')   // the person a bottom-bar page (Tasks, Time, Points...) is showing: their photo is lit in the top row
   useEffect(() => { const f = (e: Event) => setPickedWho(String((e as CustomEvent).detail ?? '')); window.addEventListener('who-picked', f); return () => window.removeEventListener('who-picked', f) }, [])
   const [pickTick, bump] = useState(0)   // re-opens the Tasks page on another person when a photo is tapped
   const [viewPerson, setViewPerson] = useState<string | null>(null)   // an owner or manager has tapped someone else's photo in the top row
   const [teamOpen, setTeamOpen] = useState(false)   // the owner's Team page (the bottom bar's Team tab opens it with this event)
   useEffect(() => { window.dispatchEvent(new CustomEvent('team-state', { detail: teamOpen || !!viewPerson })) }, [teamOpen, viewPerson])   // a page opened from the top row (a person, Team): the bottom bar shows nothing selected
-  useEffect(() => { const f = () => setTeamOpen(true); const c = () => { setTeamOpen(false); setViewPerson(null) }; window.addEventListener('open-team', f); window.addEventListener('close-team', c); return () => { window.removeEventListener('open-team', f); window.removeEventListener('close-team', c) } }, [])
+  useEffect(() => { const f = (e: Event) => { setTeamTab(String((e as CustomEvent).detail ?? '') || undefined); setTeamOpen(true) }; const c = () => { setTeamOpen(false); setViewPerson(null) }; window.addEventListener('open-team', f); window.addEventListener('close-team', c); return () => { window.removeEventListener('open-team', f); window.removeEventListener('close-team', c) } }, [])
   useEffect(() => { const f = (e: Event) => { const n = String((e as CustomEvent).detail ?? ''); if (n) { pendingWho['b:tasks'] = n.toLowerCase(); openShop('b:tasks'); bump(x => x + 1) } }; window.addEventListener('open-person', f); return () => window.removeEventListener('open-person', f) })
   const { initialTab, outerTab, lossView, search, setLiveManageSection, manageSideOptions, fixedCategoryIds, activeStaff, items, waitingBy, embedRef, embedUrl, personal, setPersonal, barH, barRef, shop, setShop, openShop, openPersonal, navSlotEl, isDesktop, role, username, isOwnerOrJoe, canManage, canSeeManage, canSeeTeam, routablePages, liveTapsStatus, liveTodaySalesTotal, salesByStaff, pickItemsMode, renderSectionFlags, goItemsMode, renderTabSwitcher } = h
   const { canSeeUsers, openerViolations, assignments, deadlines, assignedBy, assignedOn, vSettings, goToViolation, globalFlags, propertiesInitialTab, myStaffName, viewingName, staffTimeSignal } = h as any
@@ -168,7 +169,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
       { key: 'contract', label: 'Contract', node: <WhoPage key="ct" id="t:contract" title="Who" me={me} boss={boss} everyone={boss ? <ContractsOverview /> : null} person={w => <PersonContract key={w} staff={w} me={me} boss={boss} />} /> },   // contracts of employment (15 Dec 2026)
     ]
   }
-  return (<><TopRowSettings />{teamOpen && <HubTeamPage h={h} sections={teamTabs()} onClose={() => setTeamOpen(false)} />}<div className="relative flex-1 min-w-0 min-h-0 flex flex-col">
+  return (<><TopRowSettings />{teamOpen && <HubTeamPage key={teamTab ?? 'team'} startKey={teamTab} h={h} sections={teamTabs()} onClose={() => setTeamOpen(false)} />}<div className="relative flex-1 min-w-0 min-h-0 flex flex-col">
           {/* Staff time bar + tab switcher: on desktop these portal into
               Nav's own top strip (see lib/navSlot.ts) instead of rendering
               here, reclaiming the two rows they used to occupy so

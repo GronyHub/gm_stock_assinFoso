@@ -17,7 +17,17 @@ import { isOwnerLevel } from '@/lib/roles'
 import { TabErrorBoundary, ExpenseOrdersPanel, ItemsTab, CABTab, TodayContent, NewItemForm, ItemsAnalyticsSection, ViolationsAnalyticsSection, LossTab, ProfitLossTab, DailySummaryTab, GronyManageContent, VendorsPage, CustomersPage, PurchaseOrdersPage, AliasWidePage, ServiceMatchesPage, GmcPacksPage, ViewPortalAsButton, StaffContent, StaffMemberPersonalTab, UKTab, CHTab, ReorderListsPanel, ActivityDurationsPanel, SalesTab, CountsTab, STAFF_ROSTER, MANAGE_VIEW_KEYS, isStaffView, type LossView, type Tap } from './hubShared'
 import type { HubCtx } from './useHubState'
 import HubScrollArea from './HubScrollArea'
-import { renameTeam } from '@/lib/usePropertyTypes'
+import { renameTeam, addPropertyType } from '@/lib/usePropertyTypes'
+
+// Settings > Missing times counted from: the first day a missing staff time is counted (shop setting times_missing_from).
+async function setTimesFrom() {
+  const cur = await fetch('/api/shop-settings', { cache: 'no-store' }).then(r => r.json()).then(j => (j?.data ?? j)?.timesMissingFrom ?? '').catch(() => '')
+  const v = window.prompt('Count missing staff times from which day? (YYYY-MM-DD)', cur)?.trim()
+  if (!v) return
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) { window.alert('Write the day as YYYY-MM-DD, for example 2025-05-14.'); return }
+  const r = await fetch('/api/shop-settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ timesMissingFrom: v }) }).catch(() => null)
+  window.alert(r?.ok ? 'Saved.' : 'Could not save.')
+}
 
 // The Laws button shown above each Losses & Analytics view (opens this page's embedded laws, see PageGuide).
 const lossLawsBar = <PageToolbar grow={false} inlineClassName="flex justify-end px-2 py-1"><PageGuide page="losses" /></PageToolbar>
@@ -109,6 +119,14 @@ export default function HubContentColumn({ h }: { h: HubCtx }) {
                 ...(h.canSeeUsers || h.canManage ? [{ icon: '🔐', label: 'Users & Roles', detail: 'Logins and what each role may open', onClick: () => h.pickLossView('users' as never) }] : []),
                 ...(h.canViewPortalAs ? [{ icon: '👁', label: 'View Portal As', detail: 'See the app as a staff member sees it', onClick: () => h.pickLossView('viewPortalAs') }] : []),
                 ...(h.canManage ? [{ icon: '↕️', label: 'Reorder & Rename Lists', detail: 'The order and names of the sidebar lists', onClick: () => h.pickLossView('reorderLists') },
+                ] : []),
+                // Every shop-wide setting the owner and Joe change, in one place (15 Dec 2026). Each one applies to everyone.
+                ...(isOwnerLevel(h.session?.user as never) ? [
+                  { icon: '📱', label: 'Bottom bar', detail: 'The order of the tabs, which show, and which only the owner and Joe see (padlock)', onClick: () => { window.dispatchEvent(new CustomEvent('open-bottom-bar-settings')) } },
+                  { icon: '📝', label: 'Contract: conditions of service', detail: 'The conditions in every contract, and the employer line (Team > Contract)', onClick: () => { window.dispatchEvent(new CustomEvent('open-team', { detail: 'contract' })) } },
+                  { icon: '🗂️', label: 'Advert files: Drive folders', detail: 'The Google Drive folders listed under Advert files > On Drive', onClick: () => { h.setShop({ tab: 'b:advertfiles' }) } },
+                  { icon: '🏷️', label: 'Property types', detail: 'Add a kind of property (Printer, Computer...)', onClick: () => { void addPropertyType() } },
+                  { icon: '📅', label: 'Missing times counted from', detail: 'The first day the Time page counts missing staff times from', onClick: () => { void setTimesFrom() } },
                 ] : []),
                 ...(isOwnerLevel(h.session?.user as never) ? [{ icon: '🧑‍🤝‍🧑', label: 'Top row', detail: 'What each photo box at the top shows: sales, points, time bar, initials, waiting count', onClick: () => { window.dispatchEvent(new CustomEvent('open-top-row-settings')) } }] : []),
                 ...(isOwnerLevel(h.session?.user as never) ? [{ icon: '👥', label: 'Team box name', detail: 'The name of the box at the end of the top row and of the Team page (default Team)', onClick: () => { void renameTeam() } }] : []),

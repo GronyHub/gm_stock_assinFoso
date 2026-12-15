@@ -5,6 +5,7 @@ import HubCatchUpBanner from './HubCatchUpBanner'
 import TaskRuleCardHost from './TaskRuleCardHost'
 import { useEffect, useRef, useState } from 'react'
 import type { HubCtx } from './useHubState'
+import { useBottomBar, saveBottomBar } from '@/lib/usePropertyTypes'
 
 // Phone only (hidden from 640px wide): five places used most, along the bottom where a thumb reaches them.
 // More opens the full grouped menu (Work, Records, Money, Reports, Admin) as an overlay (see HubMainRow).
@@ -27,7 +28,7 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
   const page = (go: () => void) => () => { h.setShop(null); h.setPersonal(null); h.setEmbedUrl(null); go() }
   const here = (on: unknown) => !moreOpen && !!on
   type Tab = { key: string; lock?: boolean; badge?: number; urgent?: boolean; icon: string; label: string; active: boolean; go: () => void; line?: boolean }
-  const tabs: Tab[] = [
+  const allTabs: Tab[] = [
     // Rota and Time: the team's shared pages, for everyone, first on the bar (14 Dec 2026). They are only here, not on the Team or person pages.
     { key: 'rota', icon: '🗓️', label: 'Rota', active: here(shop?.tab === 'rota'), go: () => openShop('rota') },
     { key: 'times', icon: '🕐', label: 'Time', active: here(shop?.tab === 'times'), go: () => openShop('times') },
@@ -66,6 +67,14 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
       ...(isOwnerOrJoe ? [['b:guide', '📘', 'Guide'] as const] : [])] as const).map(([k, icon, label]) => (
       { key: k, lock: k === 'b:guide', icon, label, active: here(shop?.tab === k), go: () => openShop(k) })),
   ]
+  // Settings > Bottom bar (15 Dec 2026): the owner's order, hidden tabs and owner-and-Joe-only tabs, the same for everyone.
+  // Without a saved setting, the order above applies, and the tabs marked lock are the owner-only ones.
+  const bb = useBottomBar()
+  const ownerOnly = new Set(bb?.ownerOnly ?? allTabs.filter(t => t.lock).map(t => t.key))
+  const pos = (k: string, i: number) => { const j = bb?.order.indexOf(k) ?? -1; return j >= 0 ? j : 1000 + i }
+  const tabs: Tab[] = allTabs.map((t, i) => ({ t: { ...t, lock: ownerOnly.has(t.key) }, i }))
+    .filter(({ t }) => !(bb?.hidden ?? []).includes(t.key) && (isOwnerOrJoe || !ownerOnly.has(t.key)))
+    .sort((a, b) => pos(a.t.key, a.i) - pos(b.t.key, b.i)).map(({ t }) => (bb ? { ...t, line: false } : t))
   // Keep the page you are on in view when the row first shows and when you move between pages.
   // While the Team page is open it is the one highlighted bar button: nothing else looks selected behind it.
   // Only one place is selected at a time: while a page from the top row is open (Me, a person, Team) no bottom button is lit.
@@ -78,6 +87,7 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
   if (framed) return null
   return (<>
     <HubCatchUpBanner />
+    {isOwnerOrJoe && <BottomBarSettings all={allTabs} saved={bb} />}
     <TaskRuleCardHost />
     {teamView && <HubTeamReadOnly h={h} onClose={() => setTeamView(false)} />}
     {pick360 && <HubItem360Picker h={h} onClose={() => setPick360(false)} />}
@@ -100,4 +110,48 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
       ))}
     </nav>
   </>)
+}
+
+// Settings > Bottom bar: move each tab up or down, show or hide it, and keep it for the owner and Joe only (padlocked). Saved once for everyone.
+// A tab still needs its role permission (Settings > Users & Roles): opening it to everyone here cannot show it to a role that may not use it.
+function BottomBarSettings({ all, saved }: { all: { key: string; icon: string; label: string; lock?: boolean }[]; saved: { order: string[]; hidden: string[]; ownerOnly: string[] } | null }) {
+  const [open, setOpen] = useState(false)
+  const [order, setOrder] = useState<string[]>([])
+  const [hidden, setHidden] = useState<string[]>([])
+  const [owner, setOwner] = useState<string[]>([])
+  useEffect(() => {
+    const f = () => {
+      const keys = all.map(t => t.key), pos = (k: string) => { const j = saved?.order.indexOf(k) ?? -1; return j >= 0 ? j : 1000 + keys.indexOf(k) }
+      setOrder([...keys].sort((a, b) => pos(a) - pos(b))); setHidden(saved?.hidden ?? []); setOwner(saved?.ownerOnly ?? all.filter(t => t.lock).map(t => t.key)); setOpen(true)
+    }
+    window.addEventListener('open-bottom-bar-settings', f); return () => window.removeEventListener('open-bottom-bar-settings', f)
+  }, [all, saved])
+  if (!open) return null
+  const byKey = new Map(all.map(t => [t.key, t]))
+  const move = (i: number, d: number) => setOrder(o => { const n = [...o], j = i + d; if (j < 0 || j >= n.length) return o; [n[i], n[j]] = [n[j], n[i]]; return n })
+  const flip = (list: string[], set: (v: string[]) => void, k: string) => set(list.includes(k) ? list.filter(x => x !== k) : [...list, k])
+  return (
+    <div className="fixed inset-0 z-[95] flex items-end bg-black/40" onClick={() => setOpen(false)}>
+      <div role="dialog" aria-label="Bottom bar" className="mx-auto flex max-h-[85vh] w-full max-w-md flex-col rounded-t-2xl bg-white text-gray-900" onClick={e => e.stopPropagation()}>
+        <div className="border-b border-gray-200 px-3 py-2">
+          <p className="text-sm font-bold">Bottom bar</p>
+          <p className="text-[11px] text-gray-500">The order of the tabs, which show, and which only you and Joe see (🔒). The same for everyone.</p>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="sticky top-0 grid grid-cols-[1fr_auto_auto_auto] gap-2 bg-gray-50 px-3 py-0.5 text-[10px] font-bold uppercase text-gray-500"><span>Tab</span><span>Move</span><span>Show</span><span>🔒 Owner</span></div>
+          {order.map((k, i) => { const t = byKey.get(k); if (!t) return null; return (
+            <div key={k} className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 border-b border-gray-100 px-3 py-1 text-[13px]">
+              <span className={`truncate ${hidden.includes(k) ? 'text-gray-400 line-through' : ''}`}>{t.icon} {t.label}</span>
+              <span className="flex gap-0.5"><button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="rounded bg-gray-100 px-1.5 disabled:opacity-30" aria-label="Up">↑</button><button type="button" onClick={() => move(i, 1)} disabled={i === order.length - 1} className="rounded bg-gray-100 px-1.5 disabled:opacity-30" aria-label="Down">↓</button></span>
+              <input type="checkbox" checked={!hidden.includes(k)} onChange={() => flip(hidden, setHidden, k)} aria-label={`Show ${t.label}`} />
+              <input type="checkbox" checked={owner.includes(k)} onChange={() => flip(owner, setOwner, k)} aria-label={`${t.label}: owner and Joe only`} />
+            </div>) })}
+        </div>
+        <div className="flex gap-2 border-t border-gray-200 p-3">
+          <button type="button" onClick={async () => { if (await saveBottomBar({ order, hidden, ownerOnly: owner })) setOpen(false) }} className="flex-1 rounded-xl bg-[#14213D] py-2 text-sm font-bold text-white">Save</button>
+          <button type="button" onClick={() => setOpen(false)} className="rounded-xl bg-gray-100 px-4 py-2 text-sm font-bold text-gray-700">Cancel</button>
+        </div>
+      </div>
+    </div>
+  )
 }
