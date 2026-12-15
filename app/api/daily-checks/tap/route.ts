@@ -139,7 +139,7 @@ export async function POST(req: NextRequest) {
       await addPoint({ staff: aboutStaff, reason: `Behaviour report: ${String(note ?? '').slice(0, 140)}`, source: 'behaviour', ref: `behaviour:${row.id}`, day: dayKey(now), status: 'pending', by: actor }).catch(() => {})
     }
     // The answer (a typed reply, the people picked, a photo's caption) goes in the Done record with the task, not only its title.
-    if (row.value === 'Done') await creditWork(actor, reply ? `${String(t.title)} — ${reply.slice(0, 400)}` : String(t.title), Number(t.minutes ?? 5), Number(row.id))
+    if (row.value === 'Done') await creditWork(actor, reply ? `${String(t.title)} — ${reply.slice(0, 400)}` : String(t.title), Number(t.minutes ?? 5), Number(row.id), photo)
     // A task still counts until the day is over: if the day-end points were already added (19:20), doing it now takes its point back, or makes it smaller.
     await recheckMissed(dayKey(now), 'Withdrawn: the task was done before the day ended').catch(e => console.error('missed recheck failed:', e instanceof Error ? e.message : String(e)))
     return success(row, 201)

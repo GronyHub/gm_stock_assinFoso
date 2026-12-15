@@ -7,6 +7,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { HubCtx } from './useHubState'
 import { useBottomBar, saveBottomBar } from '@/lib/usePropertyTypes'
 
+// Shop checks and Adverts are made of rules and tasks, which are on Rules and tasks (15 Dec 2026); Advert files stays. Bring them back in Settings > Bottom bar.
+const DEFAULT_HIDDEN_TABS = ['manage-shop', 'manage-adverts']
+
 // Phone only (hidden from 640px wide): five places used most, along the bottom where a thumb reaches them.
 // More opens the full grouped menu (Work, Records, Money, Reports, Admin) as an overlay (see HubMainRow).
 export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: { h: HubCtx; moreOpen: boolean; onToggleMore: () => void; onNavigate: () => void }) {
@@ -70,10 +73,11 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
   // Settings > Bottom bar (15 Dec 2026): the owner's order, hidden tabs and owner-and-Joe-only tabs, the same for everyone.
   // Without a saved setting, the order above applies, and the tabs marked lock are the owner-only ones.
   const bb = useBottomBar()
+  const hiddenTabs = bb?.hidden ?? DEFAULT_HIDDEN_TABS   // Shop checks and Adverts are hidden until the owner saves a Bottom bar setting that shows them
   const ownerOnly = new Set(bb?.ownerOnly ?? allTabs.filter(t => t.lock).map(t => t.key))
   const pos = (k: string, i: number) => { const j = bb?.order.indexOf(k) ?? -1; return j >= 0 ? j : 1000 + i }
   const tabs: Tab[] = allTabs.map((t, i) => ({ t: { ...t, lock: ownerOnly.has(t.key) }, i }))
-    .filter(({ t }) => !(bb?.hidden ?? []).includes(t.key) && (isOwnerOrJoe || !ownerOnly.has(t.key)))
+    .filter(({ t }) => !hiddenTabs.includes(t.key) && (isOwnerOrJoe || !ownerOnly.has(t.key)))
     .sort((a, b) => pos(a.t.key, a.i) - pos(b.t.key, b.i)).map(({ t }) => (bb ? { ...t, line: false } : t))
   // Keep the page you are on in view when the row first shows and when you move between pages.
   // While the Team page is open it is the one highlighted bar button: nothing else looks selected behind it.
@@ -122,7 +126,7 @@ function BottomBarSettings({ all, saved }: { all: { key: string; icon: string; l
   useEffect(() => {
     const f = () => {
       const keys = all.map(t => t.key), pos = (k: string) => { const j = saved?.order.indexOf(k) ?? -1; return j >= 0 ? j : 1000 + keys.indexOf(k) }
-      setOrder([...keys].sort((a, b) => pos(a) - pos(b))); setHidden(saved?.hidden ?? []); setOwner(saved?.ownerOnly ?? all.filter(t => t.lock).map(t => t.key)); setOpen(true)
+      setOrder([...keys].sort((a, b) => pos(a) - pos(b))); setHidden(saved?.hidden ?? DEFAULT_HIDDEN_TABS); setOwner(saved?.ownerOnly ?? all.filter(t => t.lock).map(t => t.key)); setOpen(true)
     }
     window.addEventListener('open-bottom-bar-settings', f); return () => window.removeEventListener('open-bottom-bar-settings', f)
   }, [all, saved])

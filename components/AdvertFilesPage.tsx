@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import SubPages from '@/app/(protected)/item/_hub/SubPages'
 import { ADS } from '@/app/(protected)/item/_components/AdvertVideos'
+import AdvertStatusPanel from '@/app/(protected)/item/_components/AdvertStatusPanel'
+import ItemPhotoFinder from '@/app/(protected)/item/_components/ItemPhotoFinder'
 
 // Advert files (14 Dec 2026): the shop's finished advert files in one place, for every staff member: Audio, Photos and Videos to play, view,
 // download and send on WhatsApp; and the Google Drive folders that hold the Photoshop masters (On Drive). Grony, Joe and Bino add files;
@@ -122,6 +124,8 @@ export default function AdvertFilesPage() {
         { key: 'audio', label: `Audio ${n('audio') || ''}`.trim(), node: list('audio') },
         { key: 'photo', label: `Photos ${n('photo') || ''}`.trim(), node: list('photo') },
         { key: 'video', label: `Videos ${n('video') + ADS.length}`, node: list('video') },
+        { key: 'status', label: 'Status', node: <div className="p-1"><AdvertStatusPanel /></div> },
+        { key: 'itemphotos', label: 'Item photos', node: <div className="p-1"><ItemPhotoFinder /></div> },
         { key: 'drive', label: 'On Drive', node: (
           <div>
             <p className="px-1.5 py-1 text-[11px] text-gray-500">The Photoshop masters and the full-size originals stay on Google Drive. These open only for Google accounts the folder is shared with.</p>

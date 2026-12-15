@@ -12,16 +12,21 @@ export const pageOfLaw = (category: string | null | undefined, subcategory: stri
   if (!category) return undefined
   const sp = SUB_PAGE[`${category}|${subcategory ?? ''}`]
   if (sp) return sp
+  if (CAT_PAGE[category]) return CAT_PAGE[category]
   const a = LAW_AREAS.find(x => lawInArea(x, { category, subcategory: subcategory ?? null })) ?? LAW_AREAS.find(x => x.match.some(m => m.cat === category))
   return a ? AREA_PAGE[a.key] : undefined
 }
 // Every page a rule or task can sit under, in the order of the bottom bar, then the Team page's tabs (15 Dec 2026). The Rules and tasks page lists every one of
 // them as a group, even when nothing is assigned yet, so the gaps show. 'Team' is the catch-all for staff items with no page of their own.
 export const ALL_PAGES = ['Rota', 'Time', 'Count', 'Live', 'Item 360', 'Sales Log', 'Customers', 'Customer relationship', 'Vendors', 'Orders', 'Bills', 'Non Prop. Exp.', 'Prop. Exp.', 'Cash left', 'Profit', 'GDS LOSS',
-  'Shop checks', 'Adverts', 'Advert files', 'Search', 'Done', 'Points', 'Rules and tasks', 'Training', 'Tasks', 'Summary', 'Meeting', 'Dress and display', 'Pay', 'Profile', 'Contract', 'Guide', 'Team']
+  'Arrangement', 'Cleanliness', 'Customer display', 'Equipment', 'Repair works', 'Security', 'Unfortunate events', 'Adverts', 'Audio adverts', 'Facebook', 'TikTok', 'WhatsApp adverts', 'YouTube', 'Video', 'Cuttings', 'Item photos', 'Advert files', 'Search', 'Done', 'Points', 'Rules and tasks', 'Training', 'Tasks', 'Summary', 'Meeting', 'Dress and display', 'Pay', 'Profile', 'Contract', 'Guide', 'Team']
 export const PAGE_NAMES = [...ALL_PAGES, ...Array.from(new Set([...Object.values(AREA_PAGE), ...Object.values(FLAG_PAGE)])).filter(p => !ALL_PAGES.includes(p)).sort()]
 // Staff items start on the page of their own subtopic instead of Team (any of them can be moved with Page).
-const SUB_PAGE: Record<string, string> = { 'Staff management|Time and clocking': 'Time', 'Staff management|Attendance': 'Time', 'Staff management|Workload': 'Time', 'Staff management|Rota': 'Rota', 'Staff management|Training': 'Training',
+// Shop checks and Adverts are no longer pages of their own: each of their sections is a page (15 Dec 2026). A topic gives its section; a few subtopics are listed.
+const CAT_PAGE: Record<string, string> = { 'Shop display & arrangement': 'Arrangement', 'Cleanliness & safety': 'Cleanliness', 'Equipment, power & repairs': 'Equipment', 'Security & privacy': 'Security', 'Adverts & marketing': 'Adverts' }
+const SUB_PAGE: Record<string, string> = { 'Shop display & arrangement|Customer display': 'Customer display', 'Equipment, power & repairs|Repairs': 'Repair works', 'Equipment, power & repairs|Properties': 'Prop. Exp.', 'Security & privacy|Unfortunate events': 'Unfortunate events',
+  'Adverts & marketing|Audio adverts': 'Audio adverts', 'Adverts & marketing|Audio': 'Audio adverts', 'Adverts & marketing|Facebook': 'Facebook', 'Adverts & marketing|TikTok': 'TikTok', 'Adverts & marketing|WhatsApp': 'WhatsApp adverts', 'Adverts & marketing|WhatsApp adverts': 'WhatsApp adverts',
+  'Adverts & marketing|Video adverts': 'Video', 'Finance|Cuttings': 'Cuttings', 'Staff management|Time and clocking': 'Time', 'Staff management|Attendance': 'Time', 'Staff management|Workload': 'Time', 'Staff management|Rota': 'Rota', 'Staff management|Training': 'Training',
   'Staff management|Meetings': 'Meeting', 'Staff management|Dress code': 'Dress and display', 'Staff management|Behaviour': 'Points' }
 export const pageOfArea = (areaKey: string | null | undefined) => (areaKey ? AREA_PAGE[areaKey] : undefined)
 export const pageOfFlag = (flagPage: string | null | undefined) => (flagPage ? FLAG_PAGE[flagPage] ?? 'Live' : undefined)

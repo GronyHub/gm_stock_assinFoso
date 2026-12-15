@@ -149,10 +149,12 @@ export const ensureDailyChecks = once(ensureImpl)
 
 export const WORK_CATEGORY = 'checklist task'
 // Logs a ticked tile as an activity worth `minutes` of work for `who` (source_id = the checklist record's id).
-export async function creditWork(who: string, title: string, minutes: number, eventId: number) {
+// photo: the picture a task was ticked with (for example the arrangement check), shown on its line on Done (15 Dec 2026).
+export async function creditWork(who: string, title: string, minutes: number, eventId: number, photo?: string | null) {
   try {
+    const media = JSON.stringify(photo ? [{ url: photo, type: 'image/jpeg' }] : [])
     await sql`INSERT INTO announcements (body, author, media_urls, category, estimated_duration_seconds, source_id)
-      VALUES (${'Daily checklist: ' + title}, ${who}, '[]'::jsonb, ${WORK_CATEGORY}, ${Math.max(0, minutes) * 60}, ${eventId})`
+      VALUES (${'Daily checklist: ' + title}, ${who}, ${media}::jsonb, ${WORK_CATEGORY}, ${Math.max(0, minutes) * 60}, ${eventId})`
   } catch (e) { console.error('daily checks credit failed:', e instanceof Error ? e.message : String(e)) }
 }
 export async function removeCredit(eventId: number) {
