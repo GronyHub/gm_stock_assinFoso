@@ -6,7 +6,7 @@ import { staffLabel } from '@/lib/staffList'
 // Shop checks (15 Dec 2026): "Is the shop in order today?" One line at the top, then each of the six pages as a row (done today or not, who, when, photo), the
 // last seven days as a strip, and the recent repair and unfortunate-event reports. The tasks are the ones on Rules and tasks; ticking stays on the Tasks list.
 type Task = { id: number; page: string; title: string; time: string; frequency: string; due: boolean; done: boolean; by: string | null; at: string | null; photo: string | null; week: (string | null)[] }
-type Rep = { id: number; kind: string; day: string; note: string; photo: string | null; by: string }
+type Rep = { id: number; kind: string; day: string; note: string; photo: string | null; by: string; fixed: { at: string; by: string | null } | null }
 type D = { pages: string[]; tasks: Task[]; today: string; days: string[]; reports: Rep[] }
 export const SHOP_PAGES = ['Arrangement', 'Cleanliness', 'Customer display', 'Equipment', 'Repair works', 'Security']
 const hm = (iso: string | null) => { if (!iso) return ''; const d = new Date(iso); return isNaN(+d) ? '' : d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) }
@@ -20,11 +20,12 @@ export default function ShopChecksPage() {
   if (!d) return <p className="p-4 text-sm text-gray-500">Loading…</p>
   const due = d.tasks.filter(t => t.due), done = due.filter(t => t.done).length, now = new Date().toTimeString().slice(0, 5)
   const late = due.filter(t => !t.done && t.time && t.time < now).length
-  const reps = d.reports
+  const reps = d.reports.filter(r => !r.fixed), fixedReps = d.reports.filter(r => r.fixed)
+  const mark = async (id: number, undo = false) => { const r = await fetch('/api/shop-checks', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, undo }) }).catch(() => null); if (!r || !r.ok) window.alert('Could not save.'); else load() }
   return (
     <div className="pb-28">
       <div className={`flex items-center gap-2 px-3 py-2 text-[13px] font-bold ${late ? 'bg-red-50 text-red-800' : 'bg-green-50 text-green-800'}`}>
-        <span className="min-w-0 flex-1">Shop checks today: {done} of {due.length} done{late ? `, ${late} late` : ''}{reps.length ? `, ${reps.length} report${reps.length === 1 ? '' : 's'} in 14 days` : ''}</span>
+        <span className="min-w-0 flex-1">Shop checks today: {done} of {due.length} done{late ? `, ${late} late` : ''}{reps.length ? `, ${reps.length} open report${reps.length === 1 ? '' : 's'}` : ''}</span>
         <PageToDo pages={SHOP_PAGES} />
       </div>
       {SHOP_PAGES.map(p => {
@@ -48,12 +49,20 @@ export default function ShopChecksPage() {
           </section>
         )
       })}
-      <p className="bg-gray-100 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-slate-700">Repairs and unfortunate events: last 14 days</p>
-      {reps.length === 0 ? <p className="px-3 py-2 text-[12px] text-gray-500">None reported.</p> : reps.map(r => (
+      <p className="bg-gray-100 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-slate-700">Repairs and unfortunate events: still to fix</p>
+      {reps.length === 0 ? <p className="px-3 py-2 text-[12px] text-gray-500">Nothing open.</p> : reps.map(r => (
         <div key={r.id} className="flex items-start gap-2 border-b border-gray-100 px-3 py-1.5">
           <span className="mt-0.5 shrink-0 rounded bg-amber-100 px-1 text-[10px] font-extrabold text-amber-900">{r.kind === 'Repair' ? 'FIX' : 'EVENT'}</span>
           <span className="min-w-0 flex-1"><span className="block text-[13px] leading-snug text-gray-900">{r.note || '(no note)'}</span><span className="block text-[11px] text-gray-500">{r.day} · {staffLabel(r.by.toLowerCase())}</span></span>
           {r.photo && <a href={r.photo} target="_blank" rel="noreferrer" className="shrink-0 text-[11px] font-bold text-blue-700 underline">Photo</a>}
+          <button type="button" onClick={() => void mark(r.id)} className="shrink-0 rounded-full border border-green-600 bg-green-50 px-2.5 py-0.5 text-[12px] font-bold text-green-800">Mark fixed</button>
+        </div>
+      ))}
+      {fixedReps.length > 0 && <p className="bg-gray-100 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-slate-700">Fixed lately</p>}
+      {fixedReps.map(r => (
+        <div key={r.id} className="flex items-start gap-2 border-b border-gray-100 px-3 py-1.5 text-gray-400">
+          <span className="min-w-0 flex-1"><span className="block text-[13px] leading-snug line-through">{r.note || '(no note)'}</span><span className="block text-[11px]">Fixed {hm(r.fixed!.at)} by {staffLabel(String(r.fixed!.by ?? '').toLowerCase())}</span></span>
+          <button type="button" onClick={() => void mark(r.id, true)} className="shrink-0 text-[11px] font-bold text-gray-500 underline">Undo</button>
         </div>
       ))}
     </div>
