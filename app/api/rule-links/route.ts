@@ -30,7 +30,7 @@ export async function GET() {
   try {
     await ensure()
     const u = session.user as never, boss = isOwnerLevel(u), mgr = boss || isManagerName(actorKey(u))
-    const all = await sql`SELECT id, law_type, category, COALESCE(subcategory, '') AS sub, text, title, audience, assignment, points, month_day, frequency, days, law_time, minutes, flag_per_day, target_n, target_scale
+    const all = await sql`SELECT id, law_type, flag_key, category, COALESCE(subcategory, '') AS sub, text, title, audience, assignment, points, month_day, frequency, days, law_time, minutes, flag_per_day, target_n, target_scale
       FROM page_laws WHERE status = 'live' AND law_type IN ('standing', 'app', 'recurring', 'flag', 'target') ORDER BY category, COALESCE(subcategory, ''), id` as unknown as Row[]
     const rows = all.filter(r => mgr || r.audience !== 'managers')
     const pages: Record<number, string> = {}

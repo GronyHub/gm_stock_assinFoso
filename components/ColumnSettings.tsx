@@ -7,14 +7,68 @@ type Conf = { on: boolean; days: number; perDay: number }
 type Info = { fix: { label: string; chip: string; generic?: boolean; noFix?: boolean; confirm?: string; what: string }; on: boolean; who: string[]; points: number | null; lawId: number | null; confirm: Conf | null }
 const POS: [string, string][] = [['ceo', 'CEO'], ['manager', 'Manager'], ['opener', 'Opener'], ['closer', 'Closer'], ['staff', 'All staff, each their own share']]
 
+export function ColumnPanel({ col, onSaved, hidePoints }: { col: string; onSaved?: () => void; hidePoints?: boolean }) {
+  const [i, setI] = useState<Info | null>(null), [on, setOn] = useState(false), [who, setWho] = useState<string[]>([]), [pts, setPts] = useState<number | null>(null), [cf, setCf] = useState<Conf>({ on: false, days: 0, perDay: 0 }), [busy, setBusy] = useState(false), [bad, setBad] = useState(false), [saved, setSaved] = useState(false)
+  useEffect(() => {
+    setI(null); setBad(false)
+    fetch(`/api/column-fixes?col=${encodeURIComponent(col)}`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const v = (j?.data ?? j) as Info | null; if (v?.fix) { setI(v); setOn(v.on); setWho(v.who); setPts(v.points); if (v.confirm) setCf(v.confirm) } else setBad(true) }).catch(() => setBad(true))
+  }, [col])
+  const save = async () => {
+    setBusy(true)
+    const r = await fetch('/api/column-fixes', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ col, ...(i?.fix.noFix ? {} : { on, who }), ...(i?.lawId && pts != null ? { points: pts } : {}), ...(i?.fix.confirm ? { confirm: cf } : {}) }) }).catch(() => null)
+    setBusy(false)
+    if (!r || !r.ok) { const j = await r?.json().catch(() => null); window.alert(j?.error ?? 'Could not save.'); return }
+    window.dispatchEvent(new CustomEvent('column-fixes-saved')); setSaved(true); setTimeout(() => setSaved(false), 2500); onSaved?.()
+  }
+  if (bad) return <p className="p-3 text-sm text-gray-600">This column has no settings yet.</p>
+  if (!i) return <p className="p-3 text-sm text-gray-500">Loading…</p>
+  return (
+    <div className="overflow-hidden rounded-xl border border-gray-200 bg-white text-gray-900">
+      <p className="border-b border-gray-200 bg-gray-50 px-3 py-1.5 text-[13px] font-bold">{i.fix.label} column: settings <span className="font-normal text-gray-500">(the same for everyone)</span></p>
+            {!i.fix.noFix && <>
+            <div className="border-b border-gray-100 px-3 py-2">
+              <label className="flex items-center gap-2 text-[14px] font-bold text-gray-900"><input type="checkbox" checked={on} onChange={() => setOn(v => !v)} />{i.fix.generic ? 'Empty values are a To fix task' : 'This is a To fix task'}</label>
+              <p className="mt-1 text-[13px] text-gray-700">{i.fix.what}{i.fix.generic ? ' Off until you switch it on; then it shows in Tasks & Rules as a fix task named "' + i.fix.label + ' empty".' : ''}</p>
+            </div>
+            <div className={`border-b border-gray-100 px-3 py-2 ${on ? '' : 'opacity-40'}`}>
+              <p className="text-[14px] font-bold text-gray-900">Who it belongs to</p>
+              <div className="mt-1 flex flex-wrap gap-1.5">{POS.map(([k, l]) => <label key={k} className={`flex items-center gap-1 rounded-full border px-2.5 py-1 text-[13px] ${who.includes(k) ? 'border-green-700 bg-green-50 font-bold text-green-900' : 'border-gray-300 text-gray-700'}`}><input type="checkbox" className="h-4 w-4" checked={who.includes(k)} onChange={() => setWho(w => (w.includes(k) ? w.filter(x => x !== k) : [...w, k]))} />{l}</label>)}</div>
+              <p className="mt-1 text-[11px] text-gray-500">One position owns the whole task. Two or more, or All staff, share it.</p>
+            </div>
+            {!hidePoints && <div className={`border-b border-gray-100 px-3 py-2 ${on ? '' : 'opacity-40'}`}>
+              <p className="text-[14px] font-bold text-gray-900">Points</p>
+              {i.lawId && pts != null
+                ? <p className="mt-1 text-[13px] text-gray-700"><input type="number" inputMode="numeric" min={0} max={20} value={pts} onChange={e => setPts(Number(e.target.value))} className="w-16 rounded-lg border border-gray-300 px-2 py-1 text-center text-[14px]" /> point{pts === 1 ? '' : 's'} when it is not fixed (0 = no penalty)</p>
+                : <p className="mt-1 text-[12px] text-gray-500">{i.fix.generic ? 'This general case has no rule behind it yet, so it carries no points. Add a rule for it in Rules and tasks when you want points.' : 'No rule is on file for this one, so there are no points to set.'}</p>}
+            </div>}
+            </>}
+            {i.fix.confirm && <div className="border-b border-gray-100 px-3 py-2">
+              {i.fix.noFix
+                ? <label className="flex items-center gap-2 text-[14px] font-bold text-gray-900"><input type="checkbox" checked={cf.on} onChange={() => setCf(c => ({ ...c, on: !c.on }))} />Check from time to time that every {i.fix.label.toLowerCase()} is right</label>
+                : <p className="text-[14px] font-bold text-gray-900">Check that it is still right</p>}
+              <div className={`mt-1 space-y-1 text-[13px] text-gray-700 ${i.fix.noFix && !cf.on ? 'opacity-40' : ''}`}>
+                <p>A confirmation lasts <input type="number" inputMode="numeric" min={0} max={3650} value={cf.days} onChange={e => setCf(c => ({ ...c, days: Number(e.target.value) }))} className="w-16 rounded-lg border border-gray-300 px-2 py-1 text-center text-[14px]" /> days, then the item comes back to be checked (0 = it never expires).</p>
+                <p>Show at most <input type="number" inputMode="numeric" min={0} max={1000} value={cf.perDay} onChange={e => setCf(c => ({ ...c, perDay: Number(e.target.value) }))} className="w-16 rounded-lg border border-gray-300 px-2 py-1 text-center text-[14px]" /> items a day (0 = no limit), the oldest confirmation first.</p>
+                <p className="text-[11px] text-gray-500">{i.fix.noFix ? 'It shows in Tasks & Rules as "' + i.fix.label + ' right", with a ✔ on each item.' : 'This is the "' + i.fix.label.split(' ')[0] + ' right" check in Tasks & Rules.'}</p>
+              </div>
+            </div>}
+      <div className="flex items-center gap-2 border-t border-gray-200 p-2">
+        <button type="button" disabled={busy} onClick={() => void save()} className="flex-1 rounded-xl bg-[#14213D] py-2 text-sm font-bold text-white disabled:opacity-50">Save column settings</button>
+        {saved && <span className="text-[12px] font-bold text-green-700">✓ Saved</span>}
+      </div>
+    </div>
+  )
+}
+
 export default function ColumnSettings() {
   const [col, setCol] = useState<string | null>(null), [i, setI] = useState<Info | null>(null), [on, setOn] = useState(false), [who, setWho] = useState<string[]>([]), [pts, setPts] = useState<number | null>(null), [cf, setCf] = useState<Conf>({ on: false, days: 0, perDay: 0 }), [busy, setBusy] = useState(false), [bad, setBad] = useState(false)
   useEffect(() => {
-    const f = (e: Event) => {
+    const f = (e: Event) => setTimeout(() => {   // a list that can show the column's task opens it in the task card instead (it cancels the event)
+      if (e.defaultPrevented) return
       const c = String((e as CustomEvent).detail?.col ?? ''); if (!c) return
       setCol(c); setI(null); setBad(false)
       fetch(`/api/column-fixes?col=${encodeURIComponent(c)}`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const v = (j?.data ?? j) as Info | null; if (v?.fix) { setI(v); setOn(v.on); setWho(v.who); setPts(v.points); if (v.confirm) setCf(v.confirm) } else setBad(true) }).catch(() => setBad(true))
-    }
+    }, 0)
     window.addEventListener('open-column-settings', f); return () => window.removeEventListener('open-column-settings', f)
   }, [])
   if (!col) return null

@@ -19,3 +19,6 @@ export type ColumnFixCfg = { off: string[]; on: string[]; confirm?: Record<strin
 export const DEFAULT_CONFIRM: Record<string, ConfirmCfg> = { egrp: { on: true, days: 0, perDay: 0 }, esp: { on: true, days: 0, perDay: 0 }, ptype: { on: false, days: 180, perDay: 20 } }
 // The fix tasks and checks that belong to a column: their settings live on the column, not on the task's own card.
 export const COLUMN_OF_CHIP: Record<string, string> = { due: 'eint', grpok: 'egrp', spok: 'esp', tpok: 'ptype', ...Object.fromEntries(Object.entries(COLUMN_FIXES).filter(([, f]) => f.chip).map(([k, f]) => [f.chip, k])) }
+
+// The flag law (its key) behind each column's fix task: that law is edited from the column's settings, nowhere else.
+export const COLUMN_OF_LAW: Record<string, string> = Object.fromEntries(Object.entries(COLUMN_FIXES).filter(([, f]) => f.law).map(([k, f]) => [f.law as string, k]))

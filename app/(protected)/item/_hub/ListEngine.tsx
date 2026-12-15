@@ -1,6 +1,7 @@
 'use client'
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { ColumnPanel } from '@/components/ColumnSettings'
 import { setSlotEl } from '@/lib/engineSlots'
 import { peekPendingLaw, clearPendingLaw } from '@/lib/pendingLaw'
 import { LAW_AREAS, lawInArea } from '@/lib/lawAreas'
@@ -69,7 +70,8 @@ export type EngineProps<T> = {
   noLawsPage?: boolean                    // no swipe-right tasks-and-rules page: a link to one of its rules opens that rule's card instead
   flagKeyMap?: Record<string, string>     // a fix-task rule's flag key -> this list's chip key, so the chip's ⓘ card shows its rule
   sourceOf?: (chipKey: string) => { label: string; open: () => void } | null   // a fix task made on another page: its card has a button that opens that page
-  columnOf?: (chipKey: string) => { label: string; open: () => void } | null   // a fix task that belongs to a column: its settings are on the column, so its card shows a button instead of the controls
+  chipOfCol?: (col: string) => string | null   // the fix task behind a column: holding the header opens its task card with the column's settings inside
+  columnOf?: (chipKey: string) => { label: string; open: () => void; col?: string } | null   // a fix task that belongs to a column: its settings are on the column, so its card shows a button instead of the controls
   chipsSlotId?: string                   // draw the All / To do chips inside this element (e.g. on the page's filter line) instead of their own band
   onShownRows?: (rows: T[]) => void       // told the rows as shown (filter, search and sort applied), e.g. so a card can step to the next row
   onFilterChange?: (key: string) => void   // told which chip is on (for example, so a row tap can open the right tab)
@@ -306,7 +308,16 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const fixCols = fixPage && active ? fixColsMap[`${p.persistKey ?? ''}|${active.key}`] : undefined
   const fixEditFor = (c: EngineChip<T>) => ({ link: p.persistKey ? { listKey: p.persistKey, chipKey: c.key } : undefined, textKey: `${p.persistKey ?? ''}|${c.key}`, howText: howto[`${p.persistKey ?? ''}|${c.key}`], fallback: c.fix?.line ?? '', isCheck: isCheck(c.key), showCheck: true, managersOnly: isMgrOnly(c.key), showNames: namesOn.includes(`${p.persistKey ?? ''}|${c.key}`), exclude: p.excludeOptions ? { value: (howRaw?.exclusions ?? howRaw?.data?.exclusions ?? {})[`${p.persistKey ?? ''}|${c.key}`] ?? {}, options: p.excludeOptions } : undefined, cols: Object.entries(p.cols as Record<string, EngineCol<unknown>>).filter(([, v]) => v?.label).map(([k, v]) => ({ key: k, label: v.label, on: (fixColsMap[`${p.persistKey ?? ''}|${c.key}`] ?? c.fix?.keys ?? []).includes(k) })), onSaved: reloadHow })
   const colOf = (k: string) => (owner ? p.columnOf?.(k) ?? null : null)
-  const colBtn = (c?: EngineChip<T> | null) => { const o = c ? colOf(c.key) : null; return o ? <button type="button" onClick={() => { setLawCard(null); setMenu(null); o.open() }} className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-left text-[13px] font-bold text-slate-800">⚙ Who, points and when: change in the {o.label} column settings</button> : null }
+  const colBtn = (c?: EngineChip<T> | null) => { const o = c ? colOf(c.key) : null; if (o?.col && o.col !== 'eint') return <div className="mt-2"><ColumnPanel col={o.col} hidePoints /></div>; return o ? <button type="button" onClick={() => { setLawCard(null); setMenu(null); o.open() }} className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-left text-[13px] font-bold text-slate-800">⚙ Who, points and when: change in the {o.label} column settings</button> : null }
+  // Holding a column's header (owner and Joe) opens the task card of the fix task behind it, with the column's own settings inside: the one place for the column.
+  const colEvt = useRef<(e: Event) => void>(() => {})
+  colEvt.current = (e: Event) => {
+    if (!owner) return
+    const col = String((e as CustomEvent).detail?.col ?? ''), key = col ? p.chipOfCol?.(col) : null, chip = key ? p.chips.find(c => c.key === key) : null
+    if (!chip) return
+    e.preventDefault(); setMenu(null); setLawCard({ law: lawForChip(chip.key) ?? null, chip })
+  }
+  useEffect(() => { const f = (e: Event) => colEvt.current(e); window.addEventListener('open-column-settings', f); return () => window.removeEventListener('open-column-settings', f) }, [])
   const srcBtn = (c?: EngineChip<T> | null) => { const o = c && owner ? p.sourceOf?.(c.key) ?? null : null; return o ? <button type="button" onClick={() => { setLawCard(null); setMenu(null); o.open() }} className="mt-2 w-full rounded-xl border border-sky-400 bg-sky-50 px-3 py-2 text-left text-[13px] font-bold text-sky-900">↗ Fix it in {o.label}: that is where this figure is made</button> : null }
   const isMgrOnly = (k: string) => mgrOnly.includes(`${p.persistKey ?? ''}|${k}`)
   const grouped = new Set((p.chipGroups ?? []).flatMap(g => g.keys))
@@ -466,7 +477,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   // Long press on a header (owner and Joe) opens that column's settings, when the column has some (15 Dec 2026). A faint gear marks such a header.
   const hdrPress = useRef<{ t: ReturnType<typeof setTimeout> | null; fired: boolean }>({ t: null, fired: false })
   const [originCol, setOriginCol] = useState<EngineCol<T> | null>(null)
-  const openColSettings = (col: EngineCol<T>) => { hdrPress.current.fired = true; try { navigator.vibrate?.(30) } catch {} ; if (col.settings) window.dispatchEvent(new CustomEvent(col.settings.event, { detail: col.settings.detail })); else if (col.origin) setOriginCol(col) }
+  const openColSettings = (col: EngineCol<T>) => { hdrPress.current.fired = true; try { navigator.vibrate?.(30) } catch {} ; if (col.settings) window.dispatchEvent(new CustomEvent(col.settings.event, { detail: col.settings.detail, cancelable: true })); else if (col.origin) setOriginCol(col) }
   const stopPress = () => { if (hdrPress.current.t) { clearTimeout(hdrPress.current.t); hdrPress.current.t = null } }
   const head = (key: string, col: EngineCol<T>, w: number) => (
     <button key={key} type="button" title={col.from ? `${col.tip ?? ''} (From the ${col.from.page} page: tap a figure to open it.)` : col.settings && owner ? `${col.tip ?? ''} Hold to change its settings: ${col.settings.label}.` : col.origin ? `${col.tip ?? ''} (Calculated: ${col.origin.made}${owner ? ' Hold to open where it is made.' : ''})` : col.tip} disabled={!col.sort}

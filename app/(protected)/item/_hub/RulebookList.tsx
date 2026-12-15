@@ -4,6 +4,7 @@ import ListEngine, { type EngineChip, type EngineCol, type EnginePage, type Sort
 import { openTaskCard } from '@/components/TaskTile'
 import { pageOfLaw, ALL_PAGES } from '@/lib/taskPage'
 import { ASSIGNMENTS } from '@/lib/assignment'
+import { COLUMN_OF_LAW } from '@/lib/columnFixes'
 import { ACTIVE_STAFF, staffLabel } from '@/lib/staffList'
 import { isManagerName } from '@/lib/signers'
 
@@ -15,11 +16,11 @@ import { isManagerName } from '@/lib/signers'
 //  - mode 'both' (Rules and tasks, 15 Dec 2026): every rule (R) and task (T) in one list, grouped by the app page it belongs to, the first column holding the
 //    wording with its R or T marker and the other columns the usual ones (when, for, takes, points, kind, and the linked task or rule).
 // person: only what that person is answerable for.
-type Law = { month_day?: number | null; id: number; law_type: string; category: string | null; sub: string; text: string; title: string | null; audience: string | null; assignment: string | null; points: number | null
+type Law = { flag_key?: string | null; month_day?: number | null; id: number; law_type: string; category: string | null; sub: string; text: string; title: string | null; audience: string | null; assignment: string | null; points: number | null
   frequency: string | null; days: string | null; law_time: string | null; minutes: number | null; flag_per_day: number | null; target_n: number | null; target_scale: string | null }
 type Data = { rules: Law[]; tasks: Law[]; links: { rule: number; task: number }[]; suggestions: { rule: number; task: number }[]; pages?: Record<number, string>; pageNames?: string[]; canEdit: boolean }
 type TaskBit = { id: number; title: string; when: string; who: string; mins: number | null; pts: number | null; suggested: boolean }
-type Row = { isRule: boolean; band?: number; empty?: boolean; key: string; id: number; title: string; page: string; kind: string; pts: number | null; who: string; when: string; mins?: number; text: string; card: string; tasks: TaskBit[]; rule?: { id: number; text: string; suggested: boolean } | null }
+type Row = { flagKey?: string | null; isRule: boolean; band?: number; empty?: boolean; key: string; id: number; title: string; page: string; kind: string; pts: number | null; who: string; when: string; mins?: number; text: string; card: string; tasks: TaskBit[]; rule?: { id: number; text: string; suggested: boolean } | null }
 const KIND: Record<string, string> = { standing: 'Rule', app: 'Checked by app', recurring: 'Task', flag: 'Fix task', target: 'Weekly task' }
 const dash = <span className="text-gray-300">—</span>
 const t = (s: string | null | undefined) => String(s ?? '').replace(/\s+/g, ' ').trim()
@@ -58,12 +59,12 @@ export default function RulebookList({ mode, person, boss, tools }: { mode: 'rul
     const mkRule = (l: Law): Row => {
       const mine = d.links.filter(k => k.rule === l.id).map(k => taskById.get(k.task)).filter((x): x is Law => !!x).map(x => bit(x, false))
       const sug = d.suggestions.filter(k => k.rule === l.id).map(k => taskById.get(k.task)).filter((x): x is Law => !!x).map(x => bit(x, true))
-      return { isRule: true, key: String(l.id), id: l.id, title: t(l.text) || t(l.title), text: t(l.text), page: d.pages?.[l.id] ?? pageOfLaw(l.category, l.sub) ?? 'Team', kind: KIND[l.law_type] ?? 'Rule', pts: l.points, who: whoOf(l), when: '', card: `/laws?law=${l.id}&embed=1`, tasks: [...mine, ...sug] }
+      return { flagKey: l.flag_key ?? null, isRule: true, key: String(l.id), id: l.id, title: t(l.text) || t(l.title), text: t(l.text), page: d.pages?.[l.id] ?? pageOfLaw(l.category, l.sub) ?? 'Team', kind: KIND[l.law_type] ?? 'Rule', pts: l.points, who: whoOf(l), when: '', card: `/laws?law=${l.id}&embed=1`, tasks: [...mine, ...sug] }
     }
     const mkTask = (l: Law): Row => {
       const link = d.links.find(k => k.task === l.id), sug = d.suggestions.find(k => k.task === l.id)
       const rid = link?.rule ?? sug?.rule, rl = rid ? ruleById.get(rid) : undefined
-      return { isRule: false, key: String(l.id), id: l.id, title: nameOf(l), text: t(l.text), page: d.pages?.[l.id] ?? pageOfLaw(l.category, l.sub) ?? 'Team', kind: KIND[l.law_type] ?? 'Task', pts: l.points, who: whoOf(l), when: whenOf(l), mins: l.minutes ?? undefined, card: `/laws?law=${l.id}&embed=1`, tasks: [], rule: rl ? { id: rl.id, text: t(rl.text), suggested: !link } : null }
+      return { flagKey: l.flag_key ?? null, isRule: false, key: String(l.id), id: l.id, title: nameOf(l), text: t(l.text), page: d.pages?.[l.id] ?? pageOfLaw(l.category, l.sub) ?? 'Team', kind: KIND[l.law_type] ?? 'Task', pts: l.points, who: whoOf(l), when: whenOf(l), mins: l.minutes ?? undefined, card: `/laws?law=${l.id}&embed=1`, tasks: [], rule: rl ? { id: rl.id, text: t(rl.text), suggested: !link } : null }
     }
     if (mode === 'rules') return d.rules.filter(forPerson).map(mkRule)
     if (mode === 'tasks') return d.tasks.filter(forPerson).map(mkTask)
@@ -95,7 +96,7 @@ export default function RulebookList({ mode, person, boss, tools }: { mode: 'rul
     // Tasks page
     rule: { align: 'left', label: 'Rule it keeps', w: 260, tip: canEdit ? 'The rule behind this task. Tap to choose it (grey ? = the app suggests it)' : 'The rule behind this task', render: r => <span onClick={e => tapCell(r, e)} className={`block truncate ${canEdit ? 'cursor-pointer' : ''} ${r.rule?.suggested ? 'italic text-gray-400' : 'text-gray-800'}`}>{r.rule ? `${r.rule.suggested ? '? ' : ''}${r.rule.text}` : canEdit ? <span className="not-italic text-blue-600">＋ rule</span> : dash}</span> },
     card: { label: 'Card', w: 36, tip: 'Its card: what, how, why, the video', render: r => <a href={r.card} onClick={e => { e.stopPropagation(); if (openTaskCard(r.card)) e.preventDefault() }} className="font-bold text-blue-700">ⓘ</a> },
-    edit: { label: 'Edit', w: 34, tip: 'Change it, including its schedule (owner and Joe)', render: r => (boss ? <a href={`/laws?law=${r.id}`} onClick={e => e.stopPropagation()} className="font-bold text-blue-700">✎</a> : dash) },
+    edit: { label: 'Edit', w: 34, tip: 'Change it, including its schedule (owner and Joe)', render: r => (boss && r.flagKey && COLUMN_OF_LAW[r.flagKey] ? <span title="Its settings are in the column: hold the column header on Live" className="text-gray-400">⚙</span> : boss ? <a href={`/laws?law=${r.id}`} onClick={e => e.stopPropagation()} className="font-bold text-blue-700">✎</a> : dash) },
   }
   for (const c of Object.values(COLS)) { const r0 = c.render; c.render = r => (r.band != null || r.empty ? null : r0(r)) }   // a page's name band has no cells
   const page = (title: string, line: string, keys: string[], wide = false): EnginePage => ({ title, line, keys, how: [], wide })
