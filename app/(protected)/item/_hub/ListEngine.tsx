@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ColumnPanel } from '@/components/ColumnSettings'
+import { CountPanel } from '@/components/CountCriteriaSettings'
 import { setSlotEl } from '@/lib/engineSlots'
 import { peekPendingLaw, clearPendingLaw } from '@/lib/pendingLaw'
 import { LAW_AREAS, lawInArea } from '@/lib/lawAreas'
@@ -308,16 +309,16 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const fixCols = fixPage && active ? fixColsMap[`${p.persistKey ?? ''}|${active.key}`] : undefined
   const fixEditFor = (c: EngineChip<T>) => ({ link: p.persistKey ? { listKey: p.persistKey, chipKey: c.key } : undefined, textKey: `${p.persistKey ?? ''}|${c.key}`, howText: howto[`${p.persistKey ?? ''}|${c.key}`], fallback: c.fix?.line ?? '', isCheck: isCheck(c.key), showCheck: true, managersOnly: isMgrOnly(c.key), showNames: namesOn.includes(`${p.persistKey ?? ''}|${c.key}`), exclude: p.excludeOptions ? { value: (howRaw?.exclusions ?? howRaw?.data?.exclusions ?? {})[`${p.persistKey ?? ''}|${c.key}`] ?? {}, options: p.excludeOptions } : undefined, cols: Object.entries(p.cols as Record<string, EngineCol<unknown>>).filter(([, v]) => v?.label).map(([k, v]) => ({ key: k, label: v.label, on: (fixColsMap[`${p.persistKey ?? ''}|${c.key}`] ?? c.fix?.keys ?? []).includes(k) })), onSaved: reloadHow })
   const colOf = (k: string) => (owner ? p.columnOf?.(k) ?? null : null)
-  const colBtn = (c?: EngineChip<T> | null) => { const o = c ? colOf(c.key) : null; if (o?.col && o.col !== 'eint') return <div className="mt-2"><ColumnPanel col={o.col} hidePoints /></div>; return o ? <button type="button" onClick={() => { setLawCard(null); setMenu(null); o.open() }} className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-left text-[13px] font-bold text-slate-800">⚙ Who, points and when: change in the {o.label} column settings</button> : null }
+  const colBtn = (c?: EngineChip<T> | null) => { const o = c ? colOf(c.key) : null; if (o?.col === 'eint') return <div className="mt-2"><CountPanel /></div>; if (o?.col) return <div className="mt-2"><ColumnPanel col={o.col} hidePoints /></div>; return o ? <button type="button" onClick={() => { setLawCard(null); setMenu(null); o.open() }} className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-left text-[13px] font-bold text-slate-800">⚙ Who, points and when: change in the {o.label} column settings</button> : null }
   // Holding a column's header (owner and Joe) opens the task card of the fix task behind it, with the column's own settings inside: the one place for the column.
-  const colEvt = useRef<(e: Event) => void>(() => {})
-  colEvt.current = (e: Event) => {
+  const colEvt = useRef<(e: Event, forceCol?: string) => void>(() => {})
+  colEvt.current = (e: Event, forceCol?: string) => {
     if (!owner) return
-    const col = String((e as CustomEvent).detail?.col ?? ''), key = col ? p.chipOfCol?.(col) : null, chip = key ? p.chips.find(c => c.key === key) : null
+    const col = forceCol ?? String((e as CustomEvent).detail?.col ?? ''), key = col ? p.chipOfCol?.(col) : null, chip = key ? p.chips.find(c => c.key === key) : null
     if (!chip) return
     e.preventDefault(); setMenu(null); setLawCard({ law: lawForChip(chip.key) ?? null, chip })
   }
-  useEffect(() => { const f = (e: Event) => colEvt.current(e); window.addEventListener('open-column-settings', f); return () => window.removeEventListener('open-column-settings', f) }, [])
+  useEffect(() => { const f = (e: Event) => colEvt.current(e), g = (e: Event) => colEvt.current(e, 'eint'); window.addEventListener('open-column-settings', f); window.addEventListener('open-count-criteria', g); return () => { window.removeEventListener('open-column-settings', f); window.removeEventListener('open-count-criteria', g) } }, [])
   const srcBtn = (c?: EngineChip<T> | null) => { const o = c && owner ? p.sourceOf?.(c.key) ?? null : null; return o ? <button type="button" onClick={() => { setLawCard(null); setMenu(null); o.open() }} className="mt-2 w-full rounded-xl border border-sky-400 bg-sky-50 px-3 py-2 text-left text-[13px] font-bold text-sky-900">↗ Fix it in {o.label}: that is where this figure is made</button> : null }
   const isMgrOnly = (k: string) => mgrOnly.includes(`${p.persistKey ?? ''}|${k}`)
   const grouped = new Set((p.chipGroups ?? []).flatMap(g => g.keys))

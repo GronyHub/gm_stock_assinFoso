@@ -64,7 +64,7 @@ export default function TaskRuleCard({ law: l0, onClose, onChanged, extra, fix }
   const del = async () => { if (!confirm(`Delete this ${l.law_type === 'standing' || l.law_type === 'app' ? 'rule' : 'task'}?`)) return; const r = await fetch(`/api/page-laws/${l.id}`, { method: 'DELETE' }); if (r.ok) { onChanged?.(); onClose() } else setMsg('Could not delete.') }
   const approve = async () => { const r = await fetch('/api/page-laws/approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: l.id }) }); if (r.ok) { setMsg('Approved.'); void refresh() } else setMsg('Could not approve.') }
   const toggleCatchup = async (on: boolean) => { await fetch('/api/catchup', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lawId: l.id, on }) }); dropJson('/api/catchup?all=1'); reloadCu() }
-  const colKey = (l as { flag_key?: string | null }).flag_key ? COLUMN_OF_LAW[(l as { flag_key?: string | null }).flag_key as string] : undefined
+  const colKey = (l as { flag_key?: string | null }).flag_key ? COLUMN_OF_LAW[(l as { flag_key?: string | null }).flag_key as string] : (l as { target_measure?: string | null }).target_measure === 'counts' ? 'eint' : undefined
   const locked = mgr && !fix && !!colKey   // a column's task is edited only from the column's settings (hold its header on Live), so opened from anywhere else the editor is off
   const btn = 'rounded-lg px-3 py-1.5 text-[13px] font-bold'
   return (
@@ -95,7 +95,7 @@ export default function TaskRuleCard({ law: l0, onClose, onChanged, extra, fix }
             </div>))}</div>)}
         <p className="text-[11px] text-gray-500">{tiersText()}</p>
         </>}
-        {locked && <p className="rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-[13px] font-bold text-slate-800">⚙ Every setting of this task is in the {COLUMN_FIXES[colKey!]?.label ?? 'column'} column on Live: hold its header (the gear) to change it. It is kept in one place.</p>}
+        {locked && <p className="rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-[13px] font-bold text-slate-800">⚙ Every setting of this task is in the {colKey === 'eint' ? 'Count every' : COLUMN_FIXES[colKey!]?.label ?? 'column'} column on Live: hold its header (the gear) to change it. It is kept in one place.</p>}
         {mgr && draft && !locked && <LawEditor key={l.id} inline d={draft} fix={fix} kind={l.law_type === 'standing' || l.law_type === 'app' ? 'rule' : l.law_type === 'recurring' ? undefined : 'task'} lockType={l.law_type === 'flag' || l.law_type === 'target'} tasks={[]} subs={[]} onClose={onClose} onSaved={m => { setMsg(m); void refresh() }} />}
         {mgr && extra}
         {mgr && vs.some(v => v.by !== 'app') && <div className="space-y-1"><p className="text-[11px] font-bold uppercase text-red-700">Log a violation</p>{vs.map((v, i) => v.by !== 'app' ? <div key={i} className="flex items-start gap-2 rounded-xl border border-red-100 bg-red-50/40 px-2.5 py-1.5"><p className="min-w-0 flex-1 text-[13px] text-gray-900">{v.text}</p><button type="button" onClick={() => setLogFor({ law: l, vi: i })} className="shrink-0 rounded-lg bg-red-600 px-2.5 py-1 text-[12px] font-bold text-white">Log</button></div> : null)}</div>}

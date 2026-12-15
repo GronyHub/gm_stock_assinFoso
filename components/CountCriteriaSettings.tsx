@@ -6,10 +6,51 @@ import { useEffect, useState } from 'react'
 type C = { dormantOn: boolean; dormantCounts: number; gmcOn: boolean; gmcDays: number; steadyOn: boolean; steadyCounts: number; steadyDays: number; normalDays: number; fixOn: boolean; fixOverdueDays: number }
 const num = 'w-16 rounded-lg border border-gray-300 px-2 py-1 text-center text-[14px]'
 
+// The same settings as the dialog, as a panel inside the To count task card (15 Dec 2026): Automatic, the To fix switch and days, and who. Points, the weekly number and
+// the clock-in rule are the task editor's own parts of that card, so they are not repeated here.
+export function CountPanel() {
+  const [c, setC] = useState<C | null>(null), [who, setWho] = useState<string[]>([]), [busy, setBusy] = useState(false), [saved, setSaved] = useState(false)
+  useEffect(() => { fetch('/api/count-criteria', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const v = j?.data ?? j; if (v?.criteria) { setC(v.criteria); setWho(v.fix?.who ?? []) } }).catch(() => {}) }, [])
+  if (!c) return <p className="p-3 text-sm text-gray-500">Loading…</p>
+  const set = (p: Partial<C>) => setC(v => (v ? { ...v, ...p } : v))
+  const save = async () => {
+    setBusy(true)
+    const r = await fetch('/api/count-criteria', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ criteria: c, fixWho: who }) }).catch(() => null)
+    setBusy(false)
+    if (!r || !r.ok) { const j = await r?.json().catch(() => null); window.alert(j?.error ?? 'Could not save.'); return }
+    window.dispatchEvent(new CustomEvent('count-criteria-saved')); setSaved(true); setTimeout(() => setSaved(false), 2500)
+  }
+  const N = (k: keyof C, min: number, max: number) => <input type="number" inputMode="numeric" min={min} max={max} value={Number(c[k] ?? 0)} onChange={e => set({ [k]: Number(e.target.value) } as Partial<C>)} className={num} />
+  const Row = ({ on, onFlip, title, children }: { on: boolean; onFlip: () => void; title: string; children: React.ReactNode }) => (
+    <div className="border-b border-gray-100 px-3 py-2">
+      <label className="flex items-center gap-2 text-[14px] font-bold text-gray-900"><input type="checkbox" checked={on} onChange={onFlip} />{title}</label>
+      <div className={`mt-1 flex flex-wrap items-center gap-1.5 text-[13px] text-gray-700 ${on ? '' : 'opacity-40'}`}>{children}</div>
+    </div>
+  )
+  return (
+    <div className="overflow-hidden rounded-xl border border-gray-200 bg-white text-gray-900">
+      <p className="border-b border-gray-200 bg-gray-50 px-3 py-1.5 text-[13px] font-bold">Count every column: settings <span className="font-normal text-gray-500">(the same for everyone)</span></p>
+      <p className="px-3 pt-2 text-[12px] font-bold text-gray-700">Automatic: how often an item left on Automatic is counted</p>
+      <Row on={c.dormantOn} onFlip={() => set({ dormantOn: !c.dormantOn })} title="Dormant items leave the count lists">When the last {N('dormantCounts', 1, 10)} counts were all zero and nothing was bought since.</Row>
+      <Row on={c.gmcOn} onFlip={() => set({ gmcOn: !c.gmcOn })} title="Items used in the shop (GMC)">Counted every {N('gmcDays', 1, 365)} days.</Row>
+      <Row on={c.steadyOn} onFlip={() => set({ steadyOn: !c.steadyOn })} title="Steady items are counted less often">When the last {N('steadyCounts', 2, 10)} counts were the same number and nothing was bought since, count every {N('steadyDays', 1, 365)} days.</Row>
+      <div className="border-b border-gray-100 px-3 py-2"><p className="text-[14px] font-bold text-gray-900">Everything else</p><p className="mt-1 text-[13px] text-gray-700">Counted every {N('normalDays', 1, 365)} days.</p></div>
+      <Row on={c.fixOn} onFlip={() => set({ fixOn: !c.fixOn })} title="Overdue counts are a To count task">An item becomes a To count task when it is {N('fixOverdueDays', 0, 365)} days overdue (0 = as soon as it is due). Items below zero are always included.</Row>
+      <div className="border-b border-gray-100 px-3 py-2">
+        <p className="text-[14px] font-bold text-gray-900">Who it belongs to</p>
+        <div className="mt-1 flex flex-wrap gap-1.5">{([['ceo', 'CEO'], ['manager', 'Manager'], ['opener', 'Opener'], ['closer', 'Closer'], ['staff', 'All staff, each their own share']] as const).map(([k, l]) => (
+          <label key={k} className={`flex items-center gap-1 rounded-full border px-2.5 py-1 text-[13px] ${who.includes(k) ? 'border-green-700 bg-green-50 font-bold text-green-900' : 'border-gray-300 text-gray-700'}`}><input type="checkbox" className="h-4 w-4" checked={who.includes(k)} onChange={() => setWho(w => (w.includes(k) ? w.filter(x => x !== k) : [...w, k]))} />{l}</label>))}</div>
+        <p className="mt-1 text-[11px] text-gray-500">One position owns the whole task. Two or more, or All staff, share it.</p>
+      </div>
+      <div className="flex items-center gap-2 p-2"><button type="button" disabled={busy} onClick={() => void save()} className="flex-1 rounded-xl bg-[#14213D] py-2 text-sm font-bold text-white disabled:opacity-50">Save column settings</button>{saved && <span className="text-[12px] font-bold text-green-700">✓ Saved</span>}</div>
+    </div>
+  )
+}
+
 export default function CountCriteriaSettings() {
   const [open, setOpen] = useState(false), [c, setC] = useState<C | null>(null), [d, setD] = useState<C | null>(null), [who, setWho] = useState<string[]>([]), [pts, setPts] = useState<number | null>(null), [lawId, setLawId] = useState<number | null>(null), [target, setTarget] = useState<number | null>(null), [gate, setGate] = useState<'none' | 'missed' | 'before'>('none'), [gate0, setGate0] = useState<'none' | 'missed' | 'before'>('none'), [busy, setBusy] = useState(false)
   useEffect(() => {
-    const f = () => { setOpen(true); fetch('/api/count-criteria', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const v = j?.data ?? j; if (v?.criteria) { setC(v.criteria); setD(v.defaults); setWho(v.fix?.who ?? []); setPts(v.fix?.points ?? null); setLawId(v.fix?.lawId ?? null); setTarget(v.fix?.target ?? null); const id = v.fix?.lawId; if (id) void fetch('/api/catchup?all=1', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const k = j?.data ?? j; const g: 'none' | 'missed' | 'before' = (k?.laws ?? []).includes(id) ? 'missed' : k?.gates?.[String(id)] === 'before' ? 'before' : k?.gates?.[String(id)] === 'missed' ? 'missed' : 'none'; setGate(g); setGate0(g) }).catch(() => {}) } }).catch(() => {}) }
+    const f = (e: Event) => setTimeout(() => { if (e.defaultPrevented) return; setOpen(true); fetch('/api/count-criteria', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const v = j?.data ?? j; if (v?.criteria) { setC(v.criteria); setD(v.defaults); setWho(v.fix?.who ?? []); setPts(v.fix?.points ?? null); setLawId(v.fix?.lawId ?? null); setTarget(v.fix?.target ?? null); const id = v.fix?.lawId; if (id) void fetch('/api/catchup?all=1', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const k = j?.data ?? j; const g: 'none' | 'missed' | 'before' = (k?.laws ?? []).includes(id) ? 'missed' : k?.gates?.[String(id)] === 'before' ? 'before' : k?.gates?.[String(id)] === 'missed' ? 'missed' : 'none'; setGate(g); setGate0(g) }).catch(() => {}) } }).catch(() => {}) }, 0)
     window.addEventListener('open-count-criteria', f); return () => window.removeEventListener('open-count-criteria', f)
   }, [])
   if (!open) return null
