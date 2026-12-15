@@ -30,6 +30,7 @@ import TeamTaskTools from '@/components/TeamTaskTools'
 import SubPages from './SubPages'
 import RulebookList from './RulebookList'
 import AppTasksList from '@/components/AppTasksList'
+import { PersonContract, ContractsOverview } from '@/components/ContractPage'
 import AdvertFilesPage from '@/components/AdvertFilesPage'
 import LawSearch from '@/components/LawSearch'
 import ActivityDurationsPanel from '../_components/ActivityDurationsPanel'
@@ -155,7 +156,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
     return () => window.removeEventListener('goto-page', f)
   }) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { window.dispatchEvent(new CustomEvent('waiting-view', { detail: personal?.tab === 'waiting' || shop?.tab === 'todo' })) }, [personal, shop])
-  // The Team page (15 Dec 2026): Dress and display, Pay and Profile, each with a Who line (Everyone, then each person; staff see only Me).
+  // The Team page (15 Dec 2026): Dress and display, Pay, Profile and Contract, each with a Who line (Everyone, then each person; staff see only Me).
   const teamTabs = () => {
     const me = String(username ?? '').toLowerCase(), boss = !!isOwnerOrJoe
     const team = (k: string) => waitingSections({ person: '', self: me, canManage: true }).find(x => x.key === k)?.node ?? null
@@ -164,6 +165,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
       { key: 'dress', label: 'Dress and display', node: <WhoPage key="dr" id="t:dress" title="Who" me={me} boss={boss} everyone={boss ? team('dress') : null} person={w => one(w, 'dressCode')} /> },
       { key: 'pay', label: 'Pay', node: <WhoPage key="pa" id="t:pay" title="Who" me={me} boss={boss} everyone={canSeeTeam ? team('pay') : null} person={w => one(w, 'payslips')} /> },
       { key: 'profile', label: 'Profile', node: <WhoPage key="pr" id="t:profile" title="Who" me={me} boss={boss} everyone={boss ? team('profile') : null} person={w => <>{one(w, 'profile')}{w !== me && boss ? one(w, 'more') : null}</>} /> },
+      { key: 'contract', label: 'Contract', node: <WhoPage key="ct" id="t:contract" title="Who" me={me} boss={boss} everyone={boss ? <ContractsOverview /> : null} person={w => <PersonContract key={w} staff={w} me={me} boss={boss} />} /> },   // contracts of employment (15 Dec 2026)
     ]
   }
   return (<><TopRowSettings />{teamOpen && <HubTeamPage h={h} sections={teamTabs()} onClose={() => setTeamOpen(false)} />}<div className="relative flex-1 min-w-0 min-h-0 flex flex-col">

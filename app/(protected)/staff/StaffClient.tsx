@@ -1594,14 +1594,25 @@ function PayslipBuilder({ payslips, onSaved }: { payslips: Payslip[]; onSaved: (
     setLoadingHours(true)
     setBuildExcluded(new Set())
     setBuildHidden(new Set())
-    fetch(`/api/staff-times/monthly?month=${month}`)
-      .then(r => r.json())
-      .then(d => {
+    // The rate and allowances come from each person's accepted contract (Team > Contract, 15 Dec 2026) when there is one; otherwise from their last payslip.
+    const contracts = fetch('/api/contracts', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => ((j?.data ?? j)?.latest ?? []) as { staff: string; staff_accepted_at: string | null; terms: Record<string, string> }[]).catch(() => [])
+    Promise.all([fetch(`/api/staff-times/monthly?month=${month}`).then(r => r.json()), contracts])
+      .then(([d, signed]) => {
         const hours = d.hours ?? {}
         setHoursByStaff(hours)
         const next: Record<string, BuildRow> = {}
         for (const name of ALL_STAFF_NAMES) {
-          next[name] = prefillRow(payslips, name, month, hours[name] ?? 0)
+          const row = prefillRow(payslips, name, month, hours[name] ?? 0)
+          const c = signed.find(x => x.staff === name.toLowerCase() && x.staff_accepted_at)
+          const num = (v: string | undefined) => (v && !isNaN(Number(v)) ? String(Number(v)) : null)
+          if (c) {
+            row.hourly_rate = num(c.terms.rate_per_hour) ?? row.hourly_rate
+            row.overtime_rate = num(c.terms.overtime_rate) ?? row.overtime_rate
+            row.duty_allowance = num(c.terms.duty_allowance) ?? row.duty_allowance
+            row.data_allowance = num(c.terms.data_allowance) ?? row.data_allowance
+            row.childcare_allowance = num(c.terms.childcare_allowance) ?? row.childcare_allowance
+          }
+          next[name] = row
         }
         setRows(next)
         prefilledMonth.current = month

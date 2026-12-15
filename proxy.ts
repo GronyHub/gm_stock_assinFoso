@@ -14,7 +14,7 @@ const CARETAKER_BLOCKED = [
   '/api/purchase-orders', '/api/vendors', '/api/payslips', '/api/personal', '/api/cash-at-bank',
   '/api/accounts', '/api/losses', '/api/analysis', '/api/daily-summary', '/api/stock', '/api/items',
   '/api/packs', '/api/gmc-packs', '/api/gmc-conversions', '/api/good-service-matches',
-  '/api/staff-times', '/api/rota', '/api/roles', '/api/users', '/api/impersonate', '/api/uk',
+  '/api/staff-times', '/api/contracts', '/api/rota', '/api/roles', '/api/users', '/api/impersonate', '/api/uk',
   '/api/expense-orders', '/api/properties', '/api/search', '/api/flags', '/api/advert-status',
 ]
 
