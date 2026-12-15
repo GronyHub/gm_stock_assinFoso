@@ -2,7 +2,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 
 // Two or more pages under one chip: a thin line of page names, and a left or right swipe moves to the next page.
-// Used where chips were merged (Tasks and rules: Search, All, Questions; Guide: Guide, App info).
+// Used where chips were merged (Tasks and rules: Rules, To-dos, Questions; Guide: Guide, App info).
 export default function SubPages({ pages }: { pages: { key: string; label: string; node: ReactNode }[] }) {
   const [i, setI] = useState(0)
   const start = useRef<{ x: number; y: number } | null>(null)
