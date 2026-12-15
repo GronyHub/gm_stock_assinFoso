@@ -3,23 +3,24 @@ import { useEffect, useState } from 'react'
 
 // The settings of an original column on the Live list (15 Dec 2026), opened by the gear on its header (event open-column-settings, detail { col }): the To fix task behind
 // the column. On or off, who it belongs to, and its points. A column with no task yet gets a general "empty" case, off until switched on here.
-type Info = { fix: { label: string; chip: string; generic?: boolean; what: string }; on: boolean; who: string[]; points: number | null; lawId: number | null }
+type Conf = { on: boolean; days: number; perDay: number }
+type Info = { fix: { label: string; chip: string; generic?: boolean; noFix?: boolean; confirm?: string; what: string }; on: boolean; who: string[]; points: number | null; lawId: number | null; confirm: Conf | null }
 const POS: [string, string][] = [['ceo', 'CEO'], ['manager', 'Manager'], ['opener', 'Opener'], ['closer', 'Closer'], ['staff', 'All staff, each their own share']]
 
 export default function ColumnSettings() {
-  const [col, setCol] = useState<string | null>(null), [i, setI] = useState<Info | null>(null), [on, setOn] = useState(false), [who, setWho] = useState<string[]>([]), [pts, setPts] = useState<number | null>(null), [busy, setBusy] = useState(false), [bad, setBad] = useState(false)
+  const [col, setCol] = useState<string | null>(null), [i, setI] = useState<Info | null>(null), [on, setOn] = useState(false), [who, setWho] = useState<string[]>([]), [pts, setPts] = useState<number | null>(null), [cf, setCf] = useState<Conf>({ on: false, days: 0, perDay: 0 }), [busy, setBusy] = useState(false), [bad, setBad] = useState(false)
   useEffect(() => {
     const f = (e: Event) => {
       const c = String((e as CustomEvent).detail?.col ?? ''); if (!c) return
       setCol(c); setI(null); setBad(false)
-      fetch(`/api/column-fixes?col=${encodeURIComponent(c)}`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const v = (j?.data ?? j) as Info | null; if (v?.fix) { setI(v); setOn(v.on); setWho(v.who); setPts(v.points) } else setBad(true) }).catch(() => setBad(true))
+      fetch(`/api/column-fixes?col=${encodeURIComponent(c)}`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const v = (j?.data ?? j) as Info | null; if (v?.fix) { setI(v); setOn(v.on); setWho(v.who); setPts(v.points); if (v.confirm) setCf(v.confirm) } else setBad(true) }).catch(() => setBad(true))
     }
     window.addEventListener('open-column-settings', f); return () => window.removeEventListener('open-column-settings', f)
   }, [])
   if (!col) return null
   const save = async () => {
     setBusy(true)
-    const r = await fetch('/api/column-fixes', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ col, on, who, ...(i?.lawId && pts != null ? { points: pts } : {}) }) }).catch(() => null)
+    const r = await fetch('/api/column-fixes', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ col, ...(i?.fix.noFix ? {} : { on, who }), ...(i?.lawId && pts != null ? { points: pts } : {}), ...(i?.fix.confirm ? { confirm: cf } : {}) }) }).catch(() => null)
     setBusy(false)
     if (!r || !r.ok) { const j = await r?.json().catch(() => null); window.alert(j?.error ?? 'Could not save.'); return }
     window.dispatchEvent(new CustomEvent('column-fixes-saved')); setCol(null)
@@ -33,6 +34,7 @@ export default function ColumnSettings() {
         </div>
         {bad ? <p className="p-4 text-sm text-gray-600">This column has no settings yet.</p> : !i ? <p className="p-4 text-sm text-gray-500">Loading…</p> : (
           <div className="min-h-0 flex-1 overflow-y-auto">
+            {!i.fix.noFix && <>
             <div className="border-b border-gray-100 px-3 py-2">
               <label className="flex items-center gap-2 text-[14px] font-bold text-gray-900"><input type="checkbox" checked={on} onChange={() => setOn(v => !v)} />{i.fix.generic ? 'Empty values are a To fix task' : 'This is a To fix task'}</label>
               <p className="mt-1 text-[13px] text-gray-700">{i.fix.what}{i.fix.generic ? ' Off until you switch it on; then it shows in Tasks & Rules as a fix task named "' + i.fix.label + ' empty".' : ''}</p>
@@ -48,6 +50,17 @@ export default function ColumnSettings() {
                 ? <p className="mt-1 text-[13px] text-gray-700"><input type="number" inputMode="numeric" min={0} max={20} value={pts} onChange={e => setPts(Number(e.target.value))} className="w-16 rounded-lg border border-gray-300 px-2 py-1 text-center text-[14px]" /> point{pts === 1 ? '' : 's'} when it is not fixed (0 = no penalty)</p>
                 : <p className="mt-1 text-[12px] text-gray-500">{i.fix.generic ? 'This general case has no rule behind it yet, so it carries no points. Add a rule for it in Rules and tasks when you want points.' : 'No rule is on file for this one, so there are no points to set.'}</p>}
             </div>
+            </>}
+            {i.fix.confirm && <div className="border-b border-gray-100 px-3 py-2">
+              {i.fix.noFix
+                ? <label className="flex items-center gap-2 text-[14px] font-bold text-gray-900"><input type="checkbox" checked={cf.on} onChange={() => setCf(c => ({ ...c, on: !c.on }))} />Check from time to time that every {i.fix.label.toLowerCase()} is right</label>
+                : <p className="text-[14px] font-bold text-gray-900">Check that it is still right</p>}
+              <div className={`mt-1 space-y-1 text-[13px] text-gray-700 ${i.fix.noFix && !cf.on ? 'opacity-40' : ''}`}>
+                <p>A confirmation lasts <input type="number" inputMode="numeric" min={0} max={3650} value={cf.days} onChange={e => setCf(c => ({ ...c, days: Number(e.target.value) }))} className="w-16 rounded-lg border border-gray-300 px-2 py-1 text-center text-[14px]" /> days, then the item comes back to be checked (0 = it never expires).</p>
+                <p>Show at most <input type="number" inputMode="numeric" min={0} max={1000} value={cf.perDay} onChange={e => setCf(c => ({ ...c, perDay: Number(e.target.value) }))} className="w-16 rounded-lg border border-gray-300 px-2 py-1 text-center text-[14px]" /> items a day (0 = no limit), the oldest confirmation first.</p>
+                <p className="text-[11px] text-gray-500">{i.fix.noFix ? 'It shows in Tasks & Rules as "' + i.fix.label + ' right", with a ✔ on each item.' : 'This is the "' + i.fix.label.split(' ')[0] + ' right" check in Tasks & Rules.'}</p>
+              </div>
+            </div>}
           </div>
         )}
         <div className="flex gap-2 border-t border-gray-200 p-3">

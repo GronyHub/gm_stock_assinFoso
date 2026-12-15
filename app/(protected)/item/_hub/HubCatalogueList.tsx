@@ -1,7 +1,7 @@
 'use client'
 import { LAW_TO_CHIP } from '@/lib/flagChipMap'
 import { COLS, STORY, ORIGIN } from './liveColumns'
-import { COLUMN_FIXES, type ColumnFixCfg } from '@/lib/columnFixes'
+import { COLUMN_FIXES, COLUMN_OF_CHIP, type ColumnFixCfg } from '@/lib/columnFixes'
 import { isExcluded, type FixExclusion } from '@/lib/fixExclusions'
 import PageAnalytics from '@/components/PageAnalytics'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -103,6 +103,7 @@ FIX.empty = WHY('Empty data', 'Days with nothing in them. Tap the item and clear
 FIX.alias = WHY('Aliases to check', 'Tap the item and confirm the alias points to the right item.')
 FIX.notes = WHY('Ledger notes to read', 'Tap the item, read its old-ledger notes, then mark them reviewed.')
 FIX.gmcstock = WHY('GMC stock', 'The pack or sheet stock behind this service is low or empty. Tell Joe to restock.')
+FIX.tpok = { title: 'Is the type right?', line: 'Look at each item\'s type (Good or Service). Change it if wrong, or tap ✔ if right.', keys: ['ptype', 'egrp'], how: [{ what: 'Type', text: 'Tap to change it.' }] }
 FIX.pack = WHY('Pack usage over what was given', 'Count the packs to find a shortage, or a pack that was opened but never tapped in.')
 const WHY_PATTERN: Record<string, string> = { review: 'NEEDS REVIEW', dup: 'DUPLICATE', unlinked: 'UNLINKED', svc: 'SERVICE VIOLATION', empty: 'EMPTY DATA', alias: 'ALIAS NEEDS CHECK', notes: 'LEDGER NOTES', gmcstock: 'GMC STOCK', pack: 'USAGE EXCEEDS PACK' }
 // A flag law's key to the list's filter chip, so a "Today" chip lands on the right rows.
@@ -221,17 +222,34 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
 
   const has = (r: Row, s: string) => r.flags.some(f => f.includes(s))
   // "Looked, it is fine": a check the Manager has confirmed stays off the list until something new happens to that item (its signature changes).
+  // The columns' To fix settings (hold a header): existing fix tasks switched off, and the general "empty" cases switched on.
+  const [colCfg, setColCfg] = useState<ColumnFixCfg>({ off: [], on: [], confirm: {} })
+  useEffect(() => {
+    const load = () => { fetch('/api/column-fixes', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const c = (j?.data ?? j)?.cfg; if (c) setColCfg({ off: c.off ?? [], on: c.on ?? [], confirm: c.confirm ?? {} }) }).catch(() => {}) }
+    load(); window.addEventListener('column-fixes-saved', load); return () => window.removeEventListener('column-fixes-saved', load)
+  }, [])
+  const colOff = (k: string) => colCfg.off.includes(k)
   const { data: confRaw, reload: reloadConf } = useJson<{ rows?: { item_id: number; kind: string; signature: string }[]; data?: { rows?: { item_id: number; kind: string; signature: string }[] } }>('/api/item-confirmations', {})
   const { data: howRaw } = useJson<{ checks?: string[]; exclusions?: Record<string, FixExclusion>; data?: { checks?: string[]; exclusions?: Record<string, FixExclusion> } }>('/api/fix-howto', {})
   const exclusions = howRaw?.exclusions ?? howRaw?.data?.exclusions ?? {}   // setting fix_exclusions: rows each fix task leaves out
   const exRow = (r: Row) => ({ id: Number(r.item.id), type: String(r.item.product_type ?? 'goods'), gmc: String((r.item as { gmc_type?: string }).gmc_type ?? ''), group: r.grp, soh: r.soh })
   const leftOut = (chip: string, r: Row) => isExcluded(exclusions[`live|${chip}`], exRow(r))
-  const checkKinds = (howRaw?.checks ?? howRaw?.data?.checks ?? []).filter(k => k.startsWith('live|')).map(k => k.slice(5))
+  const tpokOn = !!colCfg.confirm?.ptype?.on
+  const checkKinds = [...(howRaw?.checks ?? howRaw?.data?.checks ?? []).filter(k => k.startsWith('live|')).map(k => k.slice(5)), ...(tpokOn ? ['tpok'] : [])]
   const confRows = (confRaw?.rows ?? confRaw?.data?.rows ?? []) as { item_id: number; kind: string; signature: string; at?: string; by?: string; note?: string }[]
   const confMap = new Map(confRows.map(c => [`${c.item_id}|${c.kind}`, c.signature]))
   const confAt = new Map(confRows.map(c => [`${c.item_id}|${c.kind}`, String(c.at ?? '').slice(0, 10)]))
-  const sigOf = (kind: string, r: Row) => kind === 'grpok' ? r.grp : kind === 'spok' ? String(r.item.selling_price) : kind === 'acpeq' ? `${r.acp}|${r.item.cost_price}` : kind === 'vcp' ? `${r.vcp}|${r.vcplast ?? ''}` : kind === 'loss' ? String(Math.round(r.loss * 100)) : kind === 'dead' || kind === 'short' ? String(Math.round(r.soh * 100)) : `${r.why ?? ''}|${r.flags.join(',')}`
-  const confirmed = (kind: string, r: Row) => confMap.get(`${r.item.id}|${kind}`) === sigOf(kind, r)
+  const sigOf = (kind: string, r: Row) => kind === 'grpok' ? r.grp : kind === 'tpok' ? String(r.item.product_type ?? 'goods') : kind === 'spok' ? String(r.item.selling_price) : kind === 'acpeq' ? `${r.acp}|${r.item.cost_price}` : kind === 'vcp' ? `${r.vcp}|${r.vcplast ?? ''}` : kind === 'loss' ? String(Math.round(r.loss * 100)) : kind === 'dead' || kind === 'short' ? String(Math.round(r.soh * 100)) : `${r.why ?? ''}|${r.flags.join(',')}`
+  // A confirmation can expire and the checks can be limited to so many items a day (the column's settings: hold its header). Deferred items count as done for now.
+  const CONF_COL: Record<string, string> = { grpok: 'egrp', spok: 'esp', tpok: 'ptype' }
+  const todayKey = new Date().toISOString().slice(0, 10)
+  const capRef = useRef(new Map<string, Set<number>>())
+  const confirmedRaw = (kind: string, r: Row) => {
+    if (confMap.get(`${r.item.id}|${kind}`) !== sigOf(kind, r)) return false
+    const cc = colCfg.confirm?.[CONF_COL[kind]], at = confAt.get(`${r.item.id}|${kind}`)
+    return !(cc && cc.days > 0 && at && (Date.parse(todayKey) - Date.parse(at)) / 864e5 >= cc.days)
+  }
+  const confirmed = (kind: string, r: Row) => { const raw = confirmedRaw(kind, r); if (raw) return true; const a = capRef.current.get(kind); return !!a && !a.has(Number(r.item.id)) }
   // The To count task's settings (long press Count every, or Settings > Automatic counting): on or off, and how many days overdue before an item counts.
   const [fixCfg, setFixCfg] = useState({ fixOn: true, fixOverdueDays: 0 })
   useEffect(() => {
@@ -239,13 +257,6 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     load(); window.addEventListener('count-criteria-saved', load); return () => window.removeEventListener('count-criteria-saved', load)
   }, [])
   const fixAfter = fixCfg.fixOverdueDays
-  // The columns' To fix settings (hold a header): existing fix tasks switched off, and the general "empty" cases switched on.
-  const [colCfg, setColCfg] = useState<ColumnFixCfg>({ off: [], on: [] })
-  useEffect(() => {
-    const load = () => { fetch('/api/column-fixes', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const c = (j?.data ?? j)?.cfg; if (c) setColCfg({ off: c.off ?? [], on: c.on ?? [] }) }).catch(() => {}) }
-    load(); window.addEventListener('column-fixes-saved', load); return () => window.removeEventListener('column-fixes-saved', load)
-  }, [])
-  const colOff = (k: string) => colCfg.off.includes(k)
   const FILTERS: { key: string; label: string; kind: 'flag' | 'info'; test: (r: Row) => boolean }[] = [
     { key: 'due', kind: 'flag', label: 'To count', test: r => fixCfg.fixOn && r.item.product_type !== 'service' && ((r.due && (r.days == null || r.days >= fixAfter)) || r.soh < 0 || has(r, 'NEGATIVE STOCK')) },   // to count: due or overdue, plus anything below zero (the Count page only)
     { key: 'neg', kind: 'flag', label: 'Negative', test: r => r.item.product_type !== 'service' && (has(r, 'NEGATIVE STOCK') || r.soh < 0) },
@@ -275,6 +286,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     { key: 'unkqty', kind: 'flag', label: 'Unknown qty', test: r => h.liveUnknownQtyIds.has(r.item.id) },
     { key: 'nophoto', kind: 'flag', label: 'No photo', test: r => !r.photo },
     { key: 'short', kind: 'flag', label: 'Low stock', test: r => r.daysleft != null && r.daysleft < 14 },
+    ...(tpokOn ? [{ key: 'tpok', kind: 'flag' as const, label: 'Type right', test: (_r: Row) => true }] : []),
     ...((): { key: string; kind: 'flag'; label: string; test: (r: Row) => boolean }[] => {
       const goods = (r: Row) => r.item.product_type !== 'service'
       const it = (r: Row) => r.item as { units_per_pack?: unknown; derived_from_item_id?: unknown }
@@ -286,6 +298,17 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
       return Object.values(COLUMN_FIXES).filter(f => f.generic && colCfg.on.includes(f.chip) && T[f.chip]).map(f => ({ key: f.chip, kind: 'flag' as const, label: `${f.label} empty`, test: T[f.chip] }))
     })(),
   ]
+  {
+    const m = new Map<string, Set<number>>()
+    for (const kind of Object.keys(CONF_COL)) {
+      const cc = colCfg.confirm?.[CONF_COL[kind]], f = FILTERS.find(x => x.key === kind)
+      if (!cc || !cc.perDay || !f || !checkKinds.includes(kind)) continue
+      const cands = allRows.filter(r => f.test(r) && !confirmedRaw(kind, r)).sort((a, b) => (confAt.get(`${a.item.id}|${kind}`) ?? '').localeCompare(confAt.get(`${b.item.id}|${kind}`) ?? ''))
+      const doneToday = confRows.filter(c => c.kind === kind && String(c.at ?? '').slice(0, 10) === todayKey).length
+      m.set(kind, new Set(cands.slice(0, Math.max(0, cc.perDay - doneToday)).map(r => Number(r.item.id))))
+    }
+    capRef.current = m
+  }
   // The flags that are not about one item on this list (the old Flags page rows): tapping one opens the page where it is fixed, with the same count the Flags page showed.
   const vc = h.violationCounts as Record<string, number>
   // Only what has no list of its own is signposted here. Bills, Expenses, Customers, Vendors, and the day flags (no cash, dupes, walk-in) show as chips on their own pages;
@@ -622,7 +645,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   return (
     <div className="col-span-2 sm:col-span-3 md:col-span-6">
       <ListEngine<Row> searching={!!String(h.liveItemPickerQuery ?? '').trim()} noFlagsColumn rowStrike={r => r.item.product_type !== 'service' && r.soh === 0} chipRows={countMode ? undefined : chipRows} sortOptions={countMode ? undefined : LIVE_SORTS} excludeOptions={excludeOptions} lawsArea={countMode ? "counts" : "items,counts"} sidePage={countMode ? { label: 'Count records and analytics', render: back => <CountSide h={h} back={back} /> } : { label: 'Analytics', render: () => <LiveSide /> }} rows={rows} persistKey="live" rowKey={r => String(r.item.id)} leftHeader="Item" leftWidth={W_NAME} leftSort={r => r.item.name.toLowerCase()}
-        noLawsPage={!countMode} flagKeyMap={LAW_TO_CHIP} chipsSlotId={countMode ? undefined : 'live-chip-slot'} menuItems={[{ label: picsOn ? 'Hide item pictures' : 'Show item pictures', icon: '🖼', on: picsOn, onClick: togglePics }]} leftCell={leftCell} cols={cols} pages={pages} chips={chips} levelLabels={{ items: 'ITEMS' }} extrasLabel="ELSEWHERE" extras={EXTRAS} chipsOneLine
+        noLawsPage={!countMode} columnOf={k => { const c = COLUMN_OF_CHIP[k]; if (!c) return null; return { label: c === 'eint' ? 'Count every' : COLUMN_FIXES[c]?.label ?? c, open: () => window.dispatchEvent(new CustomEvent(c === 'eint' ? 'open-count-criteria' : 'open-column-settings', { detail: { col: c } })) } }} flagKeyMap={LAW_TO_CHIP} chipsSlotId={countMode ? undefined : 'live-chip-slot'} menuItems={[{ label: picsOn ? 'Hide item pictures' : 'Show item pictures', icon: '🖼', on: picsOn, onClick: togglePics }]} leftCell={leftCell} cols={cols} pages={pages} chips={chips} levelLabels={{ items: 'ITEMS' }} extrasLabel="ELSEWHERE" extras={EXTRAS} chipsOneLine
         customHeader={customHeader} customCell={customCell}
         rowProps={r => pressProps(r.item.id)} rowFill={r => (liveSelectedIds.includes(r.item.id) ? 'bg-green-100' : undefined)}
         chipGroups={undefined} onShownRows={rs => { liveOrder.ids = rs.map(r => r.item.id) }} onFilterChange={k => { liveFilterRef.current = k }} onRowClick={r => { setLiveGridEditStartTab('overview'); openEditGridItem(r.item.id) }}
