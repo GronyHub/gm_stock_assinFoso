@@ -313,7 +313,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     return null
   }
   const GMC_LABEL: Record<string, string> = { '': 'None', gmc: 'GMC only', service_using_gmc: 'Service using a GMC', service_no_gmc: 'Service, no GMC', pack_to_gmc: 'Pack to GMC' }
-  const CADENCE: [string, string][] = [['auto', 'Automatic'], ['1', 'Daily'], ['3', 'Every 3 days'], ['7', 'Every 7 days'], ['15', 'Every 15 days'], ['30', 'Every 30 days'], ['45', 'Every 45 days'], ['x', 'Not counted…']]
+  const CADENCE: [string, string][] = [['1', 'Daily'], ['3', 'Every 3 days'], ['7', 'Every 7 days'], ['15', 'Every 15 days'], ['30', 'Every 30 days'], ['45', 'Every 45 days'], ['x', 'Not counted…']]
   const packOptions: [string, string][] = useMemo(() => liveSortedCatalogueItems.filter(i => i.product_type !== 'service').map(i => [String(i.id), i.name] as [string, string]).sort((a, b) => a[1].localeCompare(b[1])), [liveSortedCatalogueItems])
   const statCell = (key: string, r: Row): ReactNode => {
     const item = r.item, goods = item.product_type !== 'service'
@@ -348,9 +348,18 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
       case 'tunit': return <EditCell kind="number" value={String(infoVal('tunit', r) ?? '')} shown={infoVal('tunit', r) == null ? '—' : `${infoVal('tunit', r)}s`} save={v => saveItem(item.id, { unit_time_seconds: v === '' ? null : Number(v) })} />
       case 'gmc': return <EditCell kind="select" value={String(infoVal('gmc', r) ?? '')} shown={GMC_LABEL[String(infoVal('gmc', r) ?? '')] ?? '—'} options={Object.entries(GMC_LABEL) as [string, string][]} save={v => saveItem(item.id, { gmc_type: v })} />
       case 'packof': return <EditCell kind="select" value={String((item as { derived_from_item_id?: unknown }).derived_from_item_id ?? '')} shown={String(infoVal('packof', r) ?? '—')} options={[['', 'Not from a pack'], ...packOptions]} save={v => saveItem(item.id, { derived_from_item_id: v ? Number(v) : null })} />
-      case 'eint': { if (!goods) return '—'; const it2 = item as { count_cadence_days?: number | null; count_excluded?: boolean }, cd = it2.count_cadence_days, cur = it2.count_excluded ? 'x' : cd ? String(cd) : 'auto'; return <EditCell kind="select" value={cur} shown={`${it2.count_excluded ? 'Not counted' : cd === 1 ? 'Daily' : cd ? `${cd}d` : ({ DL: 'Daily', DM: 'Dormant', NC: 'Not counted' } as Record<string, string>)[r.interval] ?? (r.interval ? r.interval.replace(/D$/, 'd') : '—')} · ${r.lastcnt ? shortDate(r.lastcnt) : 'never'}`} options={CADENCE.some(([k]) => k === cur) ? CADENCE : [...CADENCE, [cur, `Every ${cur} days`]]} save={v => {
+      case 'eint': {
+        if (!goods) return '—'
+        // "Count every" (15 Dec 2026): only how often the item is counted, in plain words. When it was last counted is the Counted column, not here. There is no
+        // "Automatic" choice: an item the app used to choose for shows the days it chose, and picking a number fixes it.
+        const it2 = item as { count_cadence_days?: number | null; count_excluded?: boolean }, cd = it2.count_cadence_days
+        const cur = it2.count_excluded ? 'x' : cd ? String(cd) : r.interval === 'DL' ? '1' : /^\d+D$/.test(r.interval) ? r.interval.slice(0, -1) : r.interval === 'DM' ? 'dm' : ''
+        const label = (k: string) => CADENCE.find(([x]) => x === k)?.[1] ?? (k === 'dm' ? 'Dormant (not sold lately)' : k === '' ? 'Choose how often…' : `Every ${k} days`)
+        const options: [string, string][] = CADENCE.some(([k]) => k === cur) ? CADENCE : [[cur, label(cur)], ...CADENCE]
+        return <EditCell kind="select" value={cur} shown={cur === '' ? '—' : cur === '1' ? 'Daily' : cur === 'x' ? 'Not counted' : cur === 'dm' ? 'Dormant' : `${cur} days`} options={options} save={v => {
+        if (v === '' || v === 'dm') return Promise.resolve(null)
         if (v === 'x') { const why = window.prompt(`Why is "${item.name}" not counted?`, ''); if (!why) return Promise.resolve('A reason is needed.'); return saveItem(item.id, { count_excluded: true, count_excluded_reason: why }) }
-        return saveItem(item.id, { count_excluded: false, count_cadence_days: v === 'auto' ? null : Number(v) })
+        return saveItem(item.id, { count_excluded: false, count_cadence_days: Number(v) })
       }} /> }
       case 'cntin': return null
       case 'vcpval': { const v = infoVal(key, r); return v == null || v === '' ? dash : <span className="block truncate text-gray-700" title="From the latest bill">{formatPrice(Math.round(Number(v) * 100) / 100)}</span> }
