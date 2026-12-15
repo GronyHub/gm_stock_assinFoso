@@ -231,8 +231,15 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const confAt = new Map(confRows.map(c => [`${c.item_id}|${c.kind}`, String(c.at ?? '').slice(0, 10)]))
   const sigOf = (kind: string, r: Row) => kind === 'grpok' ? r.grp : kind === 'spok' ? String(r.item.selling_price) : kind === 'acpeq' ? `${r.acp}|${r.item.cost_price}` : kind === 'vcp' ? `${r.vcp}|${r.vcplast ?? ''}` : kind === 'loss' ? String(Math.round(r.loss * 100)) : kind === 'dead' || kind === 'short' ? String(Math.round(r.soh * 100)) : `${r.why ?? ''}|${r.flags.join(',')}`
   const confirmed = (kind: string, r: Row) => confMap.get(`${r.item.id}|${kind}`) === sigOf(kind, r)
+  // The To count task's settings (long press Count every, or Settings > Automatic counting): on or off, and how many days overdue before an item counts.
+  const [fixCfg, setFixCfg] = useState({ fixOn: true, fixOverdueDays: 0 })
+  useEffect(() => {
+    const load = () => { fetch('/api/count-criteria', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const c = (j?.data ?? j)?.criteria; if (c) setFixCfg({ fixOn: c.fixOn !== false, fixOverdueDays: Number(c.fixOverdueDays) || 0 }) }).catch(() => {}) }
+    load(); window.addEventListener('count-criteria-saved', load); return () => window.removeEventListener('count-criteria-saved', load)
+  }, [])
+  const fixAfter = fixCfg.fixOverdueDays
   const FILTERS: { key: string; label: string; kind: 'flag' | 'info'; test: (r: Row) => boolean }[] = [
-    { key: 'due', kind: 'flag', label: 'To count', test: r => r.item.product_type !== 'service' && (r.due || has(r, 'NEGATIVE STOCK')) },   // to count: due or overdue, plus anything below zero (the Count page only)
+    { key: 'due', kind: 'flag', label: 'To count', test: r => fixCfg.fixOn && r.item.product_type !== 'service' && ((r.due && (r.days == null || r.days >= fixAfter)) || r.soh < 0 || has(r, 'NEGATIVE STOCK')) },   // to count: due or overdue, plus anything below zero (the Count page only)
     { key: 'neg', kind: 'flag', label: 'Negative', test: r => r.item.product_type !== 'service' && (has(r, 'NEGATIVE STOCK') || r.soh < 0) },
     { key: 'over90', kind: 'flag', label: 'Over 90d', test: r => r.item.product_type !== 'service' && r.days != null && r.days >= 90 },
     { key: 'never', kind: 'flag', label: 'Never counted', test: r => r.item.product_type !== 'service' && r.due && !r.lastcnt },

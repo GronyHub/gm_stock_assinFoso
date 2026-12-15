@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 
 // Settings > Automatic counting (15 Dec 2026): what "Automatic" means for Count every. Opened by the open-count-criteria event. The same for everyone; only the
 // owner and Joe change it. The starting values are the rules the app always used.
-type C = { dormantOn: boolean; dormantCounts: number; gmcOn: boolean; gmcDays: number; steadyOn: boolean; steadyCounts: number; steadyDays: number; normalDays: number }
+type C = { dormantOn: boolean; dormantCounts: number; gmcOn: boolean; gmcDays: number; steadyOn: boolean; steadyCounts: number; steadyDays: number; normalDays: number; fixOn: boolean; fixOverdueDays: number }
 const num = 'w-16 rounded-lg border border-gray-300 px-2 py-1 text-center text-[14px]'
 
 export default function CountCriteriaSettings() {
@@ -19,6 +19,7 @@ export default function CountCriteriaSettings() {
     const r = await fetch('/api/count-criteria', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(reset ? { reset: true } : { criteria: c }) }).catch(() => null)
     setBusy(false)
     if (!r || !r.ok) { const j = await r?.json().catch(() => null); window.alert(j?.error ?? 'Could not save.'); return }
+    window.dispatchEvent(new CustomEvent('count-criteria-saved'))
     setOpen(false)
   }
   const N = (k: keyof C, min: number, max: number) => <input type="number" inputMode="numeric" min={min} max={max} value={Number(c?.[k] ?? 0)} onChange={e => set({ [k]: Number(e.target.value) } as Partial<C>)} className={num} />
@@ -50,7 +51,11 @@ export default function CountCriteriaSettings() {
               <p className="text-[14px] font-bold text-gray-900">Everything else</p>
               <p className="mt-1 text-[13px] text-gray-700">Counted every {N('normalDays', 1, 365)} days.</p>
             </div>
-            <p className="px-3 py-2 text-[11px] text-gray-500">Starting values: dormant after {d?.dormantCounts} zero counts, shop use every {d?.gmcDays} days, steady after {d?.steadyCounts} equal counts then every {d?.steadyDays} days, everything else every {d?.normalDays} days. The Daily items (the opening count) are set on each item, not here.</p>
+            <div className="border-b border-gray-100 bg-amber-50/50 px-3 py-1"><p className="text-[11px] font-extrabold uppercase tracking-wide text-amber-900">To fix</p></div>
+            <Row on={c.fixOn} onFlip={() => set({ fixOn: !c.fixOn })} title="Overdue counts are a To count task">
+              An item becomes a To count task when it is {N('fixOverdueDays', 0, 365)} days overdue (0 = as soon as it is due). Items below zero are always included. Points, who and the clock-in rule are on the task: tap ⓘ beside To count in Tasks &amp; Rules.
+            </Row>
+            <p className="px-3 py-2 text-[11px] text-gray-500">Starting values: dormant after {d?.dormantCounts} zero counts, shop use every {d?.gmcDays} days, steady after {d?.steadyCounts} equal counts then every {d?.steadyDays} days, everything else every {d?.normalDays} days; To count on, as soon as due. The Daily items (the opening count) are set on each item, not here.</p>
           </div>
         )}
         <div className="flex gap-2 border-t border-gray-200 p-3">
