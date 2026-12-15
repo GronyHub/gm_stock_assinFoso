@@ -71,6 +71,7 @@ export type EngineProps<T> = {
   noLawsPage?: boolean                    // no swipe-right tasks-and-rules page: a link to one of its rules opens that rule's card instead
   flagKeyMap?: Record<string, string>     // a fix-task rule's flag key -> this list's chip key, so the chip's ⓘ card shows its rule
   sourceOf?: (chipKey: string) => { label: string; open: () => void } | null   // a fix task made on another page: its card has a button that opens that page
+  colInfo?: (col: string) => { chip: string; label: string; what: string } | null   // a column with settings: its fix task key, name and what is wrong, for the settings sheet when it has no task yet
   chipOfCol?: (col: string) => string | null   // the fix task behind a column: holding the header opens its task card with the column's settings inside
   columnOf?: (chipKey: string) => { label: string; open: () => void; col?: string } | null   // a fix task that belongs to a column: its settings are on the column, so its card shows a button instead of the controls
   chipsSlotId?: string                   // draw the All / To do chips inside this element (e.g. on the page's filter line) instead of their own band
@@ -311,12 +312,13 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const colOf = (k: string) => (owner ? p.columnOf?.(k) ?? null : null)
   const colBtn = (c?: EngineChip<T> | null) => { const o = c ? colOf(c.key) : null; if (o?.col === 'eint') return <div className="mt-2"><CountPanel /></div>; if (o?.col) return <div className="mt-2"><ColumnPanel col={o.col} hidePoints /></div>; return o ? <button type="button" onClick={() => { setLawCard(null); setMenu(null); o.open() }} className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-left text-[13px] font-bold text-slate-800">⚙ Who, points and when: change in the {o.label} column settings</button> : null }
   // Holding a column's header (owner and Joe) opens the task card of the fix task behind it, with the column's own settings inside: the one place for the column.
+  const [colSheet, setColSheet] = useState<string | null>(null)
   const colEvt = useRef<(e: Event, forceCol?: string) => void>(() => {})
   colEvt.current = (e: Event, forceCol?: string) => {
     if (!owner) return
     const col = forceCol ?? String((e as CustomEvent).detail?.col ?? ''), key = col ? p.chipOfCol?.(col) : null, chip = key ? p.chips.find(c => c.key === key) : null
-    if (!chip) return
-    e.preventDefault(); setMenu(null); setLawCard({ law: lawForChip(chip.key) ?? null, chip })
+    if (chip) { e.preventDefault(); setMenu(null); setLawCard({ law: lawForChip(chip.key) ?? null, chip }); return }
+    if (col && p.colInfo?.(col)) { e.preventDefault(); setMenu(null); setColSheet(col) }   // no task card yet (the case is off, or the column is never empty): the settings sheet, with a button to make its task
   }
   useEffect(() => { const f = (e: Event) => colEvt.current(e), g = (e: Event) => colEvt.current(e, 'eint'); window.addEventListener('open-column-settings', f); window.addEventListener('open-count-criteria', g); return () => { window.removeEventListener('open-column-settings', f); window.removeEventListener('open-count-criteria', g) } }, [])
   const srcBtn = (c?: EngineChip<T> | null) => { const o = c && owner ? p.sourceOf?.(c.key) ?? null : null; return o ? <button type="button" onClick={() => { setLawCard(null); setMenu(null); o.open() }} className="mt-2 w-full rounded-xl border border-sky-400 bg-sky-50 px-3 py-2 text-left text-[13px] font-bold text-sky-900">↗ Fix it in {o.label}: that is where this figure is made</button> : null }
@@ -706,6 +708,15 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
           <div className="min-h-0 flex-1 overflow-y-auto">{mediaAreas.length > 1 && <div className="flex flex-wrap gap-1 px-2 pt-2">{mediaAreas.map(x => <button key={x.key} type="button" onClick={() => setVideoOn(x.key)} className={`rounded-full px-3 py-1 text-[12px] font-bold ${videoOn === x.key ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{x.icon} {x.label}</button>)}</div>}<AreaMedia key={videoOn} areaKey={videoOn} /></div>
         </div>
       )}
+      {colSheet && owner && typeof document !== 'undefined' && (() => { const ci = p.colInfo?.(colSheet); return createPortal(
+        <div className="fixed inset-0 z-[90] flex items-end bg-black/40" onClick={() => setColSheet(null)}>
+          <div role="dialog" aria-label="Column settings" className="mx-auto max-h-[88vh] w-full max-w-md space-y-2 overflow-y-auto rounded-t-2xl bg-white p-3 text-gray-900" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between"><p className="text-[15px] font-bold">{ci?.label ?? 'Column'}</p><button type="button" onClick={() => setColSheet(null)} className="rounded-full bg-gray-100 px-3 py-1 text-[13px] font-bold text-gray-700">Close</button></div>
+            <ColumnPanel col={colSheet} />
+            {ci?.chip && <button type="button" onClick={async () => { const m = await import('../../laws/LawsClient'); const a0 = lawAreaList[0]; setLawDraft({ ...m.lawBlank(a0?.match[0]?.cat ?? ''), law_type: 'flag', flag_key: ci.chip, assignment: 'managers', title: `${ci.label} empty`, text: ci.what }); setColSheet(null) }} className="w-full rounded-xl border border-green-600 bg-green-50 px-3 py-2 text-left text-[13px] font-bold text-green-900">＋ Make the task behind it (wording, points, how to fix, deadline)</button>}
+            <p className="text-[11px] text-gray-500">Every setting of this column is here. Once the task exists, holding the header opens its card with all of them in one place.</p>
+          </div>
+        </div>, document.body) })()}
       {originCol?.origin && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-[90] flex items-end bg-black/40" onClick={() => setOriginCol(null)}>
           <div role="dialog" aria-label={`${originCol.label}: where it is made`} className="mx-auto w-full max-w-md rounded-t-2xl bg-white p-4 text-gray-900" onClick={e => e.stopPropagation()}>
