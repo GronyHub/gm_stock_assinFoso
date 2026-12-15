@@ -7,9 +7,9 @@ type C = { dormantOn: boolean; dormantCounts: number; gmcOn: boolean; gmcDays: n
 const num = 'w-16 rounded-lg border border-gray-300 px-2 py-1 text-center text-[14px]'
 
 export default function CountCriteriaSettings() {
-  const [open, setOpen] = useState(false), [c, setC] = useState<C | null>(null), [d, setD] = useState<C | null>(null), [who, setWho] = useState<string[]>([]), [pts, setPts] = useState<number | null>(null), [lawId, setLawId] = useState<number | null>(null), [busy, setBusy] = useState(false)
+  const [open, setOpen] = useState(false), [c, setC] = useState<C | null>(null), [d, setD] = useState<C | null>(null), [who, setWho] = useState<string[]>([]), [pts, setPts] = useState<number | null>(null), [lawId, setLawId] = useState<number | null>(null), [target, setTarget] = useState<number | null>(null), [gate, setGate] = useState<'none' | 'missed' | 'before'>('none'), [gate0, setGate0] = useState<'none' | 'missed' | 'before'>('none'), [busy, setBusy] = useState(false)
   useEffect(() => {
-    const f = () => { setOpen(true); fetch('/api/count-criteria', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const v = j?.data ?? j; if (v?.criteria) { setC(v.criteria); setD(v.defaults); setWho(v.fix?.who ?? []); setPts(v.fix?.points ?? null); setLawId(v.fix?.lawId ?? null) } }).catch(() => {}) }
+    const f = () => { setOpen(true); fetch('/api/count-criteria', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const v = j?.data ?? j; if (v?.criteria) { setC(v.criteria); setD(v.defaults); setWho(v.fix?.who ?? []); setPts(v.fix?.points ?? null); setLawId(v.fix?.lawId ?? null); setTarget(v.fix?.target ?? null); const id = v.fix?.lawId; if (id) void fetch('/api/catchup?all=1', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const k = j?.data ?? j; const g: 'none' | 'missed' | 'before' = (k?.laws ?? []).includes(id) ? 'missed' : k?.gates?.[String(id)] === 'before' ? 'before' : k?.gates?.[String(id)] === 'missed' ? 'missed' : 'none'; setGate(g); setGate0(g) }).catch(() => {}) } }).catch(() => {}) }
     window.addEventListener('open-count-criteria', f); return () => window.removeEventListener('open-count-criteria', f)
   }, [])
   if (!open) return null
@@ -53,7 +53,7 @@ export default function CountCriteriaSettings() {
             </div>
             <div className="border-b border-gray-100 bg-amber-50/50 px-3 py-1"><p className="text-[11px] font-extrabold uppercase tracking-wide text-amber-900">To fix</p></div>
             <Row on={c.fixOn} onFlip={() => set({ fixOn: !c.fixOn })} title="Overdue counts are a To count task">
-              An item becomes a To count task when it is {N('fixOverdueDays', 0, 365)} days overdue (0 = as soon as it is due). Items below zero are always included. The clock-in rule is on the task: tap ⓘ beside To count in Tasks &amp; Rules.
+              An item becomes a To count task when it is {N('fixOverdueDays', 0, 365)} days overdue (0 = as soon as it is due). Items below zero are always included.
             </Row>
             <div className="border-b border-gray-100 px-3 py-2">
               <p className="text-[14px] font-bold text-gray-900">Who it belongs to</p>
@@ -65,6 +65,13 @@ export default function CountCriteriaSettings() {
               <p className="text-[14px] font-bold text-gray-900">Points if the weekly count is missed</p>
               {lawId && pts != null ? <p className="mt-1 text-[13px] text-gray-700"><input type="number" inputMode="numeric" min={0} max={20} value={pts} onChange={e => setPts(Number(e.target.value))} className={num} /> point{pts === 1 ? '' : 's'} (0 = no penalty)</p> : <p className="mt-1 text-[12px] text-gray-500">No weekly count task is linked to To count yet, so there are no points to set.</p>}
             </div>
+            {lawId && <div className="border-b border-gray-100 px-3 py-2">
+              <p className="text-[14px] font-bold text-gray-900">Weekly count and the clock-in</p>
+              <p className="mt-1 text-[13px] text-gray-700">Every staff member counts at least <input type="number" inputMode="numeric" min={1} max={10000} value={target ?? 0} onChange={e => setTarget(Number(e.target.value))} className={num} /> items a week.</p>
+              <label className="mt-2 block text-[12px] font-semibold text-gray-700">If it is not done: the clock-in</label>
+              <select value={gate} onChange={e => setGate(e.target.value as 'none' | 'missed' | 'before')} className="mt-0.5 w-full rounded-lg border border-gray-300 px-2 py-1.5 text-[14px]"><option value="none">Nothing happens to the clock-in</option><option value="missed">Missed it: no clock-in until it is done</option><option value="before">Must be done before clocking in</option></select>
+              <p className="mt-1 text-[11px] text-gray-500">The catch-up master switch (Someone who has not caught up cannot clock in) is on the To count task card, under ⓘ.</p>
+            </div>}
             <p className="px-3 py-2 text-[11px] text-gray-500">Starting values: dormant after {d?.dormantCounts} zero counts, shop use every {d?.gmcDays} days, steady after {d?.steadyCounts} equal counts then every {d?.steadyDays} days, everything else every {d?.normalDays} days; To count on, as soon as due. The Daily items (the opening count) are set on each item, not here.</p>
           </div>
         )}

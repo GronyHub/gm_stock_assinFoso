@@ -16,9 +16,9 @@ async function fixInfo() {
   const links = await getSetting<Record<string, number>>('flag_law_links', {}), lawId = Number(links[KEY] ?? 0) || null
   const shares = await getSetting<Record<string, string[]>>('flag_shares', {}), owners = await getSetting<Record<string, string>>('flag_owners', {})
   const who = shares[KEY]?.length ? shares[KEY] : owners[KEY] ? [owners[KEY]] : []
-  let points: number | null = null
-  if (lawId) { const [l] = await sql`SELECT violations, points FROM page_laws WHERE id = ${lawId}` as unknown as { violations: unknown; points: number | null }[]; const v = parseViolations(l?.violations); points = v.length ? v.reduce((m, x) => Math.max(m, x.points), 0) : (l?.points ?? null) }
-  return { lawId, who, points }
+  let points: number | null = null, target: number | null = null
+  if (lawId) { const [l] = await sql`SELECT violations, points, target_n FROM page_laws WHERE id = ${lawId}` as unknown as { violations: unknown; points: number | null; target_n: string | number | null }[]; target = l?.target_n == null ? null : Number(l.target_n); const v = parseViolations(l?.violations); points = v.length ? v.reduce((m, x) => Math.max(m, x.points), 0) : (l?.points ?? null) }
+  return { lawId, who, points, target }
 }
 
 // The criteria behind "Automatic" for Count every. Anyone signed in can read them; only the owner and Joe change them.
@@ -46,6 +46,10 @@ export async function PATCH(req: NextRequest) {
         const vs = parseViolations(l?.violations); if (vs.length) vs[0] = { ...vs[0], points: pts }
         await sql`UPDATE page_laws SET points = ${pts}, violations = ${JSON.stringify(vs)} WHERE id = ${lawId}`
       }
+    }
+    if (b.fixTarget != null) {
+      const n = Math.min(10000, Math.max(1, Math.round(Number(b.fixTarget) || 0))), { lawId } = await fixInfo()
+      if (lawId && n) await sql`UPDATE page_laws SET target_n = ${n} WHERE id = ${lawId}`
     }
     clearMyDayCache()
     if (b.fixWho !== undefined && b.criteria === undefined && !b.reset) return success({ fix: await fixInfo() })
