@@ -32,6 +32,7 @@ import RulebookList from './RulebookList'
 import AppTasksList from '@/components/AppTasksList'
 import { PersonContract, ContractsOverview } from '@/components/ContractPage'
 import AdvertFilesPage from '@/components/AdvertFilesPage'
+import ShopChecksPage from '@/components/ShopChecksPage'
 import PageToDo from '@/components/PageToDo'
 const ADVERT_PAGES = ['Adverts', 'Audio adverts', 'Facebook', 'TikTok', 'WhatsApp adverts', 'YouTube', 'Video', 'Cuttings', 'Item photos']
 import LawSearch from '@/components/LawSearch'
@@ -248,6 +249,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
                     if (shop.tab === 'b:rulestasks') return <WhoPage key="rt" id="b:rulestasks" title="Rules and tasks" me={me} boss={boss} everyone={<RulebookList mode="both" boss={boss} />} person={w => <RulebookList key={w} mode="both" person={w} boss={boss} />} />
                     // Adverts (15 Dec 2026): the page is the advert files; its tasks and rules sit in the To do dropdown, like every other page.
                     if (shop.tab === 'b:advertfiles') return <><ChipLine title="Adverts" items={[]} cur="" onPick={() => {}} end={<PageToDo pages={ADVERT_PAGES} />} /><AdvertFilesPage /></>
+                    if (shop.tab === 'b:shopchecks') return <><ChipLine title="Shop checks" items={[]} cur="" onPick={() => {}} /><ShopChecksPage /></>
                     if (shop.tab === 'b:training') return <WhoPage key="t" id="b:training" title="Training" me={me} boss={boss} everyone={<HubTrainingList mgr={boss} me={me} />} person={w => <TrainingRecords key={w + 'tr'} person={w} canRecord={boss} />} />
                     return null
                   })()}
