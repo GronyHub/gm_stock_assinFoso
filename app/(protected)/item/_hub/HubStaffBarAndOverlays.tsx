@@ -89,7 +89,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
     // Time and Rota are bottom-bar pages now: a link to someone's times opens the Time page on that person.
     if (personal.tab === 'times' || personal.tab === 'rota') { if (personal.tab === 'times') timesWho = personal.name.toLowerCase(); setPersonal(null); openShop(personal.tab); return }
     // Done, Points, Tasks and rules and Training are bottom-bar pages too: open that page on the person.
-    const moved = ({ done: 'b:done', violations: 'b:points', laws: 'b:rules', training: 'b:training' } as Record<string, string>)[personal.tab ?? '']
+    const moved = ({ done: 'b:done', violations: 'b:points', laws: 'b:rulestasks', training: 'b:training' } as Record<string, string>)[personal.tab ?? '']
     if (moved) { pendingWho[moved] = personal.name.toLowerCase(); setPersonal(null); openShop(moved as ShopTab); return }
     if (mine) { requestSection(personal.tab ?? 'tasks'); setPersonal(null); openShop('todo') }
     else if (!(isOwnerOrJoe || canManage)) setPersonal(null)
@@ -240,26 +240,8 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
                     const pt = (key: string) => (w: string) => <StaffMemberPersonalTab key={w + key} hideTabs staffName={w} initialTab={key as never} username={h.username} role={h.role} canManage={h.canManage} staffRoster={STAFF_ROSTER} routablePages={h.routablePages} categoryIds={h.fixedCategoryIds} />
                     if (shop.tab === 'b:done') return <WhoPage key="d" id="b:done" title="Done" me={me} boss={boss} everyone={<TodayContent />} person={pt('done')} />
                     if (shop.tab === 'b:points') return <WhoPage key="p" id="b:points" title="Points" me={me} boss={boss} everyone={boss ? <iframe key="pen" src="/penalties" title="Penalty Points" className="h-[75vh] w-full border-0" /> : null} person={pt('violations')} />
-                    // Rules only (15 Dec 2026): the 97 rules that are kept or broken, never done. Tasks are on Tasks; to-dos are rows there too.
-                    if (shop.tab === 'b:rules') {
-                      const ruleTools = boss ? <>
-                        <button type="button" onClick={() => setShop({ tab: 'laws', src: '/laws' })} title="Add or change a rule (the rulebook by topic)" aria-label="Add a rule" className="chip-xs flex h-5 shrink-0 items-center rounded-full border border-white/50 px-1 text-[10px]">＋</button>
-                        <button type="button" onClick={() => setShop({ tab: 'laws', src: '/laws/groups' })} title="Question groups: rules turned into quiz questions for staff" aria-label="Question groups" className="chip-xs flex h-5 shrink-0 items-center rounded-full border border-white/50 px-1 text-[10px]">❓</button>
-                      </> : null
-                      return <WhoPage key="r" id="b:rules" title="Rules" me={me} boss={boss} everyone={<RulebookList mode="rules" boss={boss} tools={ruleTools} />} person={w => <RulebookList key={w} mode="rules" person={w} boss={boss} />} />
-                    }
-                    // The rest of the old Team page (14 Dec 2026): the same contents, now each a bottom-bar page with a Who line.
-                    const team = (k: string) => waitingSections({ person: '', self: me, canManage: true }).find(x => x.key === k)?.node ?? null
-                    const one = (w: string, k: string) => waitingSections({ person: w, self: me, canManage: boss || !!canManage }).find(x => x.key === k)?.node ?? <p className="p-3 text-sm text-gray-500">Nothing to show here.</p>
-                    const seeAs = (w: string) => (boss && w !== me ? <button type="button" title={`See the app as ${staffLabel(w)}`} aria-label={`See the app as ${staffLabel(w)}`} onClick={() => { void fetch('/api/impersonate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: w }) }).then(r => { if (r.ok) window.location.href = '/item' }) }} className="shrink-0 rounded-full bg-amber-100 px-1.5 text-[12px] leading-5">👁</button> : null)
-                    if (shop.tab === 'b:tasks') return <WhoPage key={'k' + pickTick} id="b:tasks" title="Tasks" me={me} boss={boss} end={seeAs} extra={boss ? [{ key: '__set', label: 'All set tasks', node: <RulebookList mode="tasks" boss={boss} /> }] : undefined} everyone={boss ? team('tasks') : null} person={w => (w === me ? <PersonWaiting /> : <PersonWaiting forName={w} />)} />
-                    if (shop.tab === 'b:summary') return <WhoPage key="s" id="b:summary" title="Summary" me={me} boss={boss} everyone={boss ? team('summary') : null} person={w => <PersonSummary key={w} who={w} />} />
-                    if (shop.tab === 'b:dress') return <WhoPage key="dr" id="b:dress" title="Dress and display" me={me} boss={boss} everyone={boss ? team('dress') : null} person={w => one(w, 'dressCode')} />
-                    if (shop.tab === 'b:meeting') return <WhoPage key="m" id="b:meeting" title="Meeting" me={me} boss={boss} everyone={boss ? team('meeting') : null} person={pt('meeting')} />
-                    if (shop.tab === 'b:pay') return <WhoPage key="pa" id="b:pay" title="Pay" me={me} boss={boss} everyone={canSeeTeam ? team('pay') : null} person={w => one(w, 'payslips')} />
-                    if (shop.tab === 'b:profile') return <WhoPage key="pr" id="b:profile" title="Profile" me={me} boss={boss} everyone={boss ? team('profile') : null} person={w => <>{one(w, 'profile')}{w !== me && boss ? one(w, 'more') : null}</>} />
-                    if (shop.tab === 'b:advertfiles') return <><ChipLine title="Advert files" items={[]} cur="" onPick={() => {}} /><AdvertFilesPage /></>
-                    if (shop.tab === 'b:guide' && boss) return <><ChipLine title="Guide" items={[]} cur="" onPick={() => {}} />{team('guide')}</>
+                    // The old Rules tab (b:rules) shows Rules and tasks (15 Dec 2026), so an old link still lands somewhere useful.
+                    if (shop.tab === 'b:rules') return <WhoPage key="rt0" id="b:rulestasks" title="Rules and tasks" me={me} boss={boss} everyone={<RulebookList mode="both" boss={boss} />} person={w => <RulebookList key={w} mode="both" person={w} boss={boss} />} />
                     // Rules and tasks (15 Dec 2026): every rule (R) and task (T) in one list, grouped by the app page it belongs to.
                     if (shop.tab === 'b:rulestasks') return <WhoPage key="rt" id="b:rulestasks" title="Rules and tasks" me={me} boss={boss} everyone={<RulebookList mode="both" boss={boss} />} person={w => <RulebookList key={w} mode="both" person={w} boss={boss} />} />
                     if (shop.tab === 'b:training') return <WhoPage key="t" id="b:training" title="Training" me={me} boss={boss} everyone={<HubTrainingList mgr={boss} me={me} />} person={w => <TrainingRecords key={w + 'tr'} person={w} canRecord={boss} />} />
