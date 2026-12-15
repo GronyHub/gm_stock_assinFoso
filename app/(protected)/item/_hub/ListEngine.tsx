@@ -483,7 +483,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
       {(col.origin || (col.settings && owner)) && (() => {
         const isSet = !!col.settings, act = owner ? () => { openColSettings(col); hdrPress.current.fired = false } : undefined
         return <span role={act ? 'button' : undefined} aria-label={isSet ? `${col.label}: settings` : `${col.label}: where it is made`} onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); hdrPress.current.fired = false; act?.() }}
-          className={`absolute right-0 top-0 flex h-[15px] min-w-[15px] items-center justify-center rounded-bl px-0.5 text-[11px] font-extrabold leading-none ${isSet ? 'bg-slate-200 text-slate-700' : 'bg-sky-100 text-sky-700'} ${act ? 'cursor-pointer' : ''}`}>{isSet ? '⚙' : '↗'}</span>
+          className={`absolute right-0 top-0 flex !h-[18px] !min-h-0 !w-[18px] !min-w-0 items-center justify-center rounded-bl !p-0 text-[11px] font-extrabold leading-none ${isSet ? 'bg-slate-200 text-slate-700' : 'bg-sky-100 text-sky-700'} ${act ? 'cursor-pointer' : ''}`}>{isSet ? '⚙' : '↗'}</span>
       })()}
     </button>
   )
