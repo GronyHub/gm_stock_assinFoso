@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage, type SortOption } from './ListEngine'
 import { openTaskCard } from '@/components/TaskTile'
-import { pageOfLaw } from '@/lib/taskPage'
+import { pageOfLaw, ALL_PAGES } from '@/lib/taskPage'
 import { ASSIGNMENTS } from '@/lib/assignment'
 import { ACTIVE_STAFF, staffLabel } from '@/lib/staffList'
 import { isManagerName } from '@/lib/signers'
@@ -19,7 +19,7 @@ type Law = { month_day?: number | null; id: number; law_type: string; category: 
   frequency: string | null; days: string | null; law_time: string | null; minutes: number | null; flag_per_day: number | null; target_n: number | null; target_scale: string | null }
 type Data = { rules: Law[]; tasks: Law[]; links: { rule: number; task: number }[]; suggestions: { rule: number; task: number }[]; pages?: Record<number, string>; pageNames?: string[]; canEdit: boolean }
 type TaskBit = { id: number; title: string; when: string; who: string; mins: number | null; pts: number | null; suggested: boolean }
-type Row = { isRule: boolean; band?: number; key: string; id: number; title: string; page: string; kind: string; pts: number | null; who: string; when: string; mins?: number; text: string; card: string; tasks: TaskBit[]; rule?: { id: number; text: string; suggested: boolean } | null }
+type Row = { isRule: boolean; band?: number; empty?: boolean; key: string; id: number; title: string; page: string; kind: string; pts: number | null; who: string; when: string; mins?: number; text: string; card: string; tasks: TaskBit[]; rule?: { id: number; text: string; suggested: boolean } | null }
 const KIND: Record<string, string> = { standing: 'Rule', app: 'Checked by app', recurring: 'Task', flag: 'Fix task', target: 'Weekly task' }
 const dash = <span className="text-gray-300">—</span>
 const t = (s: string | null | undefined) => String(s ?? '').replace(/\s+/g, ' ').trim()
@@ -39,6 +39,7 @@ async function patch(body: Record<string, unknown>) {
 export default function RulebookList({ mode, person, boss, tools }: { mode: 'rules' | 'tasks' | 'both'; person?: string; boss: boolean; tools?: ReactNode }) {
   const [d, setD] = useState<Data | null>(null)
   const [sheet, setSheet] = useState<number | null>(null)   // the rule (or task) whose links are being changed
+  const [moveHere, setMoveHere] = useState<string | null>(null)   // an empty page that an existing rule or task is being moved into
   const [pageSheet, setPageSheet] = useState<number | null>(null)   // the rule or task being moved to another page
   const [settingsFor, setSettingsFor] = useState<number | null>(null)   // the task whose settings are being changed
   const load = useCallback(() => { fetch('/api/rule-links', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => setD((j?.data ?? j) as Data)).catch(() => setD({ rules: [], tasks: [], links: [], suggestions: [], canEdit: false })) }, [])
@@ -69,8 +70,11 @@ export default function RulebookList({ mode, person, boss, tools }: { mode: 'rul
     // Both: grouped by page (A to Z, Team last), the rules of a page first and then its tasks.
     // A task linked to a rule is shown beside that rule (Task / Rule column), not again as a row of its own.
     const rules = d.rules.filter(forPerson), shown = new Set(rules.map(x => x.id))
-    return [...rules.map(mkRule), ...d.tasks.filter(forPerson).filter(x => !d.links.some(k => k.task === x.id && shown.has(k.rule))).map(mkTask)]
-      .sort((x, y) => (x.page === 'Team' ? 1 : 0) - (y.page === 'Team' ? 1 : 0) || x.page.localeCompare(y.page) || Number(y.isRule) - Number(x.isRule))
+    const items = [...rules.map(mkRule), ...d.tasks.filter(forPerson).filter(x => !d.links.some(k => k.task === x.id && shown.has(k.rule))).map(mkTask)]
+    // Every page is a group, in the order of the bottom bar, even with nothing assigned: an empty one shows "Nothing yet" (not for one person's own view).
+    const empties: Row[] = person ? [] : ALL_PAGES.filter(pg => !items.some(x => x.page === pg)).map(pg => ({ isRule: false, empty: true, key: `empty:${pg}`, id: -1, title: '', page: pg, kind: '', pts: null, who: '', when: '', text: '', card: '', tasks: [], rule: null }))
+    const at = (pg: string) => { const i = ALL_PAGES.indexOf(pg); return i < 0 ? 999 : i }
+    return [...items, ...empties].sort((x, y) => at(x.page) - at(y.page) || x.page.localeCompare(y.page) || Number(!!x.empty) - Number(!!y.empty) || Number(y.isRule) - Number(x.isRule))
   }, [d, mode, person])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const tapCell = (r: Row, e: React.MouseEvent) => { if (canEdit) { e.stopPropagation(); setSheet(r.id) } }
@@ -93,16 +97,16 @@ export default function RulebookList({ mode, person, boss, tools }: { mode: 'rul
     card: { label: 'Card', w: 36, tip: 'Its card: what, how, why, the video', render: r => <a href={r.card} onClick={e => { e.stopPropagation(); if (openTaskCard(r.card)) e.preventDefault() }} className="font-bold text-blue-700">ⓘ</a> },
     edit: { label: 'Edit', w: 34, tip: 'Change it, including its schedule (owner and Joe)', render: r => (boss ? <a href={`/laws?law=${r.id}`} onClick={e => e.stopPropagation()} className="font-bold text-blue-700">✎</a> : dash) },
   }
-  for (const c of Object.values(COLS)) { const r0 = c.render; c.render = r => (r.band != null ? null : r0(r)) }   // a page's name band has no cells
+  for (const c of Object.values(COLS)) { const r0 = c.render; c.render = r => (r.band != null || r.empty ? null : r0(r)) }   // a page's name band has no cells
   const page = (title: string, line: string, keys: string[], wide = false): EnginePage => ({ title, line, keys, how: [], wide })
   const pages = mode === 'both'
     ? [page('When', 'When it comes round, who it is for, how long it takes and the points if broken or missed.', ['when', 'who', 'takes', 'pts']), page('Kind', 'What kind it is, the page it sits under (tap to move it), and the tasks that keep a rule or the rule a task keeps.', ['kind', 'page', 'link'], true), page('Card', 'Its card and (owner and Joe) change it, including the schedule.', ['card', ...(boss ? ['edit'] : [])])]
     : mode === 'rules'
     ? [page('Task', 'The tasks that keep the rule, when each comes round, who does it and how long it takes.', ['task', 'when', 'taskwho', 'takes'], true), page('Rule', 'The page it belongs to, who checks it, the points if broken.', ['page', 'kind', 'pts', 'who']), page('Card', 'Its card and (owner and Joe) change it.', ['card', ...(boss ? ['edit'] : [])])]
     : [page('When', 'When it comes round, the page, the kind, the points if missed, and how long it takes.', ['when', 'page', 'kind', 'pts', 'takes']), page('Rule', 'The rule it keeps.', ['rule'], true), page('Who', 'Who does it.', ['who']), page('Card', 'Its card and (owner and Joe) change it, including the schedule.', ['card', ...(boss ? ['edit'] : [])])]
-  const uniq = (f: (r: Row) => string) => Array.from(new Set(rows.map(f).filter(Boolean))).sort()
+  const uniq = (f: (r: Row) => string) => Array.from(new Set(rows.filter(r => !r.empty).map(f).filter(Boolean))).sort()
   const chips: EngineChip<Row>[] = [
-    ...(mode === 'both' ? [{ key: 't:r', label: 'Rules (R)', level: 'type', kind: 'info' as const, test: (r: Row) => r.isRule }, { key: 't:t', label: 'Tasks (T)', level: 'type', kind: 'info' as const, test: (r: Row) => !r.isRule }] : []),
+    ...(mode === 'both' ? [{ key: 't:r', label: 'Rules (R)', level: 'type', kind: 'info' as const, test: (r: Row) => r.isRule && !r.empty }, { key: 't:t', label: 'Tasks (T)', level: 'type', kind: 'info' as const, test: (r: Row) => !r.isRule && !r.empty }, ...(person ? [] : [{ key: 't:e', label: 'Empty pages', level: 'type', kind: 'info' as const, test: (r: Row) => !!r.empty }])] : []),
     ...(mode === 'both' ? [] : mode === 'rules'
       ? [{ key: 'l:has', label: 'Has a task', level: 'tasks', kind: 'info' as const, test: (r: Row) => r.tasks.some(b => !b.suggested) }, { key: 'l:sug', label: 'Task suggested', level: 'tasks', kind: 'info' as const, test: (r: Row) => !r.tasks.some(b => !b.suggested) && r.tasks.length > 0 }, { key: 'l:none', label: 'No task', level: 'tasks', kind: 'info' as const, test: (r: Row) => r.tasks.length === 0 }]
       : [{ key: 'l:has', label: 'Has a rule', level: 'rule', kind: 'info' as const, test: (r: Row) => !!r.rule && !r.rule.suggested }, { key: 'l:sug', label: 'Rule suggested', level: 'rule', kind: 'info' as const, test: (r: Row) => !!r.rule?.suggested }, { key: 'l:none', label: 'No rule', level: 'rule', kind: 'info' as const, test: (r: Row) => !r.rule }]),
@@ -130,13 +134,16 @@ export default function RulebookList({ mode, person, boss, tools }: { mode: 'rul
         // The whole rule (or task), wrapped over as many lines as it needs; the row is as tall as the longer of that and its stacked tasks.
         leftCell={r => (r.band != null
           ? <span className="block min-w-0 truncate bg-slate-100 pl-1.5 text-[10px] font-extrabold uppercase tracking-wide leading-[14px] text-[#14213D]">{r.page} · {perPage.get(r.page)?.r ?? 0} R · {perPage.get(r.page)?.t ?? 0} T</span>
+          : r.empty
+          ? <span className="flex min-w-0 items-center gap-2 pl-1.5 text-[11px] italic leading-[16px] text-gray-400">Nothing yet{canEdit && <button type="button" onClick={e => { e.stopPropagation(); setMoveHere(r.page) }} className="not-italic font-bold text-blue-600">＋ Move one here</button>}</span>
           : <span className="flex min-w-0 items-start gap-1 py-0.5 pl-1.5 pr-1 text-[11px] leading-[13px] text-gray-900">
               {mode === 'both' && <span title={r.isRule ? 'Rule' : 'Task'} className={`mt-px shrink-0 rounded px-1 text-[9px] font-extrabold leading-[12px] ${r.isRule ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'}`}>{r.isRule ? 'R' : 'T'}</span>}
               <span className="min-w-0 whitespace-normal break-words">{r.title}</span></span>)}
-        rowHeight={r => (r.band != null ? 14 : 6 + LINE * Math.max(1, Math.ceil(r.title.length / (mode === 'rules' ? 28 : mode === 'both' ? 26 : 30)), r.tasks.length))}
-        {...(mode === 'both' ? { groupKey: (r: Row) => r.page, groupRow: (r: Row): Row => ({ ...r, key: `band:${r.page}`, band: 1, tasks: [], rule: null }) } : {})} cols={COLS} pages={pages} onRowClick={r => { if (r.band != null) return; if (!openTaskCard(r.card)) window.location.href = r.card }}
+        rowHeight={r => (r.band != null ? 14 : r.empty ? 18 : 6 + LINE * Math.max(1, Math.ceil(r.title.length / (mode === 'rules' ? 28 : mode === 'both' ? 26 : 30)), r.tasks.length))}
+        {...(mode === 'both' ? { groupKey: (r: Row) => r.page, groupRow: (r: Row): Row => ({ ...r, key: `band:${r.page}`, band: 1, tasks: [], rule: null }) } : {})} cols={COLS} pages={pages} onRowClick={r => { if (r.band != null || r.empty) return; if (!openTaskCard(r.card)) window.location.href = r.card }}
         emptyText={mode === 'rules' ? 'No rules here.' : mode === 'tasks' ? 'No set tasks here.' : 'No rules or tasks here.'} />
       {sheetRow && <LinkSheet mode={sheetRow.isRule ? 'rules' : 'tasks'} row={sheetRow} data={d} onClose={() => setSheet(null)} onChanged={load} onSettings={id => setSettingsFor(id)} />}
+      {moveHere != null && <MoveHereSheet page={moveHere} data={d} onClose={() => setMoveHere(null)} onChanged={load} />}
       {pageSheet != null && <PageSheet id={pageSheet} data={d} onClose={() => setPageSheet(null)} onChanged={load} />}
       {settingsFor != null && <TaskSettings task={d.tasks.find(x => x.id === settingsFor) ?? null} onClose={() => setSettingsFor(null)} onChanged={load} />}
     </>
@@ -244,6 +251,32 @@ function TaskSettings({ task, onClose, onChanged }: { task: Law | null; onClose:
         {!recurring && <p className="text-[11px] text-gray-500">This is a {task.law_type === 'flag' ? 'fix task' : 'weekly task'}: the app works out when it is due, so only who does it can be set here.</p>}
         <p className="text-[10px] text-gray-400">The points and the wording are changed with ✎ Edit on the Card page.</p>
         <div className="flex gap-2"><button type="button" onClick={() => void save()} className="flex-1 rounded-xl bg-green-600 py-2 text-sm font-bold text-white">Save</button><button type="button" onClick={onClose} className="rounded-xl bg-gray-100 px-4 py-2 text-sm font-bold text-gray-700">Cancel</button></div>
+      </div>
+    </div>
+  )
+}
+
+// "Move one here": choose an existing rule or task to move onto an empty page. Items on the catch-all Team page come first.
+function MoveHereSheet({ page, data, onClose, onChanged }: { page: string; data: Data; onClose: () => void; onChanged: () => void }) {
+  const [q, setQ] = useState('')
+  const all = [...data.rules.map(x => ({ x, r: true })), ...data.tasks.map(x => ({ x, r: false }))].map(({ x, r }) => ({ x, r, cur: data.pages?.[x.id] ?? pageOfLaw(x.category, x.sub) ?? 'Team' })).filter(i => i.cur !== page)
+  const ql = q.trim().toLowerCase()
+  const list = all.filter(i => !ql || `${t(i.x.text)} ${nameOf(i.x)} ${i.cur}`.toLowerCase().includes(ql)).sort((a, b) => Number(b.cur === 'Team') - Number(a.cur === 'Team')).slice(0, 80)
+  const go = async (id: number, x: Law) => { const auto = pageOfLaw(x.category, x.sub) ?? 'Team'; if (await patch({ action: 'page', law: id, page: page === auto ? '' : page })) { onChanged(); onClose() } }
+  return (
+    <div className="fixed inset-0 z-[90] flex items-end bg-black/40" onClick={onClose}>
+      <div role="dialog" aria-label="Move one here" className="mx-auto flex max-h-[85vh] w-full max-w-md flex-col rounded-t-2xl bg-white text-gray-900" onClick={e => e.stopPropagation()}>
+        <div className="border-b border-gray-200 px-3 py-2"><p className="text-[11px] font-bold uppercase text-gray-500">Move to {page}</p>
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search rules and tasks" className="mt-1 w-full rounded border border-gray-300 px-2 py-1 text-[13px]" /></div>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {list.map(({ x, r, cur }) => (
+            <button key={x.id} type="button" onClick={() => void go(x.id, x)} className="flex w-full items-start gap-2 border-b border-gray-100 px-3 py-1.5 text-left">
+              <span className={`mt-px shrink-0 rounded px-1 text-[9px] font-extrabold leading-[12px] ${r ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'}`}>{r ? 'R' : 'T'}</span>
+              <span className="min-w-0 flex-1"><span className="line-clamp-2 text-[12px] leading-snug">{r ? t(x.text) : nameOf(x)}</span><span className="block text-[10px] text-gray-500">now on {cur}</span></span>
+            </button>))}
+          {list.length === 0 && <p className="px-3 py-3 text-[13px] text-gray-500">Nothing matches.</p>}
+        </div>
+        <div className="p-2"><button type="button" onClick={onClose} className="w-full rounded-xl bg-gray-100 py-1.5 text-sm font-bold text-gray-700">Close</button></div>
       </div>
     </div>
   )

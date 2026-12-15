@@ -10,11 +10,19 @@ import { LAW_AREAS, lawInArea } from './lawAreas'
 // The page a rule belongs to, from its topic and subtopic (Stock & records / Counts -> Live, Stock & records / Sales Log -> Sales Log, Adverts -> Adverts).
 export const pageOfLaw = (category: string | null | undefined, subcategory: string | null | undefined) => {
   if (!category) return undefined
+  const sp = SUB_PAGE[`${category}|${subcategory ?? ''}`]
+  if (sp) return sp
   const a = LAW_AREAS.find(x => lawInArea(x, { category, subcategory: subcategory ?? null })) ?? LAW_AREAS.find(x => x.match.some(m => m.cat === category))
   return a ? AREA_PAGE[a.key] : undefined
 }
-// Every page name a rule or task can sit under (Rules and tasks > Page: move to another page).
-export const PAGE_NAMES = Array.from(new Set([...Object.values(AREA_PAGE), ...Object.values(FLAG_PAGE), 'Team', 'Time', 'Done', 'Points', 'Rota'])).sort()
+// Every page a rule or task can sit under, in the order of the bottom bar, then the Team page's tabs (15 Dec 2026). The Rules and tasks page lists every one of
+// them as a group, even when nothing is assigned yet, so the gaps show. 'Team' is the catch-all for staff items with no page of their own.
+export const ALL_PAGES = ['Rota', 'Time', 'Count', 'Live', 'Item 360', 'Sales Log', 'Customers', 'Customer relationship', 'Vendors', 'Orders', 'Bills', 'Non Prop. Exp.', 'Prop. Exp.', 'Cash left', 'Profit', 'GDS LOSS',
+  'Shop checks', 'Adverts', 'Advert files', 'Search', 'Done', 'Points', 'Rules and tasks', 'Training', 'Tasks', 'Summary', 'Meeting', 'Dress and display', 'Pay', 'Profile', 'Contract', 'Guide', 'Team']
+export const PAGE_NAMES = [...ALL_PAGES, ...Array.from(new Set([...Object.values(AREA_PAGE), ...Object.values(FLAG_PAGE)])).filter(p => !ALL_PAGES.includes(p)).sort()]
+// Staff items start on the page of their own subtopic instead of Team (any of them can be moved with Page).
+const SUB_PAGE: Record<string, string> = { 'Staff management|Time and clocking': 'Time', 'Staff management|Attendance': 'Time', 'Staff management|Workload': 'Time', 'Staff management|Rota': 'Rota', 'Staff management|Training': 'Training',
+  'Staff management|Meetings': 'Meeting', 'Staff management|Dress code': 'Dress and display', 'Staff management|Behaviour': 'Points' }
 export const pageOfArea = (areaKey: string | null | undefined) => (areaKey ? AREA_PAGE[areaKey] : undefined)
 export const pageOfFlag = (flagPage: string | null | undefined) => (flagPage ? FLAG_PAGE[flagPage] ?? 'Live' : undefined)
 
