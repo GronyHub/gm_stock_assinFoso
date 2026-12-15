@@ -7,16 +7,16 @@ type C = { dormantOn: boolean; dormantCounts: number; gmcOn: boolean; gmcDays: n
 const num = 'w-16 rounded-lg border border-gray-300 px-2 py-1 text-center text-[14px]'
 
 export default function CountCriteriaSettings() {
-  const [open, setOpen] = useState(false), [c, setC] = useState<C | null>(null), [d, setD] = useState<C | null>(null), [busy, setBusy] = useState(false)
+  const [open, setOpen] = useState(false), [c, setC] = useState<C | null>(null), [d, setD] = useState<C | null>(null), [who, setWho] = useState<string[]>([]), [pts, setPts] = useState<number | null>(null), [lawId, setLawId] = useState<number | null>(null), [busy, setBusy] = useState(false)
   useEffect(() => {
-    const f = () => { setOpen(true); fetch('/api/count-criteria', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const v = j?.data ?? j; if (v?.criteria) { setC(v.criteria); setD(v.defaults) } }).catch(() => {}) }
+    const f = () => { setOpen(true); fetch('/api/count-criteria', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const v = j?.data ?? j; if (v?.criteria) { setC(v.criteria); setD(v.defaults); setWho(v.fix?.who ?? []); setPts(v.fix?.points ?? null); setLawId(v.fix?.lawId ?? null) } }).catch(() => {}) }
     window.addEventListener('open-count-criteria', f); return () => window.removeEventListener('open-count-criteria', f)
   }, [])
   if (!open) return null
   const set = (p: Partial<C>) => setC(v => (v ? { ...v, ...p } : v))
   const save = async (reset: boolean) => {
     setBusy(true)
-    const r = await fetch('/api/count-criteria', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(reset ? { reset: true } : { criteria: c }) }).catch(() => null)
+    const r = await fetch('/api/count-criteria', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(reset ? { reset: true } : { criteria: c, fixWho: who, ...(lawId && pts != null ? { fixPoints: pts } : {}) }) }).catch(() => null)
     setBusy(false)
     if (!r || !r.ok) { const j = await r?.json().catch(() => null); window.alert(j?.error ?? 'Could not save.'); return }
     window.dispatchEvent(new CustomEvent('count-criteria-saved'))
@@ -53,14 +53,24 @@ export default function CountCriteriaSettings() {
             </div>
             <div className="border-b border-gray-100 bg-amber-50/50 px-3 py-1"><p className="text-[11px] font-extrabold uppercase tracking-wide text-amber-900">To fix</p></div>
             <Row on={c.fixOn} onFlip={() => set({ fixOn: !c.fixOn })} title="Overdue counts are a To count task">
-              An item becomes a To count task when it is {N('fixOverdueDays', 0, 365)} days overdue (0 = as soon as it is due). Items below zero are always included. Points, who and the clock-in rule are on the task: tap ⓘ beside To count in Tasks &amp; Rules.
+              An item becomes a To count task when it is {N('fixOverdueDays', 0, 365)} days overdue (0 = as soon as it is due). Items below zero are always included. The clock-in rule is on the task: tap ⓘ beside To count in Tasks &amp; Rules.
             </Row>
+            <div className="border-b border-gray-100 px-3 py-2">
+              <p className="text-[14px] font-bold text-gray-900">Who it belongs to</p>
+              <div className="mt-1 flex flex-wrap gap-1.5">{([['ceo', 'CEO'], ['manager', 'Manager'], ['opener', 'Opener'], ['closer', 'Closer'], ['staff', 'All staff, each their own share']] as const).map(([k, l]) => (
+                <label key={k} className={`flex items-center gap-1 rounded-full border px-2.5 py-1 text-[13px] ${who.includes(k) ? 'border-green-700 bg-green-50 font-bold text-green-900' : 'border-gray-300 text-gray-700'}`}><input type="checkbox" className="h-4 w-4" checked={who.includes(k)} onChange={() => setWho(w => (w.includes(k) ? w.filter(x => x !== k) : [...w, k]))} />{l}</label>))}</div>
+              <p className="mt-1 text-[11px] text-gray-500">One position owns the whole task. Two or more, or All staff, share it.</p>
+            </div>
+            <div className="border-b border-gray-100 px-3 py-2">
+              <p className="text-[14px] font-bold text-gray-900">Points if the weekly count is missed</p>
+              {lawId && pts != null ? <p className="mt-1 text-[13px] text-gray-700"><input type="number" inputMode="numeric" min={0} max={20} value={pts} onChange={e => setPts(Number(e.target.value))} className={num} /> point{pts === 1 ? '' : 's'} (0 = no penalty)</p> : <p className="mt-1 text-[12px] text-gray-500">No weekly count task is linked to To count yet, so there are no points to set.</p>}
+            </div>
             <p className="px-3 py-2 text-[11px] text-gray-500">Starting values: dormant after {d?.dormantCounts} zero counts, shop use every {d?.gmcDays} days, steady after {d?.steadyCounts} equal counts then every {d?.steadyDays} days, everything else every {d?.normalDays} days; To count on, as soon as due. The Daily items (the opening count) are set on each item, not here.</p>
           </div>
         )}
         <div className="flex gap-2 border-t border-gray-200 p-3">
           <button type="button" disabled={busy || !c} onClick={() => void save(false)} className="flex-1 rounded-xl bg-[#14213D] py-2 text-sm font-bold text-white disabled:opacity-50">Save</button>
-          <button type="button" disabled={busy} onClick={() => { if (window.confirm('Go back to the starting values?')) void save(true) }} className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900">Reset</button>
+          <button type="button" disabled={busy} onClick={() => { if (window.confirm('Go back to the starting values for Automatic and To fix days? Who and points stay as they are.')) void save(true) }} className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900">Reset</button>
           <button type="button" onClick={() => setOpen(false)} className="rounded-xl bg-gray-100 px-4 py-2 text-sm font-bold text-gray-700">Cancel</button>
         </div>
       </div>
