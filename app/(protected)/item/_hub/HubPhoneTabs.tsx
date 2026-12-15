@@ -60,7 +60,8 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
     ...([['b:done', '✔', 'Done'], ['b:points', '⚖', 'Points'], ['b:rules', '📜', 'Tasks and rules'], ['b:training', '🎓', 'Training']] as const).map(([k, icon, label], i) => (
       { key: k, icon, label, active: here(shop?.tab === k), go: () => openShop(k), line: i === 0 })),
     // The rest of the old Team page (14 Dec 2026), the same way: Tasks, Summary, Dress and display, Meeting, Pay, Profile; Guide and Logs for the owner and Joe.
-    ...([['b:tasks', '📋', 'Tasks'], ['b:summary', '📊', 'Summary'], ['b:dress', '👕', 'Dress and display'], ['b:meeting', '🗣️', 'Meeting'], ['b:pay', '💵', 'Pay'], ['b:profile', '👤', 'Profile'],
+    ...([['b:tasks', '📋', 'Tasks'], ['b:summary', '📊', 'Summary'], ['b:meeting', '🗣️', 'Meeting'],   // Dress and display, Pay and Profile are tabs of the Team page (15 Dec 2026)
+     
       ...(isOwnerOrJoe ? [['b:guide', '📘', 'Guide'] as const] : []), ...(canSeeTeam ? [['b:logs', '🗒️', 'Logs'] as const] : [])] as const).map(([k, icon, label]) => (
       { key: k, icon, label, active: here(shop?.tab === k), go: () => openShop(k) })),
   ]
