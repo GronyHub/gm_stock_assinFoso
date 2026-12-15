@@ -479,12 +479,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
             <span className={`flex h-5 items-center ${col.align === 'left' ? 'justify-start' : 'justify-end'} border-b border-white px-0.5 text-[9px] leading-none ${sort?.key === key ? 'bg-white' : 'bg-white text-slate-700'}`}>{col.names[0]}{ind(key)}</span>
             <span className={`flex h-5 items-center ${col.align === 'left' ? 'justify-start' : 'justify-end'} bg-sky-100 px-0.5 text-[9px] leading-none text-sky-800`}>{col.names[1]}</span>
           </>
-        : <span className={`flex flex-1 items-center ${col.align === 'left' ? 'justify-start' : 'justify-end'} px-0.5 text-[10px] leading-[1.05] ${dualHdr ? 'bg-gray-100' : ''}`}>{(() => { const ws = col.label.split(' '); return ws.length > 1 && col.label.length > 6 ? <span className="flex flex-col" style={{ textAlign: col.align === 'left' ? 'left' : 'right' }}><span>{ws[0]}</span><span>{ws.slice(1).join(' ')}</span></span> : col.label })()}{col.from && <span aria-hidden="true" className="ml-0.5 text-[10px] font-extrabold text-indigo-500">↗</span>}{ind(key)}</span>}
-      {(col.origin || (col.settings && owner)) && (() => {
-        const isSet = !!col.settings, act = owner ? () => { openColSettings(col); hdrPress.current.fired = false } : undefined
-        return <span role={act ? 'button' : undefined} aria-label={isSet ? `${col.label}: settings` : `${col.label}: where it is made`} onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); hdrPress.current.fired = false; act?.() }}
-          className={`absolute right-0 top-0 flex !h-[18px] !min-h-0 !w-[18px] !min-w-0 items-center justify-center rounded-bl !p-0 text-[11px] font-extrabold leading-none ${isSet ? 'bg-slate-200 text-slate-700' : 'bg-sky-100 text-sky-700'} ${act ? 'cursor-pointer' : ''}`}>{isSet ? '⚙' : '↗'}</span>
-      })()}
+        : <span className={`flex flex-1 items-center ${col.align === 'left' ? 'justify-start' : 'justify-end'} px-0.5 text-[10px] leading-[1.05] ${dualHdr ? 'bg-gray-100' : ''}`}>{col.settings && owner ? <span aria-hidden="true" className="mr-0.5 text-[9px] font-extrabold text-slate-500">⚙</span> : col.origin ? <span aria-hidden="true" className="mr-0.5 text-[9px] font-extrabold text-sky-600">↗</span> : null}{(() => { const ws = col.label.split(' '); return ws.length > 1 && col.label.length > 6 ? <span className="flex flex-col" style={{ textAlign: col.align === 'left' ? 'left' : 'right' }}><span>{ws[0]}</span><span>{ws.slice(1).join(' ')}</span></span> : col.label })()}{col.from && <span aria-hidden="true" className="ml-0.5 text-[10px] font-extrabold text-indigo-500">↗</span>}{ind(key)}</span>}
     </button>
   )
   // A figure made on another page is a link to that page.
