@@ -118,7 +118,6 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
       ...(canSeeTeam ? [{ key: 'pay', label: 'Pay', node: staff('team_payments') }] : []),
       ...(isOwnerOrJoe ? [{ key: 'profile', label: 'Profile', node: <EachPerson render={n => <><PersonProfileView who={n} /><HrRecords person={n} /></>} /> }] : []),
       { key: 'guide', label: 'Guide', node: <SubPages pages={[{ key: 'guide', label: 'Guide', node: <iframe key="og" src="/owner-guide" title="Owner Guide" className="h-[75vh] w-full border-0" /> }, { key: 'appinfo', label: 'App info', node: <div className="p-2"><GronyManageContent view={'app_info' as ManageView} canManage={canManage} categoryIds={fixedCategoryIds} openerViolations={openerViolations} assignments={assignments} deadlines={deadlines} assignedBy={assignedBy} assignedOn={assignedOn} vSettings={vSettings} onGoToViolation={goToViolation} missingClosingReportsCount={0} onOpenStaff={() => openShop('times')} propertiesInitialTab={propertiesInitialTab} /></div> }]} /> },
-      ...(canSeeTeam ? [{ key: 'logs', label: 'Logs', node: staff('logs') }] : []),
     ] : []
     const isSelf = person === self
     return [
@@ -249,7 +248,6 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
                     if (shop.tab === 'b:profile') return <WhoPage key="pr" id="b:profile" title="Profile" me={me} boss={boss} everyone={boss ? team('profile') : null} person={w => <>{one(w, 'profile')}{w !== me && boss ? one(w, 'more') : null}</>} />
                     if (shop.tab === 'b:advertfiles') return <><ChipLine title="Advert files" items={[]} cur="" onPick={() => {}} /><AdvertFilesPage /></>
                     if (shop.tab === 'b:guide' && boss) return <><ChipLine title="Guide" items={[]} cur="" onPick={() => {}} />{team('guide')}</>
-                    if (shop.tab === 'b:logs' && canSeeTeam) return <><ChipLine title="Logs" items={[]} cur="" onPick={() => {}} />{team('logs')}</>
                     if (shop.tab === 'b:training') return <WhoPage key="t" id="b:training" title="Training" me={me} boss={boss} everyone={<HubTrainingList mgr={boss} me={me} />} person={w => <TrainingRecords key={w + 'tr'} person={w} canRecord={boss} />} />
                     return null
                   })()}

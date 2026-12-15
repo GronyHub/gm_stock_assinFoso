@@ -59,7 +59,7 @@ export const STAFF_TEAM_ITEMS: { key: StaffView; label: string; icon: string }[]
   { key: 'staff_display', label: 'Team Display', icon: '📌' },
   { key: 'staff_meeting', label: 'Team Meeting', icon: '🗣️' },
   { key: 'rota', label: 'Team Rota', icon: '🗓️' },
-  { key: 'logs', label: 'Team Logs', icon: '📜' },
+  // Team Logs removed 15 Dec 2026: the Done page shows the same events, with minutes and day totals.
 ]
 
 // Owner-level-only Team rows -- rendered from Settings (see SettingsPane.tsx)
