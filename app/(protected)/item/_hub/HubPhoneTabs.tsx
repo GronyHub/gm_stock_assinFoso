@@ -55,11 +55,11 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
       { key: 'lossdate', icon: '📉', label: 'GDS LOSS', active: here(paneActive(lossView === 'pl' && h.plSubView === 'loss_by_date')), go: page(() => h.goLossSubView('loss_by_date')) },
     ] : []),
     // Manage is three buttons: the shop's checks, the adverts, and the rules. (The team is in Waiting.)
-    ...(manage ? ([['shop', '🧹', 'Shop checks'], ['adverts', '📢', 'Adverts']] as const).map(([g, icon, label], i) => (
+    ...(manage ? ([['shop', '🧹', 'Shop checks'], ['adverts', '📢', 'Advert tools']] as const).map(([g, icon, label], i) => (
       { key: 'manage-' + g, lock: true, icon, label, active: !moreOpen && !!shop && shop.tab === 'manage' && h.manageGroup === g, go: () => { h.setManageGroup(g); openShop('manage') }, line: i === 0 }
     )) : []),
     // Advert files (14 Dec 2026): the shop's audio, photo and video adverts to play, view and send, and the Drive folders with the Photoshop masters. For everyone.
-    { key: 'b:advertfiles', icon: '🗂️', label: 'Advert files', active: here(shop?.tab === 'b:advertfiles'), go: () => openShop('b:advertfiles'), line: !manage },
+    { key: 'b:advertfiles', icon: '🗂️', label: 'Adverts', active: here(shop?.tab === 'b:advertfiles'), go: () => openShop('b:advertfiles'), line: !manage },
     { key: 'search', icon: '🔍', label: 'Search', active: false, go: () => h.setGlobalSearchOpen(true), line: true },
     // The Team's shared pages, for everyone, at the end of the bar (14 Dec 2026): each has a Who line (Everyone, then each person). Moved here from the Team and person pages.
     ...([['b:done', '✔', 'Done'], ['b:points', '⚖', 'Points'], ['b:rulestasks', '📚', 'Rules and tasks'], ['b:training', '🎓', 'Training']] as const).map(([k, icon, label], i) => (

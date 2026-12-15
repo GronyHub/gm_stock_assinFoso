@@ -124,7 +124,7 @@ export default function HubContentColumn({ h }: { h: HubCtx }) {
                 ...(isOwnerLevel(h.session?.user as never) ? [
                   { icon: '📱', label: 'Bottom bar', detail: 'The order of the tabs, which show, and which only the owner and Joe see (padlock)', onClick: () => { window.dispatchEvent(new CustomEvent('open-bottom-bar-settings')) } },
                   { icon: '📝', label: 'Contract: conditions of service', detail: 'The conditions in every contract, and the employer line (Team > Contract)', onClick: () => { window.dispatchEvent(new CustomEvent('open-team', { detail: 'contract' })) } },
-                  { icon: '🗂️', label: 'Advert files: Drive folders', detail: 'The Google Drive folders listed under Advert files > On Drive', onClick: () => { h.setShop({ tab: 'b:advertfiles' }) } },
+                  { icon: '🗂️', label: 'Adverts: Drive folders', detail: 'The Google Drive folders listed under Adverts > On Drive', onClick: () => { h.setShop({ tab: 'b:advertfiles' }) } },
                   { icon: '🏷️', label: 'Property types', detail: 'Add a kind of property (Printer, Computer...)', onClick: () => { void addPropertyType() } },
                   { icon: '📅', label: 'Missing times counted from', detail: 'The first day the Time page counts missing staff times from', onClick: () => { void setTimesFrom() } },
                 ] : []),
