@@ -33,7 +33,6 @@ import AppTasksList from '@/components/AppTasksList'
 import { PersonContract, ContractsOverview } from '@/components/ContractPage'
 import AdvertFilesPage from '@/components/AdvertFilesPage'
 import ShopChecksPage from '@/components/ShopChecksPage'
-import PageToDo from '@/components/PageToDo'
 const ADVERT_PAGES = ['Adverts', 'Audio adverts', 'Facebook', 'TikTok', 'WhatsApp adverts', 'YouTube', 'Video', 'Cuttings', 'Item photos']
 import LawSearch from '@/components/LawSearch'
 import ActivityDurationsPanel from '../_components/ActivityDurationsPanel'
@@ -248,7 +247,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
                     // Rules and tasks (15 Dec 2026): every rule (R) and task (T) in one list, grouped by the app page it belongs to.
                     if (shop.tab === 'b:rulestasks') return <WhoPage key="rt" id="b:rulestasks" title="Rules and tasks" me={me} boss={boss} everyone={<RulebookList mode="both" boss={boss} />} person={w => <RulebookList key={w} mode="both" person={w} boss={boss} />} />
                     // Adverts (15 Dec 2026): the page is the advert files; its tasks and rules sit in the To do dropdown, like every other page.
-                    if (shop.tab === 'b:advertfiles') return <><ChipLine title="Adverts" items={[]} cur="" onPick={() => {}} end={<PageToDo pages={ADVERT_PAGES} />} /><AdvertFilesPage /></>
+                    if (shop.tab === 'b:advertfiles') return <><ChipLine title="Adverts" items={[]} cur="" onPick={() => {}} todo={ADVERT_PAGES} /><AdvertFilesPage /></>
                     if (shop.tab === 'b:shopchecks') return <><ChipLine title="Shop checks" items={[]} cur="" onPick={() => {}} /><ShopChecksPage /></>
                     if (shop.tab === 'b:training') return <WhoPage key="t" id="b:training" title="Training" me={me} boss={boss} everyone={<HubTrainingList mgr={boss} me={me} />} person={w => <TrainingRecords key={w + 'tr'} person={w} canRecord={boss} />} />
                     return null
@@ -358,7 +357,7 @@ function TimesPage({ who, boss, team, person }: { who: string; boss: boolean; te
   useEffect(() => { window.dispatchEvent(new CustomEvent('who-picked', { detail: sel.startsWith('__') ? '' : sel })); return () => { window.dispatchEvent(new CustomEvent('who-picked', { detail: '' })) } }, [sel])
   const people = boss ? ACTIVE_STAFF_ORDERED : [who]
   return (<>
-    <ChipLine title="Time" items={[{ key: '', label: 'Everyone' }, ...people.map(p => ({ key: p, label: p === who ? 'Me' : staffLabel(p) }))]} cur={sel} onPick={setSel} end={!sel ? <span id="time-tools" className="flex shrink-0 items-center gap-0.5" /> : undefined} />
+    <ChipLine todo={['Time']} title="Time" items={[{ key: '', label: 'Everyone' }, ...people.map(p => ({ key: p, label: p === who ? 'Me' : staffLabel(p) }))]} cur={sel} onPick={setSel} end={!sel ? <span id="time-tools" className="flex shrink-0 items-center gap-0.5" /> : undefined} />
     {sel ? person(sel) : team}
   </>)
 }
@@ -369,12 +368,13 @@ function TimesPage({ who, boss, team, person }: { who: string; boss: boolean; te
 function RotaPage({ boss, week, plan }: { boss: boolean; week: React.ReactNode; plan: React.ReactNode }) {
   const [sel, setSel] = useState('week')
   return (<>
-    <ChipLine title="Rota" items={boss ? [{ key: 'week', label: 'Month' }, { key: 'plan', label: 'Plan' }] : []} cur={sel} onPick={setSel} end={sel === 'week' || !boss ? <span id="rota-tools" className="flex shrink-0 items-center gap-0.5" /> : undefined} />
+    <ChipLine todo={['Rota']} title="Rota" items={boss ? [{ key: 'week', label: 'Month' }, { key: 'plan', label: 'Plan' }] : []} cur={sel} onPick={setSel} end={sel === 'week' || !boss ? <span id="rota-tools" className="flex shrink-0 items-center gap-0.5" /> : undefined} />
     {sel === 'plan' && boss ? plan : week}
   </>)
 }
 
 // A bottom-bar page with a Who line: Everyone (when there is a whole-team view) and then each person (the owner and Joe) or Me (staff).
+const WHO_PAGE_TODO: Record<string, string[]> = { 'b:done': ['Done'], 'b:points': ['Points'], 'b:training': ['Training'], 'b:rulestasks': ['Rules and tasks'], 'b:tasks': ['Tasks'], 'b:summary': ['Summary'], 'b:meeting': ['Meeting'], 'b:guide': ['Guide'] }   // the To do table of each bottom-bar page
 const pendingWho: Record<string, string> = {}   // a link asked for this person on that page
 // extra: more chips after the people, each with its own page (Tasks: All set tasks).
 function WhoPage({ id, title, me, boss, everyone, person, end, extra }: { id: string; title: string; me: string; boss: boolean; everyone: React.ReactNode | null; person: (p: string) => React.ReactNode; end?: (p: string) => React.ReactNode; extra?: { key: string; label: string; node: React.ReactNode }[] }) {
@@ -382,7 +382,7 @@ function WhoPage({ id, title, me, boss, everyone, person, end, extra }: { id: st
   const [sel, setSel] = useState(() => { const w = pendingWho[id]; delete pendingWho[id]; return w && people.includes(w) ? w : everyone ? '' : me })
   useEffect(() => { window.dispatchEvent(new CustomEvent('who-picked', { detail: sel.startsWith('__') ? '' : sel })); return () => { window.dispatchEvent(new CustomEvent('who-picked', { detail: '' })) } }, [sel])
   return (<>
-    <ChipLine title={title} items={[...(everyone ? [{ key: '', label: 'Everyone' }] : []), ...people.map(p => ({ key: p, label: p === me ? 'Me' : staffLabel(p) })), ...(extra ?? []).map(x => ({ key: x.key, label: x.label }))]} cur={sel} onPick={setSel} end={sel && end && !sel.startsWith('__') ? end(sel) : undefined} />
+    <ChipLine todo={WHO_PAGE_TODO[id]} title={title} items={[...(everyone ? [{ key: '', label: 'Everyone' }] : []), ...people.map(p => ({ key: p, label: p === me ? 'Me' : staffLabel(p) })), ...(extra ?? []).map(x => ({ key: x.key, label: x.label }))]} cur={sel} onPick={setSel} end={sel && end && !sel.startsWith('__') ? end(sel) : undefined} />
     {extra?.find(x => x.key === sel)?.node ?? (sel ? person(sel) : everyone)}
   </>)
 }

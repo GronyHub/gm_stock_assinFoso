@@ -1264,7 +1264,7 @@ type TodoCfg = { off: string[]; on: string[]; confirm: Record<string, { on: bool
 const POSITIONS: [string, string][] = [['ceo', 'CEO'], ['manager', 'Manager'], ['opener', 'Opener'], ['closer', 'Closer'], ['staff', 'All staff']]
 const iniOf = (n: string) => { const t = n.trim(); return !t ? '' : /^j/i.test(t) ? t.charAt(0).toUpperCase() + t.slice(1, 2).toLowerCase() : t.charAt(0).toUpperCase() }
 const staffIni = (who: string) => (!who ? '' : /^(all|everyone|staff)/i.test(who.trim()) ? 'All' : who.split(/\s*[·,]\s*/).map(x => iniOf(x.replace(/^(manager|ceo|opener|closer)\s+/i, ''))).filter(Boolean).join('·'))
-function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, renderVoice }: { rows: TodoRow[]; onClose: () => void; onPick: (chipKey: string) => void; onInfo: (r: TodoRow) => void; canEdit: boolean; onChanged: () => void; renderVoice?: (chipKey: string) => ReactNode }) {
+export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, renderVoice }: { rows: TodoRow[]; onClose: () => void; onPick: (chipKey: string) => void; onInfo: (r: TodoRow) => void; canEdit: boolean; onChanged: () => void; renderVoice?: (chipKey: string) => ReactNode }) {
   // Tap a row: the list of items to correct. Hold it: its settings card. A task with nothing open is crossed out.
   const press = useRef<{ t: ReturnType<typeof setTimeout> | null; fired: boolean; x: number; y: number }>({ t: null, fired: false, x: 0, y: 0 })
   const stop = () => { if (press.current.t) { clearTimeout(press.current.t); press.current.t = null } }

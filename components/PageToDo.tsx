@@ -1,39 +1,46 @@
 'use client'
-import { useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useCallback, useEffect, useState } from 'react'
+import { useSession } from 'next-auth/react'
+import { isOwnerLevel } from '@/lib/roles'
 import { pageOfLaw } from '@/lib/taskPage'
+import { ASSIGNMENTS } from '@/lib/assignment'
+import { parseViolations } from '@/lib/lawViolations'
+import { TodoTable, type TodoRow } from '@/app/(protected)/item/_hub/ListEngine'
+import TaskRuleCard from '@/app/(protected)/item/_hub/TaskRuleCard'
+import type { FullLaw } from '@/app/(protected)/laws/LawsClient'
 
-// The "✅ To do" dropdown for a page that is not a ListEngine list (15 Dec 2026), e.g. Adverts: this page's tasks (T) and, below, its rules (R), same as the To do
-// dropdown on every other page. The count is the tasks only; rules are never counted or ticked. Which page an item belongs to is the same as on Rules and tasks
-// (an owner's page override wins), so moving an item there moves it here.
-type L = { id: number; law_type: string; category: string | null; sub: string; text: string; title: string | null; frequency: string | null; law_time: string | null; assignment: string | null; audience: string }
-type D = { rules: L[]; tasks: L[]; pages?: Record<number, string> }
-const t = (s: string | null | undefined) => String(s ?? '').replace(/\s+/g, ' ').trim()
+// The "✅ To do" button of a page that is not a list (Adverts, Shop checks, Rota, Time, Done, Points...): it opens the same To do table as a list page, with this page's
+// tasks, fix tasks and rules (16 Dec 2026). The owner changes the settings in the cells and uses the Actions page; staff only read. Which page a task belongs to is the
+// same as on Rules and tasks (an owner's page override wins).
+type L = FullLaw & { status?: string }
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 export default function PageToDo({ pages }: { pages: string[] }) {
-  const [d, setD] = useState<D | null>(null)
+  const { data: session } = useSession()
+  const owner = isOwnerLevel(session?.user as never)
+  const [laws, setLaws] = useState<L[] | null>(null)
+  const [over, setOver] = useState<Record<number, string>>({})
   const [open, setOpen] = useState(false)
-  const [top, setTop] = useState(80)
-  useEffect(() => { fetch('/api/rule-links', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => setD((j?.data ?? j) as D)).catch(() => setD(null)) }, [])
-  const mine = (l: L) => pages.includes(d?.pages?.[l.id] ?? pageOfLaw(l.category, l.sub) ?? 'Team')
-  const tasks = (d?.tasks ?? []).filter(mine), rules = (d?.rules ?? []).filter(mine)
-  if (!d || (tasks.length === 0 && rules.length === 0)) return null
-  const who = (l: L) => { const a = t(l.assignment); return a.toLowerCase().startsWith('person:') ? cap(a.slice(7)) : a ? cap(a) : 'Everyone' }
-  const when = (l: L) => (l.law_type === 'flag' ? 'When rows exist' : l.law_type === 'target' ? 'Weekly target' : [t(l.law_time).slice(0, 5), cap(t(l.frequency))].filter(Boolean).join(' · '))
-  const head = 'bg-gray-100 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-slate-700'
+  const [card, setCard] = useState<L | null>(null)
+  const load = useCallback(() => {
+    fetch('/api/page-laws', { cache: 'no-store' }).then(r => (r.ok ? r.json() : [])).then(j => setLaws((Array.isArray(j) ? j : j?.data ?? []) as L[])).catch(() => setLaws([]))
+    fetch('/api/rule-links', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => setOver(((j?.data ?? j)?.pages ?? {}) as Record<number, string>)).catch(() => {})
+  }, [])
+  useEffect(load, [load])
+  const mine = (laws ?? []).filter(l => ['recurring', 'target', 'flag', 'standing', 'app'].includes(l.law_type) && (l.status === 'live' || (owner && l.status === 'draft')) && pages.includes(over[l.id] ?? pageOfLaw(l.category, l.subcategory) ?? ''))
+  if (!laws || mine.length === 0) return null
+  const who = (l: L) => { const a = String(l.assignment ?? '').trim(); const low = a.toLowerCase(); return low.startsWith('person:') ? cap(a.slice(7)) : ASSIGNMENTS.find(x => x.key === low)?.label ?? (a ? cap(a) : 'Everyone') }
+  const rows: TodoRow[] = mine.map(l => {
+    const vs = parseViolations(l.violations), kind = l.law_type === 'flag' ? 'fix' as const : l.law_type === 'recurring' || l.law_type === 'target' ? 'task' as const : 'rule' as const
+    const pg = over[l.id] ?? pageOfLaw(l.category, l.subcategory) ?? ''
+    return { key: String(l.id), kind, col: pg.slice(0, 10), ord: kind === 'fix' ? 100 : kind === 'task' ? 200 : 300, title: (l.title || l.text).replace(/\s+/g, ' ').trim(), who: kind === 'rule' ? '' : who(l), pts: vs.reduce((m, v) => Math.max(m, v.points), 0) || null, n: null, how: '', facts: '', when: '', mgr: l.audience === 'managers', law: l, pos: [], viol: vs }
+  }).sort((a, b) => a.ord - b.ord || a.title.localeCompare(b.title))
+  const n = mine.filter(l => l.law_type !== 'standing' && l.law_type !== 'app').length
   return (
     <>
-      <button type="button" aria-expanded={open} onClick={e => { setTop(e.currentTarget.getBoundingClientRect().bottom + 4); setOpen(v => !v) }} className="shrink-0 rounded-full border border-amber-400 bg-amber-50 px-2.5 py-0.5 text-[12px] font-bold text-amber-900">✅ To do {tasks.length}</button>
-      {open && typeof document !== 'undefined' && createPortal(
-        <div className="fixed inset-0 z-[80]" onClick={() => setOpen(false)}>
-          <div className="absolute inset-x-2 max-h-[60vh] overflow-y-auto rounded-xl border border-gray-300 bg-white shadow-xl sm:inset-x-auto sm:left-4 sm:w-80" style={{ top }} onClick={e => e.stopPropagation()}>
-            {tasks.length > 0 && <p className={head}>Tasks for this page</p>}
-            {tasks.map(l => <div key={'t' + l.id} className="flex items-start gap-2 border-b border-gray-100 px-3 py-2"><span className="mt-0.5 rounded bg-green-100 px-1 text-[10px] font-extrabold text-green-800">T</span><span className="min-w-0 flex-1"><span className="block text-[14px] font-bold leading-snug text-gray-900">{t(l.title) || t(l.text)}</span><span className="block text-[11px] font-semibold text-indigo-700">{who(l)}{when(l) ? ` · ${when(l)}` : ''}</span></span></div>)}
-            {rules.length > 0 && <p className={head}>Rules for this page: always apply</p>}
-            {rules.map(l => <div key={'r' + l.id} className="flex items-start gap-2 border-b border-gray-100 px-3 py-2"><span className="mt-0.5 rounded bg-blue-100 px-1 text-[10px] font-extrabold text-blue-800">R</span><span className="min-w-0 flex-1 text-[14px] leading-snug text-gray-900">{t(l.title) || t(l.text)}</span></div>)}
-          </div>
-        </div>, document.body)}
+      <button type="button" onClick={() => setOpen(true)} className="chip-xs !min-h-0 shrink-0 rounded-full border border-amber-400 bg-amber-50 px-2 text-[11px] font-bold leading-5 text-amber-900">✅ To do {n}</button>
+      {open && <TodoTable rows={rows} canEdit={owner} onChanged={load} onClose={() => setOpen(false)} onPick={() => {}} onInfo={r => { if (r.law) setCard(r.law as L) }} />}
+      {card && <TaskRuleCard law={card} onClose={() => setCard(null)} onChanged={load} />}
     </>
   )
 }
