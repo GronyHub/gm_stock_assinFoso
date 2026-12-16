@@ -2,6 +2,7 @@
 import { LAW_TO_CHIP } from '@/lib/flagChipMap'
 import { COLS, STORY, ORIGIN } from './liveColumns'
 import { COLUMN_FIXES, COLUMN_OF_CHIP, type ColumnFixCfg } from '@/lib/columnFixes'
+import EditCell from './EditCell'
 import { isExcluded, type FixExclusion } from '@/lib/fixExclusions'
 import PageAnalytics from '@/components/PageAnalytics'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -719,20 +720,3 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
 const FIX_SORT: Record<string, { key: string; dir: 1 | -1 }> = { nophoto: { key: 'sold90', dir: -1 }, due: { key: 'dueorder', dir: -1 }, cost: { key: 'margin', dir: 1 }, gain: { key: 'netc', dir: 1 }, loss: { key: 'netc', dir: -1 }, vcp: { key: 'vcp', dir: -1 }, below: { key: 'below', dir: -1 }, dead: { key: 'tied', dir: -1 }, short: { key: 'daysleft', dir: 1 } }
 
 // A value in a list cell that changes in place: tap it, change it, and it saves (a list choice saves at once; typed text saves on ✓ or Enter).
-function EditCell({ kind, value, shown, options, save }: { kind: 'text' | 'number' | 'select'; value: string; shown: string; options?: [string, string][]; save: (v: string) => Promise<string | null> }) {
-  const [edit, setEdit] = useState(false)
-  const [v, setV] = useState(value)
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState('')
-  const go = async (val: string) => { setBusy(true); setErr(''); const e = await save(val); setBusy(false); if (e) setErr(e); else setEdit(false) }
-  if (!edit) return <button type="button" onClick={e => { e.stopPropagation(); setV(value); setEdit(true) }} className="block w-full truncate rounded px-0.5 text-left text-gray-800 underline decoration-dotted decoration-gray-300 underline-offset-2">{shown}{err && <span className="text-red-600" title={err}> !</span>}</button>
-  return (
-    <span onClick={e => e.stopPropagation()} className="flex w-full min-w-0 items-center gap-0.5">
-      {kind === 'select'
-        ? <select autoFocus value={v} disabled={busy} onChange={e => { setV(e.target.value); void go(e.target.value) }} onBlur={() => !busy && setEdit(false)} className="!min-h-0 h-6 min-w-0 flex-1 rounded border border-blue-400 bg-white px-0.5 text-[11px]">{!options?.some(o => o[0] === v) && <option value={v}>{shown}</option>}{(options ?? []).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-        : <><input autoFocus type={kind} inputMode={kind === 'number' ? 'decimal' : undefined} value={v} disabled={busy} onChange={e => setV(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void go(v); if (e.key === 'Escape') setEdit(false) }} className="!min-h-0 h-6 min-w-0 flex-1 rounded border border-blue-400 bg-white px-1 text-[11px]" />
-          <button type="button" disabled={busy} onClick={() => void go(v)} className="!min-h-0 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-green-600 p-0 text-[11px] font-bold text-white disabled:opacity-40">✓</button></>}
-      {err && <span className="shrink-0 text-[10px] text-red-600" title={err}>!</span>}
-    </span>
-  )
-}

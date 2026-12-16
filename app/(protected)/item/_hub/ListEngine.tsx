@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObjec
 import { createPortal } from 'react-dom'
 import { ColumnPanel } from '@/components/ColumnSettings'
 import { CountPanel } from '@/components/CountCriteriaSettings'
+import EditCell from './EditCell'
+import { COLUMN_FIXES } from '@/lib/columnFixes'
 import { setSlotEl } from '@/lib/engineSlots'
 import { peekPendingLaw, clearPendingLaw } from '@/lib/pendingLaw'
 import { LAW_AREAS, lawInArea } from '@/lib/lawAreas'
@@ -545,9 +547,9 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
             const count = (c: EngineChip<T>) => chipSrc.filter(c.test).length
             const flagTotal = flags.filter(c => !c.hideRow).reduce((a, c) => a + count(c), 0)
             const todoRows: TodoRow[] = [
-              ...flags.filter(c => !c.hideRow).map(c => { const tl = lawForChip(c.key), nk = `${p.persistKey ?? ''}|${c.key}`, w = ownerOfChip(c.key) ?? (tl?.law_type === 'target' ? whoOfLaw(tl) : null), fc = p.fixColumn?.(c.key); return { key: 'f:' + c.key, kind: isCheck(c.key) ? 'check' as const : 'fix' as const, col: fc?.label ?? '', ord: fc?.ord ?? 99, title: c.label, who: w ? w.replace(/^(manager|ceo|opener|closer)\s+/i, '') : '', pts: tl ? parseViolations(tl.violations).reduce((m, v) => Math.max(m, v.points), 0) : null, n: count(c), how: howto[nk] ?? c.fix?.line ?? '', facts: staffLine(tl), when: '', mgr: isMgrOnly(c.key), chipKey: c.key, law: tl ?? null } }),
-              ...taskLaws.map(l => { const kept = l.kept; return { key: 't:' + l.id, kind: 'task' as const, col: 'Task', ord: 200, title: l.title || l.text, who: whoOfLaw(l).replace(/^(manager|ceo|opener|closer)\s+/i, ''), pts: parseViolations(l.violations).reduce((m, v) => Math.max(m, v.points), 0) || null, n: null, how: '', facts: staffLine(l), when: kept ? (kept.of > 0 ? `${kept.done}/${kept.of}` : kept.last ? 'done' : 'not yet') : l.law_type === 'target' ? 'weekly' : '', mgr: false, law: l } }),
-              ...(lawCats ? pageRules : []).map(l => ({ key: 'r:' + l.id, kind: 'rule' as const, col: 'Rule', ord: 300, title: l.title || l.text, who: '', pts: parseViolations(l.violations).reduce((m, v) => Math.max(m, v.points), 0) || null, n: null, how: '', facts: '', when: '', mgr: false, law: l })),
+              ...flags.filter(c => !c.hideRow).map(c => { const tl = lawForChip(c.key), nk = `${p.persistKey ?? ''}|${c.key}`, w = ownerOfChip(c.key) ?? (tl?.law_type === 'target' ? whoOfLaw(tl) : null), fc = p.fixColumn?.(c.key); return { key: 'f:' + c.key, kind: isCheck(c.key) ? 'check' as const : 'fix' as const, col: fc?.label ?? '', ord: fc?.ord ?? 99, title: c.label, who: w ? w.replace(/^(manager|ceo|opener|closer)\s+/i, '') : '', pts: tl ? parseViolations(tl.violations).reduce((m, v) => Math.max(m, v.points), 0) : null, n: count(c), how: howto[nk] ?? c.fix?.line ?? '', facts: staffLine(tl), when: '', mgr: isMgrOnly(c.key), chipKey: c.key, law: tl ?? null, colId: p.columnOf?.(c.key)?.col, pos: own?.shares?.[nk]?.length ? own.shares[nk] : own?.owners?.[nk] ? [own.owners[nk]] : [], viol: tl ? parseViolations(tl.violations) : [] } }),
+              ...taskLaws.map(l => { const kept = l.kept; return { key: 't:' + l.id, kind: 'task' as const, col: 'Task', ord: 200, title: l.title || l.text, who: whoOfLaw(l).replace(/^(manager|ceo|opener|closer)\s+/i, ''), pts: parseViolations(l.violations).reduce((m, v) => Math.max(m, v.points), 0) || null, n: null, how: '', facts: staffLine(l), when: kept ? (kept.of > 0 ? `${kept.done}/${kept.of}` : kept.last ? 'done' : 'not yet') : l.law_type === 'target' ? 'weekly' : '', mgr: false, law: l, pos: [], viol: parseViolations(l.violations) } }),
+              ...(lawCats ? pageRules : []).map(l => ({ key: 'r:' + l.id, kind: 'rule' as const, col: 'Rule', ord: 300, title: l.title || l.text, who: '', pts: parseViolations(l.violations).reduce((m, v) => Math.max(m, v.points), 0) || null, n: null, how: '', facts: '', when: '', mgr: false, law: l, pos: [], viol: parseViolations(l.violations) })),
             ].sort((a, b) => a.ord - b.ord)
             const activeFlag = flags.find(c => c.key === filter) ?? (negOf && activeBase ? activeBase : undefined), activeInfo = infos.find(c => c.key === filter)
             const allBtn = p.hideAllChip ? null : <button type="button" onClick={() => { setView(null); setFilter('all') }} className={`${chipSlot ? 'chip-xs shrink-0 whitespace-nowrap rounded-full border px-2 text-[11px] font-bold leading-[20px]' : CHIP} ${filter === 'all' && !view ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>All {p.rows.length}</button>
@@ -611,7 +613,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
                 {shownExtras.length > 0 && openBtn('extras', <>{p.extrasLabel ? p.extrasLabel.charAt(0) + p.extrasLabel.slice(1).toLowerCase() : 'Elsewhere'} {shownExtras.length}</>, false, 'red', 'Fix tasks that are fixed on other pages: tap one to open that page')}
                 {p.chipTools}
                 {panel}
-                {todoOpen && typeof document !== 'undefined' && createPortal(<TodoTable rows={todoRows} onClose={() => setTodoOpen(false)} onPick={k => { setFilter(k); setTodoOpen(false) }} onInfo={r => { const chip = r.chipKey ? p.chips.find(c => c.key === r.chipKey) : undefined; if (r.law || chip) setLawCard({ law: r.law ?? null, chip }) }} />, document.body)}
+                {todoOpen && typeof document !== 'undefined' && createPortal(<TodoTable canEdit={owner} onChanged={() => { dropJson('/api/flag-owners'); reloadOwners(); dropJson(`/api/page-laws?cats=${encodeURIComponent(lawCats)}`); reloadLaws() }} rows={todoRows} onClose={() => setTodoOpen(false)} onPick={k => { setFilter(k); setTodoOpen(false) }} onInfo={r => { const chip = r.chipKey ? p.chips.find(c => c.key === r.chipKey) : undefined; if (r.law || chip) setLawCard({ law: r.law ?? null, chip }) }} />, document.body)}
                 {sortList.length > 0 && <button type="button" onClick={() => setSortOpen(o => !o)} aria-haspopup="listbox" aria-expanded={sortOpen} className={`chip-xs max-w-[7rem] shrink-0 truncate whitespace-nowrap rounded-full border px-2 text-[11px] font-bold leading-[20px] ${sort ? 'border-blue-500 bg-blue-50 text-blue-800' : 'border-gray-300 bg-white text-gray-700'}`}>↕ {(() => { const o = sortList.find(x => x.key === sort?.key); return o ? `${o.label} ${sort!.dir === -1 ? '▼' : '▲'}` : sort ? 'Sorted' : 'Sort' })()} ▾</button>}
               </div>
             )
@@ -1175,32 +1177,63 @@ function BelowDays() {
 }
 
 // THE To do page (16 Dec 2026): the fix tasks, checks, scheduled tasks and rules of a page as a table like Rules and tasks, with the name frozen on the left and the figures on
-// swipe pages. The first thing in the frozen cell is the column the fix is centred on.
-export type TodoRow = { key: string; kind: 'fix' | 'check' | 'task' | 'rule'; col: string; ord: number; title: string; who: string; pts: number | null; n: number | null; how: string; facts: string; when: string; mgr: boolean; chipKey?: string; law: FullLaw | null }
-function TodoTable({ rows, onClose, onPick, onInfo }: { rows: TodoRow[]; onClose: () => void; onPick: (chipKey: string) => void; onInfo: (r: TodoRow) => void }) {
-  // Tap a row: the list of items to correct. Hold it: its settings card (16 Dec 2026). A task with nothing open is crossed out.
+// swipe pages. The first thing in the frozen cell is the column the fix is centred on. The settings are columns too: the owner changes them in the cell, staff only read them.
+export type TodoRow = { key: string; kind: 'fix' | 'check' | 'task' | 'rule'; col: string; ord: number; title: string; who: string; pts: number | null; n: number | null; how: string; facts: string; when: string; mgr: boolean; chipKey?: string; law: FullLaw | null; colId?: string; pos: string[]; viol: { text: string; by: string; points: number; dismissal?: boolean }[] }
+type TodoCfg = { off: string[]; on: string[]; confirm: Record<string, { on: boolean; days: number; perDay: number }> }
+const POSITIONS: [string, string][] = [['ceo', 'CEO'], ['manager', 'Manager'], ['opener', 'Opener'], ['closer', 'Closer'], ['staff', 'All staff']]
+const iniOf = (n: string) => { const t = n.trim(); return !t ? '' : /^j/i.test(t) ? t.charAt(0).toUpperCase() + t.slice(1, 2).toLowerCase() : t.charAt(0).toUpperCase() }
+const staffIni = (who: string) => (!who ? '' : /^(all|everyone|staff)/i.test(who.trim()) ? 'All' : who.split(/\s*[·,]\s*/).map(x => iniOf(x.replace(/^(manager|ceo|opener|closer)\s+/i, ''))).filter(Boolean).join('·'))
+function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged }: { rows: TodoRow[]; onClose: () => void; onPick: (chipKey: string) => void; onInfo: (r: TodoRow) => void; canEdit: boolean; onChanged: () => void }) {
+  // Tap a row: the list of items to correct. Hold it: its settings card. A task with nothing open is crossed out.
   const press = useRef<{ t: ReturnType<typeof setTimeout> | null; fired: boolean; x: number; y: number }>({ t: null, fired: false, x: 0, y: 0 })
   const stop = () => { if (press.current.t) { clearTimeout(press.current.t); press.current.t = null } }
   const rowProps = (r: TodoRow) => ({
-    onPointerDown: (e: React.PointerEvent) => { press.current.fired = false; press.current.x = e.clientX; press.current.y = e.clientY; stop(); press.current.t = setTimeout(() => { press.current.t = null; press.current.fired = true; try { navigator.vibrate?.(30) } catch {} ; onInfo(r) }, 500) },
+    onPointerDown: (e: React.PointerEvent) => { if ((e.target as HTMLElement).closest('input,select,button,textarea')) return; press.current.fired = false; press.current.x = e.clientX; press.current.y = e.clientY; stop(); press.current.t = setTimeout(() => { press.current.t = null; press.current.fired = true; try { navigator.vibrate?.(30) } catch {} ; onInfo(r) }, 500) },
     onPointerMove: (e: React.PointerEvent) => { if (press.current.t && Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > 10) stop() },
     onPointerUp: stop, onPointerCancel: stop, onPointerLeave: stop,
     onContextMenu: (e: React.MouseEvent) => { e.preventDefault() },
     onClickCapture: (e: React.MouseEvent) => { if (press.current.fired) { press.current.fired = false; e.preventDefault(); e.stopPropagation() } },
   })
+  const [cfg, setCfg] = useState<TodoCfg | null>(null)
+  const loadCfg = () => { fetch('/api/column-fixes', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const c = (j?.data ?? j)?.cfg; if (c) setCfg({ off: c.off ?? [], on: c.on ?? [], confirm: c.confirm ?? {} }) }).catch(() => {}) }
+  useEffect(loadCfg, [])
+  const patch = async (body: Record<string, unknown>): Promise<string | null> => {
+    const r = await fetch('/api/column-fixes', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null)
+    if (!r || !r.ok) { const j = await r?.json().catch(() => null); return (j as { error?: string } | null)?.error ?? 'Could not save.' }
+    loadCfg(); onChanged(); window.dispatchEvent(new CustomEvent('column-fixes-saved')); return null
+  }
   const done = (r: TodoRow) => r.n === 0
+  const mine = (r: TodoRow) => !!r.colId && !!COLUMN_FIXES[r.colId]   // a row whose settings are kept per column
+  const isFix = (r: TodoRow) => r.kind === 'fix' && mine(r) && COLUMN_FIXES[r.colId as string].chip === r.chipKey
+  const isChk = (r: TodoRow) => r.kind === 'check' && mine(r) && !!COLUMN_FIXES[r.colId as string].confirm
+  const conf = (r: TodoRow) => (r.colId ? cfg?.confirm?.[r.colId] : undefined)
+  const onOf = (r: TodoRow) => { const f = COLUMN_FIXES[r.colId as string]; return !cfg || !f ? true : f.generic ? cfg.on.includes(f.chip) : !cfg.off.includes(f.chip) }
+  const dash = <span className="text-gray-300">—</span>
   const KIND: Record<TodoRow['kind'], string> = { fix: 'Fix', check: 'Check', task: 'Task', rule: 'Rule' }
   const cols: Record<string, EngineCol<TodoRow>> = {
-    who: { label: 'Who', w: 58, align: 'left', render: r => <span className={`truncate text-[10px] font-semibold ${done(r) ? 'text-gray-400 line-through' : 'text-indigo-700'}`}>{r.who || '—'}</span> },
-    pts: { label: 'Pts', w: 24, render: r => (r.pts ? <span className="text-[11px] font-bold text-red-700">{r.pts}</span> : <span className="text-gray-300">—</span>) },
-    open: { label: 'Open', w: 40, render: r => (r.n == null ? <span className="text-gray-300">—</span> : <button type="button" onClick={e => { e.stopPropagation(); if (r.chipKey) onPick(r.chipKey) }} className={`chip-xs !min-h-0 h-4 w-10 rounded-full text-center text-[10px] font-bold leading-4 ${r.n === 0 ? 'bg-gray-100 text-gray-400' : r.kind === 'check' ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-700'}`}>{r.n > 999 ? '999+' : r.n}</button>) },
+    who: { label: 'Staff', w: 44, align: 'left', render: r => <span title={r.who} className={`truncate text-[10px] font-extrabold ${done(r) ? 'text-gray-400 line-through' : 'text-indigo-700'}`}>{staffIni(r.who) || '—'}</span> },
+    pts: { label: 'Pts', w: 24, render: r => (r.pts ? <span className="text-[11px] font-bold text-red-700">{r.pts}</span> : dash) },
+    open: { label: 'Open', w: 40, render: r => (r.n == null ? dash : <button type="button" onClick={e => { e.stopPropagation(); if (r.chipKey) onPick(r.chipKey) }} className={`chip-xs !min-h-0 h-4 w-10 rounded-full text-center text-[10px] font-bold leading-4 ${r.n === 0 ? 'bg-gray-100 text-gray-400' : r.kind === 'check' ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-700'}`}>{r.n > 999 ? '999+' : r.n}</button>) },
     kind: { label: 'Kind', w: 38, align: 'left', render: r => <span className={`rounded px-1 text-[9px] font-extrabold uppercase ${r.kind === 'check' ? 'bg-sky-100 text-sky-800' : r.kind === 'rule' ? 'bg-blue-100 text-blue-800' : r.kind === 'task' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>{KIND[r.kind]}</span> },
     when: { label: 'Done', w: 38, render: r => <span className="text-[10px] text-gray-700">{r.when || '—'}</span> },
+    vwhat: { label: 'What breaks it', w: 250, align: 'left', render: r => <span className="truncate text-[10px] text-gray-700" title={r.viol.map(v => v.text).join(' · ')}>{r.viol.length ? r.viol.map(v => v.text).join(' · ') : '—'}</span> },
+    vby: { label: 'Found by', w: 48, align: 'left', render: r => <span className="text-[10px] text-gray-700">{r.viol.length ? Array.from(new Set(r.viol.map(v => (v.by === 'app' ? 'App' : 'Mgr')))).join('·') : '—'}</span> },
+    vn: { label: 'Lines', w: 34, render: r => <span className="text-[10px] text-gray-700">{r.viol.length || '—'}</span> },
+    vmax: { label: 'Max', w: 30, render: r => (r.viol.length ? <span className="text-[10px] font-bold text-red-700">{r.viol.reduce((m, v) => Math.max(m, v.points), 0)}</span> : dash) },
+    vdis: { label: 'Dismissal', w: 50, render: r => (r.viol.some(v => v.dismissal) ? <span className="text-[10px] font-extrabold text-red-700">YES</span> : dash) },
     how: { label: 'How to fix it', w: 260, align: 'left', render: r => <span className="truncate text-[10px] text-gray-600" title={r.how}>{r.how || '—'}</span> },
     facts: { label: 'Points and clock-in', w: 200, align: 'left', render: r => <span className="truncate text-[10px] font-semibold text-red-700" title={r.facts}>{r.facts || '—'}</span> },
+    // The settings, as columns: the owner changes a value in its cell, staff read it.
+    s_on: { label: 'On', w: 30, render: r => (isFix(r) ? (canEdit ? <input type="checkbox" checked={onOf(r)} onChange={e => void patch({ col: r.colId, on: e.target.checked })} onClick={e => e.stopPropagation()} aria-label={`${r.title}: on`} className="h-4 w-4" /> : <span className="text-[11px]">{onOf(r) ? '✓' : '–'}</span>) : isChk(r) && r.colId === 'ptype' && conf(r) ? (canEdit ? <input type="checkbox" checked={!!conf(r)?.on} onChange={e => void patch({ col: r.colId, confirm: { ...conf(r), on: e.target.checked } })} onClick={e => e.stopPropagation()} aria-label={`${r.title}: on`} className="h-4 w-4" /> : <span className="text-[11px]">{conf(r)?.on ? '✓' : '–'}</span>) : dash) },
+    s_staff: { label: 'Staff', w: 84, align: 'left', render: r => (isFix(r) ? (canEdit ? <EditCell kind="select" value={r.pos[0] ?? ''} shown={staffIni(r.who) || 'none'} options={[['', 'Nobody'], ...POSITIONS]} save={v => patch({ col: r.colId, who: v ? [v] : [] })} /> : <span className="text-[10px] font-bold text-indigo-700">{staffIni(r.who) || '—'}</span>) : dash) },
+    s_pts: { label: 'Pts', w: 46, render: r => (isFix(r) && r.law ? (canEdit ? <EditCell kind="number" value={String(r.pts ?? 0)} shown={String(r.pts ?? 0)} save={v => patch({ col: r.colId, points: Number(v) })} /> : <span className="text-[11px] font-bold text-red-700">{r.pts ?? 0}</span>) : dash) },
+    s_days: { label: 'Lasts (d)', w: 54, render: r => (isChk(r) && conf(r) ? (canEdit ? <EditCell kind="number" value={String(conf(r)?.days ?? 0)} shown={String(conf(r)?.days ?? 0)} save={v => patch({ col: r.colId, confirm: { ...conf(r), days: Number(v) } })} /> : <span className="text-[11px]">{conf(r)?.days ?? 0}</span>) : dash) },
+    s_per: { label: 'Per day', w: 54, render: r => (isChk(r) && conf(r) ? (canEdit ? <EditCell kind="number" value={String(conf(r)?.perDay ?? 0)} shown={String(conf(r)?.perDay ?? 0)} save={v => patch({ col: r.colId, confirm: { ...conf(r), perDay: Number(v) } })} /> : <span className="text-[11px]">{conf(r)?.perDay ?? 0}</span>) : dash) },
   }
   const pages: EnginePage[] = [
-    { title: 'Now', line: 'Tap a row to see its items and correct them. Hold a row for its settings. A crossed-out row has nothing open.', keys: ['who', 'pts', 'open', 'kind', 'when'], how: [{ what: 'Open', text: 'Red: items still to fix. Green: items to look at again.' }] },
+    { title: 'Now', line: 'Tap a row to see its items and correct them. Hold a row for its card. A crossed-out row has nothing open.', keys: ['who', 'pts', 'open', 'kind', 'when'], how: [{ what: 'Staff', text: 'Who it belongs to, by initials.' }, { what: 'Open', text: 'Red: items still to fix. Green: items to look at again.' }] },
+    { title: 'Violations', line: 'What breaks it, who finds it, and how heavy it is.', keys: ['vwhat', 'vby', 'vn', 'vmax', 'vdis'], how: [{ what: 'Found by', text: 'App: the app notices it. Mgr: a manager logs it.' }, { what: 'Dismissal', text: 'YES when one of its lines can end in dismissal.' }], wide: true },
+    { title: 'Settings', line: canEdit ? 'Tap a value to change it. The same for everyone.' : 'The settings, read only.', keys: ['s_on', 's_staff', 's_pts', 's_days', 's_per'], how: [{ what: 'On', text: 'Switches the fix task on or off.' }, { what: 'Lasts (d)', text: 'Days a confirmation lasts before the item comes back (0 = never).' }, { what: 'Per day', text: 'Most items shown a day for a check (0 = no limit).' }] },
     { title: 'How', line: 'How to fix it, and the points and clock-in rule.', keys: ['how', 'facts'], how: [], wide: true },
   ]
   return (
