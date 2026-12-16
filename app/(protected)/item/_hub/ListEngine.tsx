@@ -1409,7 +1409,7 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
     <div className="fixed inset-0 z-[80] flex flex-col bg-white" role="dialog" aria-label="To do">
       <div className="flex items-center gap-2 bg-slate-800 px-3 py-1 text-white"><span className="min-w-0 flex-1 text-[13px] font-bold">✅ To do</span><button type="button" onClick={onClose} className="chip-xs !min-h-0 rounded-full border border-white/60 px-3 text-[11px] font-bold leading-5">Close</button></div>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <ListEngine<TodoRow> noFlagsColumn noLawsPage searchToggle chips={[]} rows={rows} rowKey={r => r.key} persistKey="todo-table" leftHeader="Column · To do" leftWidth={124} rowProps={rowProps}
+        <ListEngine<TodoRow> frozen={["who"]} noFlagsColumn noLawsPage searchToggle chips={[]} rows={rows} rowKey={r => r.key} persistKey="todo-table" leftHeader="Column · To do" leftWidth={124} rowProps={rowProps}
           leftSort={r => r.title.toLowerCase()} searchText={r => `${r.col} ${r.title} ${r.who}`} hideAllChip
           leftCell={r => <span className="flex min-w-0 items-center gap-0.5 pl-1 pr-0.5"><span className="w-7 shrink-0 truncate text-[7px] font-extrabold uppercase tracking-tighter text-slate-500">{r.col}</span><span className={`min-w-0 truncate text-[11px] font-semibold ${done(r) ? 'text-gray-400 line-through' : 'text-gray-900'}`}>{r.mgr ? '🔒 ' : ''}{r.title}</span></span>}
           cols={cols} pages={pages} onRowClick={r => { if (r.key.startsWith('g:')) return; if (r.chipKey) onPick(r.chipKey); else onInfo(r) }} emptyText="Nothing to do here."
