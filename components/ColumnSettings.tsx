@@ -7,7 +7,7 @@ type Conf = { on: boolean; days: number; perDay: number }
 type Info = { fix: { label: string; chip: string; generic?: boolean; noFix?: boolean; confirm?: string; what: string }; on: boolean; who: string[]; points: number | null; lawId: number | null; confirm: Conf | null }
 const POS: [string, string][] = [['ceo', 'CEO'], ['manager', 'Manager'], ['opener', 'Opener'], ['closer', 'Closer'], ['staff', 'All staff, each their own share']]
 
-export function ColumnPanel({ col, onSaved, hidePoints }: { col: string; onSaved?: () => void; hidePoints?: boolean }) {
+export function ColumnPanel({ col, onSaved, hidePoints, tasks }: { col: string; onSaved?: () => void; hidePoints?: boolean; tasks?: { label: string; check: boolean; n: number; go: () => void }[] }) {
   const [i, setI] = useState<Info | null>(null), [on, setOn] = useState(false), [who, setWho] = useState<string[]>([]), [pts, setPts] = useState<number | null>(null), [cf, setCf] = useState<Conf>({ on: false, days: 0, perDay: 0 }), [busy, setBusy] = useState(false), [bad, setBad] = useState(false), [saved, setSaved] = useState(false)
   useEffect(() => {
     setI(null); setBad(false)
@@ -25,6 +25,11 @@ export function ColumnPanel({ col, onSaved, hidePoints }: { col: string; onSaved
   return (
     <div className="overflow-hidden rounded-xl border border-gray-200 bg-white text-gray-900">
       <p className="border-b border-gray-200 bg-gray-50 px-3 py-1.5 text-[13px] font-bold">{i.fix.label} column: settings <span className="font-normal text-gray-500">(the same for everyone)</span></p>
+      {tasks && tasks.length > 0 && <div className="border-b border-gray-100">
+        <p className="px-3 pt-1.5 text-[11px] font-extrabold uppercase tracking-wide text-slate-600">{tasks.length === 1 ? '1 task' : `${tasks.length} tasks`} on this column</p>
+        {tasks.map(t => <button key={t.label} type="button" onClick={t.go} className="flex w-full items-center gap-2 px-3 py-1 text-left"><span className={`shrink-0 rounded px-1 text-[10px] font-extrabold uppercase ${t.check ? 'bg-sky-100 text-sky-800' : 'bg-red-100 text-red-800'}`}>{t.check ? 'check' : 'fix'}</span><span className="min-w-0 flex-1 truncate text-[13px] font-bold text-gray-900">{t.label}</span><span className={`shrink-0 rounded-full px-2 text-[12px] font-bold ${t.check ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-700'}`}>{t.n > 999 ? '999+' : t.n}</span></button>)}
+        <p className="px-3 pb-1.5 text-[11px] text-gray-500">The fix is for items with nothing set; the check is for items that look right and are looked at again from time to time (set below). Tap one to show its items.</p>
+      </div>}
             {!i.fix.noFix && <>
             <div className="border-b border-gray-100 px-3 py-2">
               <label className="flex items-center gap-2 text-[14px] font-bold text-gray-900"><input type="checkbox" checked={on} onChange={() => setOn(v => !v)} />{i.fix.generic ? 'Empty values are a To fix task' : 'This is a To fix task'}</label>
