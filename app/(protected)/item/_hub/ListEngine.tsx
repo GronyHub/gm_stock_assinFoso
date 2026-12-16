@@ -314,6 +314,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const colBtn = (c?: EngineChip<T> | null) => { const o = c ? colOf(c.key) : null; if (o?.col === 'eint') return <div className="mt-2"><CountPanel /></div>; if (o?.col) return <div className="mt-2"><ColumnPanel col={o.col} hidePoints tasks={p.chips.filter(x => x.kind === 'flag' && p.columnOf?.(x.key)?.col === o.col).map(x => ({ label: x.label, check: isCheck(x.key), n: everyRow.filter(x.test).length, go: () => { setLawCard(null); setMenu(null); setFilter(x.key) } }))} /></div>; return o ? <button type="button" onClick={() => { setLawCard(null); setMenu(null); o.open() }} className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-left text-[13px] font-bold text-slate-800">⚙ Who, points and when: change in the {o.label} column settings</button> : null }
   // Holding a column's header (owner and Joe) opens the task card of the fix task behind it, with the column's own settings inside: the one place for the column.
   const [colSheet, setColSheet] = useState<string | null>(null)
+  const [todoOpen, setTodoOpen] = useState(false)   // the To do page: a table like Rules and tasks (16 Dec 2026)
   const colEvt = useRef<(e: Event, forceCol?: string) => void>(() => {})
   colEvt.current = (e: Event, forceCol?: string) => {
     if (!owner) return
@@ -543,6 +544,11 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
             const shownExtras = (p.extras ?? []).filter(x => x.n > 0)
             const count = (c: EngineChip<T>) => chipSrc.filter(c.test).length
             const flagTotal = flags.filter(c => !c.hideRow).reduce((a, c) => a + count(c), 0)
+            const todoRows: TodoRow[] = [
+              ...flags.filter(c => !c.hideRow).map(c => { const tl = lawForChip(c.key), nk = `${p.persistKey ?? ''}|${c.key}`, w = ownerOfChip(c.key) ?? (tl?.law_type === 'target' ? whoOfLaw(tl) : null), fc = p.fixColumn?.(c.key); return { key: 'f:' + c.key, kind: isCheck(c.key) ? 'check' as const : 'fix' as const, col: fc?.label ?? '', ord: fc?.ord ?? 99, title: c.label, who: w ? w.replace(/^(manager|ceo|opener|closer)\s+/i, '') : '', pts: tl ? parseViolations(tl.violations).reduce((m, v) => Math.max(m, v.points), 0) : null, n: count(c), how: howto[nk] ?? c.fix?.line ?? '', facts: staffLine(tl), when: '', mgr: isMgrOnly(c.key), chipKey: c.key, law: tl ?? null } }),
+              ...taskLaws.map(l => { const kept = l.kept; return { key: 't:' + l.id, kind: 'task' as const, col: 'Task', ord: 200, title: l.title || l.text, who: whoOfLaw(l).replace(/^(manager|ceo|opener|closer)\s+/i, ''), pts: parseViolations(l.violations).reduce((m, v) => Math.max(m, v.points), 0) || null, n: null, how: '', facts: staffLine(l), when: kept ? (kept.of > 0 ? `${kept.done}/${kept.of}` : kept.last ? 'done' : 'not yet') : l.law_type === 'target' ? 'weekly' : '', mgr: false, law: l } }),
+              ...(lawCats ? pageRules : []).map(l => ({ key: 'r:' + l.id, kind: 'rule' as const, col: 'Rule', ord: 300, title: l.title || l.text, who: '', pts: parseViolations(l.violations).reduce((m, v) => Math.max(m, v.points), 0) || null, n: null, how: '', facts: '', when: '', mgr: false, law: l })),
+            ].sort((a, b) => a.ord - b.ord)
             const activeFlag = flags.find(c => c.key === filter) ?? (negOf && activeBase ? activeBase : undefined), activeInfo = infos.find(c => c.key === filter)
             const allBtn = p.hideAllChip ? null : <button type="button" onClick={() => { setView(null); setFilter('all') }} className={`${chipSlot ? 'chip-xs shrink-0 whitespace-nowrap rounded-full border px-2 text-[11px] font-bold leading-[20px]' : CHIP} ${filter === 'all' && !view ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>All {p.rows.length}</button>
             const chipBtn = (c: EngineChip<T>) => {
@@ -551,7 +557,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
             }
             const CH = chipSlot ? 'chip-xs shrink-0 whitespace-nowrap rounded-full border px-2 text-[11px] font-bold leading-[20px]' : CHIP
             const openBtn = (key: 'flag' | 'info' | 'views' | 'extras' | 'rules', label: ReactNode, active: boolean, tone: 'amber' | 'sky' | 'slate' | 'red', title: string) => (
-              <button type="button" aria-haspopup="listbox" aria-expanded={menu?.key === key} title={title} onClick={ev => { const r = ev.currentTarget.getBoundingClientRect(); setMenu(m => (m?.key === key ? null : { key, top: r.bottom + 4 })) }}
+              <button type="button" aria-haspopup="listbox" aria-expanded={menu?.key === key} title={title} onClick={ev => { if (key === 'flag') { setMenu(null); setTodoOpen(true); return } const r = ev.currentTarget.getBoundingClientRect(); setMenu(m => (m?.key === key ? null : { key, top: r.bottom + 4 })) }}
                 className={`${CH} ${active ? (tone === 'amber' ? 'border-amber-600 bg-amber-600 text-white' : tone === 'sky' ? 'border-sky-700 bg-sky-700 text-white' : tone === 'red' ? 'border-red-600 bg-red-600 text-white' : 'border-slate-700 bg-slate-700 text-white') : tone === 'amber' ? 'border-amber-400 bg-amber-50 text-amber-900' : tone === 'sky' ? 'border-sky-300 bg-sky-50 text-sky-900' : tone === 'red' ? 'border-red-300 bg-red-50 text-red-900' : 'border-slate-300 bg-white text-slate-700'}`}>{label} ▾</button>
             )
             const levels = Array.from(new Set(p.chips.map(c => c.level ?? '_')))
@@ -605,6 +611,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
                 {shownExtras.length > 0 && openBtn('extras', <>{p.extrasLabel ? p.extrasLabel.charAt(0) + p.extrasLabel.slice(1).toLowerCase() : 'Elsewhere'} {shownExtras.length}</>, false, 'red', 'Fix tasks that are fixed on other pages: tap one to open that page')}
                 {p.chipTools}
                 {panel}
+                {todoOpen && typeof document !== 'undefined' && createPortal(<TodoTable rows={todoRows} onClose={() => setTodoOpen(false)} onPick={k => { setFilter(k); setTodoOpen(false) }} onInfo={r => { const chip = r.chipKey ? p.chips.find(c => c.key === r.chipKey) : undefined; if (r.law || chip) setLawCard({ law: r.law ?? null, chip }) }} />, document.body)}
                 {sortList.length > 0 && <button type="button" onClick={() => setSortOpen(o => !o)} aria-haspopup="listbox" aria-expanded={sortOpen} className={`chip-xs max-w-[7rem] shrink-0 truncate whitespace-nowrap rounded-full border px-2 text-[11px] font-bold leading-[20px] ${sort ? 'border-blue-500 bg-blue-50 text-blue-800' : 'border-gray-300 bg-white text-gray-700'}`}>↕ {(() => { const o = sortList.find(x => x.key === sort?.key); return o ? `${o.label} ${sort!.dir === -1 ? '▼' : '▲'}` : sort ? 'Sorted' : 'Sort' })()} ▾</button>}
               </div>
             )
@@ -1163,6 +1170,38 @@ function BelowDays() {
       <p className="font-bold text-gray-900">🔒 How far back to look · owners only</p>
       <p className="text-[12px] text-gray-500">Now: the last {cur} days. Older below-cost days stay in each item's Item 360. A change shows within a few minutes.</p>
       <div className="flex items-center gap-2"><input type="number" inputMode="numeric" min={1} value={v} placeholder={String(cur)} onChange={e => setV(e.target.value)} className="w-24 rounded border border-gray-300 px-2 py-1" /><span>days</span><button type="button" onClick={() => void save()} className="rounded-full bg-blue-600 px-3 py-1 text-[12px] font-bold text-white">Save</button>{ok && <span className="text-[12px] font-bold text-green-700">✓ Saved</span>}</div>
+    </div>
+  )
+}
+
+// THE To do page (16 Dec 2026): the fix tasks, checks, scheduled tasks and rules of a page as a table like Rules and tasks, with the name frozen on the left and the figures on
+// swipe pages. The first thing in the frozen cell is the column the fix is centred on.
+export type TodoRow = { key: string; kind: 'fix' | 'check' | 'task' | 'rule'; col: string; ord: number; title: string; who: string; pts: number | null; n: number | null; how: string; facts: string; when: string; mgr: boolean; chipKey?: string; law: FullLaw | null }
+function TodoTable({ rows, onClose, onPick, onInfo }: { rows: TodoRow[]; onClose: () => void; onPick: (chipKey: string) => void; onInfo: (r: TodoRow) => void }) {
+  const KIND: Record<TodoRow['kind'], string> = { fix: 'Fix', check: 'Check', task: 'Task', rule: 'Rule' }
+  const cols: Record<string, EngineCol<TodoRow>> = {
+    who: { label: 'Who', w: 64, align: 'left', render: r => <span className="truncate text-[10px] font-semibold text-indigo-700">{r.who || '—'}</span> },
+    pts: { label: 'Pts', w: 30, render: r => (r.pts ? <span className="text-[11px] font-bold text-red-700">{r.pts}</span> : <span className="text-gray-300">—</span>) },
+    open: { label: 'Open', w: 52, render: r => (r.n == null ? <span className="text-gray-300">—</span> : <button type="button" onClick={e => { e.stopPropagation(); if (r.chipKey) onPick(r.chipKey) }} className={`chip-xs !min-h-0 h-4 w-10 rounded-full text-center text-[10px] font-bold leading-4 ${r.n === 0 ? 'bg-gray-100 text-gray-400' : r.kind === 'check' ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-700'}`}>{r.n > 999 ? '999+' : r.n}</button>) },
+    kind: { label: 'Kind', w: 44, align: 'left', render: r => <span className={`rounded px-1 text-[9px] font-extrabold uppercase ${r.kind === 'check' ? 'bg-sky-100 text-sky-800' : r.kind === 'rule' ? 'bg-blue-100 text-blue-800' : r.kind === 'task' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>{KIND[r.kind]}</span> },
+    when: { label: 'Done', w: 52, render: r => <span className="text-[10px] text-gray-700">{r.when || '—'}</span> },
+    how: { label: 'How to fix it', w: 260, align: 'left', render: r => <span className="truncate text-[10px] text-gray-600" title={r.how}>{r.how || '—'}</span> },
+    facts: { label: 'Points and clock-in', w: 200, align: 'left', render: r => <span className="truncate text-[10px] font-semibold text-red-700" title={r.facts}>{r.facts || '—'}</span> },
+  }
+  const pages: EnginePage[] = [
+    { title: 'Now', line: 'Who it belongs to, its points and how many are open. Tap a row for its card; tap the number to show those items.', keys: ['who', 'pts', 'open'], how: [{ what: 'Open', text: 'Red: items still to fix. Green: items to look at again.' }] },
+    { title: 'Kind', line: 'What kind it is, and how a scheduled task is going.', keys: ['kind', 'when'], how: [] },
+    { title: 'How', line: 'How to fix it, and the points and clock-in rule.', keys: ['how', 'facts'], how: [], wide: true },
+  ]
+  return (
+    <div className="fixed inset-0 z-[80] flex flex-col bg-white" role="dialog" aria-label="To do">
+      <div className="flex items-center gap-2 bg-slate-800 px-3 py-1 text-white"><span className="min-w-0 flex-1 text-[13px] font-bold">✅ To do</span><button type="button" onClick={onClose} className="chip-xs !min-h-0 rounded-full border border-white/60 px-3 text-[11px] font-bold leading-5">Close</button></div>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <ListEngine<TodoRow> noFlagsColumn noLawsPage searchToggle chips={[]} rows={rows} rowKey={r => r.key} persistKey="todo-table" leftHeader="Column · To do" leftWidth={170}
+          leftSort={r => r.title.toLowerCase()} searchText={r => `${r.col} ${r.title} ${r.who}`} hideAllChip
+          leftCell={r => <span className="flex min-w-0 items-center gap-1 pl-1.5 pr-1"><span className="w-11 shrink-0 truncate text-[8px] font-extrabold uppercase tracking-tight text-slate-500">{r.col}</span><span className="min-w-0 truncate text-[11px] font-semibold text-gray-900">{r.mgr ? '🔒 ' : ''}{r.title}</span></span>}
+          cols={cols} pages={pages} onRowClick={onInfo} emptyText="Nothing to do here." />
+      </div>
     </div>
   )
 }
