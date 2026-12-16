@@ -518,7 +518,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const chips: EngineChip<Row>[] = FILTERS.filter(f => countMode ? COUNT_KEYS.includes(f.key) : !['due', 'neg', 'over90', 'never', 'vcp', 'below', 'unlinked', 'unkqty'].includes(f.key)).map(f => {
     const fx = countMode ? undefined : FIX[f.key]
     return { key: f.key, label: f.label, level: 'items', kind: f.kind, about: ABOUT[f.key], pair: PAIR[f.key],  tool: f.key === 'due' ? { icon: '📋', label: 'Count records and history', onClick: () => { setRecMode('list'); setRecordsOpen(true) } } : undefined, test: checkKinds.includes(f.key) ? (r: Row) => f.test(r) && !confirmed(f.key, r) && !leftOut(f.key, r) : (r: Row) => f.test(r) && !leftOut(f.key, r), sort: FIX_SORT[f.key] ?? (f.key === 'neg' ? { key: 'soh', dir: 1 } : f.key === 'over90' ? { key: 'dueorder', dir: -1 } : undefined),
-      fix: fx ? { title: fx.title, line: fx.line, keys: [...fx.keys.map(k => (k === 'why' ? 'why_' + f.key : k)), ...(checkKinds.includes(f.key) ? ['ok'] : [])] as string[], how: fx.how } : undefined }
+      fix: fx ? { title: fx.title, line: fx.line, keys: [...fx.keys.map(k => (k === 'why' ? 'why_' + f.key : k)), ] as string[], how: fx.how } : undefined }
   })
 
   const boxCls = 'min-w-0 h-5 rounded border border-gray-300 bg-white px-1 py-0 flex items-center gap-0.5 focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-200'
@@ -643,12 +643,32 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   }
 
   const [recMode, setRecMode] = useState<'list' | 'manual' | 'stats'>('list')   // the records sheet: the compact list, or the full tool with the Manual Count form
+  // A check is answered once for the whole list, not item by item (16 Dec 2026): "Have you checked that all 450 items are in the right group?" Yes confirms every item listed.
+  const [activeChip, setActiveChip] = useState('all')
+  const [notYet, setNotYet] = useState<string[]>([])
+  const checkF = !countMode && checkKinds.includes(activeChip) ? FILTERS.find(f => f.key === activeChip) : undefined
+  const listedCheck = checkF ? allRows.filter(r => checkF.test(r) && !confirmed(activeChip, r) && !leftOut(activeChip, r)) : []
+  const CHECK_WORDS: Record<string, string> = { grpok: 'are in the right group', spok: 'have the right selling price', tpok: 'have the right type (Good or Service)' }
+  const confirmAll = async () => {
+    const n = listedCheck.length
+    if (!window.confirm(`Confirm that all ${n} items ${CHECK_WORDS[activeChip] ?? 'look fine'}?`)) return
+    const res = await fetch('/api/item-confirmations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: activeChip, note: `All ${n} confirmed together`, items: listedCheck.map(r => ({ item_id: r.item.id, signature: sigOf(activeChip, r) })) }) }).catch(() => null)
+    if (!res || !res.ok) { const d = await res?.json().catch(() => ({})); window.alert((d as { error?: string })?.error ?? 'Could not save.'); return }
+    dropJson('/api/item-confirmations'); reloadConf()
+  }
+  const checkBar = checkF && h.isOwnerOrJoe && listedCheck.length > 0 && !notYet.includes(activeChip) ? (
+    <div className="flex items-center gap-1.5 border-b border-sky-200 bg-sky-50 px-1.5 py-1" role="group" aria-label="Confirm the whole list">
+      <span className="min-w-0 flex-1 text-[11px] font-semibold leading-snug text-sky-900">Have you checked that all {listedCheck.length} items {CHECK_WORDS[activeChip] ?? 'look fine'}? Change any wrong one first (tap it).</span>
+      <button type="button" onClick={() => void confirmAll()} className="chip-xs !min-h-0 shrink-0 rounded-full bg-green-600 px-2.5 text-[11px] font-bold leading-5 text-white">Yes, all {listedCheck.length}</button>
+      <button type="button" onClick={() => setNotYet(v => [...v, activeChip])} className="chip-xs !min-h-0 shrink-0 rounded-full border border-gray-300 bg-white px-2 text-[11px] font-bold leading-5 text-gray-700">Not yet</button>
+    </div>
+  ) : null
   const [todayOn, setTodayOn] = useState(false)   // the Today strip: off unless the owner switches it on (Settings > Today strip on Live)
   useEffect(() => {
     const load = () => { fetch('/api/shop-settings', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => setTodayOn(!!(j?.data ?? j)?.liveTodayStrip)).catch(() => {}) }
     load(); window.addEventListener('live-today-strip-changed', load); return () => window.removeEventListener('live-today-strip-changed', load)
   }, [])
-  const topSlot = !countMode && todayOn && today.length > 0 ? (
+  const topSlot = checkBar ?? (!countMode && todayOn && today.length > 0 ? (
     <div className="flex items-center gap-1 overflow-x-auto border-b border-amber-200 bg-amber-50 px-1.5 py-0.5" role="group" aria-label="Today's tasks">
       <span className="shrink-0 text-[11px] font-bold uppercase text-amber-800">Today</span>
       {today.map(t => (
@@ -659,7 +679,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
       ))}
       {moreInWaiting > 0 && <span className="shrink-0 whitespace-nowrap text-[12px] text-amber-800">+{moreInWaiting} more in Me</span>}
     </div>
-  ) : null
+  ) : null)
   const titleExtra = <span className="flex shrink-0 items-center gap-1">{h.renderLiveModeIcons()}</span>   // WIC/GMC, MI, Job and Analytics as small icons on the title bar; Pictures on/off is menuItems
 
   return (
@@ -668,7 +688,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
         noLawsPage={!countMode} fixColumn={k => FIX_COLUMN[k] ?? (Object.values(COLUMN_FIXES).find(f => f.chip === k) ? { label: Object.values(COLUMN_FIXES).find(f => f.chip === k)!.label.split(' ')[0], ord: 14 } : null)} chipOfCol={c => (c === 'eint' ? 'due' : COLUMN_FIXES[c]?.chip || null)} colInfo={c => (COLUMN_FIXES[c] ? { chip: COLUMN_FIXES[c].generic ? COLUMN_FIXES[c].chip : '', label: COLUMN_FIXES[c].label, what: COLUMN_FIXES[c].what } : null)} sourceOf={k => { const to = SOURCE_OF_CHIP[k]; if (!to) return null; return { label: to === 'bills' ? 'Bills' : 'Sales Log', open: () => (h as never as { jumpToLiveSaleTab: (v: string) => void }).jumpToLiveSaleTab(to) } }} columnOf={k => { const c = COLUMN_OF_CHIP[k]; if (!c) return null; return { col: c, label: c === 'eint' ? 'Count every' : COLUMN_FIXES[c]?.label ?? c, open: () => window.dispatchEvent(new CustomEvent(c === 'eint' ? 'open-count-criteria' : 'open-column-settings', { detail: { col: c }, cancelable: true })) } }} flagKeyMap={LAW_TO_CHIP} chipsSlotId={countMode ? undefined : 'live-chip-slot'} menuItems={[{ label: picsOn ? 'Hide item pictures' : 'Show item pictures', icon: '🖼', on: picsOn, onClick: togglePics }]} leftCell={leftCell} cols={cols} pages={pages} chips={chips} levelLabels={{ items: 'ITEMS' }} extrasLabel="ELSEWHERE" extras={EXTRAS} chipsOneLine
         customHeader={customHeader} customCell={customCell}
         rowProps={r => pressProps(r.item.id)} rowFill={r => (liveSelectedIds.includes(r.item.id) ? 'bg-green-100' : undefined)}
-        chipGroups={undefined} onShownRows={rs => { liveOrder.ids = rs.map(r => r.item.id) }} onFilterChange={k => { liveFilterRef.current = k }} onRowClick={r => { setLiveGridEditStartTab('overview'); openEditGridItem(r.item.id) }}
+        chipGroups={undefined} onShownRows={rs => { liveOrder.ids = rs.map(r => r.item.id) }} onFilterChange={k => { liveFilterRef.current = k; setActiveChip(k) }} onRowClick={r => { setLiveGridEditStartTab('overview'); openEditGridItem(r.item.id) }}
         edgeClass={r => (r.overdue ? 'border-l-red-500' : r.due ? 'border-l-amber-400' : r.flags.length ? 'border-l-orange-400' : 'border-l-transparent')}
         topSlot={topSlot} titleExtra={countMode ? (<><PageGuide page="counts" /><button type="button" onClick={() => { setRecMode('manual'); setRecordsOpen(true); setTimeout(() => window.dispatchEvent(new CustomEvent('open-manual-count')), 500) }} className="chip-sm shrink-0 rounded-full bg-blue-600 px-2.5 py-0.5 text-[11px] font-bold text-white">＋ Manual count</button></>) : titleExtra} controlRef={ctl} startFilter={countMode ? 'due' : undefined} hideAllChip={countMode}
         emptyText="No items match this filter." />
