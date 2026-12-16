@@ -363,7 +363,7 @@ export default function HubLogList({ h, onOpenDay, lens = 'sales' }: { h: HubCtx
   }, [rows, cash_, waWeeks]) // eslint-disable-line react-hooks/exhaustive-deps
   const actRow = actDate ? rows.find(r => r.date === actDate && r.kind === 'day') ?? null : null
   const yesterday = () => new Date(Date.now() - 86400000).toISOString().slice(0, 10)
-  const stripBtn = 'chip-sm shrink-0 whitespace-nowrap rounded-full border border-green-600 bg-white px-2.5 py-0.5 text-[11px] font-bold text-green-800'
+  const stripBtn = 'chip-xs shrink-0 whitespace-nowrap rounded-full border border-green-600 bg-white px-2 text-[11px] font-bold leading-[20px] text-green-800'
   const iconBtn = 'chip-sm !min-h-0 flex h-[22px] shrink-0 items-center justify-center rounded-full border border-green-600 bg-white px-1.5 text-[12px] font-bold leading-none text-green-800'
   const salesTools = lens === 'sales' ? (
     <span className="flex shrink-0 items-center gap-1">

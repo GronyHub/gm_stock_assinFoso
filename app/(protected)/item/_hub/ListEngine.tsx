@@ -127,7 +127,7 @@ export type EngineProps<T> = {
   childrenOf?: (r: T) => T[]                     // parent and child rows: a row can expand to show its children (a day and its sales)
 }
 
-const CHIP = 'chip-xs shrink-0 whitespace-nowrap rounded-full border px-1.5 text-[10px] font-semibold leading-[18px]'
+const CHIP = 'chip-xs shrink-0 whitespace-nowrap rounded-full border px-2 text-[11px] font-semibold leading-[20px]'   // the one slim filter chip of every list (16 Dec 2026)
 
 export default function ListEngine<T>(props0: EngineProps<T>) {
   // Every flag of a row, together: the last page of every list that has flags is a Flags column with a small chip for each flag the row has. A tap on one shows only those rows.
@@ -535,7 +535,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
       <div ref={stickyEl} className="sticky top-0 z-20 bg-white">
         {p.topSlot}
         {hiddenByChip > 0 && active && <button type="button" onClick={() => { setView(null); setFilter('all') }} className="flex w-full items-center justify-between gap-2 border-b border-amber-300 bg-amber-100 px-3 py-1.5 text-left text-[12px] font-bold text-amber-900"><span>{hiddenByChip} more {hiddenByChip === 1 ? 'match' : 'matches'} your search but {hiddenByChip === 1 ? 'is' : 'are'} hidden by {active.label}</span><span className="shrink-0 underline">Show all</span></button>}
-        {!p.lockFilter && !lawsPage && <div className={chipSlot ? 'hidden' : 'border-b border-gray-200 px-2 py-1'}>
+        {!p.lockFilter && !lawsPage && <div className={chipSlot ? 'hidden' : 'border-b border-gray-200 px-1.5 py-0.5'}>
           {(() => {
             // The chips are four dropdowns: Flags, Info, Views (switch the whole list) and Elsewhere (open another page). The biggest flag stays beside them as a chip.
             const seesMgr = owner || (own?.me ?? []).some(x => x === 'manager' || x === 'ceo')   // managers and owners also see the tasks marked 🔒
@@ -594,7 +594,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
                 </div>
               </div>, document.body) : null
             const rowEl = (
-              <div className={`flex items-center overflow-x-auto ${chipSlot ? 'gap-1.5' : 'gap-1'}`} role="group" aria-label="Filter rows">
+              <div className="flex items-center gap-1 overflow-x-auto" role="group" aria-label="Filter rows">
                 {p.slots && <div ref={leadRef} className="flex shrink-0 items-center gap-1" />}
                 {allBtn}
                 {(flags.length > 0 || taskLaws.length > 0 || (!!lawCats && pageRules.length > 0)) && openBtn('flag', activeFlag ? <>🚩 {activeFlag.label} {count(activeFlag)}</> : <>✅ To do {flagTotal > 999 ? '999+' : flagTotal}</>, !!activeFlag, 'amber', 'Every fix task on this page, with how many rows each has')}
