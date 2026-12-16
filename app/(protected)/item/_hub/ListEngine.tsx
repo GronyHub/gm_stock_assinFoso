@@ -5,6 +5,8 @@ import { ColumnPanel } from '@/components/ColumnSettings'
 import { CountPanel } from '@/components/CountCriteriaSettings'
 import EditCell from './EditCell'
 import { COLUMN_FIXES } from '@/lib/columnFixes'
+import { LAW_CATEGORIES, DAY_CODES } from '@/lib/lawCategories'
+import { ASSIGNMENTS } from '@/lib/assignment'
 import { setSlotEl } from '@/lib/engineSlots'
 import { peekPendingLaw, clearPendingLaw } from '@/lib/pendingLaw'
 import { LAW_AREAS, lawInArea } from '@/lib/lawAreas'
@@ -613,7 +615,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
                 {shownExtras.length > 0 && openBtn('extras', <>{p.extrasLabel ? p.extrasLabel.charAt(0) + p.extrasLabel.slice(1).toLowerCase() : 'Elsewhere'} {shownExtras.length}</>, false, 'red', 'Fix tasks that are fixed on other pages: tap one to open that page')}
                 {p.chipTools}
                 {panel}
-                {todoOpen && typeof document !== 'undefined' && createPortal(<TodoTable canEdit={owner} onChanged={() => { reloadHow(); dropJson('/api/flag-owners'); reloadOwners(); dropJson(`/api/page-laws?cats=${encodeURIComponent(lawCats)}`); reloadLaws() }} rows={todoRows} onClose={() => setTodoOpen(false)} onPick={k => { setFilter(k); setTodoOpen(false) }} onInfo={r => { const chip = r.chipKey ? p.chips.find(c => c.key === r.chipKey) : undefined; if (r.law || chip) setLawCard({ law: r.law ?? null, chip }) }} />, document.body)}
+                {todoOpen && typeof document !== 'undefined' && createPortal(<TodoTable renderVoice={k => { const c = p.chips.find(x => x.key === k); return c ? howPanel(c) : null }} canEdit={owner} onChanged={() => { reloadHow(); dropJson('/api/flag-owners'); reloadOwners(); dropJson(`/api/page-laws?cats=${encodeURIComponent(lawCats)}`); reloadLaws() }} rows={todoRows} onClose={() => setTodoOpen(false)} onPick={k => { setFilter(k); setTodoOpen(false) }} onInfo={r => { const chip = r.chipKey ? p.chips.find(c => c.key === r.chipKey) : undefined; if (r.law || chip) setLawCard({ law: r.law ?? null, chip }) }} />, document.body)}
                 {sortList.length > 0 && <button type="button" onClick={() => setSortOpen(o => !o)} aria-haspopup="listbox" aria-expanded={sortOpen} className={`chip-xs max-w-[7rem] shrink-0 truncate whitespace-nowrap rounded-full border px-2 text-[11px] font-bold leading-[20px] ${sort ? 'border-blue-500 bg-blue-50 text-blue-800' : 'border-gray-300 bg-white text-gray-700'}`}>↕ {(() => { const o = sortList.find(x => x.key === sort?.key); return o ? `${o.label} ${sort!.dir === -1 ? '▼' : '▲'}` : sort ? 'Sorted' : 'Sort' })()} ▾</button>}
               </div>
             )
@@ -825,14 +827,78 @@ function CustomiseSheet({ sortOptions, pages: pages0, cols, layout, listKey, onS
     </div>
   )
 }
+// Every violation line of a task in one sheet: wording, points, who finds it, instant dismissal; add or remove a line (at least one stays).
+type VLine = { text: string; points: number; by: string; dismissal?: boolean }
+function LinesSheet({ row, onSave, onClose }: { row: TodoRow; onSave: (l: VLine[]) => void; onClose: () => void }) {
+  const [ls, setLs] = useState<VLine[]>(row.viol.length ? row.viol.map(v => ({ ...v })) : [{ text: '', points: 1, by: 'manager' }])
+  const set = (i: number, p: Partial<VLine>) => setLs(a => a.map((x, j) => (j === i ? { ...x, ...p } : x)))
+  return (
+    <div className="fixed inset-0 z-[95] flex items-end bg-black/40" onClick={onClose}>
+      <div className="mx-auto flex max-h-[88vh] w-full max-w-md flex-col rounded-t-2xl bg-white" onClick={e => e.stopPropagation()}>
+        <p className="border-b border-gray-200 px-3 py-2 text-[13px] font-bold">{row.title}: what breaks it</p>
+        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2">{ls.map((l, i) => (
+          <div key={i} className="space-y-1 rounded-lg border border-gray-200 p-1.5">
+            <textarea value={l.text} onChange={e => set(i, { text: e.target.value })} rows={2} placeholder="What exactly breaks it" className="w-full rounded border border-gray-300 px-1.5 py-1 text-[12px]" />
+            <div className="flex flex-wrap items-center gap-2 text-[11px] text-gray-700">
+              <label className="flex items-center gap-1">Points <input type="number" min={0} max={20} value={l.points} disabled={!!l.dismissal} onChange={e => set(i, { points: Number(e.target.value) })} className="w-12 rounded border border-gray-300 px-1 text-center" /></label>
+              <select value={l.by === 'app' ? 'app' : 'manager'} onChange={e => set(i, { by: e.target.value })} className="rounded border border-gray-300 px-1 py-0.5"><option value="app">Found by the app</option><option value="manager">Found by a manager</option></select>
+              <label className="flex items-center gap-1"><input type="checkbox" checked={!!l.dismissal} onChange={e => set(i, { dismissal: e.target.checked, points: e.target.checked ? 50 : l.points })} />Instant dismissal</label>
+              {ls.length > 1 && <button type="button" onClick={() => setLs(a => a.filter((_, j) => j !== i))} className="ml-auto rounded-full bg-red-50 px-2 text-[11px] font-bold text-red-700">Remove</button>}
+            </div>
+          </div>))}
+          {ls.length < 12 && <button type="button" onClick={() => setLs(a => [...a, { text: '', points: 1, by: 'manager' }])} className="w-full rounded-lg border border-green-600 bg-green-50 py-1 text-[12px] font-bold text-green-800">＋ Add a line</button>}
+        </div>
+        <div className="flex gap-2 border-t border-gray-200 p-2"><button type="button" onClick={() => onSave(ls.filter(l => l.text.trim()))} className="flex-1 rounded-xl bg-[#14213D] py-1.5 text-[12px] font-bold text-white">Save</button><button type="button" onClick={onClose} className="rounded-xl bg-gray-100 px-4 py-1.5 text-[12px] font-bold text-gray-700">Cancel</button></div>
+      </div>
+    </div>
+  )
+}
+// A task's reminder: when and how it is shown (the same options as the task editor's reminder part; setting reminder_cfg).
+type RemCfg = { at?: string; repeat?: string; repeatAt?: string; every?: number; until?: string; days?: string[]; who?: string; confirm?: string; place?: string; snooze?: boolean; showPenalty?: boolean; message?: string }
+function ReminderSheet({ row, onSave, onClose }: { row: TodoRow; onSave: (type: string, cfg: RemCfg) => void; onClose: () => void }) {
+  const [type, setType] = useState(String((row.law as unknown as { reminder?: string })?.reminder ?? 'none'))
+  const [rc, setRc] = useState<RemCfg>({})
+  useEffect(() => { fetch('/api/law-reminders?cfg=1', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const c = (j?.cfg ?? j?.data?.cfg ?? {})[String(row.law?.id)]; if (c) setRc(c) }).catch(() => {}) }, [row.law?.id])
+  const set = (p: Partial<RemCfg>) => setRc(r => ({ ...r, ...p }))
+  const lab = 'text-[11px] font-semibold text-gray-700', inp = 'rounded border border-gray-300 px-1.5 py-0.5 text-[12px]'
+  return (
+    <div className="fixed inset-0 z-[95] flex items-end bg-black/40" onClick={onClose}>
+      <div className="mx-auto flex max-h-[88vh] w-full max-w-md flex-col rounded-t-2xl bg-white" onClick={e => e.stopPropagation()}>
+        <p className="border-b border-gray-200 px-3 py-2 text-[13px] font-bold">{row.title}: reminder</p>
+        <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2">
+          <label className="block"><span className={lab}>Remind</span><select value={type} onChange={e => setType(e.target.value)} className={`${inp} w-full`}><option value="none">Never</option><option value="login">When someone logs in</option><option value="first_sale">At the first sale</option><option value="time">At a set time</option></select></label>
+          {type !== 'none' && <>
+            {type === 'time' && <label className="block"><span className={lab}>At what time</span><input type="time" value={rc.at ?? '08:00'} onChange={e => set({ at: e.target.value })} className={inp} /></label>}
+            <label className="block"><span className={lab}>Show it again</span><select value={rc.repeat ?? (type === 'first_sale' ? 'midday' : 'none')} onChange={e => set({ repeat: e.target.value })} className={`${inp} w-full`}><option value="none">No, once a day</option><option value="midday">Once more at a set time</option><option value="every">Again every few minutes</option></select></label>
+            {(rc.repeat ?? (type === 'first_sale' ? 'midday' : 'none')) === 'midday' && <label className="block"><span className={lab}>Mid-day time</span><input type="time" value={rc.repeatAt ?? '13:30'} onChange={e => set({ repeatAt: e.target.value })} className={inp} /></label>}
+            {rc.repeat === 'every' && <label className="block"><span className={lab}>Repeat every (minutes)</span><select value={String(rc.every ?? 120)} onChange={e => set({ every: Number(e.target.value) })} className={inp}>{[15, 30, 45, 60, 90, 120, 180, 240, 360].map(m => <option key={m} value={m}>{m}</option>)}</select></label>}
+            <label className="block"><span className={lab}>Stop after (optional)</span><input type="time" value={rc.until ?? ''} onChange={e => set({ until: e.target.value })} className={inp} /></label>
+            <div><span className={lab}>On which days (none = every day)</span><div className="mt-0.5 flex flex-wrap gap-1">{DAY_CODES.map(c => { const on = (rc.days ?? []).includes(c); return <button key={c} type="button" onClick={() => set({ days: on ? (rc.days ?? []).filter(x => x !== c) : [...(rc.days ?? []), c] })} className={`chip-xs !min-h-0 rounded-full border px-2 text-[11px] font-bold leading-5 ${on ? 'border-amber-500 bg-amber-500 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>{c.toUpperCase()}</button> })}</div></div>
+            <label className="block"><span className={lab}>Who is reminded</span><select value={rc.who ?? 'audience'} onChange={e => set({ who: e.target.value })} className={`${inp} w-full`}><option value="audience">Everyone the task is for</option><option value="staff">Staff only, never the managers</option></select></label>
+            <label className="block"><span className={lab}>To dismiss it</span><select value={rc.confirm ?? 'tick'} onChange={e => set({ confirm: e.target.value })} className={`${inp} w-full`}><option value="tick">Tick "I have read these", then Got it</option><option value="ok">Just tap OK</option><option value="sign">Type their name</option></select></label>
+            <label className="block"><span className={lab}>Where it appears</span><select value={rc.place ?? 'popup'} onChange={e => set({ place: e.target.value })} className={`${inp} w-full`}><option value="popup">A pop-up</option><option value="banner">A bar at the top</option></select></label>
+            <label className="flex items-center gap-1.5 text-[12px] text-gray-800"><input type="checkbox" checked={rc.snooze !== false} onChange={e => set({ snooze: e.target.checked })} />Staff may tap Remind me later</label>
+            <label className="flex items-center gap-1.5 text-[12px] text-gray-800"><input type="checkbox" checked={rc.showPenalty !== false} onChange={e => set({ showPenalty: e.target.checked })} />Show what costs points</label>
+            <label className="block"><span className={lab}>Message (optional)</span><textarea value={rc.message ?? ''} onChange={e => set({ message: e.target.value })} rows={2} className={`${inp} w-full`} /></label>
+          </>}
+        </div>
+        <div className="flex gap-2 border-t border-gray-200 p-2"><button type="button" onClick={() => onSave(type, rc)} className="flex-1 rounded-xl bg-[#14213D] py-1.5 text-[12px] font-bold text-white">Save</button><button type="button" onClick={onClose} className="rounded-xl bg-gray-100 px-4 py-1.5 text-[12px] font-bold text-gray-700">Cancel</button></div>
+      </div>
+    </div>
+  )
+}
+
 // A list of choices in a sheet (several can be picked), for the To do table's settings cells.
 function ChoiceSheet({ title, options, picked, onSave, onClose }: { title: string; options: [string, string][]; picked: string[]; onSave: (v: string[]) => void; onClose: () => void }) {
   const [sel, setSel] = useState<string[]>(picked)
+  const [q, setQ] = useState('')
+  const shown = options.length > 40 ? options.filter(([k, l]) => sel.includes(k) || l.toLowerCase().includes(q.toLowerCase())).slice(0, 120) : options
   return (
     <div className="fixed inset-0 z-[95] flex items-end bg-black/40" onClick={onClose}>
       <div className="mx-auto flex max-h-[80vh] w-full max-w-md flex-col rounded-t-2xl bg-white" onClick={e => e.stopPropagation()}>
         <p className="border-b border-gray-200 px-3 py-2 text-[13px] font-bold">{title}</p>
-        <div className="flex min-h-0 flex-1 flex-wrap content-start gap-1 overflow-y-auto p-2">{options.length === 0 ? <p className="p-2 text-[12px] text-gray-500">Nothing to choose from.</p> : options.map(([k, l]) => <button key={k} type="button" aria-pressed={sel.includes(k)} onClick={() => setSel(v => (v.includes(k) ? v.filter(x => x !== k) : [...v, k]))} className={`chip-xs !min-h-0 rounded-full border px-2 text-[11px] font-semibold leading-5 ${sel.includes(k) ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-800'}`}>{l}</button>)}</div>
+        {options.length > 40 && <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search" className="m-2 rounded border border-gray-300 px-2 py-1 text-[12px]" />}
+        <div className="flex min-h-0 flex-1 flex-wrap content-start gap-1 overflow-y-auto p-2">{options.length === 0 ? <p className="p-2 text-[12px] text-gray-500">Nothing to choose from.</p> : shown.map(([k, l]) => <button key={k} type="button" aria-pressed={sel.includes(k)} onClick={() => setSel(v => (v.includes(k) ? v.filter(x => x !== k) : [...v, k]))} className={`chip-xs !min-h-0 rounded-full border px-2 text-[11px] font-semibold leading-5 ${sel.includes(k) ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-800'}`}>{l}</button>)}</div>
         <div className="flex gap-2 border-t border-gray-200 p-2"><button type="button" onClick={() => onSave(sel)} className="flex-1 rounded-xl bg-[#14213D] py-1.5 text-[12px] font-bold text-white">Save</button><button type="button" onClick={onClose} className="rounded-xl bg-gray-100 px-4 py-1.5 text-[12px] font-bold text-gray-700">Cancel</button></div>
       </div>
     </div>
@@ -1197,7 +1263,7 @@ type TodoCfg = { off: string[]; on: string[]; confirm: Record<string, { on: bool
 const POSITIONS: [string, string][] = [['ceo', 'CEO'], ['manager', 'Manager'], ['opener', 'Opener'], ['closer', 'Closer'], ['staff', 'All staff']]
 const iniOf = (n: string) => { const t = n.trim(); return !t ? '' : /^j/i.test(t) ? t.charAt(0).toUpperCase() + t.slice(1, 2).toLowerCase() : t.charAt(0).toUpperCase() }
 const staffIni = (who: string) => (!who ? '' : /^(all|everyone|staff)/i.test(who.trim()) ? 'All' : who.split(/\s*[·,]\s*/).map(x => iniOf(x.replace(/^(manager|ceo|opener|closer)\s+/i, ''))).filter(Boolean).join('·'))
-function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged }: { rows: TodoRow[]; onClose: () => void; onPick: (chipKey: string) => void; onInfo: (r: TodoRow) => void; canEdit: boolean; onChanged: () => void }) {
+function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, renderVoice }: { rows: TodoRow[]; onClose: () => void; onPick: (chipKey: string) => void; onInfo: (r: TodoRow) => void; canEdit: boolean; onChanged: () => void; renderVoice?: (chipKey: string) => ReactNode }) {
   // Tap a row: the list of items to correct. Hold it: its settings card. A task with nothing open is crossed out.
   const press = useRef<{ t: ReturnType<typeof setTimeout> | null; fired: boolean; x: number; y: number }>({ t: null, fired: false, x: 0, y: 0 })
   const stop = () => { if (press.current.t) { clearTimeout(press.current.t); press.current.t = null } }
@@ -1222,6 +1288,9 @@ function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged }: { rows
   const loadCu = () => { fetch('/api/catchup?all=1', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const k = j?.data ?? j; setCu({ deadlines: k?.deadlines ?? {}, gates: k?.gates ?? {} }) }).catch(() => {}) }
   useEffect(loadCu, [])
   const [sheet, setSheet] = useState<{ title: string; options: [string, string][]; picked: string[]; save: (v: string[]) => Promise<string | null> } | null>(null)
+  const [linesFor, setLinesFor] = useState<TodoRow | null>(null)
+  const [remFor, setRemFor] = useState<TodoRow | null>(null)
+  const [voiceFor, setVoiceFor] = useState<TodoRow | null>(null)
   const [stockSheet, setStockSheet] = useState<{ row: TodoRow; op: string; n: string } | null>(null)
   const [ov, setOv] = useState<Record<string, unknown>>({})   // what was just saved, shown at once
   const fixPatch = async (body: Record<string, unknown>): Promise<string | null> => {
@@ -1235,6 +1304,10 @@ function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged }: { rows
     onChanged(); return null
   }
   const lawCell = (r: TodoRow, kind: 'text' | 'number' | 'select', value: string, shown: string, save: (v: string) => Promise<string | null>, options?: [string, string][]) => (r.law ? (canEdit ? <EditCell kind={kind} value={value} shown={shown} options={options} save={save} /> : <span className="truncate text-[10px] text-gray-700">{shown}</span>) : <span className="text-gray-300">—</span>)
+  const lf = (r: TodoRow) => (r.law ?? {}) as unknown as Record<string, unknown>
+  const isRec = (r: TodoRow) => lf(r).law_type === 'recurring'
+  const lawTick = (r: TodoRow, key: string, val: boolean) => (r.law ? (canEdit ? <input type="checkbox" checked={(ov[r.key + key] as boolean | undefined) ?? val} onChange={async e => { const v = e.target.checked; const err = await lawPatch({ id: r.law!.id, [key]: key === 'audience' ? (v ? 'managers' : 'staff') : v }); if (err) window.alert(err); else setOv(o => ({ ...o, [r.key + key]: v })) }} onClick={e => e.stopPropagation()} className="h-4 w-4" /> : <span className="text-[11px]">{val ? '✓' : '–'}</span>) : <span className="text-gray-300">—</span>)
+  const lawBtn = (r: TodoRow, shown: string, go: () => void) => (r.law ? (canEdit ? <button type="button" onClick={e => { e.stopPropagation(); go() }} className="block w-full truncate rounded px-0.5 text-left text-[10px] text-gray-800 underline decoration-dotted decoration-gray-300 underline-offset-2">{shown}</button> : <span className="truncate text-[10px] text-gray-700">{shown}</span>) : <span className="text-gray-300">—</span>)
   const cuPatch = async (body: Record<string, unknown>): Promise<string | null> => {
     const r = await fetch('/api/catchup', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null)
     if (!r || !r.ok) { const j = await r?.json().catch(() => null); return (j as { error?: string } | null)?.error ?? 'Could not save.' }
@@ -1275,11 +1348,31 @@ function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged }: { rows
     x_pack: { label: 'Leaves out: pack kind', w: 100, align: 'left', render: r => pick(r, 'leaves out these pack kinds', (r.fe?.exclude?.options.gmc ?? []).map(x => [x, x] as [string, string]), r.fe?.exclude?.value.gmc ?? [], (r.fe?.exclude?.value.gmc ?? []).join(', ') || '—', exSave(r, 'gmc')) },
     x_group: { label: 'Leaves out: group', w: 100, align: 'left', render: r => pick(r, 'leaves out these groups', (r.fe?.exclude?.options.groups ?? []).map(x => [x, x] as [string, string]), r.fe?.exclude?.value.groups ?? [], (r.fe?.exclude?.value.groups ?? []).join(', ') || '—', exSave(r, 'groups')) },
     x_stock: { label: 'Leaves out: stock', w: 80, align: 'left', render: r => { const st = r.fe?.exclude?.value.stock; const txt = st ? `${({ lt: '<', lte: '≤', eq: '=', gte: '≥', gt: '>' } as Record<string, string>)[st.op] ?? st.op} ${st.n}` : '—'; return !r.fe?.exclude ? <span className="text-gray-300">—</span> : canEdit ? <button type="button" onClick={e => { e.stopPropagation(); setStockSheet({ row: r, op: st?.op ?? 'lte', n: String(st?.n ?? 0) }) }} className="block w-full truncate rounded px-0.5 text-left text-[10px] text-gray-800 underline decoration-dotted decoration-gray-300 underline-offset-2">{txt}</button> : <span className="text-[10px] text-gray-700">{txt}</span> } },
-    x_items: { label: 'Leaves out: items', w: 56, render: r => <span className="text-[10px] text-gray-700" title="Single items are chosen on the card">{r.fe?.exclude?.value.items?.length || '—'}</span> },
     c_shown: { label: 'Columns shown', w: 120, align: 'left', render: r => pick(r, 'columns shown on its rows', (r.fe?.cols ?? []).map(c => [c.key, c.label] as [string, string]), (r.fe?.cols ?? []).filter(c => c.on).map(c => c.key), (r.fe?.cols ?? []).filter(c => c.on).map(c => c.label).join(', ') || 'default', async v => fixPatch({ key: r.fe!.textKey, cols: v.length ? v : null })) },
     d_date: { label: 'Deadline', w: 84, render: r => (r.law ? (canEdit ? <EditCell kind="text" value={cu.deadlines[String(r.law.id)]?.date ?? ''} shown={cu.deadlines[String(r.law.id)]?.date ?? '—'} save={async v => { if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) return 'Write the date as 2026-12-31'; return cuPatch({ deadline: { lawId: r.law!.id, date: v, after: cu.deadlines[String(r.law!.id)]?.after ?? 'none' } }) }} /> : <span className="text-[10px] text-gray-700">{cu.deadlines[String(r.law.id)]?.date ?? '—'}</span>) : <span className="text-gray-300">—</span>) },
     d_after: { label: 'After it', w: 70, align: 'left', render: r => (r.law && cu.deadlines[String(r.law.id)]?.date ? (canEdit ? <EditCell kind="select" value={cu.deadlines[String(r.law.id)]?.after ?? 'none'} shown={({ none: 'nothing', late: 'late', lock: 'lock' } as Record<string, string>)[cu.deadlines[String(r.law.id)]?.after ?? 'none'] ?? 'nothing'} options={[['none', 'Nothing'], ['late', 'Marked late'], ['lock', 'Locks the clock-in']]} save={v => cuPatch({ deadline: { lawId: r.law!.id, date: cu.deadlines[String(r.law!.id)]?.date, after: v } })} /> : <span className="text-[10px] text-gray-700">{cu.deadlines[String(r.law.id)]?.after ?? 'none'}</span>) : <span className="text-gray-300">—</span>) },
     d_gate: { label: 'Clock-in', w: 84, align: 'left', render: r => (r.law ? (canEdit ? <EditCell kind="select" value={cu.gates[String(r.law.id)] ?? 'none'} shown={({ none: 'nothing', missed: 'locks if missed', before: 'before clock-in' } as Record<string, string>)[cu.gates[String(r.law.id)] ?? 'none'] ?? 'nothing'} options={[['none', 'Nothing happens'], ['missed', 'Missed: no clock-in until done'], ['before', 'Must be done before clocking in']]} save={v => cuPatch({ gate: { lawId: r.law!.id, mode: v } })} /> : <span className="text-[10px] text-gray-700">{cu.gates[String(r.law.id)] ?? 'none'}</span>) : <span className="text-gray-300">—</span>) },
+    k_cat: { label: 'Category', w: 120, align: 'left', render: r => lawCell(r, 'select', String(lf(r).category ?? ''), String(lf(r).category ?? '—'), v => lawPatch({ id: r.law!.id, category: v }), LAW_CATEGORIES.map(c => [c.key, c.key] as [string, string])) },
+    k_sub: { label: 'Subcategory', w: 100, align: 'left', render: r => lawCell(r, 'text', String(lf(r).subcategory ?? ''), String(lf(r).subcategory || '—'), v => lawPatch({ id: r.law!.id, subcategory: v })) },
+    k_aud: { label: 'Managers only', w: 56, render: r => lawTick(r, 'audience', lf(r).audience === 'managers') },
+    sc_freq: { label: 'How often', w: 66, align: 'left', render: r => (isRec(r) ? lawCell(r, 'select', String(lf(r).frequency ?? 'daily'), String(lf(r).frequency || '—'), v => lawPatch({ id: r.law!.id, frequency: v }), [['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']]) : dash) },
+    sc_days: { label: 'Days', w: 90, align: 'left', render: r => (isRec(r) ? lawBtn(r, String(lf(r).days || 'every day'), () => setSheet({ title: `${r.title}: days`, options: DAY_CODES.map(d => [d, d.toUpperCase()] as [string, string]), picked: String(lf(r).days ?? '').split(',').filter(Boolean), save: v => lawPatch({ id: r.law!.id, days: v }) })) : dash) },
+    sc_time: { label: 'Time', w: 52, render: r => (isRec(r) ? lawCell(r, 'text', String(lf(r).law_time ?? ''), String(lf(r).law_time ?? '—').slice(0, 5), v => lawPatch({ id: r.law!.id, law_time: v })) : dash) },
+    sc_mins: { label: 'Minutes', w: 50, render: r => (isRec(r) ? lawCell(r, 'number', String(lf(r).minutes ?? ''), String(lf(r).minutes ?? '—'), v => lawPatch({ id: r.law!.id, minutes: Number(v) })) : dash) },
+    sc_mday: { label: 'Day of month', w: 60, render: r => (isRec(r) && lf(r).frequency === 'monthly' ? lawCell(r, 'number', String(lf(r).month_day ?? ''), String(lf(r).month_day ?? '—'), v => lawPatch({ id: r.law!.id, month_day: Number(v) })) : dash) },
+    sc_proof: { label: 'Proof', w: 74, align: 'left', render: r => (isRec(r) ? lawCell(r, 'select', String(lf(r).proof ?? 'tick'), String(lf(r).proof ?? 'tick'), v => lawPatch({ id: r.law!.id, proof: v }), [['tick', 'A tick'], ['photo', 'A photo'], ['question', 'A question'], ['persons', 'Persons'], ['daily_counts', 'Daily counts']]) : dash) },
+    sc_conf: { label: 'Needs confirm', w: 56, render: r => (isRec(r) ? lawTick(r, 'needs_confirm', !!lf(r).needs_confirm) : dash) },
+    sc_assign: { label: 'Assigned to', w: 110, align: 'left', render: r => (isRec(r) ? lawCell(r, 'select', String(lf(r).assignment ?? ''), (ASSIGNMENTS.find(a => a.key === lf(r).assignment)?.label ?? String(lf(r).assignment ?? '—')), v => lawPatch({ id: r.law!.id, assignment: v }), ASSIGNMENTS.map(a => [a.key, a.label] as [string, string])) : dash) },
+    m_dos: { label: 'Do', w: 200, align: 'left', render: r => lawCell(r, 'text', String(lf(r).dos ?? ''), String(lf(r).dos || '—').replace(/\s+/g, ' '), v => lawPatch({ id: r.law!.id, dos: v })) },
+    m_donts: { label: 'Do not', w: 200, align: 'left', render: r => lawCell(r, 'text', String(lf(r).donts ?? ''), String(lf(r).donts || '—').replace(/\s+/g, ' '), v => lawPatch({ id: r.law!.id, donts: v })) },
+    m_notv: { label: 'Not a violation', w: 200, align: 'left', render: r => lawCell(r, 'text', String(lf(r).not_violation ?? ''), String(lf(r).not_violation || '—'), v => lawPatch({ id: r.law!.id, not_violation: v })) },
+    m_perday: { label: 'Fix per day', w: 56, render: r => (lf(r).law_type === 'flag' ? lawCell(r, 'number', String(lf(r).flag_per_day ?? ''), String(lf(r).flag_per_day ?? '—'), v => lawPatch({ id: r.law!.id, flag_per_day: Number(v) })) : dash) },
+    m_tgt: { label: 'Weekly number', w: 62, render: r => (lf(r).law_type === 'target' ? lawCell(r, 'number', String(lf(r).target_n ?? ''), String(lf(r).target_n ?? '—'), v => lawPatch({ id: r.law!.id, target_n: Number(v) })) : dash) },
+    m_scale: { label: 'Scale to days', w: 56, render: r => (lf(r).law_type === 'target' ? lawTick(r, 'target_scale', lf(r).target_scale !== false) : dash) },
+    v_lines: { label: 'All lines', w: 70, align: 'left', render: r => lawBtn(r, r.viol.length > 1 ? `${r.viol.length} lines ✎` : 'Edit ✎', () => setLinesFor(r)) },
+    v_rem: { label: 'Reminder', w: 78, align: 'left', render: r => lawBtn(r, ({ none: 'none', login: 'at login', first_sale: 'first sale', time: 'at a time' } as Record<string, string>)[String(lf(r).reminder ?? 'none')] ?? 'none', () => setRemFor(r)) },
+    r_voice: { label: 'Voice', w: 50, align: 'left', render: r => (r.fe && renderVoice ? (canEdit ? <button type="button" onClick={e => { e.stopPropagation(); setVoiceFor(r) }} className="block w-full truncate rounded px-0.5 text-left text-[10px] text-gray-800 underline decoration-dotted decoration-gray-300 underline-offset-2">🎙 note</button> : dash) : dash) },
+    x_items: { label: 'Leaves out: items', w: 78, align: 'left', render: r => pick(r, 'leaves out these items', (r.fe?.exclude?.options.items ?? []).map(i => [String(i.id), i.name] as [string, string]), (r.fe?.exclude?.value.items ?? []).map(String), `${r.fe?.exclude?.value.items?.length || '—'}`, async v => { const cur = r.fe!.exclude?.value ?? {}; return fixPatch({ key: r.fe!.textKey, exclude: { ...cur, items: v.map(Number).filter(Number.isInteger) } }) }) },
     // The settings, as columns: the owner changes a value in its cell, staff read it.
     s_on: { label: 'On', w: 30, render: r => (isFix(r) ? (canEdit ? <input type="checkbox" checked={onOf(r)} onChange={e => void patch({ col: r.colId, on: e.target.checked })} onClick={e => e.stopPropagation()} aria-label={`${r.title}: on`} className="h-4 w-4" /> : <span className="text-[11px]">{onOf(r) ? '✓' : '–'}</span>) : isChk(r) && r.colId === 'ptype' && conf(r) ? (canEdit ? <input type="checkbox" checked={!!conf(r)?.on} onChange={e => void patch({ col: r.colId, confirm: { ...conf(r), on: e.target.checked } })} onClick={e => e.stopPropagation()} aria-label={`${r.title}: on`} className="h-4 w-4" /> : <span className="text-[11px]">{conf(r)?.on ? '✓' : '–'}</span>) : dash) },
     s_staff: { label: 'Staff', w: 84, align: 'left', render: r => (isFix(r) ? (canEdit ? <EditCell kind="select" value={r.pos[0] ?? ''} shown={staffIni(r.who) || 'none'} options={[['', 'Nobody'], ...POSITIONS]} save={v => patch({ col: r.colId, who: v ? [v] : [] })} /> : <span className="text-[10px] font-bold text-indigo-700">{staffIni(r.who) || '—'}</span>) : dash) },
@@ -1290,12 +1383,15 @@ function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged }: { rows
   const pages: EnginePage[] = [
     { title: 'Now', line: 'Tap a row to see its items and correct them. Hold a row for its card. A crossed-out row has nothing open.', keys: ['who', 'pts', 'open', 'kind', 'when'], how: [{ what: 'Staff', text: 'Who it belongs to, by initials.' }, { what: 'Open', text: 'Red: items still to fix. Green: items to look at again.' }] },
     { title: 'Wording', line: canEdit ? 'The short name and the wording of the task. Tap to change.' : 'The short name and the wording.', keys: ['w_title', 'w_text'], how: [], wide: true },
-    { title: 'Violations', line: canEdit ? 'The first line of what breaks it, its points and who finds it. Tap to change. More lines are on the card.' : 'What breaks it, who finds it, and how heavy it is.', keys: ['vwhat', 'vp1', 'vby', 'vn', 'vmax', 'vdis'], how: [{ what: 'Found by', text: 'The app notices it, or a manager logs it.' }, { what: 'Dismissal', text: 'Ticked: the first line can end in dismissal (50 points).' }], wide: true },
+    { title: 'Violations', line: canEdit ? 'The first line of what breaks it, its points and who finds it. Tap to change. More lines are on the card.' : 'What breaks it, who finds it, and how heavy it is.', keys: ['vwhat', 'vp1', 'vby', 'vn', 'vmax', 'vdis', 'v_lines'], how: [{ what: 'Found by', text: 'The app notices it, or a manager logs it.' }, { what: 'Dismissal', text: 'Ticked: the first line can end in dismissal (50 points).' }], wide: true },
     { title: 'Settings', line: canEdit ? 'Tap a value to change it. The same for everyone.' : 'The settings, read only.', keys: ['s_on', 's_staff', 's_pts', 's_days', 's_per'], how: [{ what: 'On', text: 'Switches the fix task on or off.' }, { what: 'Lasts (d)', text: 'Days a confirmation lasts before the item comes back (0 = never).' }, { what: 'Per day', text: 'Most items shown a day for a check (0 = no limit).' }] },
-    { title: 'Rules', line: canEdit ? 'How to fix it, and who sees it. Tap a value to change it.' : 'How to fix it, and who sees it.', keys: ['r_how', 'r_chk', 'r_mgr', 'r_names'], how: [{ what: 'Check', text: 'A check to look at, not a fault.' }, { what: 'Mgrs only', text: 'Staff do not see it.' }, { what: 'Names', text: 'The label names the people, not the position.' }], wide: true },
+    { title: 'Rules', line: canEdit ? 'How to fix it, and who sees it. Tap a value to change it.' : 'How to fix it, and who sees it.', keys: ['r_how', 'r_chk', 'r_mgr', 'r_names', 'r_voice'], how: [{ what: 'Check', text: 'A check to look at, not a fault.' }, { what: 'Mgrs only', text: 'Staff do not see it.' }, { what: 'Names', text: 'The label names the people, not the position.' }], wide: true },
     { title: 'Leaves out', line: canEdit ? 'Rows this task leaves out. Tap to choose.' : 'Rows this task leaves out.', keys: ['x_type', 'x_pack', 'x_group', 'x_stock', 'x_items'], how: [{ what: 'Items', text: 'Single items are chosen on the card.' }], wide: true },
     { title: 'Shown', line: canEdit ? 'The columns its rows show. Tap to choose.' : 'The columns its rows show.', keys: ['c_shown'], how: [], wide: true },
-    { title: 'Deadline', line: canEdit ? 'Deadline, what happens after it, and the clock-in rule. Tap to change.' : 'Deadline and clock-in rule.', keys: ['d_date', 'd_after', 'd_gate'], how: [], wide: true },
+    { title: 'Deadline', line: canEdit ? 'Deadline, what happens after it, and the clock-in rule. Tap to change.' : 'Deadline and clock-in rule.', keys: ['d_date', 'd_after', 'd_gate', 'v_rem'], how: [], wide: true },
+    { title: 'Schedule', line: canEdit ? 'When a recurring task comes round, and who does it. Tap to change.' : 'When a recurring task comes round.', keys: ['sc_freq', 'sc_days', 'sc_time', 'sc_mins', 'sc_mday', 'sc_proof', 'sc_conf', 'sc_assign'], how: [], wide: true },
+    { title: 'Class', line: canEdit ? 'Its category, and who may see it. Tap to change.' : 'Its category.', keys: ['k_cat', 'k_sub', 'k_aud'], how: [], wide: true },
+    { title: 'More', line: canEdit ? 'What to do and not do, the weekly number and the fix limit. Tap to change.' : 'The notes and numbers.', keys: ['m_dos', 'm_donts', 'm_notv', 'm_perday', 'm_tgt', 'm_scale'], how: [], wide: true },
     { title: 'Text', line: 'The points and clock-in rule as the staff read them.', keys: ['facts'], how: [], wide: true },
   ]
   return (
@@ -1307,6 +1403,9 @@ function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged }: { rows
           leftCell={r => <span className="flex min-w-0 items-center gap-1 pl-1.5 pr-1"><span className="w-9 shrink-0 truncate text-[8px] font-extrabold uppercase tracking-tight text-slate-500">{r.col}</span><span className={`min-w-0 truncate text-[11px] font-semibold ${done(r) ? 'text-gray-400 line-through' : 'text-gray-900'}`}>{r.mgr ? '🔒 ' : ''}{r.title}</span></span>}
           cols={cols} pages={pages} onRowClick={r => { if (r.chipKey) onPick(r.chipKey); else onInfo(r) }} emptyText="Nothing to do here." />
       </div>
+      {linesFor?.law && <LinesSheet row={linesFor} onClose={() => setLinesFor(null)} onSave={async lines => { const err = await lawPatch({ id: linesFor.law!.id, lines }); if (err) { window.alert(err); return } setLinesFor(null) }} />}
+      {remFor?.law && <ReminderSheet row={remFor} onClose={() => setRemFor(null)} onSave={async (type, cfg) => { let err = await lawPatch({ id: remFor.law!.id, reminder: type }); if (!err) { const r = await fetch('/api/law-reminders', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lawId: remFor.law!.id, cfg: type === 'none' ? {} : cfg }) }).catch(() => null); if (!r || !r.ok) err = 'Could not save the reminder.' } if (err) { window.alert(err); return } setRemFor(null) }} />}
+      {voiceFor && renderVoice && <div className="fixed inset-0 z-[95] flex items-end bg-black/40" onClick={() => setVoiceFor(null)}><div className="mx-auto max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-3" onClick={e => e.stopPropagation()}><div className="mb-2 flex items-center justify-between"><p className="text-[13px] font-bold">{voiceFor.title}: voice note</p><button type="button" onClick={() => setVoiceFor(null)} className="rounded-full bg-gray-100 px-3 py-1 text-[12px] font-bold text-gray-700">Close</button></div>{renderVoice(voiceFor.chipKey as string)}</div></div>}
       {sheet && <ChoiceSheet title={sheet.title} options={sheet.options} picked={sheet.picked} onClose={() => setSheet(null)} onSave={async v => { const err = await sheet.save(v); if (err) { window.alert(err); return } setSheet(null) }} />}
       {stockSheet && (
         <div className="fixed inset-0 z-[95] flex items-end bg-black/40" onClick={() => setStockSheet(null)}>
