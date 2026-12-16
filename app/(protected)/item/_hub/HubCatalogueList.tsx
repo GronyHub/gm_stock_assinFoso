@@ -50,13 +50,15 @@ const LIVE_SORTS: SortOption[] = [   // named exactly as the column headings; th
 ]
 const W_NAME_BASE = 148, W_NAME_PIC = 188   // the name column is wider when item pictures are on
 const W_TICK = 32
+const W_STK = 40   // Stk, the last box of the selling page, after the green tick
 
 // One line of instruction per page, and the "how" behind each figure (opened with the ⓘ button).
 const PAGE_HELP: { line: string; how: { what: string; text: string }[] }[] = [
   { line: 'Type the quantity, check the Selling Price (SP), tap the green ✓.', how: [
     { what: 'Qty', text: 'How many were sold. It starts at 1.' },
-    { what: 'Selling Price (SP)', text: 'The selling price (SP) is filled in. Change it only if the customer really paid a different price: the box turns amber so you can see it is a one-off price for this sale, not the standing price.' },
-    { what: 'Who?', text: 'The customer, if you know them. Leave it empty otherwise.' },
+    { what: 'SP', text: 'The selling price (SP) is filled in. Change it only if the customer really paid a different price: the box turns amber so you can see it is a one-off price for this sale, not the standing price.' },
+    { what: 'Customer', text: 'The customer, if you know them. Leave it empty otherwise.' },
+    { what: 'Stk', text: 'How many are in stock now (red when below zero). It is the last box, after the green ✓.' },
     { what: '✓', text: 'Records the sale. It turns dark green for a moment so you know it went through. Undo is in the Sales Log.' },
     { what: 'Hold a row', text: 'Hold an item for half a second to select it, then tap others to add them. A bar appears to sell them together or make a job.' } ] },
   { line: 'How it sells, what is on the shelf and what it earns. Tap a heading to sort, or use Sort (it has Runs out first).', how: [
@@ -560,19 +562,20 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   }
   const customHeader = countMode ? countHeader : (
     <>
-      <span className="flex-[0.75] px-0.5 text-[11px] font-bold uppercase text-gray-500">Qty</span>
-      <span className="flex-[1.15] px-0.5 text-[11px] font-bold uppercase leading-tight text-gray-500" title="The Selling Price (SP) is filled in. Amber means a different price was typed for this sale.">Selling Price (SP)</span>
-      {whoOn && <span className="flex-[0.95] px-0.5 text-[11px] font-bold uppercase text-gray-500">Who</span>}
+      <span className="flex-[0.6] px-0.5 text-[11px] font-bold uppercase text-gray-500">Qty</span>
+      <span className="flex-[0.85] px-0.5 text-[11px] font-bold uppercase leading-tight text-gray-500" title="The Selling Price (SP) is filled in. Amber means a different price was typed for this sale.">SP</span>
+      {whoOn && <span className="flex-[1] px-0.5 text-[11px] font-bold uppercase text-gray-500">Customer</span>}
       <span className="shrink-0" style={{ width: W_TICK }} />
+      <span className="shrink-0 px-0.5 text-center text-[11px] font-bold uppercase text-gray-500" style={{ width: W_STK }} title="Stock on hand">Stk</span>
     </>
   )
   const customCell = (r: Row): ReactNode => {
     if (countMode) return countCell(r)
-    const item = r.item, canSell = item.product_type === 'service' || r.soh > 0
+    const item = r.item, canSell = item.product_type === 'service' || r.soh > 0, goods = item.product_type !== 'service'
     return (
       <>
         {canSell ? (<>
-          <span className="flex-[0.75] px-0.5" onClick={e => e.stopPropagation()}>
+          <span className="flex-[0.6] px-0.5" onClick={e => e.stopPropagation()}>
             <label className={boxCls}>
               <input type="number" inputMode="decimal" placeholder="Qty" disabled={!session}
                 value={liveInlineQtyByItemId[item.id] ?? '1'}
@@ -582,7 +585,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
                 className={inpCls} />
             </label>
           </span>
-          <span className="flex-[1.15] px-0.5" onClick={e => e.stopPropagation()}>
+          <span className="flex-[0.85] px-0.5" onClick={e => e.stopPropagation()}>
             <label className={`${boxCls} ${liveInlinePriceByItemId[item.id] !== undefined && liveInlinePriceByItemId[item.id] !== '' && Number(liveInlinePriceByItemId[item.id]) !== Number(item.selling_price) ? '!border-amber-500 !bg-amber-100' : ''}`} title={`The selling price is ${formatPrice(item.selling_price)}. Amber means a different price was typed for this sale.`}>
               <span className="text-[12px] text-gray-400">₵</span>
               <input type="number" inputMode="decimal" disabled={!session}
@@ -594,7 +597,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
             </label>
           </span>
           {whoOn && (
-            <span className="flex-[0.95] px-0.5" onClick={e => e.stopPropagation()}>
+            <span className="flex-[1] px-0.5" onClick={e => e.stopPropagation()}>
               <label className={boxCls}>
                 <CustomerBox disabled={!session} value={liveInlineCIDByItemId[item.id] ?? ''}
                   onChange={v => setLiveInlineCIDByItemId(prev => ({ ...prev, [item.id]: v }))}
@@ -602,7 +605,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
                   label={liveLabelByKey[String(item.id)] ?? ''}
                   onLabel={l => setLiveLabelByKey(prev => ({ ...prev, [String(item.id)]: l ?? '' }))}
                   onRegister={(phone, done) => setRegisterFor({ phone, done })}
-                  onEnter={() => recordInlineTap(item)} placeholder="Who?"
+                  onEnter={() => recordInlineTap(item)} placeholder="Customer"
                   className="!min-h-0 h-4 w-full min-w-0 p-0 text-[11px] leading-none font-semibold text-gray-900 outline-none bg-transparent disabled:opacity-50" />
               </label>
             </span>
@@ -612,6 +615,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
           {canSell && <button type="button" disabled={liveSaving || !session} onClick={() => recordInlineTap(item)} aria-label={`Record sale for ${item.name}`}
             className={`!min-h-0 flex h-[18px] w-[18px] items-center justify-center rounded-full p-0 text-[11px] font-bold leading-none text-white disabled:opacity-50 ${justTappedItemIds.has(item.id) ? 'bg-green-900 ring-2 ring-green-300' : 'bg-green-600 hover:bg-green-700'}`}>✓</button>}
         </span>
+        <span className={`shrink-0 px-0.5 text-center text-[12px] ${goods ? (r.soh < 0 ? 'font-bold text-red-600' : 'text-gray-800') : 'text-gray-300'}`} style={{ width: W_STK }}>{goods ? r.soh : '—'}</span>
       </>
     )
   }

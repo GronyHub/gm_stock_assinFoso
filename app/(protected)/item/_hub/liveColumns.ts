@@ -41,7 +41,7 @@ export const COLS: Record<string, { label: string; w: number; tip: string }> = {
 }
 export const STORY: { title: string; keys: string[]; wide?: boolean }[] = [
   { title: 'Sell it', keys: [] },
-  { title: 'Stock and money', keys: ['sold90', 'lastsold', 'soh', 'acp', 'margin', 'netc'] },
+  { title: 'Stock and money', keys: ['sold90', 'lastsold', 'acp', 'margin', 'netc'] },
   { title: 'About the item', keys: ['egrp', 'ptype', 'eint', 'pack'], wide: true },
 ]
 
