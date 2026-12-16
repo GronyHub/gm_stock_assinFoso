@@ -544,12 +544,12 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
             const count = (c: EngineChip<T>) => chipSrc.filter(c.test).length
             const flagTotal = flags.filter(c => !c.hideRow).reduce((a, c) => a + count(c), 0)
             const activeFlag = flags.find(c => c.key === filter) ?? (negOf && activeBase ? activeBase : undefined), activeInfo = infos.find(c => c.key === filter)
-            const allBtn = p.hideAllChip ? null : <button type="button" onClick={() => { setView(null); setFilter('all') }} className={`${chipSlot ? 'chip-sm shrink-0 whitespace-nowrap rounded-full border px-3 text-[14px] font-bold leading-[28px]' : CHIP} ${filter === 'all' && !view ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>All {p.rows.length}</button>
+            const allBtn = p.hideAllChip ? null : <button type="button" onClick={() => { setView(null); setFilter('all') }} className={`${chipSlot ? 'chip-xs shrink-0 whitespace-nowrap rounded-full border px-2 text-[11px] font-bold leading-[20px]' : CHIP} ${filter === 'all' && !view ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>All {p.rows.length}</button>
             const chipBtn = (c: EngineChip<T>) => {
               const n = count(c), on = filter === c.key
               return <button key={c.key} type="button" onClick={() => setFilter(on ? 'all' : c.key)} className={`${CHIP} ${on ? 'border-amber-600 bg-amber-600 text-white' : 'border-amber-400 bg-amber-50 text-amber-900'}`}><span className="mr-px text-[9px]" aria-hidden="true">🚩</span>{c.label} {n}</button>
             }
-            const CH = chipSlot ? 'chip-sm shrink-0 whitespace-nowrap rounded-full border px-3 text-[14px] font-bold leading-[28px]' : CHIP
+            const CH = chipSlot ? 'chip-xs shrink-0 whitespace-nowrap rounded-full border px-2 text-[11px] font-bold leading-[20px]' : CHIP
             const openBtn = (key: 'flag' | 'info' | 'views' | 'extras' | 'rules', label: ReactNode, active: boolean, tone: 'amber' | 'sky' | 'slate' | 'red', title: string) => (
               <button type="button" aria-haspopup="listbox" aria-expanded={menu?.key === key} title={title} onClick={ev => { const r = ev.currentTarget.getBoundingClientRect(); setMenu(m => (m?.key === key ? null : { key, top: r.bottom + 4 })) }}
                 className={`${CH} ${active ? (tone === 'amber' ? 'border-amber-600 bg-amber-600 text-white' : tone === 'sky' ? 'border-sky-700 bg-sky-700 text-white' : tone === 'red' ? 'border-red-600 bg-red-600 text-white' : 'border-slate-700 bg-slate-700 text-white') : tone === 'amber' ? 'border-amber-400 bg-amber-50 text-amber-900' : tone === 'sky' ? 'border-sky-300 bg-sky-50 text-sky-900' : tone === 'red' ? 'border-red-300 bg-red-50 text-red-900' : 'border-slate-300 bg-white text-slate-700'}`}>{label} ▾</button>
@@ -597,7 +597,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
               <div className={`flex items-center overflow-x-auto ${chipSlot ? 'gap-1.5' : 'gap-1'}`} role="group" aria-label="Filter rows">
                 {p.slots && <div ref={leadRef} className="flex shrink-0 items-center gap-1" />}
                 {allBtn}
-                {(flags.length > 0 || taskLaws.length > 0 || (!!lawCats && pageRules.length > 0)) && openBtn('flag', activeFlag ? <>🚩 {activeFlag.label} {count(activeFlag)}</> : <>✅ Tasks &amp; Rules {flagTotal > 999 ? '999+' : flagTotal}</>, !!activeFlag, 'amber', 'Every fix task on this page, with how many rows each has')}
+                {(flags.length > 0 || taskLaws.length > 0 || (!!lawCats && pageRules.length > 0)) && openBtn('flag', activeFlag ? <>🚩 {activeFlag.label} {count(activeFlag)}</> : <>✅ To do {flagTotal > 999 ? '999+' : flagTotal}</>, !!activeFlag, 'amber', 'Every fix task on this page, with how many rows each has')}
                 {activeBase && (sharePos(activeBase.key).length > 1 || sharePos(activeBase.key)[0] === 'staff') && (own?.me?.length ?? 0) > 0 && <button type="button" onClick={() => setMineOn(v => !v)} aria-pressed={mineOn} className={`${CHIP} ${mineOn ? 'border-green-700 bg-green-700 text-white' : 'border-green-500 bg-green-50 text-green-900'}`}>{mineOn ? '✓ ' : ''}Mine</button>}
                 {infos.length > 0 && openBtn('info', activeInfo ? <>{activeInfo.label} {count(activeInfo)}</> : <>Show</>, !!activeInfo, 'sky', 'Show only: filters that slice the list. Tap the ⓘ beside one to see what it means')}
                 {(p.views ?? []).length > 0 && !view && openBtn('views', <>{p.viewsLabel ?? 'Views'}</>, false, 'slate', 'Switch the whole list to another view')}
@@ -605,7 +605,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
                 {shownExtras.length > 0 && openBtn('extras', <>{p.extrasLabel ? p.extrasLabel.charAt(0) + p.extrasLabel.slice(1).toLowerCase() : 'Elsewhere'} {shownExtras.length}</>, false, 'red', 'Fix tasks that are fixed on other pages: tap one to open that page')}
                 {p.chipTools}
                 {panel}
-                {sortList.length > 0 && <button type="button" onClick={() => setSortOpen(o => !o)} aria-haspopup="listbox" aria-expanded={sortOpen} className={`chip-sm max-w-[10.5rem] shrink-0 truncate whitespace-nowrap rounded-full border px-3 text-[14px] font-bold leading-[28px] ${sort ? 'border-blue-500 bg-blue-50 text-blue-800' : 'border-gray-300 bg-white text-gray-700'}`}>↕ {(() => { const o = sortList.find(x => x.key === sort?.key); return o ? `${o.label} ${sort!.dir === -1 ? '▼' : '▲'}` : sort ? 'Sorted' : 'Sort' })()} ▾</button>}
+                {sortList.length > 0 && <button type="button" onClick={() => setSortOpen(o => !o)} aria-haspopup="listbox" aria-expanded={sortOpen} className={`chip-xs max-w-[7rem] shrink-0 truncate whitespace-nowrap rounded-full border px-2 text-[11px] font-bold leading-[20px] ${sort ? 'border-blue-500 bg-blue-50 text-blue-800' : 'border-gray-300 bg-white text-gray-700'}`}>↕ {(() => { const o = sortList.find(x => x.key === sort?.key); return o ? `${o.label} ${sort!.dir === -1 ? '▼' : '▲'}` : sort ? 'Sorted' : 'Sort' })()} ▾</button>}
               </div>
             )
             return chipSlot ? createPortal(rowEl, chipSlot) : rowEl

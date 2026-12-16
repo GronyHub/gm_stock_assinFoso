@@ -639,12 +639,17 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   }
 
   const [recMode, setRecMode] = useState<'list' | 'manual' | 'stats'>('list')   // the records sheet: the compact list, or the full tool with the Manual Count form
-  const topSlot = !countMode && today.length > 0 ? (
-    <div className="flex items-center gap-1.5 overflow-x-auto border-b border-amber-200 bg-amber-50 px-2 py-1" role="group" aria-label="Today's tasks">
+  const [todayOn, setTodayOn] = useState(false)   // the Today strip: off unless the owner switches it on (Settings > Today strip on Live)
+  useEffect(() => {
+    const load = () => { fetch('/api/shop-settings', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => setTodayOn(!!(j?.data ?? j)?.liveTodayStrip)).catch(() => {}) }
+    load(); window.addEventListener('live-today-strip-changed', load); return () => window.removeEventListener('live-today-strip-changed', load)
+  }, [])
+  const topSlot = !countMode && todayOn && today.length > 0 ? (
+    <div className="flex items-center gap-1 overflow-x-auto border-b border-amber-200 bg-amber-50 px-1.5 py-0.5" role="group" aria-label="Today's tasks">
       <span className="shrink-0 text-[11px] font-bold uppercase text-amber-800">Today</span>
       {today.map(t => (
         <button key={t.key} type="button" onClick={() => { if (t.filter) ctl.current?.(t.filter) }}
-          className={`chip-sm shrink-0 whitespace-nowrap rounded-full border px-2 py-0 text-[11px] font-semibold ${t.done ? 'border-green-600 bg-green-100 text-green-800' : 'border-amber-500 bg-white text-amber-900'}`}>
+          className={`chip-xs shrink-0 whitespace-nowrap rounded-full border px-2 py-0 text-[10px] font-semibold leading-[18px] ${t.done ? 'border-green-600 bg-green-100 text-green-800' : 'border-amber-500 bg-white text-amber-900'}`}>
           {t.done ? '✓ ' : ''}{t.title.length > 46 ? t.title.slice(0, 44) + '…' : t.title}
         </button>
       ))}

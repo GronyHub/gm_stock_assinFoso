@@ -20,7 +20,7 @@ export const DEFAULT_TOP_ROW = { sales: true, points: true, timeBar: true, initi
 export async function GET() {
   const { session, error } = await requireAuth()
   if (error) return error
-  try { return success({ times: await timesDisplay(), propertiesSeparate: await getSetting<boolean>('properties_separate', true), teamName: await getSetting<string>('team_name', 'Team'), bottomBar: await getSetting<{ order: string[]; hidden: string[]; ownerOnly: string[] } | null>('bottom_bar', null), topRow: { ...DEFAULT_TOP_ROW, ...(await getSetting<Partial<typeof DEFAULT_TOP_ROW>>('top_row', {})) }, teamStaffChips: (await getSetting<string[]>('team_staff_chips', DEFAULT_TEAM_STAFF_CHIPS)).filter(k => TEAM_STAFF_CHOICES.includes(k)), propertyTypes: await getSetting<string[]>('property_types', DEFAULT_PROPERTY_TYPES), timesMissingFrom: await getSetting<string>('times_missing_from', '2025-05-14'), canEditTypes: isOwnerLevel(session.user as never) }) } catch (e) { return handleError('shop-settings GET', e) }
+  try { return success({ liveTodayStrip: await getSetting<boolean>('live_today_strip', false), times: await timesDisplay(), propertiesSeparate: await getSetting<boolean>('properties_separate', true), teamName: await getSetting<string>('team_name', 'Team'), bottomBar: await getSetting<{ order: string[]; hidden: string[]; ownerOnly: string[] } | null>('bottom_bar', null), topRow: { ...DEFAULT_TOP_ROW, ...(await getSetting<Partial<typeof DEFAULT_TOP_ROW>>('top_row', {})) }, teamStaffChips: (await getSetting<string[]>('team_staff_chips', DEFAULT_TEAM_STAFF_CHIPS)).filter(k => TEAM_STAFF_CHOICES.includes(k)), propertyTypes: await getSetting<string[]>('property_types', DEFAULT_PROPERTY_TYPES), timesMissingFrom: await getSetting<string>('times_missing_from', '2025-05-14'), canEditTypes: isOwnerLevel(session.user as never) }) } catch (e) { return handleError('shop-settings GET', e) }
 }
 export async function PATCH(req: NextRequest) {
   const { session, error } = await requireAuth()
@@ -28,6 +28,8 @@ export async function PATCH(req: NextRequest) {
   if (!isOwnerLevel(session.user as never)) return badRequest('Only the owner and Joe change what the team sees.')
   try {
     const b = await req.json().catch(() => ({}))
+    // The Today strip on Live (off by default since 16 Dec 2026: its tasks are in To do and Waiting).
+    if (typeof b.liveTodayStrip === 'boolean') { await setSetting('live_today_strip', b.liveTodayStrip, actorKey(session.user as never)); return success({ liveTodayStrip: b.liveTodayStrip }) }
     // Which Team page chips staff see (Settings > Team page for staff).
     if (Array.isArray(b.teamStaffChips)) {
       const list = (b.teamStaffChips as unknown[]).map(String).filter(k => TEAM_STAFF_CHOICES.includes(k))

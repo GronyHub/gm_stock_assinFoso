@@ -9,11 +9,11 @@ import type { HubCtx } from './useHubState'
 export default function HubFilterBar({ h }: { h: HubCtx }) {
   const { outerTab, group, lossView, search, violation, liveExpanded, liveProductTypeFilter, setLiveProductTypeFilter, liveGroupFilter, setLiveGroupFilter, liveGmcTypeFilter, setLiveGmcTypeFilter, setLiveSortOrderModalOpen, liveMode, itemsPageMode, liveSaleFilter, setLiveSaleFilter, items, liveGroups, openEmbed, showControls, inCountTab, isDesktop, isOwnerOrJoe, liveCurrentView, setLiveCurrentView, liveSalesRadioValue, liveNegSohCount, liveSaleFilterFlags, activeFlagValue, pickLiveFlag, renderCriticalBar, pickSaleFilter, pickSalesView, renderTabSwitcher, renderModeProgressSummary, renderLiveSearchControls } = h
   const [sheet, setSheet] = useState(false)
-  const filterOn = liveProductTypeFilter !== 'all' || !!liveGroupFilter || !!liveGmcTypeFilter || !!liveSaleFilter || !!liveCurrentView
+  const [groupSheet, setGroupSheet] = useState(false)   // the Group box: its own filter, apart from Filter (16 Dec 2026)
+  const filterOn = liveProductTypeFilter !== 'all' || !!liveGmcTypeFilter || !!liveSaleFilter || !!liveCurrentView
   // The name of what is selected, shown in the Filter box itself.
   const filterName = [
     liveProductTypeFilter !== 'all' ? (liveProductTypeFilter === 'services' ? 'Services' : 'Goods') : '',
-    liveGroupFilter ? String(liveGroupFilter) : '',
     liveGmcTypeFilter ? String(liveGmcTypeFilter) : '',
     liveSaleFilter ? (liveSaleFilter.kind === 'interval' ? `Every ${liveSaleFilter.label}` : liveSaleFilter.kind === 'flag' ? liveSaleFilter.key.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').trim() : liveSaleFilter.kind === 'loss' ? 'Loss' : liveSaleFilter.kind === 'gain' ? 'Gain' : liveSaleFilter.kind === 'count_0' ? 'Count 0' : 'Count 1') : '',
     liveCurrentView ? String((liveCurrentView as { key?: string }).key ?? '').replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').trim() : '',
@@ -237,11 +237,12 @@ export default function HubFilterBar({ h }: { h: HubCtx }) {
                   own 🔍 now lives once, next to the tab switcher above, not
                   repeated here. */}
               {!isDesktop && !h.countPage && showControls && liveMode === 'sale' && (
-                <div className="px-2 py-1 border-b border-green-700">
-                  <div className="flex items-center gap-1.5">
-{(lossView === 'sales' || lossView === 'items') && (
-                      <button type="button" onClick={() => setSheet(true)} aria-label="Filters" className={`relative flex shrink-0 items-center rounded-md border px-2 py-1 text-[12px] font-semibold ${filterOn ? 'max-w-[58%] border-blue-500 bg-blue-50 text-blue-700' : 'border-gray-300 bg-white text-gray-800'}`}><span className="truncate">{filterOn && filterName ? `Filter: ${filterName}` : 'Filter'}</span><span className="ml-1 shrink-0">▾</span>{filterOn && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-red-500" />}</button>
-                    )}
+                <div className="px-1.5 py-0.5 border-b border-green-700">
+                  <div className="flex items-center gap-1">
+{(lossView === 'sales' || lossView === 'items') && (<>
+                      <button type="button" onClick={() => setSheet(true)} aria-label="Filters" className={`chip-xs relative flex shrink-0 items-center rounded-full border px-2 text-[11px] font-semibold leading-[20px] ${filterOn ? 'max-w-[58%] border-blue-500 bg-blue-50 text-blue-700' : 'border-gray-300 bg-white text-gray-800'}`}><span className="truncate">{filterOn && filterName ? `Filter: ${filterName}` : 'Filter'}</span><span className="ml-1 shrink-0">▾</span>{filterOn && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-red-500" />}</button>
+                      <button type="button" onClick={() => setGroupSheet(true)} aria-label="Group" className={`chip-xs relative flex shrink-0 items-center rounded-full border px-2 text-[11px] font-semibold leading-[20px] ${liveGroupFilter ? 'max-w-[7rem] border-blue-500 bg-blue-50 text-blue-700' : 'border-gray-300 bg-white text-gray-800'}`}><span className="truncate">{liveGroupFilter ? String(liveGroupFilter) : 'Group'}</span><span className="ml-1 shrink-0">▾</span></button>
+                    </>)}
                     {/* Live's All and To do chips are drawn here (ListEngine portals them into this slot) */}
                     <div id="live-chip-slot" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto" />
                   </div>
@@ -249,6 +250,14 @@ export default function HubFilterBar({ h }: { h: HubCtx }) {
                   {(lossView === 'sales' || lossView === 'items') && <BottomSearch>{renderLiveSearchControls(true, <span className="flex items-center gap-1"><HubPhoneTools h={h} plain /><HubPhoneCamera h={h} /></span>, true)}</BottomSearch>}
                 </div>
               )}
+            </div>
+          )}
+          {groupSheet && (
+            <div className="fixed inset-0 z-[70]" onClick={() => setGroupSheet(false)}>
+              <div className="absolute inset-x-2 top-[3.2rem] max-h-[70vh] overflow-y-auto rounded-xl border border-gray-300 bg-white shadow-xl sm:w-80" onClick={e => e.stopPropagation()}>
+                <button type="button" onClick={() => { setLiveGroupFilter(null); setGroupSheet(false) }} className={`block w-full border-b border-gray-100 px-2 py-1.5 text-left text-[12px] ${!liveGroupFilter ? 'bg-blue-50 font-bold text-blue-800' : 'text-gray-800'}`}>All groups</button>
+                {liveGroups.map(g => <button key={g} type="button" onClick={() => { setLiveGroupFilter(liveGroupFilter === g ? null : g); setGroupSheet(false) }} className={`block w-full border-b border-gray-100 px-2 py-1.5 text-left text-[12px] ${liveGroupFilter === g ? 'bg-blue-50 font-bold text-blue-800' : 'text-gray-800'}`}>{liveGroupFilter === g ? '✓ ' : ''}{g}</button>)}
+              </div>
             </div>
           )}
           {sheet && !isDesktop && (
@@ -265,11 +274,9 @@ export default function HubFilterBar({ h }: { h: HubCtx }) {
                   const views = [...(isOwnerOrJoe ? [{ label: '🔒 + New Item', v: 'view:newItem' }] : []), { label: 'Alias Wide Table', v: 'view:aliasWide' }, { label: 'Service Matches', v: 'view:serviceMatches' }, { label: 'GMC Packs', v: 'view:gmcPacks' }]
                   const row = (list: { label: string; v: string }[]) => <div className="flex flex-col">{list.map(o => <Opt key={o.v} label={o.label} on={curFilter === o.v} go={() => applyFilter(o.v)} />)}</div>
                   return (<>
-                    {filterOn && <button type="button" onClick={() => { setLiveProductTypeFilter('all'); setLiveGroupFilter(null); applyFilter(''); setSheet(false) }} className="block w-full border-b border-gray-100 bg-red-50 px-2 py-1.5 text-left text-[12px] font-semibold text-red-700">Clear all filters</button>}
+                    {filterOn && <button type="button" onClick={() => { setLiveProductTypeFilter('all'); applyFilter(''); setSheet(false) }} className="block w-full border-b border-gray-100 bg-red-50 px-2 py-1.5 text-left text-[12px] font-semibold text-red-700">Clear all filters</button>}
                     <Head t="Type" />
                     <div className="flex flex-col">{([['all', 'All'], ['goods', 'Goods'], ['services', 'Services']] as const).map(([k, l]) => <Opt key={k} label={l} on={liveProductTypeFilter === k} go={() => setLiveProductTypeFilter(k)} />)}</div>
-                    <Head t="Groups" />
-                    <div className="flex flex-col">{liveGroups.map(g => <Opt key={g} label={g} on={liveGroupFilter === g} go={() => setLiveGroupFilter(liveGroupFilter === g ? null : g)} />)}</div>
                     {stock.length > 0 && (<><Head t="Stock" />{row(stock)}</>)}
                     <Head t="Tools" />{row(views)}
                     <Head t="More" />
