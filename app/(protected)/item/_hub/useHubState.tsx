@@ -945,6 +945,7 @@ export function useHubState() {
     const qs = new URLSearchParams(window.location.search)
     const open = qs.get('open'), me = qs.get('me')
     if (doneTabLink) setShop({ tab: 'home' })
+    if (open || me) { try { const u = new URL(window.location.href); u.searchParams.delete('open'); u.searchParams.delete('me'); window.history.replaceState(window.history.state, '', u.pathname + (u.search ? u.search : '') + u.hash) } catch { /* ignore */ } }   // a one-time link: used now, then taken out of the address
     // ?me=<tab> opens my own page on that tab (e.g. /item?me=payslips), once the signed-in name is known.
     if (me) wantMine.current = me
     else if (open && MINE_PATHS[open]) wantMine.current = MINE_PATHS[open]
@@ -1102,6 +1103,7 @@ export function useHubState() {
     // instead of wherever Today's own state actually was.
     if (outerTab !== 'loss') params.set('tab', outerTab); else params.delete('tab')
     params.delete('me')   // ?me= is a one-time "open my page" link
+    params.delete('open')   // so is ?open= (16 Dec 2026): left in the address it reopened the same page, such as the Adverts laws, on every refresh
     // Alias Wide Table/Service Matches/Name Conflicts are sub-views of
     // Items itself (lossView stays 'items') -- they still need their own
     // ?view= entry, or leaving/refreshing on one of them silently drops
