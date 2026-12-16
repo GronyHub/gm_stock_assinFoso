@@ -40,8 +40,8 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
     // Count: its own tab for everyone again (14 Dec 2026), right after Rota and Time.
     { key: 'count', icon: '🔢', label: 'Count', active: here(h.countPage || paneActive(lossView === 'counts' || h.inCountTab)), go: page(() => h.openCountList()), line: true },
     ...(canSeeCash ? [
-      { key: 'live', icon: '🛒', label: 'Live', active: here(paneActive(modeActive('sale')) && !h.countPage), go: goLive, line: true },
-      { key: 'item360', icon: '🔎', label: 'Item 360', active: pick360 || h.liveEditingGridItemId != null, go: () => { goLive(); setPick360(true) } },
+      { key: 'live', icon: '🛒', label: 'Live', active: here(paneActive(modeActive('sale')) && !h.countPage && !pick360 && h.liveEditingGridItemId == null), go: goLive, line: true },
+      { key: 'item360', icon: '🔎', label: 'Item 360', active: here(!shop && (pick360 || h.liveEditingGridItemId != null)), go: () => { goLive(); setPick360(true) } },
       { key: 'log', icon: '📈', label: 'Sales Log', active: here(paneActive((modeActive('log') && h.logLens === 'sales') || lossView === 'dailySummary')), go: page(() => { h.setLogLens('sales'); goItemsMode('log') }) },
       { key: 'customers', icon: '👥', label: 'Customers', active: here(paneActive(lossView === 'customers')), go: page(() => jumpToCustomersTab()) },
       ...(isOwnerOrJoe ? [
