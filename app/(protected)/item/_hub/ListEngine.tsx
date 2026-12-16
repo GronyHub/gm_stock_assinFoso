@@ -1178,29 +1178,39 @@ function BelowDays() {
 // swipe pages. The first thing in the frozen cell is the column the fix is centred on.
 export type TodoRow = { key: string; kind: 'fix' | 'check' | 'task' | 'rule'; col: string; ord: number; title: string; who: string; pts: number | null; n: number | null; how: string; facts: string; when: string; mgr: boolean; chipKey?: string; law: FullLaw | null }
 function TodoTable({ rows, onClose, onPick, onInfo }: { rows: TodoRow[]; onClose: () => void; onPick: (chipKey: string) => void; onInfo: (r: TodoRow) => void }) {
+  // Tap a row: the list of items to correct. Hold it: its settings card (16 Dec 2026). A task with nothing open is crossed out.
+  const press = useRef<{ t: ReturnType<typeof setTimeout> | null; fired: boolean; x: number; y: number }>({ t: null, fired: false, x: 0, y: 0 })
+  const stop = () => { if (press.current.t) { clearTimeout(press.current.t); press.current.t = null } }
+  const rowProps = (r: TodoRow) => ({
+    onPointerDown: (e: React.PointerEvent) => { press.current.fired = false; press.current.x = e.clientX; press.current.y = e.clientY; stop(); press.current.t = setTimeout(() => { press.current.t = null; press.current.fired = true; try { navigator.vibrate?.(30) } catch {} ; onInfo(r) }, 500) },
+    onPointerMove: (e: React.PointerEvent) => { if (press.current.t && Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > 10) stop() },
+    onPointerUp: stop, onPointerCancel: stop, onPointerLeave: stop,
+    onContextMenu: (e: React.MouseEvent) => { e.preventDefault() },
+    onClickCapture: (e: React.MouseEvent) => { if (press.current.fired) { press.current.fired = false; e.preventDefault(); e.stopPropagation() } },
+  })
+  const done = (r: TodoRow) => r.n === 0
   const KIND: Record<TodoRow['kind'], string> = { fix: 'Fix', check: 'Check', task: 'Task', rule: 'Rule' }
   const cols: Record<string, EngineCol<TodoRow>> = {
-    who: { label: 'Who', w: 64, align: 'left', render: r => <span className="truncate text-[10px] font-semibold text-indigo-700">{r.who || '—'}</span> },
-    pts: { label: 'Pts', w: 30, render: r => (r.pts ? <span className="text-[11px] font-bold text-red-700">{r.pts}</span> : <span className="text-gray-300">—</span>) },
-    open: { label: 'Open', w: 52, render: r => (r.n == null ? <span className="text-gray-300">—</span> : <button type="button" onClick={e => { e.stopPropagation(); if (r.chipKey) onPick(r.chipKey) }} className={`chip-xs !min-h-0 h-4 w-10 rounded-full text-center text-[10px] font-bold leading-4 ${r.n === 0 ? 'bg-gray-100 text-gray-400' : r.kind === 'check' ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-700'}`}>{r.n > 999 ? '999+' : r.n}</button>) },
-    kind: { label: 'Kind', w: 44, align: 'left', render: r => <span className={`rounded px-1 text-[9px] font-extrabold uppercase ${r.kind === 'check' ? 'bg-sky-100 text-sky-800' : r.kind === 'rule' ? 'bg-blue-100 text-blue-800' : r.kind === 'task' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>{KIND[r.kind]}</span> },
-    when: { label: 'Done', w: 52, render: r => <span className="text-[10px] text-gray-700">{r.when || '—'}</span> },
+    who: { label: 'Who', w: 58, align: 'left', render: r => <span className={`truncate text-[10px] font-semibold ${done(r) ? 'text-gray-400 line-through' : 'text-indigo-700'}`}>{r.who || '—'}</span> },
+    pts: { label: 'Pts', w: 24, render: r => (r.pts ? <span className="text-[11px] font-bold text-red-700">{r.pts}</span> : <span className="text-gray-300">—</span>) },
+    open: { label: 'Open', w: 40, render: r => (r.n == null ? <span className="text-gray-300">—</span> : <button type="button" onClick={e => { e.stopPropagation(); if (r.chipKey) onPick(r.chipKey) }} className={`chip-xs !min-h-0 h-4 w-10 rounded-full text-center text-[10px] font-bold leading-4 ${r.n === 0 ? 'bg-gray-100 text-gray-400' : r.kind === 'check' ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-700'}`}>{r.n > 999 ? '999+' : r.n}</button>) },
+    kind: { label: 'Kind', w: 38, align: 'left', render: r => <span className={`rounded px-1 text-[9px] font-extrabold uppercase ${r.kind === 'check' ? 'bg-sky-100 text-sky-800' : r.kind === 'rule' ? 'bg-blue-100 text-blue-800' : r.kind === 'task' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>{KIND[r.kind]}</span> },
+    when: { label: 'Done', w: 38, render: r => <span className="text-[10px] text-gray-700">{r.when || '—'}</span> },
     how: { label: 'How to fix it', w: 260, align: 'left', render: r => <span className="truncate text-[10px] text-gray-600" title={r.how}>{r.how || '—'}</span> },
     facts: { label: 'Points and clock-in', w: 200, align: 'left', render: r => <span className="truncate text-[10px] font-semibold text-red-700" title={r.facts}>{r.facts || '—'}</span> },
   }
   const pages: EnginePage[] = [
-    { title: 'Now', line: 'Who it belongs to, its points and how many are open. Tap a row for its card; tap the number to show those items.', keys: ['who', 'pts', 'open'], how: [{ what: 'Open', text: 'Red: items still to fix. Green: items to look at again.' }] },
-    { title: 'Kind', line: 'What kind it is, and how a scheduled task is going.', keys: ['kind', 'when'], how: [] },
+    { title: 'Now', line: 'Tap a row to see its items and correct them. Hold a row for its settings. A crossed-out row has nothing open.', keys: ['who', 'pts', 'open', 'kind', 'when'], how: [{ what: 'Open', text: 'Red: items still to fix. Green: items to look at again.' }] },
     { title: 'How', line: 'How to fix it, and the points and clock-in rule.', keys: ['how', 'facts'], how: [], wide: true },
   ]
   return (
     <div className="fixed inset-0 z-[80] flex flex-col bg-white" role="dialog" aria-label="To do">
       <div className="flex items-center gap-2 bg-slate-800 px-3 py-1 text-white"><span className="min-w-0 flex-1 text-[13px] font-bold">✅ To do</span><button type="button" onClick={onClose} className="chip-xs !min-h-0 rounded-full border border-white/60 px-3 text-[11px] font-bold leading-5">Close</button></div>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <ListEngine<TodoRow> noFlagsColumn noLawsPage searchToggle chips={[]} rows={rows} rowKey={r => r.key} persistKey="todo-table" leftHeader="Column · To do" leftWidth={170}
+        <ListEngine<TodoRow> noFlagsColumn noLawsPage searchToggle chips={[]} rows={rows} rowKey={r => r.key} persistKey="todo-table" leftHeader="Column · To do" leftWidth={146} rowProps={rowProps}
           leftSort={r => r.title.toLowerCase()} searchText={r => `${r.col} ${r.title} ${r.who}`} hideAllChip
-          leftCell={r => <span className="flex min-w-0 items-center gap-1 pl-1.5 pr-1"><span className="w-11 shrink-0 truncate text-[8px] font-extrabold uppercase tracking-tight text-slate-500">{r.col}</span><span className="min-w-0 truncate text-[11px] font-semibold text-gray-900">{r.mgr ? '🔒 ' : ''}{r.title}</span></span>}
-          cols={cols} pages={pages} onRowClick={onInfo} emptyText="Nothing to do here." />
+          leftCell={r => <span className="flex min-w-0 items-center gap-1 pl-1.5 pr-1"><span className="w-9 shrink-0 truncate text-[8px] font-extrabold uppercase tracking-tight text-slate-500">{r.col}</span><span className={`min-w-0 truncate text-[11px] font-semibold ${done(r) ? 'text-gray-400 line-through' : 'text-gray-900'}`}>{r.mgr ? '🔒 ' : ''}{r.title}</span></span>}
+          cols={cols} pages={pages} onRowClick={r => { if (r.chipKey) onPick(r.chipKey); else onInfo(r) }} emptyText="Nothing to do here." />
       </div>
     </div>
   )
