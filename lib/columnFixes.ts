@@ -21,4 +21,4 @@ export const DEFAULT_CONFIRM: Record<string, ConfirmCfg> = { egrp: { on: true, d
 export const COLUMN_OF_CHIP: Record<string, string> = { due: 'eint', grpok: 'egrp', spok: 'esp', tpok: 'ptype', ...Object.fromEntries(Object.entries(COLUMN_FIXES).filter(([, f]) => f.chip).map(([k, f]) => [f.chip, k])) }
 
 // The flag law (its key) behind each column's fix task: that law is edited from the column's settings, nowhere else.
-export const COLUMN_OF_LAW: Record<string, string> = Object.fromEntries(Object.entries(COLUMN_FIXES).filter(([, f]) => f.law).map(([k, f]) => [f.law as string, k]))
+export const COLUMN_OF_LAW: Record<string, string> = { ...Object.fromEntries(Object.entries(COLUMN_FIXES).filter(([, f]) => f.law).map(([k, f]) => [f.law as string, k])), group_ok: 'egrp', sp_ok: 'esp', type_ok: 'ptype' }   // the check laws (LS-50 to LS-52) belong to their column too
