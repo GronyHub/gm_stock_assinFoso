@@ -24,11 +24,16 @@ const RULE = ['standing', 'app'], TASK = ['recurring', 'flag', 'target']
 type Row = { id: number; law_type: string; category: string | null; sub: string; text: string; title: string | null; audience: string | null; assignment: string | null; points: number | null
   month_day: number | null; frequency: string | null; days: string | null; law_time: string | null; minutes: number | null; flag_per_day: number | null; target_n: number | null; target_scale: string | null }
 
-export async function GET() {
+export async function GET(req?: NextRequest) {
   const { session, error } = await requireAuth()
   if (error) return error
   try {
     await ensure()
+    if (req?.nextUrl.searchParams.get('pages')) {   // only the page overrides (a task moved to another page): the lists use it to drop a moved task from their To do table
+      const pg: Record<number, string> = {}
+      for (const o of await sql`SELECT law_id, page FROM law_page_override` as unknown as { law_id: number; page: string }[]) pg[o.law_id] = o.page
+      return success({ pages: pg })
+    }
     const u = session.user as never, boss = isOwnerLevel(u), mgr = boss || isManagerName(actorKey(u))
     const all = await sql`SELECT id, law_type, flag_key, category, COALESCE(subcategory, '') AS sub, text, title, audience, assignment, points, month_day, frequency, days, law_time, minutes, flag_per_day, target_measure, target_n, target_scale
       FROM page_laws WHERE status = 'live' AND law_type IN ('standing', 'app', 'recurring', 'flag', 'target') ORDER BY category, COALESCE(subcategory, ''), id` as unknown as Row[]

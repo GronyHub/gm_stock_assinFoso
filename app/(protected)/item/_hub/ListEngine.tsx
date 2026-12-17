@@ -27,7 +27,7 @@ const LawEditor = dynamic(() => import('../../laws/LawsClient').then(m => ({ def
 import { isOwnerLevel } from '@/lib/roles'
 import { dropJson, useJson } from './HubListKit'
 import { TARGET_MEASURES, measureOf } from '@/lib/targetMeasures'
-import { pageOfLaw } from '@/lib/taskPage'
+import { pageOfLaw, pageOfArea } from '@/lib/taskPage'
 type Layout = { order?: string[]; hiddenPages?: string[]; hiddenCols?: string[]; sortHidden?: string[]; sortDefault?: string; todoAll?: boolean }
 export type SortOption = { id: string; label: string; hint?: string; key: string; dir: 1 | -1 }
 
@@ -90,6 +90,7 @@ export type EngineProps<T> = {
   leftNames?: [string, string]        // with two-name columns: the two names for the first column's header (for example Day, Sale)
   slots?: boolean                     // leave a place at the front of the chip line ('lead') and at the right of the title strip ('title') for the page's own controls (see lib/engineSlots)
   chipsOneLine?: boolean              // all chips on one scrolling line, each level after a divider and its small label (instead of stacked bands)
+  pageNames?: string[]                // the app page(s) this list is: a task moved to another page leaves this list's To do table, a task moved here joins it (default: from lawsArea)
   frozen?: string[]                   // columns kept in view beside the first column on every page (for example the item)
   tight?: boolean                     // natural column widths, packed to the left, so more columns show at once (columns only shrink when a page is too wide)
   views?: { key: string; label: string; rows: T[] }[]   // other row sets reached by their own chips (for example weekly and monthly summaries); one at a time
@@ -244,7 +245,17 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const [videoOn, setVideoOn] = useState('')
   const lawCats = Array.from(new Set(lawAreaList.flatMap(a => a.match.map(m => m.cat)))).join('|')
   const { data: pageLawsRaw, reload: reloadLaws } = useJson<FullLaw[]>(lawCats ? `/api/page-laws?cats=${encodeURIComponent(lawCats)}` : '/api/page-laws?cats=none', [])
-  const pageLaws = useMemo(() => (Array.isArray(pageLawsRaw) && lawCats ? pageLawsRaw : []).filter(l => l.status === 'live' && lawAreaList.some(a => lawInArea(a, l))), [pageLawsRaw, lawCats]) // eslint-disable-line react-hooks/exhaustive-deps
+  // A task moved to another page (Page cell in the To do table, saved in law_page_override) leaves this list completely, and one moved here joins it.
+  const herePages = useMemo(() => new Set(p.pageNames ?? lawAreaList.map(a => pageOfArea(a.key)).filter((x): x is string => !!x)), [p.pageNames, p.lawsArea]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { data: ovData, reload: reloadOv } = useJson<{ pages?: Record<number, string> }>(lawCats ? '/api/rule-links?pages=1' : '/api/page-laws?cats=none', {})
+  const ovPages: Record<number, string> = (lawCats ? ovData?.pages : undefined) ?? {}
+  const needAll = !!lawCats && Object.entries(ovPages).some(([id, pg]) => herePages.has(pg) && !(Array.isArray(pageLawsRaw) && pageLawsRaw.some(l => l.id === Number(id))))
+  const { data: allLawsRaw } = useJson<FullLaw[]>(needAll ? '/api/page-laws' : '/api/page-laws?cats=none', [])
+  const pageLaws = useMemo(() => {
+    const base = Array.isArray(pageLawsRaw) && lawCats ? pageLawsRaw : []
+    const extra = needAll && Array.isArray(allLawsRaw) ? allLawsRaw.filter(l => !base.some(b => b.id === l.id) && herePages.has(ovPages[l.id] ?? '')) : []
+    return [...base, ...extra].filter(l => l.status === 'live' && (ovPages[l.id] ? herePages.has(ovPages[l.id]) : lawAreaList.some(a => lawInArea(a, l))))
+  }, [pageLawsRaw, allLawsRaw, lawCats, ovData, herePages, needAll]) // eslint-disable-line react-hooks/exhaustive-deps
   const { data: linkRaw, reload: reloadLinks } = useJson<{ links?: Record<string, number>; data?: { links?: Record<string, number> } }>('/api/flag-law-links', {})
   const links = linkRaw?.links ?? linkRaw?.data?.links ?? {}
   // What staff should know at a glance, under a fix task's name: the penalty if it is not done, and the timeline (a daily or weekly number, or its schedule).
@@ -630,7 +641,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
                 {shownExtras.length > 0 && openBtn('extras', <>{p.extrasLabel ? p.extrasLabel.charAt(0) + p.extrasLabel.slice(1).toLowerCase() : 'Elsewhere'} {shownExtras.length}</>, false, 'red', 'Fix tasks that are fixed on other pages: tap one to open that page')}
                 {p.chipTools}
                 {panel}
-                {todoOpen && typeof document !== 'undefined' && createPortal(<TodoTable onMake={makeTask} renderVoice={k => { const c = p.chips.find(x => x.key === k); return c ? howPanel(c) : null }} canEdit={owner} onChanged={() => { reloadHow(); dropJson('/api/flag-owners'); reloadOwners(); dropJson(`/api/page-laws?cats=${encodeURIComponent(lawCats)}`); reloadLaws() }} rows={todoRows} onClose={() => setTodoOpen(false)} onPick={k => { setFilter(k); setTodoOpen(false) }} onInfo={r => { const chip = r.chipKey ? p.chips.find(c => c.key === r.chipKey) : undefined; if (r.law || chip) setLawCard({ law: r.law ?? null, chip }) }} />, document.body)}
+                {todoOpen && typeof document !== 'undefined' && createPortal(<TodoTable onMake={makeTask} renderVoice={k => { const c = p.chips.find(x => x.key === k); return c ? howPanel(c) : null }} canEdit={owner} onChanged={() => { reloadHow(); dropJson('/api/flag-owners'); reloadOwners(); dropJson(`/api/page-laws?cats=${encodeURIComponent(lawCats)}`); reloadLaws(); dropJson('/api/rule-links?pages=1'); reloadOv() }} rows={todoRows} onClose={() => setTodoOpen(false)} onPick={k => { setFilter(k); setTodoOpen(false) }} onInfo={r => { const chip = r.chipKey ? p.chips.find(c => c.key === r.chipKey) : undefined; if (r.law || chip) setLawCard({ law: r.law ?? null, chip }) }} />, document.body)}
                 {sortList.length > 0 && <button type="button" onClick={() => setSortOpen(o => !o)} aria-haspopup="listbox" aria-expanded={sortOpen} className={`chip-xs max-w-[7rem] shrink-0 truncate whitespace-nowrap rounded-full border px-2 text-[11px] font-bold leading-[20px] ${sort ? 'border-blue-500 bg-blue-50 text-blue-800' : 'border-gray-300 bg-white text-gray-700'}`}>↕ {(() => { const o = sortList.find(x => x.key === sort?.key); return o ? `${o.label} ${sort!.dir === -1 ? '▼' : '▲'}` : sort ? 'Sorted' : 'Sort' })()} ▾</button>}
               </div>
             )
