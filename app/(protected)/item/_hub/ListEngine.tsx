@@ -1302,7 +1302,8 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
   // Everything the task editor holds, as columns (16 Dec 2026): how to fix it, check, managers only, names, what it leaves out, the columns its rows show, the deadline and the
   // clock-in gate. The owner changes a value in its cell (a sheet for the lists), staff only read it. The wording and the violation lines are edited on the card.
   const [cu, setCu] = useState<{ deadlines: Record<string, { date?: string; after?: string; time?: string }>; gates: Record<string, string> }>({ deadlines: {}, gates: {} })
-  const loadCu = () => { fetch('/api/catchup?all=1', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const k = j?.data ?? j; setCu({ deadlines: k?.deadlines ?? {}, gates: k?.gates ?? {} }) }).catch(() => {}) }
+  const [cuReady, setCuReady] = useState(false)
+  const loadCu = () => { fetch('/api/catchup?all=1', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const k = j?.data ?? j; setCu({ deadlines: k?.deadlines ?? {}, gates: k?.gates ?? {} }); setCuReady(true) }).catch(() => setCuReady(true)) }
   useEffect(loadCu, [])
   const [sheet, setSheet] = useState<{ title: string; options: [string, string][]; picked: string[]; save: (v: string[]) => Promise<string | null> } | null>(null)
   const [linesFor, setLinesFor] = useState<TodoRow | null>(null)
@@ -1426,7 +1427,7 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
     a_make: ['Make', 58], a_log: ['Log', 44], a_ok: ['Approve', 54], a_del: ['Delete', 46],
   }
   for (const [k, [lab, w]] of Object.entries(SHORT)) if (cols[k]) { if (!cols[k].title) cols[k].title = cols[k].label; cols[k].label = lab; cols[k].w = w }
-  const pages: EnginePage[] = [
+  const pages0: EnginePage[] = [
     { title: 'Now', line: canEdit ? 'Tap the column and task name to see its items; hold it for its card. Tap any other cell to change it. A crossed-out row has nothing open.' : 'Tap the column and task name to see its items; hold it for its card. A crossed-out row has nothing open.', keys: ['who', 'pts', 'open', 'when'], how: [{ what: 'Staff', text: 'Who it belongs to, by initials.' }, { what: 'Open', text: 'Red: items still to fix. Green: items to look at again.' }] },
     { title: 'Words', line: canEdit ? 'The name, the wording, how to fix it, and the do and do not notes. Tap to change.' : 'The name, wording and notes.', keys: ['w_title', 'w_text', 'r_how', 'm_dos', 'm_donts', 'm_notv'], how: [], wide: true },
     { title: 'Faults', line: canEdit ? 'What breaks it (first line), its points and who finds it. More lines: tap Lines.' : 'What breaks it, who finds it, and how heavy it is.', keys: ['vwhat', 'vp1', 'vby', 'vdis', 'v_lines'], how: [{ what: 'By', text: 'The app notices it, or a manager logs it.' }, { what: 'Dism.', text: 'Ticked: the first line can end in dismissal (50 points).' }], wide: true },
@@ -1435,6 +1436,28 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
     { title: 'When', line: canEdit ? 'Deadline, clock-in rule, reminder, and the schedule of a recurring task. Tap to change.' : 'Deadline and schedule.', keys: ['d_date', 'd_time', 'd_after', 'd_gate', 'v_rem', 'sc_freq', 'sc_days', 'sc_time', 'sc_mins', 'sc_mday', 'sc_proof', 'sc_conf'], how: [], wide: true },
     { title: canEdit ? 'Other' : 'Class', line: canEdit ? 'Category, weekly number, and the actions: make a task, log a violation, approve, delete.' : 'Its category.', keys: ['k_type', 'k_cat', 'k_sub', 'm_perday', 'm_tgt', 'm_scale', ...(canEdit ? ['a_make', 'a_log', 'a_ok', 'a_del'] : [])], how: canEdit ? [{ what: 'Make', text: 'Makes the task for a fix that has none yet.' }, { what: 'Log', text: 'A manager records that someone broke it.' }, { what: 'Approve', text: 'Puts a draft into force.' }, { what: 'Delete', text: 'Removes it for good.' }] : [], wide: true },
   ]
+  // The fullest columns come first, the emptiest last (17 Dec 2026): how many rows have a value in the column, worked out once when the table has loaded so a cell you fill does not make the columns jump while you work. The Now page stays first.
+  const filled = (n: ReactNode): boolean => {
+    if (n == null || n === false || n === true) return false
+    if (typeof n === 'string' || typeof n === 'number') { const t = String(n).trim(); return t !== '' && !/^[—–-]+$/.test(t) }
+    if (Array.isArray(n)) return n.some(filled)
+    const el = n as { type?: unknown; props?: { shown?: unknown; type?: string; children?: ReactNode } }
+    if (el.type === 'input') return el.props?.type === 'checkbox'
+    if (el.props?.shown !== undefined) return filled(el.props.shown as ReactNode)
+    return filled(el.props?.children ?? null)
+  }
+  const fillOf = useMemo(() => {
+    const out: Record<string, number> = {}
+    const real = rows.filter(r => !r.key.startsWith('g:'))
+    for (const k of Object.keys(cols)) { let c = 0; for (const r of real) { try { if (filled(cols[k].render(r))) c++ } catch { /* a cell that cannot draw counts as empty */ } } out[k] = real.length ? c / real.length : 0 }
+    return out
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows.length, !!cfg, cuReady])
+  const pages: EnginePage[] = (() => {
+    const avg = (pg: EnginePage) => { const ks = pg.keys.filter(k => k !== 'who'); return ks.length ? ks.reduce((a, k) => a + (fillOf[k] ?? 0), 0) / ks.length : 0 }
+    const inner = pages0.map(pg => ({ ...pg, keys: pg.title === 'Now' ? pg.keys : [...pg.keys].sort((a, b) => (fillOf[b] ?? 0) - (fillOf[a] ?? 0)) }))
+    return [inner[0], ...inner.slice(1).sort((a, b) => avg(b) - avg(a))]
+  })()
   return (
     <div className="fixed inset-0 z-[80] flex flex-col bg-white" role="dialog" aria-label="To do">
       <div className="flex items-center gap-2 bg-slate-800 px-3 py-1 text-white"><span className="min-w-0 flex-1 text-[13px] font-bold">✅ To do</span><button type="button" onClick={onClose} className="chip-xs !min-h-0 rounded-full border border-white/60 px-3 text-[11px] font-bold leading-5">Close</button></div>
