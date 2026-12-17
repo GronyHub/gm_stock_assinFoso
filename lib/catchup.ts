@@ -36,6 +36,16 @@ export async function debtOf(who0: string): Promise<Debt[]> {
       const left = Math.round((target - mine - credit) * 10) / 10
       if (left > 0) out.push({ lawId: l.id, label: label(l), unit: m.unit, left, href: m.href })
     }
+    // A fix with a weekly number that the owner put on the lock: what the person is still short of for last week (work done in the new week counts toward it, as for the weekly targets).
+    try {
+      const prog = await (await import('@/lib/flagLaws')).flagLawWeek(prev)
+      for (const [id, p] of Object.entries(prog)) {
+        if (!st.laws.includes(Number(id))) continue
+        const me = p.people.find(x => x.who.toLowerCase() === who); if (!me) continue
+        const left = me.needed - me.fixed
+        if (left > 0) out.push({ lawId: Number(id), label: p.label, unit: 'rows', left })
+      }
+    } catch { /* a fix that cannot be read locks nobody */ }
   }
   cache.set(who, { at: Date.now(), data: out })
   return out

@@ -1,5 +1,5 @@
 import sql from '@/lib/db'
-import { FLAGS } from '@/lib/flagRegistry'
+import { FLAGS, FIX_ACTIVITY } from '@/lib/flagRegistry'
 import { parseViolations } from '@/lib/lawViolations'
 import { addPoint, ensurePenalties } from '@/lib/penalties'
 import { keyOf, managerWorked, FLAG_MANAGER } from '@/lib/flagQuota'
@@ -77,6 +77,7 @@ export async function openKeysAll(): Promise<OpenKeys> {
     const vs = await asArr(await (await import('@/app/api/vendors/route')).GET()) as { id?: number; phone?: string | null; location?: string | null }[]
     put('vend_missing', vs.filter(v => !v.phone || !v.location).map(v => `v:${v.id}`))
   } catch { /* left out */ }
+  try { put('nophoto', (await sql`SELECT id FROM active_items WHERE COALESCE(image_url, '') = ''`).map(r => `ph:${r.id}`)) } catch { /* left out */ }
   try { put('needs_review', (await sql`SELECT id FROM active_items WHERE needs_review IS TRUE`).map(r => `nr:${r.id}`)) } catch { /* left out */ }
   const data = { keys, ok }
   if (ok.size >= FLAGS.length) cache = { at: Date.now(), data }   // a partial read is not kept
@@ -92,9 +93,9 @@ async function ensure() {
   await sql`CREATE TABLE IF NOT EXISTS flag_law_snap (day TEXT NOT NULL, law_id INTEGER NOT NULL, key TEXT NOT NULL, PRIMARY KEY (day, law_id, key))`
   ready = true
 }
-type FlagLaw = { id: number; flag_key: string; flag_per_day: string | number | null; flag_per_week: string | number | null; violations: string | null; points: number | null }
+type FlagLaw = { id: number; flag_key: string; flag_per_day: string | number | null; flag_per_week: string | number | null; flag_week_mode: string | null; label: string; violations: string | null; points: number | null }
 // Every live flag law that has a daily or a weekly number (the morning list is written for both, so a week can be counted from its first list).
-const dailyLaws = async (): Promise<FlagLaw[]> => (await sql`SELECT id, flag_key, flag_per_day, flag_per_week, violations, points FROM page_laws WHERE law_type = 'flag' AND status = 'live' AND flag_key IS NOT NULL AND ((flag_per_day IS NOT NULL AND flag_per_day > 0) OR (flag_per_week IS NOT NULL AND flag_per_week > 0))`) as unknown as FlagLaw[]
+const dailyLaws = async (): Promise<FlagLaw[]> => (await sql`SELECT id, flag_key, flag_per_day, flag_per_week, flag_week_mode, COALESCE(NULLIF(title, ''), text) AS label, violations, points FROM page_laws WHERE law_type = 'flag' AND status = 'live' AND flag_key IS NOT NULL AND ((flag_per_day IS NOT NULL AND flag_per_day > 0) OR (flag_per_week IS NOT NULL AND flag_per_week > 0))`) as unknown as FlagLaw[]
 
 export type FlagProgress = { fixed: number; needed: number; start: number }
 // Where each daily flag law stands today (the morning list is written the first time it is asked for, once the flag could be read).
@@ -156,7 +157,7 @@ async function lawPositions(l: FlagLaw): Promise<string[]> {
   return []
 }
 export type WeekPerson = { who: string; slot: string; fixed: number; needed: number }
-export type WeekProgress = { start: number; from: string; people: WeekPerson[] }
+export type WeekProgress = { start: number; from: string; label: string; mode: 'share' | 'any'; people: WeekPerson[] }
 export async function flagLawWeek(ws: string): Promise<Record<number, WeekProgress>> {
   const laws = (await dailyLaws()).filter(l => Number(l.flag_per_week) > 0), out: Record<number, WeekProgress> = {}
   if (!laws.length) return out
@@ -172,13 +173,22 @@ export async function flagLawWeek(ws: string): Promise<Record<number, WeekProgre
     const now = new Set(open.keys[l.flag_key] ?? [])
     const rows = fs.orderRows((await sql`SELECT key FROM flag_law_snap WHERE day = ${String(q.day)} AND law_id = ${l.id}`).map(r => String(r.key)))
     const positions = await lawPositions(l), slots = positions.length ? fs.slotsOf(positions, staff) : ['manager']
+    const whoOf = (slot: string): string[] => (slot.startsWith('staff:') ? [slot.slice(6)] : slot === 'opener' ? [roles?.opener ?? ''] : slot === 'closer' ? [roles?.closer ?? ''] : (holders[slot as 'ceo' | 'manager'] ?? [])).filter(Boolean)
+    const mode: 'share' | 'any' = l.flag_week_mode === 'any' && FIX_ACTIVITY[l.flag_key] ? 'any' : 'share'
     const people: WeekPerson[] = []
-    slots.forEach((slot, si) => {
-      const mine = rows.filter((_, i) => i % slots.length === si)
-      const who = slot.startsWith('staff:') ? [slot.slice(6)] : slot === 'opener' ? [roles?.opener ?? ''] : slot === 'closer' ? [roles?.closer ?? ''] : (holders[slot as 'ceo' | 'manager'] ?? [])
-      for (const w of who) if (w) people.push({ who: w, slot, fixed: mine.filter(k => !now.has(k)).length, needed: Math.min(Number(l.flag_per_week), mine.length) })
-    })
-    out[l.id] = { start: Number(q.start_n), from: String(q.day), people }
+    if (mode === 'any') {
+      // Any of the rows: each person counts what they did themselves since the week began (the activity log records who), at most the weekly number.
+      for (const w of Array.from(new Set(slots.flatMap(whoOf)))) {
+        const [c] = await sql`SELECT COUNT(DISTINCT details)::int AS n FROM activity_logs WHERE LOWER(staff_name) = ${w.toLowerCase()} AND action = ${FIX_ACTIVITY[l.flag_key]} AND created_at >= ${ws}::date`
+        people.push({ who: w, slot: 'any', fixed: Number(c?.n ?? 0), needed: Math.min(Number(l.flag_per_week), Number(q.start_n)) })
+      }
+    } else {
+      slots.forEach((slot, si) => {
+        const mine = rows.filter((_, i) => i % slots.length === si)
+        for (const w of whoOf(slot)) people.push({ who: w, slot, fixed: mine.filter(k => !now.has(k)).length, needed: Math.min(Number(l.flag_per_week), mine.length) })
+      })
+    }
+    out[l.id] = { start: Number(q.start_n), from: String(q.day), label: String(l.label).slice(0, 90), mode, people }
   }
   return out
 }

@@ -6,6 +6,8 @@ export type FlagDef = {
   law: string                                        // the draft law, in plain words
   breaks: string                                     // the violation line
 }
+// Fixes where the app records WHO did the fixing (the activity log action), so a weekly number can count what each person did on any of the rows instead of a share of them.
+export const FIX_ACTIVITY: Record<string, string> = { nophoto: 'added item photo' }
 export const FLAG_PAGES: Record<string, string> = { live: 'Live', log: 'Sales Log', bills: 'Bills', loss: 'Losses', team: 'Staff times', adverts: 'Adverts and audio', expenses: 'Expenses', customers: 'Customers', vendors: 'Vendors' }
 export const FLAGS: FlagDef[] = [
   { key: 'neg_soh', label: 'Negative stock', page: 'live', list: 'items:neg', law: 'No item has negative stock. Any item below zero is counted and its cause found and fixed.', breaks: 'Negative stock is left open' },
