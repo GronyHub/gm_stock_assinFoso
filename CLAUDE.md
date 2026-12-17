@@ -18,6 +18,10 @@
 
 For every request, first show the owner how to do it with an existing setting in the app (say where it is). If no setting covers it, build the setting (owner-editable, with a sensible default) instead of hard-coding the change, so the same request is never needed again.
 
+## Where task and rule settings live
+
+Every setting of a task, a fix task or a rule belongs in a column of the page's To do table (`TodoTable` in `app/(protected)/item/_hub/ListEngine.tsx`), editable by the owner and read-only for staff. Do not add task or rule settings to the Guide page (Rules and tasks list) or to the info card; those are for reading. A new setting means a new column in the To do table (give it a short heading, a tip for the tap-a-heading sheet, and a place in the page order).
+
 ## Unfinished parts of the app go in Grony's tasks
 
 Grony develops this app. Whenever a part of the app is unfinished, only partly built, untested on a phone, or has a known limit, add it as a task assigned to Grony: a row in `custom_tasks` with `assigned_to = 'grony'` and `task_type = 'App task'` (plain-language title, and notes saying what is missing and where). Do this at the moment the gap is found, and list what was added in the reply.
