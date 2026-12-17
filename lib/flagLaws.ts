@@ -141,35 +141,59 @@ export async function assessFlagLaws(day: string) {
   }
 }
 
-// FIX N A WEEK (17 Dec 2026). A flag law with a weekly number (flag_per_week): the week's first morning list (the first day of the week with a list for the law) is the starting
-// point; each row on it that is no longer open counts as fixed. Rows that appear and are fixed inside the same week are not counted (only what was open when the week began).
+// FIX N A WEEK (17 Dec 2026). A flag law with a weekly number (flag_per_week). It depends on who the fix is given to (the position or the split "share" set on the fix task): the first morning
+// list of the week (the first day of the week with a list for the law) is shared out among them the way the share-each target does it, and each person must clear their own share of those rows
+// (at most the weekly number; all of their share when it is smaller). Short of it, that person gets the law's points (the Pts the owner set) the next morning. Rows that appear and are fixed
+// inside the same week are not counted (only what was open when the week began).
 const addDaysK = (day: string, n: number) => { const d = new Date(day + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
 const weekStartK = (day: string) => { const d = new Date(day + 'T00:00:00Z'); return addDaysK(day, -((d.getUTCDay() + 6) % 7)) }
-export type WeekProgress = { fixed: number; needed: number; start: number; from: string }
+async function lawPositions(l: FlagLaw): Promise<string[]> {
+  const { getSetting } = await import('@/lib/shopSettings'), { LAW_TO_CHIP } = await import('@/lib/flagChipMap')
+  const owners = await getSetting<Record<string, string>>('flag_owners', {}), shares = await getSetting<Record<string, string[]>>('flag_shares', {}), links = await getSetting<Record<string, number>>('flag_law_links', {})
+  const chip = LAW_TO_CHIP[l.flag_key] ?? l.flag_key
+  const keys = new Set([...Object.entries(links).filter(([, id]) => id === l.id).map(([k]) => k), ...[...Object.keys(owners), ...Object.keys(shares)].filter(k => { const c = k.split('|')[1]; return c === chip || c === l.flag_key })])
+  for (const k of keys) { const sh = shares[k]; if (sh && sh.length) return sh; if (owners[k]) return [owners[k]] }
+  return []
+}
+export type WeekPerson = { who: string; slot: string; fixed: number; needed: number }
+export type WeekProgress = { start: number; from: string; people: WeekPerson[] }
 export async function flagLawWeek(ws: string): Promise<Record<number, WeekProgress>> {
   const laws = (await dailyLaws()).filter(l => Number(l.flag_per_week) > 0), out: Record<number, WeekProgress> = {}
   if (!laws.length) return out
   await ensure()
   const open = await openKeysAll(), we = addDaysK(ws, 6)
+  const fs = await import('@/lib/flagShares'), { getSetting } = await import('@/lib/shopSettings')
+  const holders = await getSetting<{ ceo: string[]; manager: string[] }>('position_holders', { ceo: ['grony'], manager: ['joe'] })
+  const roles = await (await import('@/lib/rota')).rotaRolesFor(we).catch(() => null), staff = await fs.allStaff()
   for (const l of laws) {
     if (!open.ok.has(l.flag_key)) continue
     const [q] = await sql`SELECT day, start_n FROM flag_law_quota WHERE law_id = ${l.id} AND day >= ${ws} AND day <= ${we} ORDER BY day LIMIT 1`
     if (!q) continue
     const now = new Set(open.keys[l.flag_key] ?? [])
-    const before = (await sql`SELECT key FROM flag_law_snap WHERE day = ${String(q.day)} AND law_id = ${l.id}`).map(r => String(r.key))
-    out[l.id] = { fixed: before.filter(k => !now.has(k)).length, needed: Math.min(Number(l.flag_per_week), Number(q.start_n)), start: Number(q.start_n), from: String(q.day) }
+    const rows = fs.orderRows((await sql`SELECT key FROM flag_law_snap WHERE day = ${String(q.day)} AND law_id = ${l.id}`).map(r => String(r.key)))
+    const positions = await lawPositions(l), slots = positions.length ? fs.slotsOf(positions, staff) : ['manager']
+    const people: WeekPerson[] = []
+    slots.forEach((slot, si) => {
+      const mine = rows.filter((_, i) => i % slots.length === si)
+      const who = slot.startsWith('staff:') ? [slot.slice(6)] : slot === 'opener' ? [roles?.opener ?? ''] : slot === 'closer' ? [roles?.closer ?? ''] : (holders[slot as 'ceo' | 'manager'] ?? [])
+      for (const w of who) if (w) people.push({ who: w, slot, fixed: mine.filter(k => !now.has(k)).length, needed: Math.min(Number(l.flag_per_week), mine.length) })
+    })
+    out[l.id] = { start: Number(q.start_n), from: String(q.day), people }
   }
   return out
 }
 
-// The first morning of a new week: last week's weekly flag laws are checked once (the penalty's reference stops a second point for the same week).
+// The first morning of a new week: last week's weekly flag laws are checked once for each person (the penalty's reference stops a second point for the same person and week).
 export async function assessFlagLawsWeek(day: string) {
   const laws = (await dailyLaws()).filter(l => Number(l.flag_per_week) > 0); if (!laws.length) return
   const prev = addDaysK(weekStartK(day), -7), prog = await flagLawWeek(prev)
   for (const l of laws) {
-    const p = prog[l.id]; if (!p || p.fixed >= p.needed) continue   // not readable, or met
+    const p = prog[l.id]; if (!p) continue   // the flag could not be read, or no list was written that week: no point on a guess
     const pts = parseViolations(l.violations)[0]?.points ?? l.points ?? 1
     const f = FLAGS.find(x => x.key === l.flag_key)
-    await addPoint({ staff: FLAG_MANAGER, points: pts, lawId: l.id, reason: `${f?.label ?? l.flag_key}: only ${p.fixed} of ${p.needed} fixed in the week from ${prev} (the task: fix at least ${Number(l.flag_per_week)} a week)`, source: 'flaglaw', ref: `flaglaw-week:${l.id}:${prev}`, day, by: 'system' })
+    for (const x of p.people) {
+      if (x.fixed >= x.needed) continue
+      await addPoint({ staff: x.who, points: pts, lawId: l.id, reason: `${f?.label ?? l.flag_key}: only ${x.fixed} of ${x.needed} fixed in the week from ${prev} (the task: fix at least ${Number(l.flag_per_week)} a week)`, source: 'flaglaw', ref: `flaglaw-week:${l.id}:${prev}:${x.who}`, day, by: 'system' })
+    }
   }
 }

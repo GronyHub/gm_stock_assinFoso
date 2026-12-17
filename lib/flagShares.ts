@@ -56,8 +56,9 @@ export async function assessFlagShares(day: string) {
     await sql`INSERT INTO flag_share_done (week, flag_key) VALUES (${week}, ${f.flagKey}) ON CONFLICT DO NOTHING`
     if (!snap.length) continue
     const stillOpen = new Set(keys[f.flagKey] ?? [])
-    const [law] = await sql`SELECT id, violations, points FROM page_laws WHERE law_type = 'flag' AND flag_key = ${f.flagKey} AND status = 'live' LIMIT 1` as unknown as { id: number; violations: string | null; points: number | null }[]
+    const [law] = await sql`SELECT id, violations, points, flag_per_week FROM page_laws WHERE law_type = 'flag' AND flag_key = ${f.flagKey} AND status = 'live' LIMIT 1` as unknown as { id: number; violations: string | null; points: number | null; flag_per_week: string | number | null }[]
     if (!law) continue
+    if (Number(law.flag_per_week) > 0) continue   // this fix has its own weekly number (flagLaws.assessFlagLawsWeek): not the all-or-nothing share check as well
     const pts = parseViolations(law.violations)[0]?.points ?? law.points ?? 1
     const left: Record<string, number> = {}
     const slots = slotsOf(f.positions, staff); if (!slots.length) continue
