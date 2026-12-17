@@ -919,6 +919,48 @@ function ReminderSheet({ row, onSave, onClose }: { row: TodoRow; onSave: (type: 
 }
 
 // A list of choices in a sheet (several can be picked), for the To do table's settings cells.
+// One sheet for several similar settings (18 Dec 2026): the owner changes the fields and taps Save; only the fields that changed are passed on. A staff member never gets one.
+type FField = { key: string; label: string; kind: 'text' | 'area' | 'number' | 'select' | 'tick' | 'date' | 'time' | 'days' | 'multi' | 'button'; value?: string | boolean | string[]; options?: [string, string][]; hint?: string; onClick?: () => void; hide?: boolean }
+type FVal = string | boolean | string[]
+function FormSheet({ title, fields, onSave, onClose }: { title: string; fields: FField[]; onSave: (v: Record<string, FVal>, changed: string[]) => Promise<string | null>; onClose: () => void }) {
+  const init = () => Object.fromEntries(fields.filter(f => f.kind !== 'button').map(f => [f.key, f.value ?? (f.kind === 'tick' ? false : f.kind === 'days' || f.kind === 'multi' ? [] : '')])) as Record<string, FVal>
+  const [v, setV] = useState<Record<string, FVal>>(init)
+  const [first] = useState<Record<string, FVal>>(init)
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const lab = 'block text-[11px] font-bold uppercase text-gray-500'
+  const inp = 'w-full rounded border border-gray-300 bg-white px-1.5 py-1 text-[12px]'
+  const flip = (k: string, o: string) => setV(x => { const cur = (x[k] as string[]) ?? []; return { ...x, [k]: cur.includes(o) ? cur.filter(y => y !== o) : [...cur, o] } })
+  const changed = Object.keys(v).filter(k => JSON.stringify(v[k]) !== JSON.stringify(first[k]))
+  const visible = fields.filter(f => !f.hide)
+  return (
+    <div className="fixed inset-0 z-[95] flex items-end bg-black/40" onClick={onClose}>
+      <div className="mx-auto flex max-h-[85vh] w-full max-w-md flex-col rounded-t-2xl bg-white" onClick={e => e.stopPropagation()}>
+        <p className="border-b border-gray-200 px-3 py-2 text-[13px] font-bold">{title}</p>
+        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
+          {visible.map(f => (
+            <div key={f.key}>
+              {f.kind === 'button' ? <button type="button" onClick={f.onClick} className="w-full rounded-xl border border-gray-300 px-2 py-1.5 text-left text-[12px] font-semibold text-gray-800">{f.label}{f.hint ? <span className="ml-1 font-normal text-gray-500">{f.hint}</span> : null} ›</button>
+                : f.kind === 'tick' ? <label className="flex items-start gap-2 text-[12px] text-gray-800"><input type="checkbox" checked={!!v[f.key]} onChange={e => setV(x => ({ ...x, [f.key]: e.target.checked }))} className="mt-0.5 h-4 w-4" /><span><b>{f.label}</b>{f.hint ? <span className="block text-[11px] text-gray-500">{f.hint}</span> : null}</span></label>
+                : <>
+                    <span className={lab}>{f.label}</span>
+                    {f.kind === 'area' ? <textarea value={String(v[f.key] ?? '')} onChange={e => setV(x => ({ ...x, [f.key]: e.target.value }))} rows={3} className={inp} />
+                      : f.kind === 'select' ? <select value={String(v[f.key] ?? '')} onChange={e => setV(x => ({ ...x, [f.key]: e.target.value }))} className={inp}>{(f.options ?? []).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+                      : f.kind === 'days' || f.kind === 'multi' ? <div className="mt-0.5 flex flex-wrap gap-1">{(f.options ?? []).map(([k, l]) => { const on = ((v[f.key] as string[]) ?? []).includes(k); return <button key={k} type="button" aria-pressed={on} onClick={() => flip(f.key, k)} className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${on ? 'border-blue-500 bg-blue-50 text-blue-900' : 'border-gray-300 text-gray-600'}`}>{l}</button> })}</div>
+                      : <input type={f.kind === 'text' ? 'text' : f.kind} inputMode={f.kind === 'number' ? 'decimal' : undefined} value={String(v[f.key] ?? '')} onChange={e => setV(x => ({ ...x, [f.key]: e.target.value }))} className={inp} />}
+                    {f.hint ? <span className="block text-[11px] text-gray-500">{f.hint}</span> : null}
+                  </>}
+            </div>))}
+          {err && <p className="text-[12px] font-semibold text-red-600">{err}</p>}
+        </div>
+        <div className="flex gap-2 border-t border-gray-200 p-2">
+          {visible.some(f => f.kind !== 'button') && <button type="button" disabled={busy || changed.length === 0} onClick={async () => { setBusy(true); setErr(''); const e = await onSave(v, changed); setBusy(false); if (e) setErr(e); else onClose() }} className="flex-1 rounded-xl bg-[#14213D] py-1.5 text-[12px] font-bold text-white disabled:opacity-40">{busy ? 'Saving…' : 'Save'}</button>}
+          <button type="button" onClick={onClose} className="rounded-xl bg-gray-100 px-4 py-1.5 text-[12px] font-bold text-gray-700">{visible.some(f => f.kind !== 'button') ? 'Cancel' : 'Close'}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
 function ChoiceSheet({ title, options, picked, onSave, onClose }: { title: string; options: [string, string][]; picked: string[]; onSave: (v: string[]) => void; onClose: () => void }) {
   const [sel, setSel] = useState<string[]>(picked)
   const [q, setQ] = useState('')
@@ -1343,6 +1385,8 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
   const lawPageOf = (r: TodoRow) => (r.law ? rl?.pages?.[r.law.id] ?? pageOfLaw(String(lf(r).category ?? ''), String(lf(r).subcategory ?? '')) ?? 'Team' : '')
   const isRuleLaw = (r: TodoRow) => ['standing', 'app'].includes(String(lf(r).law_type))
   const [busyAll, setBusyAll] = useState(false)
+  const [form, setForm] = useState<{ title: string; fields: FField[]; onSave: (v: Record<string, FVal>, changed: string[]) => Promise<string | null> } | null>(null)
+  const [leaveFor, setLeaveFor] = useState<TodoRow | null>(null)
   const [typeFor, setTypeFor] = useState<{ row: TodoRow; to: 'recurring' | 'target'; measure: string; n: string } | null>(null)
   const [voiceFor, setVoiceFor] = useState<TodoRow | null>(null)
   const [stockSheet, setStockSheet] = useState<{ row: TodoRow; op: string; n: string } | null>(null)
@@ -1362,6 +1406,7 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
   const isRec = (r: TodoRow) => lf(r).law_type === 'recurring'
   const lawTick = (r: TodoRow, key: string, val: boolean) => (r.law ? (canEdit ? <input type="checkbox" checked={(ov[r.key + key] as boolean | undefined) ?? val} onChange={async e => { const v = e.target.checked; const err = await lawPatch({ id: r.law!.id, [key]: key === 'audience' ? (v ? 'managers' : 'staff') : v }); if (err) window.alert(err); else setOv(o => ({ ...o, [r.key + key]: v })) }} onClick={e => e.stopPropagation()} className="h-4 w-4" /> : <span className="text-[11px]">{val ? '✓' : '–'}</span>) : <span className="text-gray-300">—</span>)
   const lawBtn = (r: TodoRow, shown: string, go: () => void) => (r.law ? (canEdit ? <button type="button" onClick={e => { e.stopPropagation(); go() }} className="block w-full truncate rounded px-0.5 text-left text-[10px] text-gray-800 underline decoration-dotted decoration-gray-300 underline-offset-2">{shown}</button> : <span className="truncate text-[10px] text-gray-700">{shown}</span>) : <span className="text-gray-300">—</span>)
+  const sumBtn = (txt: string, go: () => void) => (canEdit ? <button type="button" onClick={e => { e.stopPropagation(); go() }} className="block w-full truncate rounded px-0.5 text-left text-[10px] text-gray-800 underline decoration-dotted decoration-gray-300 underline-offset-2">{txt}</button> : <span className="block truncate text-[10px] text-gray-700">{txt}</span>)
   const cuPatch = async (body: Record<string, unknown>): Promise<string | null> => {
     const r = await fetch('/api/catchup', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null)
     if (!r || !r.ok) { const j = await r?.json().catch(() => null); return (j as { error?: string } | null)?.error ?? 'Could not save.' }
@@ -1444,6 +1489,119 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
     v_rem: { label: 'Reminder', w: 78, align: 'left', render: r => lawBtn(r, ({ none: 'none', login: 'at login', first_sale: 'first sale', time: 'at a time' } as Record<string, string>)[String(lf(r).reminder ?? 'none')] ?? 'none', () => setRemFor(r)) },
     r_voice: { label: 'Voice', w: 50, align: 'left', render: r => (r.fe && renderVoice ? (canEdit ? <button type="button" onClick={e => { e.stopPropagation(); setVoiceFor(r) }} className="block w-full truncate rounded px-0.5 text-left text-[10px] text-gray-800 underline decoration-dotted decoration-gray-300 underline-offset-2">🎙 note</button> : dash) : dash) },
     x_items: { label: 'Leaves out: items', w: 78, align: 'left', render: r => pick(r, 'leaves out these items', (r.fe?.exclude?.options.items ?? []).map(i => [String(i.id), i.name] as [string, string]), (r.fe?.exclude?.value.items ?? []).map(String), `${r.fe?.exclude?.value.items?.length || '—'}`, async v => { const cur = r.fe!.exclude?.value ?? {}; return fixPatch({ key: r.fe!.textKey, exclude: { ...cur, items: v.map(Number).filter(Number.isInteger) } }) }) },
+    // ---- The lean set (18 Dec 2026): each cell below stands for several settings; tapping it opens one sheet.
+    brk: { label: 'Breaks it', w: 190, align: 'left', render: r => (r.law ? lawBtn(r, r.viol.length ? `${r.viol[0].text}${r.viol.length > 1 ? `  +${r.viol.length - 1}` : ''} (${r.viol.reduce((m, v) => Math.max(m, v.points), 0)} pt)` : 'add a line', () => setLinesFor(r)) : dash) },
+    notes: { label: 'Notes', w: 76, align: 'left', render: r => {
+      if (!r.fe && !r.law) return dash
+      const how = r.fe ? (r.fe.howText ?? '') : '', dos = String(lf(r).dos ?? ''), donts = String(lf(r).donts ?? ''), notv = String(lf(r).not_violation ?? '')
+      const n = [how, dos, donts, notv].filter(x => x.trim()).length
+      return sumBtn(n ? `${n} note${n === 1 ? '' : 's'}` : 'add notes', () => setForm({ title: `${r.title}: notes`, fields: [
+        ...(r.fe ? [{ key: 'how', label: 'How to fix it', kind: 'area' as const, value: how, hint: r.fe.fallback ? `Shown if empty: ${r.fe.fallback}` : undefined }] : []),
+        ...(r.law ? [{ key: 'dos', label: 'Do', kind: 'area' as const, value: dos }, { key: 'donts', label: 'Do not', kind: 'area' as const, value: donts }, { key: 'not_violation', label: 'Not a violation', kind: 'area' as const, value: notv }] : []),
+      ], onSave: async (v, ch) => {
+        if (ch.includes('how') && r.fe) { const err = await fixPatch({ key: r.fe.textKey, text: String(v.how ?? '') }); if (err) return err }
+        const lb: Record<string, unknown> = {}; for (const k of ['dos', 'donts', 'not_violation']) if (ch.includes(k)) lb[k] = String(v[k] ?? '')
+        if (r.law && Object.keys(lb).length) { const err = await lawPatch({ id: r.law.id, ...lb }); if (err) return err }
+        return null
+      } }))
+    } },
+    sw: { label: 'Switch', w: 96, align: 'left', render: r => {
+      const chk = isChk(r) && !!conf(r)
+      if (!isFix(r) && !chk) return dash
+      const c = conf(r), isOn = isFix(r) ? onOf(r) : r.colId === 'ptype' ? !!c?.on : true
+      return sumBtn(`${isFix(r) || r.colId === 'ptype' ? (isOn ? 'On' : 'Off') : 'Check'}${chk ? ` · ${c?.days ?? 0}d · ${c?.perDay ?? 0}/day` : ''}`, () => setForm({ title: `${r.title}: switch`, fields: [
+        ...(isFix(r) || r.colId === 'ptype' ? [{ key: 'on', label: 'On', kind: 'tick' as const, value: isOn, hint: 'Off: the app stops looking for this problem.' }] : []),
+        ...(chk ? [{ key: 'days', label: 'A confirmation lasts (days)', kind: 'number' as const, value: String(c?.days ?? 0), hint: '0 = never comes back.' }, { key: 'per', label: 'Most items shown a day', kind: 'number' as const, value: String(c?.perDay ?? 0), hint: '0 = no limit.' }] : []),
+      ], onSave: async (v, ch) => {
+        if (isFix(r)) { if (ch.includes('on')) { const err = await patch({ col: r.colId, on: !!v.on }); if (err) return err } }
+        else if (chk) { const next = { ...c, on: ch.includes('on') ? !!v.on : !!c?.on, days: Number(v.days ?? c?.days ?? 0), perDay: Number(v.per ?? c?.perDay ?? 0) }; const err = await patch({ col: r.colId, confirm: next }); if (err) return err }
+        return null
+      } }))
+    } },
+    opts: { label: 'Options', w: 96, align: 'left', render: r => {
+      if (!r.fe && !r.law) return dash
+      const mgr = r.fe ? !!r.fe.managersOnly : lf(r).audience === 'managers', parts = [r.fe?.isCheck ? 'Check' : '', mgr ? 'Mgrs' : '', r.fe?.showNames ? 'Names' : ''].filter(Boolean)
+      return sumBtn(parts.join(' · ') || 'default', () => setForm({ title: `${r.title}: options`, fields: [
+        ...(r.fe ? [{ key: 'check', label: 'A check, not a fault', kind: 'tick' as const, value: !!r.fe.isCheck, hint: 'The manager looks, then confirms fine.' }] : []),
+        { key: 'mgr', label: 'Only managers see it', kind: 'tick' as const, value: mgr, hint: 'Staff do not see it in the To do list.' },
+        ...(r.fe ? [{ key: 'names', label: 'Show the people on the label', kind: 'tick' as const, value: !!r.fe.showNames }, { key: 'cols', label: 'Columns its rows show', kind: 'multi' as const, value: r.fe.cols.filter(c => c.on).map(c => c.key), options: r.fe.cols.map(c => [c.key, c.label] as [string, string]), hint: 'None chosen: the standard columns.' }] : []),
+        ...(r.fe && renderVoice ? [{ key: 'voice', label: 'Voice note', kind: 'button' as const, onClick: () => setVoiceFor(r) }] : []),
+      ], onSave: async (v, ch) => {
+        if (r.fe) {
+          if (ch.includes('check')) { const err = await fixPatch({ key: r.fe.textKey, check: !!v.check }); if (err) return err }
+          if (ch.includes('mgr')) { const err = await fixPatch({ key: r.fe.textKey, managersOnly: !!v.mgr }); if (err) return err }
+          if (ch.includes('names')) { const err = await fixPatch({ key: r.fe.textKey, showNames: !!v.names }); if (err) return err }
+          if (ch.includes('cols')) { const cs = v.cols as string[]; const err = await fixPatch({ key: r.fe.textKey, cols: cs.length ? cs : null }); if (err) return err }
+        } else if (r.law && ch.includes('mgr')) { const err = await lawPatch({ id: r.law.id, audience: v.mgr ? 'managers' : 'staff' }); if (err) return err }
+        return null
+      } }))
+    } },
+    leave: { label: 'Leaves out', w: 80, align: 'left', render: r => {
+      const ex = r.fe?.exclude; if (!ex) return dash
+      const n = (ex.value.types?.length ?? 0) + (ex.value.gmc?.length ?? 0) + (ex.value.groups?.length ?? 0) + (ex.value.items?.length ?? 0) + (ex.value.stock ? 1 : 0)
+      return sumBtn(n ? `${n} rule${n === 1 ? '' : 's'}` : 'nothing', () => setLeaveFor(r))
+    } },
+    deadline: { label: 'Deadline', w: 130, align: 'left', render: r => {
+      if (!r.law) return dash
+      const d = cu.deadlines[String(r.law.id)], id = r.law.id
+      return sumBtn(d?.date ? `${d.date}${d.time ? ' ' + d.time : ''}${d.after && d.after !== 'none' ? ' · ' + d.after : ''}` : 'no deadline', () => setForm({ title: `${r.title}: deadline`, fields: [
+        { key: 'date', label: 'Date', kind: 'date', value: d?.date ?? '', hint: 'Clear it to remove the deadline.' },
+        { key: 'time', label: 'Time (empty: the end of the day)', kind: 'time', value: d?.time ?? '' },
+        { key: 'after', label: 'After the deadline', kind: 'select', value: d?.after ?? 'none', options: [['none', 'Nothing happens'], ['late', 'Marked late'], ['lock', 'Locks the clock-in until it is done']] },
+        { key: 'gate', label: 'Clock-in rule', kind: 'select', value: cu.gates[String(id)] ?? 'none', options: [['none', 'Nothing happens'], ['missed', 'Missed: no clock-in until done'], ['before', 'Must be done before clocking in']] },
+        { key: 'rem', label: 'Reminder', kind: 'button', hint: ({ none: 'none', login: 'at login', first_sale: 'first sale', time: 'at a time' } as Record<string, string>)[String(lf(r).reminder ?? 'none')] ?? 'none', onClick: () => setRemFor(r) },
+      ], onSave: async (v, ch) => {
+        if (['date', 'time', 'after'].some(k => ch.includes(k))) {
+          if (String(v.time) && !String(v.date)) return 'Set the date first: a time needs a day.'
+          const err = await cuPatch({ deadline: { lawId: id, date: String(v.date ?? ''), time: String(v.time ?? ''), after: String(v.after ?? 'none') } }); if (err) return err
+        }
+        if (ch.includes('gate')) { const err = await cuPatch({ gate: { lawId: id, mode: String(v.gate) } }); if (err) return err }
+        return null
+      } }))
+    } },
+    sched: { label: 'Schedule', w: 120, align: 'left', render: r => {
+      if (!isRec(r)) return dash
+      return sumBtn(`${String(lf(r).frequency ?? '')} ${String(lf(r).law_time ?? '').slice(0, 5)} ${lf(r).minutes ? lf(r).minutes + 'm' : ''}`.trim() || 'set it', () => setForm({ title: `${r.title}: schedule`, fields: [
+        { key: 'frequency', label: 'How often', kind: 'select', value: String(lf(r).frequency ?? 'daily'), options: [['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']] },
+        { key: 'days', label: 'On which days', kind: 'days', value: String(lf(r).days ?? '').split(',').filter(Boolean), options: DAY_CODES.map(d => [d, d.toUpperCase()] as [string, string]), hint: 'None chosen: every day.' },
+        { key: 'law_time', label: 'Time (like 08:30)', kind: 'time', value: String(lf(r).law_time ?? '').slice(0, 5) },
+        { key: 'minutes', label: 'Minutes it takes', kind: 'number', value: String(lf(r).minutes ?? '') },
+        { key: 'month_day', label: 'Day of the month (monthly only)', kind: 'number', value: String(lf(r).month_day ?? '') },
+        { key: 'proof', label: 'Proof', kind: 'select', value: String(lf(r).proof ?? 'tick'), options: [['tick', 'A tick'], ['photo', 'A photo'], ['question', 'A question'], ['persons', 'Persons'], ['daily_counts', 'Daily counts']] },
+        { key: 'needs_confirm', label: 'A supervisor must confirm it', kind: 'tick', value: !!lf(r).needs_confirm },
+      ], onSave: async (v, ch) => {
+        const b: Record<string, unknown> = { id: r.law!.id }
+        for (const k of ch) b[k] = k === 'minutes' || k === 'month_day' ? Number(v[k]) : v[k]
+        if (Object.keys(b).length > 1) { const err = await lawPatch(b); if (err) return err }
+        return null
+      } }))
+    } },
+    target: { label: 'Target', w: 96, align: 'left', render: r => {
+      const t = String(lf(r).law_type ?? ''); if (!r.law || (t !== 'flag' && t !== 'target')) return dash
+      const flag = t === 'flag'
+      return sumBtn(flag ? `${lf(r).flag_per_week ? lf(r).flag_per_week + '/wk' : ''}${lf(r).flag_per_week && lf(r).flag_per_day ? ' · ' : ''}${lf(r).flag_per_day ? lf(r).flag_per_day + '/day' : ''}` || 'none' : `${lf(r).target_n ?? '—'}/wk${lf(r).target_scale === false ? '' : ' · scaled'}`, () => setForm({ title: `${r.title}: target`, fields: flag ? [
+        { key: 'flag_per_week', label: 'Rows each person must clear in a week', kind: 'number', value: String(lf(r).flag_per_week ?? ''), hint: 'Monday to Sunday. The rows open on the first morning are shared among the people it is given to; a person short of their share gets the Pts next Monday. Empty: no weekly number.' },
+        { key: 'flag_per_day', label: 'Rows the manager must clear a day', kind: 'number', value: String(lf(r).flag_per_day ?? ''), hint: 'Empty: no daily number.' },
+      ] : [
+        { key: 'target_n', label: 'The number each week', kind: 'number', value: String(lf(r).target_n ?? '') },
+        { key: 'target_scale', label: 'Lower it for days not worked', kind: 'tick', value: lf(r).target_scale !== false, hint: 'On: someone who worked half the week has half the number.' },
+      ], onSave: async (v, ch) => {
+        const b: Record<string, unknown> = { id: r.law!.id }
+        for (const k of ch) b[k] = k === 'target_scale' ? !!v[k] : Number(v[k])
+        if (Object.keys(b).length > 1) { const err = await lawPatch(b); if (err) return err }
+        return null
+      } }))
+    } },
+    status: { label: 'Status', w: 70, align: 'left', render: r => {
+      if (!r.law) return r.chipKey && onMake && canEdit && (r.kind === 'fix' || r.kind === 'check') ? <button type="button" onClick={async e => { e.stopPropagation(); const err = await onMake(r.chipKey as string); if (err) window.alert(err); else { setNote(`Made the task for ${r.title}.`); onChanged() } }} className="chip-xs !min-h-0 rounded-full bg-[#14213D] px-2 text-[10px] font-bold leading-4 text-white">Make task</button> : dash
+      const draft = (r.law as unknown as { status?: string }).status === 'draft'
+      return draft && canEdit ? <button type="button" onClick={async e => { e.stopPropagation(); const x = await fetch('/api/page-laws/approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: r.law!.id }) }).catch(() => null); if (!x || !x.ok) window.alert('Could not approve.'); else { setNote('Approved.'); onChanged() } }} className="chip-xs !min-h-0 rounded-full bg-green-600 px-2 text-[10px] font-bold leading-4 text-white">Approve</button> : <span className={`text-[10px] font-bold ${draft ? 'text-amber-700' : 'text-green-700'}`}>{draft ? 'Draft' : 'Live'}</span>
+    } },
+    acts: { label: 'Actions', w: 84, align: 'left', render: r => {
+      if (!r.law || !canEdit) return dash
+      const mgrLines = r.viol.map((v, i) => ({ v, i })).filter(x => x.v.by !== 'app')
+      return <span className="flex items-center gap-1">{mgrLines.length > 0 && <button type="button" onClick={e => { e.stopPropagation(); if (mgrLines.length === 1) setLogFor({ law: r.law as FullLaw, vi: mgrLines[0].i }); else setLogPick(r) }} className="chip-xs !min-h-0 rounded-full bg-red-600 px-2 text-[10px] font-bold leading-4 text-white">Log</button>}<button type="button" onClick={async e => { e.stopPropagation(); if (!window.confirm(`Delete "${r.title}"? This cannot be undone.`)) return; const x = await fetch(`/api/page-laws/${r.law!.id}`, { method: 'DELETE' }).catch(() => null); if (!x || !x.ok) window.alert('Could not delete.'); else { setNote(`Deleted ${r.title}.`); onChanged() } }} className="chip-xs !min-h-0 rounded-full bg-red-50 px-2 text-[10px] font-bold leading-4 text-red-700">Del</button></span>
+    } },
     a_make: { label: 'Make it a task', w: 84, align: 'left', render: r => (!r.law && r.chipKey && onMake && canEdit && (r.kind === 'fix' || r.kind === 'check') ? <button type="button" onClick={async e => { e.stopPropagation(); const err = await onMake(r.chipKey as string); if (err) window.alert(err); else { setNote(`Made the task for ${r.title}.`); onChanged() } }} className="chip-xs !min-h-0 rounded-full bg-[#14213D] px-2 text-[10px] font-bold leading-4 text-white">Make task</button> : dash) },
     a_log: { label: 'Log a violation', w: 84, align: 'left', render: r => { const mgrLines = r.viol.map((v, i) => ({ v, i })).filter(x => x.v.by !== 'app'); return r.law && canEdit && mgrLines.length > 0 ? <button type="button" onClick={e => { e.stopPropagation(); if (mgrLines.length === 1) setLogFor({ law: r.law as FullLaw, vi: mgrLines[0].i }); else setLogPick(r) }} className="chip-xs !min-h-0 rounded-full bg-red-600 px-2 text-[10px] font-bold leading-4 text-white">Log…</button> : dash } },
     a_ok: { label: 'Approve', w: 56, render: r => (r.law && canEdit && (r.law as unknown as { status?: string }).status === 'draft' ? <button type="button" onClick={async e => { e.stopPropagation(); const x = await fetch('/api/page-laws/approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: r.law!.id }) }).catch(() => null); if (!x || !x.ok) window.alert('Could not approve.'); else { setNote('Approved.'); onChanged() } }} className="chip-xs !min-h-0 rounded-full bg-green-600 px-2 text-[10px] font-bold leading-4 text-white">Approve</button> : dash) },
@@ -1457,15 +1615,17 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
   }
   const NEEDS: Record<string, string> = {"pts": "Amber make first means the row has no task yet. Use Make all at the top of the table, or Make on the Other page.", "open": "Only fix and check rows have a count. Tasks and rules show n/a.", "when": "Only scheduled tasks and weekly numbers show it. Fix, check and rule rows show n/a.", "w_title": "Amber make first means the row has no task yet. Use Make all at the top of the table; then it can be filled in.", "w_text": "Amber make first means the row has no task yet. Use Make all at the top of the table; then it can be filled in.", "r_how": "Fix and check rows only: tap to type the advice. n/a means the row is a task or rule.", "r_chk": "Fix and check rows only. n/a means the row is a task or rule.", "r_mgr": "Fix, check rows and tasks. Amber make first means the row has no task yet: use Make all at the top of the table.", "r_names": "Fix and check rows only.", "r_voice": "Fix and check rows only, and only for the owner.", "x_type": "Fix and check rows only. n/a means the row is a task or rule.", "x_pack": "Fix and check rows only.", "x_group": "Fix and check rows only.", "x_stock": "Fix and check rows only.", "x_items": "Fix and check rows only.", "c_shown": "Fix and check rows only.", "vwhat": "A dash means the task has no violation line yet: tap Lines to add one. Amber make first: the fix has no task yet.", "vp1": "Needs a violation line first (see Breaks it).", "vby": "Needs a violation line first (see Breaks it).", "vdis": "Needs a violation line first (see Breaks it).", "v_lines": "Needs a task. A fix with no task: use Make on the Other page first.", "s_on": "Only fix rows tied to a column (No SP, No group and the like) and Type right have this switch. Other rows show n/a.", "s_days": "Only the checks that confirm every item (SP right, Group right, Type right). Other rows show n/a.", "s_per": "Only the checks that confirm every item (SP right, Group right, Type right). Other rows show n/a.", "d_date": "Amber make first means the row has no task yet: use Make all at the top of the table.", "d_time": "Set the Date first: until then the cell says set date. Empty time means the end of that day.", "d_after": "Set the Date first: until then the cell says set date.", "d_gate": "Needs a task. A fix or check with no task: use Make on the Other page first.", "v_rem": "Needs a task. A fix or check with no task: use Make on the Other page first.", "sc_freq": "Scheduled tasks only. n/a means the row is a fix, check, rule or weekly number. To turn a weekly number into a scheduled task, use Type on the Other page.", "sc_days": "Scheduled tasks only. Leave it empty for every day.", "sc_time": "Scheduled tasks only.", "sc_mins": "Scheduled tasks only.", "sc_proof": "Scheduled tasks only.", "sc_conf": "Scheduled tasks only.", "sc_mday": "Monthly tasks only: set Freq to Monthly first, then the day of the month appears here.", "k_page": "Needs a task or rule. A fix or check with no task: use Make first.", "k_link": "Tasks (they show the rule they keep) and rules (they show the tasks that keep them). Fixes and checks show n/a.", "k_type": "Scheduled tasks and weekly numbers only. Fix, check and rule rows show n/a.", "m_dos": "Needs a task (amber make first: a fix with no task, use Make first).", "m_donts": "Needs a task (amber make first: a fix with no task, use Make first).", "m_notv": "Needs a task (amber make first: a fix with no task, use Make first).", "m_perday": "Weekly numbers and fixes. A task weekly target, or the number of rows each person a fix is given to must clear in a week. Amber make first: the fix has no task yet.", "m_perweek": "Not used.", "m_tgt": "Weekly tasks and fixes. For a fix: how many rows each person it is given to must clear in a week (Monday to Sunday); the rows open on the first morning of the week are shared among them, and a person short of their share gets the Pts the next Monday. For a task: its weekly target number. A scheduled task becomes a weekly number with Type.", "m_scale": "Weekly tasks and fixes. For a fix: how many rows each person it is given to must clear in a week (Monday to Sunday); the rows open on the first morning of the week are shared among them, and a person short of their share gets the Pts the next Monday. For a task: its weekly target number. A scheduled task becomes a weekly number with Type.", "a_make": "Only fix and check rows with no task yet.", "a_log": "Only tasks with a violation line that a manager finds (By = Manager).", "a_ok": "Only drafts (a task not in force yet).", "a_del": "Needs a task row."}
   const TIPS: Record<string, string> = {"who": "Who the task belongs to, by initials: CEO, Manager, Opener, Closer, or All staff. Tap a value to change it (owner only).", "pts": "Penalty points when the task is not done. The heaviest line is shown.", "open": "How many items are still open. Red: still to fix. Green: items to look at again. To see them, tap the column and task name on the left.", "when": "For a scheduled task: how much of it has been done in its period.", "w_title": "The short name the task is listed by.", "w_text": "The full wording of the task, as staff read it.", "vwhat": "What breaks the task (its first violation line). +n means more lines.", "vp1": "Penalty points for the first violation line.", "vby": "Who finds the violation: the app notices it, or a manager logs it.", "vn": "How many violation lines the task has.", "vmax": "The heaviest penalty among its lines.", "vdis": "Ticked: the first line can end in instant dismissal (50 points).", "v_lines": "Open all the violation lines to edit, add or remove.", "r_how": "The advice shown to staff on how to fix it.", "r_chk": "Ticked: a check to look at again, not a fault.", "r_mgr": "Ticked: only managers see this task.", "r_names": "Ticked: the label names the people, not the position.", "r_voice": "A voice note that explains the fix.", "x_type": "Item types this task leaves out.", "x_pack": "Pack kinds this task leaves out.", "x_group": "Groups this task leaves out.", "x_stock": "Items with this stock level are left out.", "x_items": "Single items this task leaves out.", "c_shown": "The columns shown on the list of items for this task.", "d_date": "The day the task must be done by. Pick a date; clear it to remove the deadline.", "d_time": "The time of day it must be done by. Empty: the end of that day. Set the date first.", "d_after": "What happens after the deadline passes.", "d_gate": "Whether the task can lock or gate clock-in.", "v_rem": "When staff are reminded of this task.", "sc_freq": "How often the task comes round: daily, weekly or monthly.", "sc_days": "The days of the week it applies.", "sc_time": "The time of day it is due.", "sc_mins": "Minutes allowed to do it.", "sc_mday": "Day of the month, for monthly tasks.", "sc_proof": "What proves it is done: a tick, photo, question, persons or daily counts.", "sc_conf": "Ticked: a manager must confirm it.", "sc_assign": "Who is assigned to do it.", "k_cat": "The category the task is filed under.", "k_sub": "A finer group inside the category.", "k_aud": "Ticked: only managers can see it.", "m_dos": "What staff should do.", "m_donts": "What staff must not do.", "m_notv": "Cases that are not a violation.", "m_perday": "The most fixes counted in a day.", "m_perweek": "How many rows each person this fix is given to must clear in a week (Monday to Sunday). The rows open on the first morning of the week are shared among them; each person clears their own share (all of it, if it is smaller). Short of it, that person gets the task's points (Pts) the next morning. Leave empty for no weekly number.", "m_tgt": "The weekly number. For a fix: the rows each person it is given to must clear in a week (a person short of their share gets the Pts the next Monday). For a weekly task: its target number.", "m_scale": "Ticked: the target scales to the days worked.", "facts": "The points and clock-in rule exactly as staff read them.", "s_on": "Switches the task on or off.", "s_staff": "Who the task belongs to, by initials.", "s_pts": "Penalty points when it is not done.", "s_days": "Days a confirmation lasts before the item comes back (0 = never).", "s_per": "Most items shown a day for a check (0 = no limit).", "k_page": "The page the task or rule belongs to. Tap to move it to another page.", "k_link": "A task shows the rule it keeps; a rule shows the tasks that keep it. Tap to change.", "k_type": "How a task is done: on a schedule, or as a number each week. Tap to change; for a weekly number you choose what it counts and the number.", "a_make": "Makes the task row for a fix that has none yet (a dash under Pts). Then its wording, points and violation lines can be set in the table.", "a_log": "A manager records that someone broke the task.", "a_ok": "Puts a draft task into force.", "a_del": "Removes the task for good."}
+  Object.assign(TIPS, { brk: 'What breaks the task, with its points. Tap to see, add or change every line: the wording, its points, who finds it, and instant dismissal.', notes: 'How to fix it (fixes and checks), and what staff should do, should not do, and what is not a violation. Tap to write them.', sw: 'On or off for a fix tied to a column, and for a check how long a confirmation lasts and how many items show a day.', opts: 'Is it a check, only for managers, names on the label, the columns its rows show, and its voice note.', leave: 'The types, pack kinds, groups, stock levels and single items this fix leaves out.', deadline: 'The date and time it must be done by, what happens after it, the clock-in rule, and the reminder.', sched: 'How often a scheduled task comes round, on which days, at what time, how many minutes, its proof, and whether a supervisor confirms.', target: 'A fix: the rows each person must clear a week and the manager a day. A weekly task: the number each week and whether it is lowered for days not worked.', status: 'Live, a draft (tap Approve to put it in force), or Make task for a fix with no task yet.', acts: 'Log a violation a manager found, or Del to delete the task for good.' })
+  Object.assign(NEEDS, { brk: 'Amber make first: the fix has no task yet. Use Make all at the top.', notes: 'Fixes and checks (how to fix it) and any task.', sw: 'Only fixes tied to a column (No SP, No group and the like) and the checks that confirm every item. Other rows show n/a.', opts: 'Fixes, checks and tasks.', leave: 'Fixes and checks only. Other rows show n/a.', deadline: 'Needs a task. Amber make first: use Make all at the top.', sched: 'Scheduled tasks only. A fix has no due day or time. A weekly number becomes a scheduled task with Type on the Manage page.', target: 'Fixes and weekly tasks. A scheduled task becomes a weekly task with Type on the Manage page. Amber make first: the fix has no task yet.', acts: 'Needs a task, and only the owner sees it.' })
   for (const k of Object.keys(cols)) { if (TIPS[k]) cols[k].tip = TIPS[k] + (NEEDS[k] ? `\n\nIf the cell says n/a or an amber note: ${NEEDS[k]}\n(n/a: not for this kind of row. Amber: it applies, but needs something first.)` : '') + (canEdit ? '' : '\n\nOnly the owner can change values.'); cols[k].fixed = true; cols[k].align = 'left' }
   // align left: the header and the cells start at the same edge (they had drifted apart: headers were right-aligned, cells left)
   // fixed: every column keeps its designed width, so a header never runs into the next one (the automatic fit made them too narrow for their names)
   // A cell that is not for this kind of row says "n/a" (hatched); one that applies but needs something first says so in amber (17 Dec 2026). A plain dash is left for "nothing set yet".
   const naNode = <span title="This column is not for this kind of row" className="block h-4 w-full rounded-sm bg-[repeating-linear-gradient(135deg,#e2e8f0_0,#e2e8f0_2px,#f8fafc_2px,#f8fafc_5px)] text-center text-[8px] font-bold leading-4 text-slate-400">n/a</span>
   const needNode = (t: string) => <span className="block truncate text-[9px] font-bold leading-4 text-amber-700">{t}</span>
-  const NEEDS_TASK = new Set(['w_title', 'w_text', 'vwhat', 'vp1', 'vby', 'vdis', 'v_lines', 'v_rem', 'd_date', 'd_gate', 'm_dos', 'm_donts', 'm_notv', 'k_page', 'pts', 'm_tgt', 'm_perday'])
-  const FE_COLS = new Set(['r_how', 'r_chk', 'r_names', 'x_type', 'x_pack', 'x_group', 'x_stock', 'x_items', 'c_shown', 'r_voice'])
-  const NA_COLS = new Set(['sc_freq', 'sc_days', 'sc_time', 'sc_mins', 'sc_mday', 'sc_proof', 'sc_conf', 'm_perday', 'm_tgt', 'm_scale', 'k_type', 'k_link', 's_on', 's_days', 's_per', 'a_make', 'a_log', 'a_ok', 'a_del', 'open'])
+  const NEEDS_TASK = new Set(['brk', 'deadline', 'target', 'w_title', 'w_text', 'vwhat', 'vp1', 'vby', 'vdis', 'v_lines', 'v_rem', 'd_date', 'd_gate', 'm_dos', 'm_donts', 'm_notv', 'k_page', 'pts', 'm_tgt', 'm_perday'])
+  const FE_COLS = new Set(['leave', 'r_how', 'r_chk', 'r_names', 'x_type', 'x_pack', 'x_group', 'x_stock', 'x_items', 'c_shown', 'r_voice'])
+  const NA_COLS = new Set(['sw', 'sched', 'target', 'acts', 'sc_freq', 'sc_days', 'sc_time', 'sc_mins', 'sc_mday', 'sc_proof', 'sc_conf', 'm_perday', 'm_tgt', 'm_scale', 'k_type', 'k_link', 's_on', 's_days', 's_per', 'a_make', 'a_log', 'a_ok', 'a_del', 'open'])
   const isDashEl = (v: ReactNode) => !!v && typeof v === 'object' && !Array.isArray(v) && String((v as { props?: { className?: string } }).props?.className ?? '').includes('text-gray-300') && (v as { props?: { children?: unknown } }).props?.children === '—'
   for (const k of Object.keys(cols)) {
     const orig = cols[k].render
@@ -1492,16 +1652,15 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
     sc_freq: ['Freq', 52], sc_days: ['Days', 70], sc_time: ['At', 40], sc_mins: ['Mins', 36], sc_mday: ['Day', 32], sc_proof: ['Proof', 62], sc_conf: ['Conf.', 36],
     k_page: ['Page', 80], k_link: ['Keeps', 150], k_type: ['Type', 70], k_cat: ['Category', 100], k_sub: ['Sub', 80], m_perday: ['Fix/day', 42], m_perweek: ['Fix/wk', 42], m_tgt: ['Weekly', 42], m_scale: ['Scale', 38],
     a_make: ['Make', 72], a_log: ['Log', 44], a_ok: ['Approve', 54], a_del: ['Delete', 46],
+    brk: ['Breaks it', 190], notes: ['Notes', 76], sw: ['Switch', 96], opts: ['Options', 96], leave: ['Leaves out', 80], deadline: ['Deadline', 130], sched: ['Schedule', 120], target: ['Target', 96], status: ['Status', 70], acts: ['Actions', 84],
   }
   for (const [k, [lab, w]] of Object.entries(SHORT)) if (cols[k]) { if (!cols[k].title) cols[k].title = cols[k].label; cols[k].label = lab; cols[k].w = w }
   const pages0: EnginePage[] = [
     { title: 'Now', line: canEdit ? 'Tap the column and task name to see its items; hold it for its card. Tap any other cell to change it. A crossed-out row has nothing open.' : 'Tap the column and task name to see its items; hold it for its card. A crossed-out row has nothing open.', keys: ['who', 'pts', 'open', 'when'], how: [{ what: 'Staff', text: 'Who it belongs to, by initials.' }, { what: 'Open', text: 'Red: items still to fix. Green: items to look at again.' }] },
-    { title: 'Words', line: canEdit ? 'The name, the wording, how to fix it, and the do and do not notes. Tap to change.' : 'The name, wording and notes.', keys: ['w_title', 'w_text', 'r_how', 'm_dos', 'm_donts', 'm_notv'], how: [], wide: true },
-    { title: 'Faults', line: canEdit ? 'What breaks it (first line), its points and who finds it. More lines: tap Lines.' : 'What breaks it, who finds it, and how heavy it is.', keys: ['vwhat', 'vp1', 'vby', 'vdis', 'v_lines'], how: [{ what: 'By', text: 'The app notices it, or a manager logs it.' }, { what: 'Dism.', text: 'Ticked: the first line can end in dismissal (50 points).' }], wide: true },
-    { title: 'Switches', line: canEdit ? 'On or off, how long a check lasts, who sees it. Tap to change.' : 'The switches, read only.', keys: ['s_on', 's_days', 's_per', 'r_chk', 'r_mgr', 'r_names'], how: [{ what: 'On', text: 'Switches the fix task on or off.' }, { what: 'Lasts d', text: 'Days a confirmation lasts before the item comes back (0 = never).' }, { what: 'Per day', text: 'Most items shown a day for a check (0 = no limit).' }, { what: 'Mgrs', text: 'Staff do not see it.' }, { what: 'Names', text: 'The label names the people, not the position.' }] },
-    { title: 'Leaves out', line: canEdit ? 'What the task leaves out, the columns its rows show, and its voice note. Tap to choose.' : 'What it leaves out.', keys: ['x_type', 'x_pack', 'x_group', 'x_stock', 'x_items', 'c_shown', 'r_voice'], how: [], wide: true },
-    { title: 'When', line: canEdit ? 'Deadline, clock-in rule, reminder, and the schedule of a recurring task. Tap to change.' : 'Deadline and schedule.', keys: ['d_date', 'd_time', 'd_after', 'd_gate', 'v_rem', 'sc_freq', 'sc_days', 'sc_time', 'sc_mins', 'sc_mday', 'sc_proof', 'sc_conf'], how: [], wide: true },
-    { title: canEdit ? 'Other' : 'Page', line: canEdit ? 'Page, links, type, weekly number, and the actions: make a task, log a violation, approve, delete.' : 'Its page and links.', keys: ['k_page', 'k_link', 'k_type', 'm_perday', 'm_tgt', 'm_scale', ...(canEdit ? ['a_make', 'a_log', 'a_ok', 'a_del'] : [])], how: canEdit ? [{ what: 'Make', text: 'Makes the task for a fix that has none yet.' }, { what: 'Log', text: 'A manager records that someone broke it.' }, { what: 'Approve', text: 'Puts a draft into force.' }, { what: 'Delete', text: 'Removes it for good.' }] : [], wide: true },
+    { title: 'Words', line: canEdit ? 'Name, wording, what breaks it, and the notes. Tap to change; a cell with several settings opens one sheet.' : 'Name, wording, what breaks it, and the notes.', keys: ['w_title', 'w_text', 'brk', 'notes'], how: [], wide: true },
+    { title: 'Setup', line: canEdit ? 'On or off, the options, and what a fix leaves out. Tap to open its sheet.' : 'The setup, read only.', keys: ['sw', 'opts', 'leave'], how: [{ what: 'Switch', text: 'On or off, and how long a check lasts.' }, { what: 'Options', text: 'Check, managers only, names, columns, voice note.' }], wide: true },
+    { title: 'When', line: canEdit ? 'Deadline, schedule and target. Tap to open its sheet.' : 'Deadline, schedule and target.', keys: ['deadline', 'sched', 'target'], how: [{ what: 'Target', text: 'A fix: rows each person must clear a week. A weekly task: its number.' }], wide: true },
+    { title: 'Manage', line: canEdit ? 'Its page, the rule it keeps, its type, and its status. Make, approve, log or delete here.' : 'Its page, the rule it keeps, its type and status.', keys: ['k_page', 'k_link', 'k_type', 'status', ...(canEdit ? ['acts'] : [])], how: [{ what: 'Type', text: 'On a schedule, or a number each week.' }, { what: 'Status', text: 'Live, or a draft to approve.' }], wide: true },
   ]
   // The fullest columns come first, the emptiest last (17 Dec 2026): how many rows have a value in the column, worked out once when the table has loaded so a cell you fill does not make the columns jump while you work. The Now page stays first.
   const filled = (n: ReactNode): boolean => {
@@ -1516,7 +1675,7 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
   const fillOf = useMemo(() => {
     const out: Record<string, number> = {}
     const real = rows.filter(r => !r.key.startsWith('g:'))
-    for (const k of Object.keys(cols)) { let c = 0; for (const r of real) { try { if (filled(cols[k].render(r))) c++ } catch { /* a cell that cannot draw counts as empty */ } } out[k] = real.length ? c / real.length : 0 }
+    for (const k of Array.from(new Set(pages0.flatMap(pg => pg.keys)))) { if (!cols[k]) continue; let c = 0; for (const r of real) { try { if (filled(cols[k].render(r))) c++ } catch { /* a cell that cannot draw counts as empty */ } } out[k] = real.length ? c / real.length : 0 }
     return out
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows.length, !!cfg, cuReady])
@@ -1549,6 +1708,14 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
           </div>
         </div>
       )}
+      {form && <FormSheet title={form.title} fields={form.fields} onClose={() => setForm(null)} onSave={form.onSave} />}
+      {leaveFor?.fe?.exclude && (() => { const r = leaveFor, ex = r.fe!.exclude!, val = ex.value; return <FormSheet title={`${r.title}: leaves out`} onClose={() => setLeaveFor(null)} onSave={async () => null} fields={[
+        { key: 'types', label: 'Types', kind: 'button', hint: (val.types ?? []).join(', ') || 'none', onClick: () => setSheet({ title: `${r.title}: leaves out these types`, options: ex.options.types.map(x => [x, x] as [string, string]), picked: val.types ?? [], save: exSave(r, 'types') }) },
+        { key: 'gmc', label: 'Pack kinds', kind: 'button', hint: (val.gmc ?? []).join(', ') || 'none', onClick: () => setSheet({ title: `${r.title}: leaves out these pack kinds`, options: ex.options.gmc.map(x => [x, x] as [string, string]), picked: val.gmc ?? [], save: exSave(r, 'gmc') }) },
+        { key: 'groups', label: 'Groups', kind: 'button', hint: (val.groups ?? []).join(', ') || 'none', onClick: () => setSheet({ title: `${r.title}: leaves out these groups`, options: ex.options.groups.map(x => [x, x] as [string, string]), picked: val.groups ?? [], save: exSave(r, 'groups') }) },
+        { key: 'stock', label: 'Stock level', kind: 'button', hint: val.stock ? `${({ lt: '<', lte: '≤', eq: '=', gte: '≥', gt: '>' } as Record<string, string>)[val.stock.op] ?? val.stock.op} ${val.stock.n}` : 'none', onClick: () => setStockSheet({ row: r, op: val.stock?.op ?? 'lte', n: String(val.stock?.n ?? 0) }) },
+        { key: 'items', label: 'Single items', kind: 'button', hint: `${val.items?.length || 'none'}`, onClick: () => setSheet({ title: `${r.title}: leaves out these items`, options: ex.options.items.map(i => [String(i.id), i.name] as [string, string]), picked: (val.items ?? []).map(String), save: async v => { const cur = r.fe!.exclude?.value ?? {}; return fixPatch({ key: r.fe!.textKey, exclude: { ...cur, items: v.map(Number).filter(Number.isInteger) } }) } }) },
+      ]} /> })()}
       {typeFor && (
         <div className="fixed inset-0 z-[95] flex items-end bg-black/40" onClick={() => setTypeFor(null)}>
           <div className="mx-auto w-full max-w-md space-y-2 rounded-t-2xl bg-white p-3" onClick={e => e.stopPropagation()}>
