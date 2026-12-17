@@ -5,14 +5,15 @@ import { isManagerName } from '@/lib/signers'
 
 // A TASK DEADLINE (setting task_deadlines, chosen in the task's settings): { "<lawId>": { date, after, from } }.
 //   date   the day it must be finished by (the shop's clock);
+//   time   optional, HH:MM on that day (shop clock): the deadline passes at that time instead of at the end of the day;
 //   after  what happens once that day has passed and it is still not done: 'none' (nothing), 'late' (shown as late), 'lock' (the people it is given to cannot clock in until it is done);
 //   from   the day the deadline was set: a scheduled task counts as done when it was ticked on or after that day.
 // Done: a scheduled task ticked; a weekly target reached for the week of the deadline; a fix task with no open rows left (or none of that person's share, when the rows are split).
 // The CEO and the Managers are never held back.
 export type DeadlineAfter = 'none' | 'late' | 'lock'
-export type Deadline = { date: string; after: DeadlineAfter; from: string }
+export type Deadline = { date: string; after: DeadlineAfter; from: string; time?: string }
 export const deadlineSettings = async () => getSetting<Record<string, Deadline>>('task_deadlines', {})
-export const isPast = (d: Deadline, today = dayKey()) => today > d.date
+export const isPast = (d: Deadline, today = dayKey(), now = new Date().toISOString().slice(11, 16)) => today > d.date || (today === d.date && !!d.time && now > d.time)
 
 type Law = { id: number; label: string; law_type: string; tile_id: number | null; assignment: string | null; flag_key: string | null; target_measure: string | null; target_n: string | null; target_scale: boolean | null; target_ref: number | null }
 
@@ -81,7 +82,7 @@ export async function missedDeadlines(who0: string, onlyAfter?: DeadlineAfter): 
     const d = all[String(l.id)]
     if (!(await peopleOf(l)).includes(who)) continue
     if (await isDone(l, who, d)) continue
-    out.push({ lawId: l.id, tileId: l.tile_id, label: String(l.label).slice(0, 90), date: d.date, after: d.after })
+    out.push({ lawId: l.id, tileId: l.tile_id, label: String(l.label).slice(0, 90), date: d.time ? `${d.date} ${d.time}` : d.date, after: d.after })
   }
   return out
 }
@@ -103,7 +104,7 @@ export async function deadlineItems(who0: string): Promise<(Missed & { past: boo
   for (const l of await lawsWith(ids)) {
     const d = all[String(l.id)]
     if (!(await peopleOf(l)).includes(who) || (await isDone(l, who, d))) continue
-    out.push({ lawId: l.id, tileId: l.tile_id, label: String(l.label).slice(0, 90), date: d.date, after: d.after, past: isPast(d, today) })
+    out.push({ lawId: l.id, tileId: l.tile_id, label: String(l.label).slice(0, 90), date: d.time ? `${d.date} ${d.time}` : d.date, after: d.after, past: isPast(d, today) })
   }
   return out
 }

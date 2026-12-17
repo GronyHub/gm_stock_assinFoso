@@ -47,9 +47,10 @@ export async function PATCH(req: NextRequest) {
       await setSetting('task_activity', a, by)
     }
     if (b.deadline && Number.isInteger(Number(b.deadline.lawId))) {   // a task's deadline (lib/deadlines)
-      const all = await getSetting<Record<string, { date: string; after: string; from: string }>>('task_deadlines', {}), id = String(Number(b.deadline.lawId))
+      const all = await getSetting<Record<string, { date: string; after: string; from: string; time?: string }>>('task_deadlines', {}), id = String(Number(b.deadline.lawId))
       const date = String(b.deadline.date ?? ''), after = ['none', 'late', 'lock'].includes(String(b.deadline.after)) ? String(b.deadline.after) : 'none'
-      if (/^\d{4}-\d{2}-\d{2}$/.test(date)) all[id] = { date, after, from: all[id]?.date === date ? all[id].from : dayKey() }; else delete all[id]
+      const time = b.deadline.time === undefined ? (all[id]?.time ?? '') : String(b.deadline.time ?? '')   // omitted: keep the time already set
+      if (/^\d{4}-\d{2}-\d{2}$/.test(date)) all[id] = { date, after, from: all[id]?.date === date ? all[id].from : dayKey(), ...(/^([01]\d|2[0-3]):[0-5]\d$/.test(time) ? { time } : {}) }; else delete all[id]
       await setSetting('task_deadlines', all, by)
     }
     if (typeof b.openerNeedsCounts === 'boolean') await setSetting('opener_needs_counts', b.openerNeedsCounts, by)

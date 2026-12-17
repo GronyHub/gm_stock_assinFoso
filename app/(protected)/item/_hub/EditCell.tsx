@@ -2,7 +2,7 @@
 import { useState } from 'react'
 
 // A value in a list cell that is tapped to change: text, number or a choice. Shared by the Live list and the To do table.
-export default function EditCell({ kind, value, shown, options, save }: { kind: 'text' | 'number' | 'select'; value: string; shown: string; options?: [string, string][]; save: (v: string) => Promise<string | null> }) {
+export default function EditCell({ kind, value, shown, options, save }: { kind: 'text' | 'number' | 'select' | 'date' | 'time'; value: string; shown: string; options?: [string, string][]; save: (v: string) => Promise<string | null> }) {
   const [edit, setEdit] = useState(false)
   const [v, setV] = useState(value)
   const [busy, setBusy] = useState(false)
