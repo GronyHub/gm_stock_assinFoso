@@ -74,7 +74,7 @@ export default function TaskRuleCard({ law: l0, onClose, onChanged, extra, fix }
         {msg && <p className="rounded-lg bg-gray-900 px-2 py-1 text-[12px] font-semibold text-white">{msg}</p>}
         {!mgr && extra}
         {mgr && fix && extra}   {/* opened from a column: its tasks and settings come first, the editor below */}
-        {l.status === 'draft' && <p className="rounded-lg bg-amber-50 p-2 text-[12px] font-bold text-amber-800">Draft: not in force yet.{mgr ? ' Approve it in the To do table (Actions page).' : ''}</p>}
+        {l.status === 'draft' && <p className="rounded-lg bg-amber-50 p-2 text-[12px] font-bold text-amber-800">Draft: not in force yet.{mgr ? ' Approve it in the To do table (last page, Other).' : ''}</p>}
         {mgr && !fix && <p className="rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-[12px] font-bold text-slate-800">⚙ Settings and actions (approve, delete, log a violation) are in the To do table of the page this task belongs to: open To do and swipe to Settings, Actions and the other pages.</p>}
         {!mgr && <>
         <p className="text-[12px] font-bold uppercase text-gray-500">{TYPE[l.law_type] ?? l.law_type}{l.subcategory ? ` · ${l.subcategory}` : ''}{Number(l.points) ? ` · ${l.points} pt` : ''}</p>

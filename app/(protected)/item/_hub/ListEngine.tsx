@@ -34,7 +34,7 @@ export type SortOption = { id: string; label: string; hint?: string; key: string
 //   flag and information chips with counters, a "Fix it" page per chip (only that flag's columns, worst first), sorting by header,
 //   a how-this-page-works sheet. Each list only supplies a description: its rows, its pages, its chips, and what a tap does.
 const LawLogViolation = dynamic(() => import('../../laws/LawsClient').then(m => ({ default: m.LawLogViolation })), { ssr: false, loading: () => null })
-export type EngineCol<T> = { label: string; w: number; fixed?: boolean;   // fixed: always exactly w wide (an entry box has no text to measure)
+export type EngineCol<T> = { label: string; title?: string; w: number; fixed?: boolean;   // fixed: always exactly w wide (an entry box has no text to measure)
   tip?: string; names?: [string, string]; align?: 'left';   // align: a text column reads from the left, header and cells alike
     // names: a column with two meanings: the day name on a white band, the sale name on a pale blue band
   render: (r: T) => ReactNode; sort?: (r: T) => number | string | null
@@ -504,7 +504,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const head = (key: string, col: EngineCol<T>, w: number) => (
     <button key={key} type="button" disabled={!col.sort && !col.tip} title={col.from ? `${col.tip ?? ''} (From the ${col.from.page} page: tap a figure to open it.)` : col.settings && owner ? `${col.tip ?? ''} Hold to change its settings: ${col.settings.label}.` : col.origin ? `${col.tip ?? ''} (Calculated: ${col.origin.made}${owner ? ' Hold to open where it is made.' : ''})` : col.tip}
       {...((col.settings || col.origin) && owner ? { onPointerDown: () => { hdrPress.current.fired = false; stopPress(); hdrPress.current.t = setTimeout(() => openColSettings(col), 550) }, onPointerUp: stopPress, onPointerLeave: stopPress, onPointerCancel: stopPress, onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); stopPress(); openColSettings(col) } } : {})}
-      onClick={() => { if (hdrPress.current.fired) { hdrPress.current.fired = false; return } if (col.tip) { setTipCol({ key, label: col.names ? col.names.join(' / ') : col.label, tip: col.tip, sortable: !!col.sort }); return } setSort(s => s?.key === key ? (s.dir === -1 ? { key, dir: 1 } : null) : { key, dir: -1 }) }}
+      onClick={() => { if (hdrPress.current.fired) { hdrPress.current.fired = false; return } if (col.tip) { setTipCol({ key, label: col.title ?? (col.names ? col.names.join(' / ') : col.label), tip: col.tip, sortable: !!col.sort }); return } setSort(s => s?.key === key ? (s.dir === -1 ? { key, dir: 1 } : null) : { key, dir: -1 }) }}
       style={{ width: w }}
       className={`relative flex shrink-0 select-none flex-col whitespace-nowrap ${col.align === 'left' ? 'text-left' : 'text-right'} font-bold uppercase tracking-tight ${dualHdr ? 'h-10' : 'h-8'} ${sort?.key === key ? 'text-blue-700' : 'text-gray-500'} ${fixPage && !p.lockFilter && fixPage.keys.find(k => !(p.frozen ?? []).includes(k)) === key ? 'rounded bg-amber-100 !text-amber-900' : ''}`}>
       {col.names
@@ -1212,7 +1212,7 @@ function FlagShell({ title, onClose, card, draft, onSaved, fix }: { fix?: import
     <div className="fixed inset-0 z-[90] flex items-end bg-black/40" onClick={onClose}>
       <div className="max-h-[90vh] w-full space-y-2 overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-2"><p className="text-[15px] font-bold text-gray-900">ⓘ {title}</p><button type="button" onClick={onClose} className="shrink-0 rounded-full bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button></div>
-        {fix && !draft && <p className="rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-[12px] font-bold text-slate-800">This fix has no task yet. In the To do table open the Actions page and tap Make task. Then its wording, points and violation lines are columns there.</p>}
+        {fix && !draft && <p className="rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-[12px] font-bold text-slate-800">This fix has no task yet. In the To do table swipe to the last page (Other) and tap Make. Then its wording, points and violation lines are columns there.</p>}
         {draft && <LawEditor inline lockType kind="task" fix={fix} d={draft} tasks={[]} subs={[]} onClose={onClose} onSaved={onSaved} />}
         {card}
       </div>
@@ -1363,7 +1363,7 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
     facts: { label: 'Points and clock-in', w: 200, align: 'left', render: r => <span className="truncate text-[10px] font-semibold text-red-700" title={r.facts}>{r.facts || '—'}</span> },
     r_how: { label: 'How to fix it', w: 250, align: 'left', render: r => (r.fe ? (canEdit ? <EditCell kind="text" value={r.fe.howText ?? ''} shown={r.fe.howText || r.fe.fallback || '—'} save={async v => { const err = await fixPatch({ key: r.fe!.textKey, text: v }); return err } } /> : <span className="truncate text-[10px] text-gray-600">{r.fe.howText || r.fe.fallback || '—'}</span>) : <span className="truncate text-[10px] text-gray-600" title={r.how}>{r.how || '—'}</span>) },
     r_chk: { label: 'Check', w: 36, render: r => tick(r, ':chk', r.fe?.isCheck ?? false, 'check') },
-    r_mgr: { label: 'Mgrs only', w: 46, render: r => tick(r, ':mgr', r.fe?.managersOnly ?? false, 'managersOnly') },
+    r_mgr: { label: 'Mgrs only', w: 46, render: r => (r.fe ? tick(r, ':mgr', r.fe.managersOnly ?? false, 'managersOnly') : lawTick(r, 'audience', lf(r).audience === 'managers')) },
     r_names: { label: 'Names', w: 40, render: r => tick(r, ':names', r.fe?.showNames ?? false, 'showNames') },
     x_type: { label: 'Leaves out: type', w: 86, align: 'left', render: r => pick(r, 'leaves out these types', (r.fe?.exclude?.options.types ?? []).map(x => [x, x] as [string, string]), r.fe?.exclude?.value.types ?? [], (r.fe?.exclude?.value.types ?? []).join(', ') || '—', exSave(r, 'types')) },
     x_pack: { label: 'Leaves out: pack kind', w: 100, align: 'left', render: r => pick(r, 'leaves out these pack kinds', (r.fe?.exclude?.options.gmc ?? []).map(x => [x, x] as [string, string]), r.fe?.exclude?.value.gmc ?? [], (r.fe?.exclude?.value.gmc ?? []).join(', ') || '—', exSave(r, 'gmc')) },
@@ -1410,19 +1410,27 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
   for (const k of Object.keys(cols)) { if (TIPS[k]) cols[k].tip = TIPS[k]; cols[k].fixed = true; cols[k].align = 'left' }
   // align left: the header and the cells start at the same edge (they had drifted apart: headers were right-aligned, cells left)
   // fixed: every column keeps its designed width, so a header never runs into the next one (the automatic fit made them too narrow for their names)
+  // Seven pages, columns packed (17 Dec 2026): short headings (the full name shows when a heading is tapped) and narrow widths.
+  const SHORT: Record<string, [string, number]> = {
+    pts: ['Pts', 24], open: ['Open', 30], when: ['Done', 32],
+    w_title: ['Name', 90], w_text: ['Wording', 220], r_how: ['How', 200], m_dos: ['Do', 150], m_donts: ["Don't", 150], m_notv: ['Not fault', 150],
+    vwhat: ['Breaks it', 200], vp1: ['Pts 1', 32], vby: ['By', 54], vdis: ['Dism.', 34], v_lines: ['Lines', 58],
+    s_on: ['On', 26], s_days: ['Lasts d', 40], s_per: ['Per day', 40], r_chk: ['Check', 36], r_mgr: ['Mgrs', 32], r_names: ['Names', 38],
+    x_type: ['Types', 70], x_pack: ['Packs', 70], x_group: ['Groups', 70], x_stock: ['Stock', 54], x_items: ['Items', 40], c_shown: ['Cols', 90], r_voice: ['Voice', 48],
+    d_date: ['Date', 84], d_time: ['Time', 56], d_after: ['After', 60], d_gate: ['Clock-in', 76], v_rem: ['Remind', 62],
+    sc_freq: ['Freq', 52], sc_days: ['Days', 70], sc_time: ['At', 40], sc_mins: ['Mins', 36], sc_mday: ['Day', 32], sc_proof: ['Proof', 62], sc_conf: ['Conf.', 36],
+    k_cat: ['Category', 100], k_sub: ['Sub', 80], m_perday: ['Fix/day', 42], m_tgt: ['Weekly', 42], m_scale: ['Scale', 38],
+    a_make: ['Make', 58], a_log: ['Log', 44], a_ok: ['Approve', 54], a_del: ['Delete', 46],
+  }
+  for (const [k, [lab, w]] of Object.entries(SHORT)) if (cols[k]) { if (!cols[k].title) cols[k].title = cols[k].label; cols[k].label = lab; cols[k].w = w }
   const pages: EnginePage[] = [
     { title: 'Now', line: canEdit ? 'Tap the column and task name to see its items; hold it for its card. Tap any other cell to change it. A crossed-out row has nothing open.' : 'Tap the column and task name to see its items; hold it for its card. A crossed-out row has nothing open.', keys: ['who', 'pts', 'open', 'when'], how: [{ what: 'Staff', text: 'Who it belongs to, by initials.' }, { what: 'Open', text: 'Red: items still to fix. Green: items to look at again.' }] },
-    { title: 'Wording', line: canEdit ? 'The short name and the wording of the task. Tap to change.' : 'The short name and the wording.', keys: ['w_title', 'w_text'], how: [], wide: true },
-    { title: 'Violations', line: canEdit ? 'The first line of what breaks it, its points and who finds it. Tap to change. More lines are on the card.' : 'What breaks it, who finds it, and how heavy it is.', keys: ['vwhat', 'vp1', 'vby', 'vn', 'vmax', 'vdis', 'v_lines'], how: [{ what: 'Found by', text: 'The app notices it, or a manager logs it.' }, { what: 'Dismissal', text: 'Ticked: the first line can end in dismissal (50 points).' }], wide: true },
-    { title: 'Settings', line: canEdit ? 'Tap a value to change it. The same for everyone.' : 'The settings, read only.', keys: ['s_on', 's_pts', 's_days', 's_per'], how: [{ what: 'On', text: 'Switches the fix task on or off.' }, { what: 'Lasts (d)', text: 'Days a confirmation lasts before the item comes back (0 = never).' }, { what: 'Per day', text: 'Most items shown a day for a check (0 = no limit).' }] },
-    { title: 'Rules', line: canEdit ? 'How to fix it, and who sees it. Tap a value to change it.' : 'How to fix it, and who sees it.', keys: ['r_how', 'r_chk', 'r_mgr', 'r_names', 'r_voice'], how: [{ what: 'Check', text: 'A check to look at, not a fault.' }, { what: 'Mgrs only', text: 'Staff do not see it.' }, { what: 'Names', text: 'The label names the people, not the position.' }], wide: true },
-    { title: 'Leaves out', line: canEdit ? 'Rows this task leaves out. Tap to choose.' : 'Rows this task leaves out.', keys: ['x_type', 'x_pack', 'x_group', 'x_stock', 'x_items'], how: [{ what: 'Items', text: 'Single items are chosen on the card.' }], wide: true },
-    { title: 'Shown', line: canEdit ? 'The columns its rows show. Tap to choose.' : 'The columns its rows show.', keys: ['c_shown'], how: [], wide: true },
-    { title: 'Deadline', line: canEdit ? 'Deadline date and time, what happens after it, and the clock-in rule. Tap to change.' : 'Deadline and clock-in rule.', keys: ['d_date', 'd_time', 'd_after', 'd_gate', 'v_rem'], how: [], wide: true },
-    { title: 'Schedule', line: canEdit ? 'When a recurring task comes round, and who does it. Tap to change.' : 'When a recurring task comes round.', keys: ['sc_freq', 'sc_days', 'sc_time', 'sc_mins', 'sc_mday', 'sc_proof', 'sc_conf', 'sc_assign'], how: [], wide: true },
-    { title: 'Class', line: canEdit ? 'Its category, and who may see it. Tap to change.' : 'Its category.', keys: ['k_cat', 'k_sub', 'k_aud'], how: [], wide: true },
-    { title: 'More', line: canEdit ? 'What to do and not do, the weekly number and the fix limit. Tap to change.' : 'The notes and numbers.', keys: ['m_dos', 'm_donts', 'm_notv', 'm_perday', 'm_tgt', 'm_scale'], how: [], wide: true },
-    ...(canEdit ? [{ title: 'Actions', line: 'Log a violation, approve a draft, or delete a task or rule.', keys: ['a_make', 'a_log', 'a_ok', 'a_del'], how: [{ what: 'Make task', text: 'Makes the task for a fix that has none yet, so it can have points and violation lines.' }, { what: 'Log', text: 'A manager records that someone broke it.' }, { what: 'Approve', text: 'Puts a draft into force.' }, { what: 'Delete', text: 'Removes it for good.' }] }] : []),
+    { title: 'Words', line: canEdit ? 'The name, the wording, how to fix it, and the do and do not notes. Tap to change.' : 'The name, wording and notes.', keys: ['w_title', 'w_text', 'r_how', 'm_dos', 'm_donts', 'm_notv'], how: [], wide: true },
+    { title: 'Faults', line: canEdit ? 'What breaks it (first line), its points and who finds it. More lines: tap Lines.' : 'What breaks it, who finds it, and how heavy it is.', keys: ['vwhat', 'vp1', 'vby', 'vdis', 'v_lines'], how: [{ what: 'By', text: 'The app notices it, or a manager logs it.' }, { what: 'Dism.', text: 'Ticked: the first line can end in dismissal (50 points).' }], wide: true },
+    { title: 'Switches', line: canEdit ? 'On or off, how long a check lasts, who sees it. Tap to change.' : 'The switches, read only.', keys: ['s_on', 's_days', 's_per', 'r_chk', 'r_mgr', 'r_names'], how: [{ what: 'On', text: 'Switches the fix task on or off.' }, { what: 'Lasts d', text: 'Days a confirmation lasts before the item comes back (0 = never).' }, { what: 'Per day', text: 'Most items shown a day for a check (0 = no limit).' }, { what: 'Mgrs', text: 'Staff do not see it.' }, { what: 'Names', text: 'The label names the people, not the position.' }] },
+    { title: 'Leaves out', line: canEdit ? 'What the task leaves out, the columns its rows show, and its voice note. Tap to choose.' : 'What it leaves out.', keys: ['x_type', 'x_pack', 'x_group', 'x_stock', 'x_items', 'c_shown', 'r_voice'], how: [], wide: true },
+    { title: 'When', line: canEdit ? 'Deadline, clock-in rule, reminder, and the schedule of a recurring task. Tap to change.' : 'Deadline and schedule.', keys: ['d_date', 'd_time', 'd_after', 'd_gate', 'v_rem', 'sc_freq', 'sc_days', 'sc_time', 'sc_mins', 'sc_mday', 'sc_proof', 'sc_conf'], how: [], wide: true },
+    { title: canEdit ? 'Other' : 'Class', line: canEdit ? 'Category, weekly number, and the actions: make a task, log a violation, approve, delete.' : 'Its category.', keys: ['k_cat', 'k_sub', 'm_perday', 'm_tgt', 'm_scale', ...(canEdit ? ['a_make', 'a_log', 'a_ok', 'a_del'] : [])], how: canEdit ? [{ what: 'Make', text: 'Makes the task for a fix that has none yet.' }, { what: 'Log', text: 'A manager records that someone broke it.' }, { what: 'Approve', text: 'Puts a draft into force.' }, { what: 'Delete', text: 'Removes it for good.' }] : [], wide: true },
   ]
   return (
     <div className="fixed inset-0 z-[80] flex flex-col bg-white" role="dialog" aria-label="To do">
