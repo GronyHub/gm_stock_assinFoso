@@ -7,6 +7,7 @@ import { clearMyDayCache } from '@/lib/myDay'
 import { syncLawTile } from '@/lib/lawTiles'
 import { LAW_CATEGORIES, LAW_FREQUENCIES, DAY_CODES } from '@/lib/lawCategories'
 import { cleanAssignment } from '@/lib/assignment'
+import { measureOf } from '@/lib/targetMeasures'
 
 // One field of a task or rule at a time, for the To do table (16 Dec 2026): PATCH { id, text?, title?, line?: { i, text?, points?, by?, dismissal? } }. Owner and Joe only.
 // The task editor changes the whole form at once; this changes one cell, with the same rules (wording needed, 0 to 20 points).
@@ -66,6 +67,17 @@ export async function PATCH(req: NextRequest) {
     if (cur.law_type === 'target') {
       if ('target_n' in b) { const n = Number(b.target_n); if (!(n > 0 && n <= 100000)) return badRequest('The weekly number: 1 to 100000.'); await sql`UPDATE page_laws SET target_n = ${n} WHERE id = ${id}` }
       if ('target_scale' in b) await sql`UPDATE page_laws SET target_scale = ${!!b.target_scale} WHERE id = ${id}`
+    }
+    if (b.convert && typeof b.convert === 'object') {   // a scheduled task becomes a weekly target (or back): { convert: { to: 'target', measure, n } } or { convert: { to: 'recurring' } }
+      if (cur.law_type !== 'recurring' && cur.law_type !== 'target') return badRequest('Only a scheduled task or a weekly target can change type here.')
+      if (b.convert.to === 'target') {
+        const m = measureOf(String(b.convert.measure ?? '')), n = Number(b.convert.n)
+        if (!m || m.needsTask) return badRequest('Choose what the weekly number counts.')
+        if (!(n > 0 && n <= 100000)) return badRequest('The weekly number: 1 to 100000.')
+        await sql`UPDATE page_laws SET law_type = 'target', target_measure = ${m.key}, target_n = ${n}, target_scale = COALESCE(target_scale, true), target_ref = NULL WHERE id = ${id}`
+      } else if (b.convert.to === 'recurring') {   // a sensible schedule to start from (daily, 09:00, 10 minutes): change it on the When page
+        await sql`UPDATE page_laws SET law_type = 'recurring', frequency = COALESCE(frequency, 'daily'), law_time = COALESCE(law_time, '09:00'), minutes = COALESCE(minutes, 10), proof = COALESCE(proof, 'tick') WHERE id = ${id}`
+      } else return badRequest('Choose a schedule or a weekly number.')
     }
     await syncLawTile(id).catch(() => {})
     clearMyDayCache()
