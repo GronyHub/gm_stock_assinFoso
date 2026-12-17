@@ -92,8 +92,9 @@ async function ensure() {
   await sql`CREATE TABLE IF NOT EXISTS flag_law_snap (day TEXT NOT NULL, law_id INTEGER NOT NULL, key TEXT NOT NULL, PRIMARY KEY (day, law_id, key))`
   ready = true
 }
-type FlagLaw = { id: number; flag_key: string; flag_per_day: string | number; violations: string | null; points: number | null }
-const dailyLaws = async () => await sql`SELECT id, flag_key, flag_per_day, violations, points FROM page_laws WHERE law_type = 'flag' AND status = 'live' AND flag_key IS NOT NULL AND flag_per_day IS NOT NULL AND flag_per_day > 0` as unknown as FlagLaw[]
+type FlagLaw = { id: number; flag_key: string; flag_per_day: string | number | null; flag_per_week: string | number | null; violations: string | null; points: number | null }
+// Every live flag law that has a daily or a weekly number (the morning list is written for both, so a week can be counted from its first list).
+const dailyLaws = async (): Promise<FlagLaw[]> => (await sql`SELECT id, flag_key, flag_per_day, flag_per_week, violations, points FROM page_laws WHERE law_type = 'flag' AND status = 'live' AND flag_key IS NOT NULL AND ((flag_per_day IS NOT NULL AND flag_per_day > 0) OR (flag_per_week IS NOT NULL AND flag_per_week > 0))`) as unknown as FlagLaw[]
 
 export type FlagProgress = { fixed: number; needed: number; start: number }
 // Where each daily flag law stands today (the morning list is written the first time it is asked for, once the flag could be read).
@@ -114,6 +115,7 @@ export async function flagLawProgress(day: string): Promise<Record<number, FlagP
     if (!open.ok.has(l.flag_key)) continue
     const now = new Set(open.keys[l.flag_key] ?? [])
     const before = (await sql`SELECT key FROM flag_law_snap WHERE day = ${day} AND law_id = ${l.id}`).map(r => String(r.key))
+    if (!(Number(l.flag_per_day) > 0)) continue   // a weekly-only law has its morning list written above but no daily number to meet
     out[l.id] = { fixed: before.filter(k => !now.has(k)).length, needed: Math.min(Number(l.flag_per_day), Number(q.start_n)), start: Number(q.start_n) }
   }
   return out
@@ -127,6 +129,7 @@ export async function assessFlagLaws(day: string) {
   if (!(await managerWorked(day))) return
   const prog = await flagLawProgress(day)
   for (const l of laws) {
+    if (!(Number(l.flag_per_day) > 0)) continue
     const p = prog[l.id]; if (!p) continue   // the flag could not be read: no point on a guess
     const [done] = await sql`SELECT assessed_at FROM flag_law_quota WHERE day = ${day} AND law_id = ${l.id}`
     if (done?.assessed_at) continue
@@ -135,5 +138,38 @@ export async function assessFlagLaws(day: string) {
     const pts = parseViolations(l.violations)[0]?.points ?? l.points ?? 1
     const f = FLAGS.find(x => x.key === l.flag_key)
     await addPoint({ staff: FLAG_MANAGER, points: pts, lawId: l.id, reason: `${f?.label ?? l.flag_key}: only ${p.fixed} of ${p.needed} fixed on ${day} (the task: fix at least ${Number(l.flag_per_day)} a day)`, source: 'flaglaw', ref: `flaglaw:${l.id}:${day}`, day, by: 'system' })
+  }
+}
+
+// FIX N A WEEK (17 Dec 2026). A flag law with a weekly number (flag_per_week): the week's first morning list (the first day of the week with a list for the law) is the starting
+// point; each row on it that is no longer open counts as fixed. Rows that appear and are fixed inside the same week are not counted (only what was open when the week began).
+const addDaysK = (day: string, n: number) => { const d = new Date(day + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+const weekStartK = (day: string) => { const d = new Date(day + 'T00:00:00Z'); return addDaysK(day, -((d.getUTCDay() + 6) % 7)) }
+export type WeekProgress = { fixed: number; needed: number; start: number; from: string }
+export async function flagLawWeek(ws: string): Promise<Record<number, WeekProgress>> {
+  const laws = (await dailyLaws()).filter(l => Number(l.flag_per_week) > 0), out: Record<number, WeekProgress> = {}
+  if (!laws.length) return out
+  await ensure()
+  const open = await openKeysAll(), we = addDaysK(ws, 6)
+  for (const l of laws) {
+    if (!open.ok.has(l.flag_key)) continue
+    const [q] = await sql`SELECT day, start_n FROM flag_law_quota WHERE law_id = ${l.id} AND day >= ${ws} AND day <= ${we} ORDER BY day LIMIT 1`
+    if (!q) continue
+    const now = new Set(open.keys[l.flag_key] ?? [])
+    const before = (await sql`SELECT key FROM flag_law_snap WHERE day = ${String(q.day)} AND law_id = ${l.id}`).map(r => String(r.key))
+    out[l.id] = { fixed: before.filter(k => !now.has(k)).length, needed: Math.min(Number(l.flag_per_week), Number(q.start_n)), start: Number(q.start_n), from: String(q.day) }
+  }
+  return out
+}
+
+// The first morning of a new week: last week's weekly flag laws are checked once (the penalty's reference stops a second point for the same week).
+export async function assessFlagLawsWeek(day: string) {
+  const laws = (await dailyLaws()).filter(l => Number(l.flag_per_week) > 0); if (!laws.length) return
+  const prev = addDaysK(weekStartK(day), -7), prog = await flagLawWeek(prev)
+  for (const l of laws) {
+    const p = prog[l.id]; if (!p || p.fixed >= p.needed) continue   // not readable, or met
+    const pts = parseViolations(l.violations)[0]?.points ?? l.points ?? 1
+    const f = FLAGS.find(x => x.key === l.flag_key)
+    await addPoint({ staff: FLAG_MANAGER, points: pts, lawId: l.id, reason: `${f?.label ?? l.flag_key}: only ${p.fixed} of ${p.needed} fixed in the week from ${prev} (the task: fix at least ${Number(l.flag_per_week)} a week)`, source: 'flaglaw', ref: `flaglaw-week:${l.id}:${prev}`, day, by: 'system' })
   }
 }

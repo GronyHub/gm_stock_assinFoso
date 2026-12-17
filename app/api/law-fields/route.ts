@@ -63,6 +63,7 @@ export async function PATCH(req: NextRequest) {
       if ('needs_confirm' in b) await sql`UPDATE page_laws SET needs_confirm = ${!!b.needs_confirm} WHERE id = ${id}`
       if ('assignment' in b) await sql`UPDATE page_laws SET assignment = ${cleanAssignment(b.assignment)} WHERE id = ${id}`
     }
+    if (cur.law_type === 'flag' && 'flag_per_week' in b) { const n = Number(b.flag_per_week); await sql`UPDATE page_laws SET flag_per_week = ${n > 0 && n <= 10000 ? n : null} WHERE id = ${id}` }
     if (cur.law_type === 'flag' && 'flag_per_day' in b) { const n = Number(b.flag_per_day); await sql`UPDATE page_laws SET flag_per_day = ${n > 0 && n <= 1000 ? n : null} WHERE id = ${id}` }
     if (cur.law_type === 'target') {
       if ('target_n' in b) { const n = Number(b.target_n); if (!(n > 0 && n <= 100000)) return badRequest('The weekly number: 1 to 100000.'); await sql`UPDATE page_laws SET target_n = ${n} WHERE id = ${id}` }
