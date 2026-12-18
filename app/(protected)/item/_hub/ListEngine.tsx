@@ -260,7 +260,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
     const extra = needAll && Array.isArray(allLawsRaw) ? allLawsRaw.filter(l => !base.some(b => b.id === l.id) && herePages.has(ovPages[l.id] ?? '')) : []
     const linkedHere = new Set(Object.entries(links).filter(([k]) => k.startsWith(`${p.persistKey ?? ''}|`)).map(([, id]) => id))
     const isFixHere = (l: FullLaw) => linkedHere.has(l.id) || (l.law_type === 'flag' && !!l.flag_key && p.chips.some(c => c.key === l.flag_key || p.flagKeyMap?.[l.flag_key as string] === c.key))   // a fix task's own law always shows on its list, whatever its topic
-    return [...base, ...extra].filter(l => l.status === 'live' && (ovPages[l.id] ? herePages.has(ovPages[l.id]) : lawAreaList.some(a => lawInArea(a, l)) || isFixHere(l)))
+    return [...base, ...extra].filter(l => l.status === 'live' && (isFixHere(l) || (ovPages[l.id] ? herePages.has(ovPages[l.id]) : lawAreaList.some(a => lawInArea(a, l)))))
   }, [pageLawsRaw, allLawsRaw, lawCats, ovData, herePages, needAll, linkRaw]) // eslint-disable-line react-hooks/exhaustive-deps
   // What staff should know at a glance, under a fix task's name: the penalty if it is not done, and the timeline (a daily or weekly number, or its schedule).
   const staffLine = (l?: FullLaw): string => {
@@ -312,6 +312,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   // "Make it a task" (the To do table, Actions page): the task row of a fix task that has none yet, made in one tap with the same defaults the old form started from (flag key, staff, short name, one app line).
   const makeTask = async (chipKey: string): Promise<string | null> => {
     const chip = p.chips.find(c => c.key === chipKey); if (!chip) return 'Could not find that fix task.'
+    if (links[`${p.persistKey ?? ''}|${chip.key}`]) return null   // it already has its task (a second tap or Make all must never make a copy)
     const m = await import('../../laws/LawsClient'), a0 = lawAreaList[0], k = `${p.persistKey ?? ''}|${chip.key}`, sh = own?.shares?.[k], o = own?.owners?.[k]
     const assignment = sh && sh[0] === 'staff' ? 'staff' : o === 'manager' ? 'managers' : o === 'ceo' || o === 'opener' || o === 'closer' ? o : o ? 'managers' : 'everyone'
     const regKey = Object.entries(LAW_TO_CHIP).find(([, chipKey]) => chipKey === chip.key)?.[0]   // a fix the registry knows is saved under its own key, so the server can read its rows
@@ -647,7 +648,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
                 {shownExtras.length > 0 && openBtn('extras', <>{p.extrasLabel ? p.extrasLabel.charAt(0) + p.extrasLabel.slice(1).toLowerCase() : 'Elsewhere'} {shownExtras.length}</>, false, 'red', 'Fix tasks that are fixed on other pages: tap one to open that page')}
                 {p.chipTools}
                 {panel}
-                {todoOpen && typeof document !== 'undefined' && createPortal(<TodoTable onMake={makeTask} renderVoice={k => { const c = p.chips.find(x => x.key === k); return c ? howPanel(c) : null }} canEdit={owner} onChanged={() => { reloadHow(); dropJson('/api/flag-owners'); reloadOwners(); dropJson(`/api/page-laws?cats=${encodeURIComponent(lawCats)}`); reloadLaws(); dropJson('/api/rule-links?pages=1'); reloadOv() }} rows={todoRows} onClose={() => setTodoOpen(false)} onPick={k => { setFilter(k); setTodoOpen(false) }} onInfo={r => { const chip = r.chipKey ? p.chips.find(c => c.key === r.chipKey) : undefined; if (r.law || chip) setLawCard({ law: r.law ?? null, chip }) }} />, document.body)}
+                {todoOpen && typeof document !== 'undefined' && createPortal(<TodoTable pageName={Array.from(herePages)[0]} onMake={makeTask} renderVoice={k => { const c = p.chips.find(x => x.key === k); return c ? howPanel(c) : null }} canEdit={owner} onChanged={() => { reloadHow(); dropJson('/api/flag-owners'); reloadOwners(); dropJson(`/api/page-laws?cats=${encodeURIComponent(lawCats)}`); reloadLaws(); dropJson('/api/rule-links?pages=1'); reloadOv() }} rows={todoRows} onClose={() => setTodoOpen(false)} onPick={k => { setFilter(k); setTodoOpen(false) }} onInfo={r => { const chip = r.chipKey ? p.chips.find(c => c.key === r.chipKey) : undefined; if (r.law || chip) setLawCard({ law: r.law ?? null, chip }) }} />, document.body)}
                 {sortList.length > 0 && <button type="button" onClick={() => setSortOpen(o => !o)} aria-haspopup="listbox" aria-expanded={sortOpen} className={`chip-xs max-w-[7rem] shrink-0 truncate whitespace-nowrap rounded-full border px-2 text-[11px] font-bold leading-[20px] ${sort ? 'border-blue-500 bg-blue-50 text-blue-800' : 'border-gray-300 bg-white text-gray-700'}`}>↕ {(() => { const o = sortList.find(x => x.key === sort?.key); return o ? `${o.label} ${sort!.dir === -1 ? '▼' : '▲'}` : sort ? 'Sorted' : 'Sort' })()} ▾</button>}
               </div>
             )
@@ -1341,7 +1342,7 @@ const POS_SHORT: Record<string, string> = { ceo: 'CEO', manager: 'Mgr', opener: 
 const POSITIONS: [string, string][] = [['ceo', 'CEO'], ['manager', 'Manager'], ['opener', 'Opener'], ['closer', 'Closer'], ['staff', 'All staff']]
 const iniOf = (n: string) => { const t = n.trim(); return !t ? '' : /^j/i.test(t) ? t.charAt(0).toUpperCase() + t.slice(1, 2).toLowerCase() : t.charAt(0).toUpperCase() }
 const staffIni = (who: string) => (!who ? '' : /^(all|everyone|staff)/i.test(who.trim()) ? 'All' : who.split(/\s*[·,]\s*/).map(x => iniOf(x.replace(/^(manager|ceo|opener|closer)\s+/i, ''))).filter(Boolean).join('·'))
-export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, renderVoice, onMake }: { onMake?: (chipKey: string) => Promise<string | null>; rows: TodoRow[]; onClose: () => void; onPick: (chipKey: string) => void; onInfo: (r: TodoRow) => void; canEdit: boolean; onChanged: () => void; renderVoice?: (chipKey: string) => ReactNode }) {
+export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, renderVoice, onMake, pageName }: { pageName?: string; onMake?: (chipKey: string) => Promise<string | null>; rows: TodoRow[]; onClose: () => void; onPick: (chipKey: string) => void; onInfo: (r: TodoRow) => void; canEdit: boolean; onChanged: () => void; renderVoice?: (chipKey: string) => ReactNode }) {
   // Tap a row: the list of items to correct. Hold it: its settings card. A task with nothing open is crossed out.
   const press = useRef<{ t: ReturnType<typeof setTimeout> | null; fired: boolean; x: number; y: number; left: boolean }>({ t: null, fired: false, x: 0, y: 0, left: false })
   const stop = () => { if (press.current.t) { clearTimeout(press.current.t); press.current.t = null } }
@@ -1457,7 +1458,7 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
     d_after: { label: 'After it', w: 70, align: 'left', render: r => (r.law && cu.deadlines[String(r.law.id)]?.date ? (canEdit ? <EditCell kind="select" value={cu.deadlines[String(r.law.id)]?.after ?? 'none'} shown={({ none: 'nothing', late: 'late', lock: 'lock' } as Record<string, string>)[cu.deadlines[String(r.law.id)]?.after ?? 'none'] ?? 'nothing'} options={[['none', 'Nothing'], ['late', 'Marked late'], ['lock', 'Locks the clock-in']]} save={v => cuPatch({ deadline: { lawId: r.law!.id, date: cu.deadlines[String(r.law!.id)]?.date, after: v } })} /> : <span className="text-[10px] text-gray-700">{cu.deadlines[String(r.law.id)]?.after ?? 'none'}</span>) : <span className="text-gray-300">—</span>) },
     d_gate: { label: 'Clock-in', w: 84, align: 'left', render: r => (r.law ? (canEdit ? <EditCell kind="select" value={cu.gates[String(r.law.id)] ?? 'none'} shown={({ none: 'nothing', missed: 'locks if missed', before: 'before clock-in' } as Record<string, string>)[cu.gates[String(r.law.id)] ?? 'none'] ?? 'nothing'} options={[['none', 'Nothing happens'], ['missed', 'Missed: no clock-in until done'], ['before', 'Must be done before clocking in']]} save={v => cuPatch({ gate: { lawId: r.law!.id, mode: v } })} /> : <span className="text-[10px] text-gray-700">{cu.gates[String(r.law.id)] ?? 'none'}</span>) : <span className="text-gray-300">—</span>) },
     k_type: { label: 'Type', w: 70, align: 'left', render: r => (r.law && (lf(r).law_type === 'recurring' || lf(r).law_type === 'target') ? lawBtn(r, lf(r).law_type === 'target' ? `Weekly ${lf(r).target_n ?? ''}`.trim() : 'Schedule', () => setTypeFor({ row: r, to: lf(r).law_type === 'target' ? 'target' : 'recurring', measure: String(lf(r).target_measure ?? 'counts'), n: String(lf(r).target_n ?? '') })) : dash) },
-    k_page: { label: 'Page', w: 80, align: 'left', render: r => (r.law && rl ? lawBtn(r, lawPageOf(r), () => setPageFor(r)) : dash) },
+    k_page: { label: 'Page', w: 80, align: 'left', render: r => (r.chipKey && (r.kind === 'fix' || r.kind === 'check') ? <span title="A fix belongs to the page that shows its rows" className="block truncate text-[10px] text-gray-700">{pageName ?? 'Live'}</span> : r.law && rl ? lawBtn(r, lawPageOf(r), () => setPageFor(r)) : dash) },
     k_link: { label: 'Keeps', w: 150, align: 'left', render: r => {
       if (!r.law || !rl) return dash
       const rule = isRuleLaw(r), id = r.law.id
@@ -1643,6 +1644,7 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
     const orig = cols[k].render
     cols[k].render = r => {
       const v = orig(r), noTask = !r.law && (r.kind === 'fix' || r.kind === 'check')
+      if (r.key.startsWith('g:')) return v
       if (k === 'who') return r.kind === 'rule' && textOf(v).trim() === '—' ? naNode : v
       if (k === 'when') return r.kind !== 'task' && textOf(v).trim() === '—' ? naNode : v
       if (!isDashEl(v)) return v
