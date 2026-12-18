@@ -17,7 +17,7 @@ type Match = { title: string; thumb: string; full: string; page: string; licence
 
 // One photo for an item. Three ways to add or change it: take a photo with the phone's camera, upload one from the device,
 // or find a free photo on Wikimedia Commons (nothing is attached until someone taps "Use this photo").
-export default function ItemPicture({ itemId, name, group }: { itemId: number; name?: string; group?: string | null }) {
+export default function ItemPicture({ itemId, name, group, onChanged }: { itemId: number; name?: string; group?: string | null; onChanged?: () => void }) {
   const [url, setUrl] = useState<string | null | undefined>(undefined)
   const [credit, setCredit] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -40,13 +40,13 @@ export default function ItemPicture({ itemId, name, group }: { itemId: number; n
       fd.append('thumb', await shrink(f, 360, 0.8))   // the small copy the Live tiles use
       const r = await fetch(`/api/items/${itemId}/picture`, { method: 'POST', body: fd }); const d = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(d.error ?? 'Could not save the photo')
-      setUrl(d.image_url); setCredit(null)
+      setUrl(d.image_url); setCredit(null); onChanged?.()
     } catch (e) { setErr((e as Error).message) }
     setBusy(false)
   }
   async function remove() {
     if (!confirm('Remove this item\'s photo?')) return
-    setBusy(true); await fetch(`/api/items/${itemId}/picture`, { method: 'DELETE' }).catch(() => {}); setUrl(null); setCredit(null); setBusy(false)
+    setBusy(true); await fetch(`/api/items/${itemId}/picture`, { method: 'DELETE' }).catch(() => {}); setUrl(null); setCredit(null); setBusy(false); onChanged?.()
   }
   async function search() {
     setSearching(true); setErr(''); setMatches(null)
@@ -63,7 +63,7 @@ export default function ItemPicture({ itemId, name, group }: { itemId: number; n
       const r = await fetch(`/api/items/${itemId}/picture/web`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: m.full, thumb: m.thumb, page: m.page, licence: m.licence, author: m.author }) })
       const d = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(d.error ?? 'Could not attach the photo')
-      setUrl(d.image_url); setCredit(d.image_credit ?? null); setFinder(false); setMatches(null)
+      setUrl(d.image_url); setCredit(d.image_credit ?? null); setFinder(false); setMatches(null); onChanged?.()
     } catch (e) { setErr((e as Error).message) }
     setBusy(false)
   }

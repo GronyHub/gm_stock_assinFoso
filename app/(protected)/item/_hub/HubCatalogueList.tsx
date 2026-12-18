@@ -18,6 +18,7 @@ import { formatPrice, itemAttentionFlags, shortCountInterval } from './hubShared
 import type { HubCtx } from './useHubState'
 import { InlineField, patchRecord, useJson, dropJson } from './HubListKit'
 import { liveOrder } from './liveOrder'
+import ItemPicture from '../_components/ItemPicture'
 
 // List view of the Live items: one row per item under shared column headers, for reviewing and fixing flags.
 // Each row also has the same Qty / Price / Who? boxes and green tick as a tile, so selling works here too.
@@ -351,6 +352,10 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     document.addEventListener('visibilitychange', onVis)
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [])
+  // A photo (17 Dec 2026 owner): tap it to zoom in and out; tap a missing one (📷) to add a photo (take one, upload one or find one on the web).
+  const [zoom, setZoom] = useState<{ src: string; name: string; in: boolean } | null>(null)
+  const [photoFor, setPhotoFor] = useState<{ id: number; name: string; group: string | null } | null>(null)
+  const photoTap = (item: { id: number; name: string }, img: string | null | undefined, group: string | null | undefined) => (e: React.MouseEvent) => { e.stopPropagation(); if (img) setZoom({ src: img, name: item.name, in: false }); else setPhotoFor({ id: item.id, name: item.name, group: group ?? null }) }
   const open = (id: number, tab: 'stock' | 'count' | 'overview' | 'photo') => (e: React.MouseEvent) => { e.stopPropagation(); setLiveGridEditStartTab(tab); openEditGridItem(id) }
   const shortDate = (iso: string) => { const d = new Date(iso.slice(0, 10) + 'T00:00:00Z'); return `${d.getUTCDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]}` }
   const dash = <span className="text-gray-300">—</span>
@@ -380,7 +385,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const statCell = (key: string, r: Row): ReactNode => {
     const item = r.item, goods = item.product_type !== 'service'
     switch (key) {
-      case 'photo': return <button type="button" onClick={open(item.id, 'photo')} aria-label={`Photo of ${item.name}`} className={`chip-sm !min-h-0 rounded-full px-2 text-[11px] font-bold leading-5 ${r.photo ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>{r.photo ? '✓ yes' : '📷 add'}</button>
+      case 'photo': return <button type="button" onClick={photoTap(item, (item as { image_url?: string | null }).image_url, r.grp)} aria-label={`Photo of ${item.name}`} className={`chip-sm !min-h-0 rounded-full px-2 text-[11px] font-bold leading-5 ${r.photo ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>{r.photo ? '✓ yes' : '📷 add'}</button>
       case 'soh': return <span className={goods && r.soh < 0 ? 'font-bold text-red-600' : 'text-gray-800'}>{goods ? Math.ceil(r.soh) : '—'}</span>
       case 'days': return r.due ? <button type="button" onClick={open(item.id, 'count')} className={`font-extrabold ${r.overdue ? 'text-red-600' : 'text-amber-600'}`}>⏱{r.days != null && r.days > 0 ? `${r.days}d` : 'now'}</button> : dash
       case 'lastsold': return !goods ? '—' : r.lastsold == null ? <span className="text-gray-400">never</span> : <span className={r.lastsold > 60 ? 'font-semibold text-amber-600' : 'text-gray-700'}>{r.lastsold === 0 ? 'today' : `${r.lastsold}d`}</span>
@@ -630,7 +635,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
         {selected && <span className="ml-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-green-600 text-[12px] font-bold text-white" aria-label="Selected">✓</span>}
         {picsOn && (
           <span className="relative ml-1 shrink-0">
-            <button type="button" onClick={open(item.id, 'photo')} aria-label={`Photo of ${item.name}`} className="chip-sm !min-h-0 flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded bg-gray-100">
+            <button type="button" onClick={photoTap(item, img, r.grp)} aria-label={`Photo of ${item.name}`} className="chip-sm !min-h-0 flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded bg-gray-100">
               {img
                 ? <img src={thumbUrlOf(img)} alt="" loading="lazy" onError={e => { const el = e.currentTarget; if (!el.dataset.fb) { el.dataset.fb = '1'; el.src = img } }} className="h-full w-full object-cover" />
                 : <span className="text-[13px] text-gray-400" aria-hidden="true">📷</span>}
@@ -714,6 +719,23 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
               jumpToCountId={h.jumpToCountId} onJumpDone={() => h.setJumpToCountId(null)}
               onClearFilters={() => { h.setLiveGroupFilter(null); h.setLiveEmbeddedSearch('') }} />
           </div>}
+        </div>
+      )}
+      {zoom && (
+        <div className="fixed inset-0 z-[120] flex flex-col bg-black/90" onClick={() => setZoom(null)}>
+          <div className="flex items-center gap-2 px-3 py-2 text-white"><span className="min-w-0 flex-1 truncate text-[13px] font-bold">{zoom.name}</span><span className="shrink-0 text-[11px] opacity-80">Tap the photo to zoom in or out</span><button type="button" className="shrink-0 rounded-full border border-white/60 px-3 py-0.5 text-[12px] font-bold">Close</button></div>
+          <div className="flex min-h-0 flex-1 overflow-auto p-2" onClick={e => e.stopPropagation()}>
+            <img src={zoom.src} alt={zoom.name} onClick={() => setZoom(z => (z ? { ...z, in: !z.in } : z))} className={zoom.in ? 'm-auto w-[250%] max-w-none cursor-zoom-out' : 'm-auto max-h-full max-w-full cursor-zoom-in object-contain'} />
+          </div>
+        </div>
+      )}
+      {photoFor && (
+        <div className="fixed inset-0 z-[120] flex items-end bg-black/40" onClick={() => setPhotoFor(null)}>
+          <div className="mx-auto max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white" onClick={e => e.stopPropagation()}>
+            <p className="border-b border-gray-200 px-3 py-2 text-[13px] font-bold">Add a photo: {photoFor.name}</p>
+            <ItemPicture itemId={photoFor.id} name={photoFor.name} group={photoFor.group} onChanged={() => { setPhotoFor(null); h.loadItems() }} />
+            <button type="button" onClick={() => setPhotoFor(null)} className="m-2 rounded-xl bg-gray-100 px-4 py-1.5 text-[12px] font-bold text-gray-700">Close</button>
+          </div>
         </div>
       )}
     </div>
