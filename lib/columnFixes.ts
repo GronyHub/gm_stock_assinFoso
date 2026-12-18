@@ -5,6 +5,7 @@ export type ColumnFix = { label: string; chip: string; law?: string; generic?: b
 export const COLUMN_FIXES: Record<string, ColumnFix> = {
   egrp: { label: 'Group', chip: 'nogrp', law: 'no_group', what: 'An item has no group.', confirm: 'grpok' },
   esp: { label: 'SP (selling price)', chip: 'nosp', law: 'no_sp', what: 'An item has no selling price.', confirm: 'spok' },
+  photo: { label: 'Photo', chip: 'nophoto', law: 'nophoto', what: 'An item has no photo.' },
   ptype: { label: 'Type', chip: '', noFix: true, confirm: 'tpok', what: 'Every item has a type (Good or Service), so there is nothing empty to fix.' },
   unit: { label: 'Unit', chip: 'empty_unit', generic: true, what: 'A goods item has no unit name.' },
   upp: { label: 'Per pack', chip: 'empty_upp', generic: true, what: 'A goods item has no units-per-pack figure.' },

@@ -298,7 +298,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
     { key: 'spok', kind: 'flag', label: 'SP right', test: r => r.sp > 0 },
     { key: 'acpeq', kind: 'flag', label: 'ACP = VCP', test: r => r.item.product_type !== 'service' && r.acp > 0 && Math.abs(r.acp - Number(r.item.cost_price ?? 0)) < 0.005 },
     { key: 'unkqty', kind: 'flag', label: 'Unknown qty', test: r => h.liveUnknownQtyIds.has(r.item.id) },
-    { key: 'nophoto', kind: 'flag', label: 'No photo', test: r => !r.photo },
+    { key: 'nophoto', kind: 'flag', label: 'No photo', test: r => !colOff('nophoto') && !r.photo },
     { key: 'short', kind: 'flag', label: 'Low stock', test: r => r.daysleft != null && r.daysleft < 14 },
     ...(tpokOn ? [{ key: 'tpok', kind: 'flag' as const, label: 'Type right', test: (_r: Row) => true }] : []),
     ...((): { key: string; kind: 'flag'; label: string; test: (r: Row) => boolean }[] => {
