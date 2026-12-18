@@ -8,7 +8,7 @@ import { syncLawTile } from '@/lib/lawTiles'
 import { LAW_CATEGORIES, LAW_FREQUENCIES, DAY_CODES } from '@/lib/lawCategories'
 import { cleanAssignment } from '@/lib/assignment'
 import { measureOf } from '@/lib/targetMeasures'
-import { FIX_ACTIVITY } from '@/lib/flagRegistry'
+import { ITEM_FIXES, fixReadable } from '@/lib/flagRegistry'
 
 // One field of a task or rule at a time, for the To do table (16 Dec 2026): PATCH { id, text?, title?, line?: { i, text?, points?, by?, dismissal? } }. Owner and Joe only.
 // The task editor changes the whole form at once; this changes one cell, with the same rules (wording needed, 0 to 20 points).
@@ -66,8 +66,17 @@ export async function PATCH(req: NextRequest) {
     }
     if (cur.law_type === 'flag' && 'flag_week_mode' in b) {
       const [fl] = await sql`SELECT flag_key FROM page_laws WHERE id = ${id}` as unknown as { flag_key: string | null }[]
-      if (b.flag_week_mode === 'any' && !(fl?.flag_key && FIX_ACTIVITY[fl.flag_key])) return badRequest('Any rows can be counted only for a fix where the app records who did it (for now: No photo).')
+      if (b.flag_week_mode === 'any' && !(fl?.flag_key && ITEM_FIXES.includes(fl.flag_key))) return badRequest('Any rows can be counted only for a fix whose rows are items (such as No photo, No SP, No CP).')
       await sql`UPDATE page_laws SET flag_week_mode = ${b.flag_week_mode === 'any' ? 'any' : 'share'} WHERE id = ${id}`
+    }
+    if (cur.law_type === 'flag' && 'flag_week_from' in b) {
+      const d = String(b.flag_week_from ?? '').trim()
+      if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) return badRequest('Write the start date as 2026-12-28.')
+      await sql`UPDATE page_laws SET flag_week_from = ${d || null} WHERE id = ${id}`
+    }
+    if (cur.law_type === 'flag' && Number(b.flag_per_week) > 0) {
+      const [fl] = await sql`SELECT flag_key FROM page_laws WHERE id = ${id}` as unknown as { flag_key: string | null }[]
+      if (!fixReadable(fl?.flag_key)) return badRequest('The app cannot read the rows of this fix on the server yet, so a weekly number cannot be counted or locked for it.')
     }
     if (cur.law_type === 'flag' && 'flag_per_week' in b) { const n = Number(b.flag_per_week); await sql`UPDATE page_laws SET flag_per_week = ${n > 0 && n <= 10000 ? n : null} WHERE id = ${id}` }
     if (cur.law_type === 'flag' && 'flag_per_day' in b) { const n = Number(b.flag_per_day); await sql`UPDATE page_laws SET flag_per_day = ${n > 0 && n <= 1000 ? n : null} WHERE id = ${id}` }

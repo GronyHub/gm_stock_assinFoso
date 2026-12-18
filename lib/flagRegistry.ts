@@ -6,8 +6,12 @@ export type FlagDef = {
   law: string                                        // the draft law, in plain words
   breaks: string                                     // the violation line
 }
-// Fixes where the app records WHO did the fixing (the activity log action), so a weekly number can count what each person did on any of the rows instead of a share of them.
-export const FIX_ACTIVITY: Record<string, string> = { nophoto: 'added item photo' }
+// A fix the server can read the open rows of, beyond the registry above (No photo is worked out from the items). A weekly number, its count and its clock-in lock need this: the other Live fixes
+// (Dead, Low stock, ACP = VCP, Loss, GMC low and the "right" checks) are worked out on the phone from the row figures, so the server cannot count them yet.
+export const SERVER_FIXES = ['nophoto']
+export const fixReadable = (k: string | null | undefined) => !!k && (FLAGS.some(f => f.key === k) || SERVER_FIXES.includes(k))
+// Fixes whose rows are items, so "any rows" can credit a person for an item they touched (the activity log names the item) instead of only a share of the rows.
+export const ITEM_FIXES = ['neg_soh', 'no_sp', 'no_cp', 'nophoto', 'needs_review', 'service_violation', 'empty_row', 'net_gain']
 export const FLAG_PAGES: Record<string, string> = { live: 'Live', log: 'Sales Log', bills: 'Bills', loss: 'Losses', team: 'Staff times', adverts: 'Adverts and audio', expenses: 'Expenses', customers: 'Customers', vendors: 'Vendors' }
 export const FLAGS: FlagDef[] = [
   { key: 'neg_soh', label: 'Negative stock', page: 'live', list: 'items:neg', law: 'No item has negative stock. Any item below zero is counted and its cause found and fixed.', breaks: 'Negative stock is left open' },

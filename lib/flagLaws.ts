@@ -1,5 +1,5 @@
 import sql from '@/lib/db'
-import { FLAGS, FIX_ACTIVITY } from '@/lib/flagRegistry'
+import { FLAGS, ITEM_FIXES } from '@/lib/flagRegistry'
 import { parseViolations } from '@/lib/lawViolations'
 import { addPoint, ensurePenalties } from '@/lib/penalties'
 import { keyOf, managerWorked, FLAG_MANAGER } from '@/lib/flagQuota'
@@ -93,9 +93,9 @@ async function ensure() {
   await sql`CREATE TABLE IF NOT EXISTS flag_law_snap (day TEXT NOT NULL, law_id INTEGER NOT NULL, key TEXT NOT NULL, PRIMARY KEY (day, law_id, key))`
   ready = true
 }
-type FlagLaw = { id: number; flag_key: string; flag_per_day: string | number | null; flag_per_week: string | number | null; flag_week_mode: string | null; label: string; violations: string | null; points: number | null }
+type FlagLaw = { id: number; flag_key: string; flag_per_day: string | number | null; flag_per_week: string | number | null; flag_week_mode: string | null; flag_week_from: string | null; label: string; violations: string | null; points: number | null }
 // Every live flag law that has a daily or a weekly number (the morning list is written for both, so a week can be counted from its first list).
-const dailyLaws = async (): Promise<FlagLaw[]> => (await sql`SELECT id, flag_key, flag_per_day, flag_per_week, flag_week_mode, COALESCE(NULLIF(title, ''), text) AS label, violations, points FROM page_laws WHERE law_type = 'flag' AND status = 'live' AND flag_key IS NOT NULL AND ((flag_per_day IS NOT NULL AND flag_per_day > 0) OR (flag_per_week IS NOT NULL AND flag_per_week > 0))`) as unknown as FlagLaw[]
+const dailyLaws = async (): Promise<FlagLaw[]> => (await sql`SELECT id, flag_key, flag_per_day, flag_per_week, flag_week_mode, flag_week_from, COALESCE(NULLIF(title, ''), text) AS label, violations, points FROM page_laws WHERE law_type = 'flag' AND status = 'live' AND flag_key IS NOT NULL AND ((flag_per_day IS NOT NULL AND flag_per_day > 0) OR (flag_per_week IS NOT NULL AND flag_per_week > 0))`) as unknown as FlagLaw[]
 
 export type FlagProgress = { fixed: number; needed: number; start: number }
 // Where each daily flag law stands today (the morning list is written the first time it is asked for, once the flag could be read).
@@ -147,6 +147,7 @@ export async function assessFlagLaws(day: string) {
 // (at most the weekly number; all of their share when it is smaller). Short of it, that person gets the law's points (the Pts the owner set) the next morning. Rows that appear and are fixed
 // inside the same week are not counted (only what was open when the week began).
 const addDaysK = (day: string, n: number) => { const d = new Date(day + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+const mondayOnOrAfter = (day: string) => (weekStartK(day) === day ? day : addDaysK(weekStartK(day), 7))
 const weekStartK = (day: string) => { const d = new Date(day + 'T00:00:00Z'); return addDaysK(day, -((d.getUTCDay() + 6) % 7)) }
 async function lawPositions(l: FlagLaw): Promise<string[]> {
   const { getSetting } = await import('@/lib/shopSettings'), { LAW_TO_CHIP } = await import('@/lib/flagChipMap')
@@ -168,18 +169,20 @@ export async function flagLawWeek(ws: string): Promise<Record<number, WeekProgre
   const roles = await (await import('@/lib/rota')).rotaRolesFor(we).catch(() => null), staff = await fs.allStaff()
   for (const l of laws) {
     if (!open.ok.has(l.flag_key)) continue
+    if (l.flag_week_from && ws < mondayOnOrAfter(l.flag_week_from)) continue   // before the start the owner chose: no count, no point, no lock
     const [q] = await sql`SELECT day, start_n FROM flag_law_quota WHERE law_id = ${l.id} AND day >= ${ws} AND day <= ${we} ORDER BY day LIMIT 1`
     if (!q) continue
     const now = new Set(open.keys[l.flag_key] ?? [])
     const rows = fs.orderRows((await sql`SELECT key FROM flag_law_snap WHERE day = ${String(q.day)} AND law_id = ${l.id}`).map(r => String(r.key)))
     const positions = await lawPositions(l), slots = positions.length ? fs.slotsOf(positions, staff) : ['manager']
     const whoOf = (slot: string): string[] => (slot.startsWith('staff:') ? [slot.slice(6)] : slot === 'opener' ? [roles?.opener ?? ''] : slot === 'closer' ? [roles?.closer ?? ''] : (holders[slot as 'ceo' | 'manager'] ?? [])).filter(Boolean)
-    const mode: 'share' | 'any' = l.flag_week_mode === 'any' && FIX_ACTIVITY[l.flag_key] ? 'any' : 'share'
+    const mode: 'share' | 'any' = l.flag_week_mode === 'any' && ITEM_FIXES.includes(l.flag_key) ? 'any' : 'share'
     const people: WeekPerson[] = []
     if (mode === 'any') {
-      // Any of the rows: each person counts what they did themselves since the week began (the activity log records who), at most the weekly number.
+      // Any of the rows: a row of the week's first list that is no longer open counts for each person who touched that item since the week began (the activity log names the item), at most the weekly number.
+      const gone = rows.filter(k => !now.has(k)).map(k => Number((k.match(/(\d+)$/) ?? [])[1])).filter(Number.isInteger)
       for (const w of Array.from(new Set(slots.flatMap(whoOf)))) {
-        const [c] = await sql`SELECT COUNT(DISTINCT details)::int AS n FROM activity_logs WHERE LOWER(staff_name) = ${w.toLowerCase()} AND action = ${FIX_ACTIVITY[l.flag_key]} AND created_at >= ${ws}::date`
+        const [c] = gone.length ? await sql`SELECT COUNT(DISTINCT i.id)::int AS n FROM items i WHERE i.id = ANY(${gone}) AND EXISTS (SELECT 1 FROM activity_logs a WHERE LOWER(a.staff_name) = ${w.toLowerCase()} AND a.created_at >= ${ws}::date AND strpos(LOWER(COALESCE(a.details, '')), LOWER(i.canonical_name)) > 0)` : [{ n: 0 }]
         people.push({ who: w, slot: 'any', fixed: Number(c?.n ?? 0), needed: Math.min(Number(l.flag_per_week), Number(q.start_n)) })
       }
     } else {

@@ -28,7 +28,8 @@ import { isOwnerLevel } from '@/lib/roles'
 import { dropJson, useJson } from './HubListKit'
 import { TARGET_MEASURES, measureOf } from '@/lib/targetMeasures'
 import { pageOfLaw, pageOfArea } from '@/lib/taskPage'
-import { FIX_ACTIVITY } from '@/lib/flagRegistry'
+import { ITEM_FIXES, fixReadable, FLAGS as FLAG_REGISTRY } from '@/lib/flagRegistry'
+import { LAW_TO_CHIP } from '@/lib/flagChipMap'
 type Layout = { order?: string[]; hiddenPages?: string[]; hiddenCols?: string[]; sortHidden?: string[]; sortDefault?: string; todoAll?: boolean }
 export type SortOption = { id: string; label: string; hint?: string; key: string; dir: 1 | -1 }
 
@@ -313,8 +314,9 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
     const chip = p.chips.find(c => c.key === chipKey); if (!chip) return 'Could not find that fix task.'
     const m = await import('../../laws/LawsClient'), a0 = lawAreaList[0], k = `${p.persistKey ?? ''}|${chip.key}`, sh = own?.shares?.[k], o = own?.owners?.[k]
     const assignment = sh && sh[0] === 'staff' ? 'staff' : o === 'manager' ? 'managers' : o === 'ceo' || o === 'opener' || o === 'closer' ? o : o ? 'managers' : 'everyone'
+    const regKey = Object.entries(LAW_TO_CHIP).find(([, chipKey]) => chipKey === chip.key)?.[0]   // a fix the registry knows is saved under its own key, so the server can read its rows
     const m0 = a0?.match[0], sub = m0?.subs?.includes('Flags') ? 'Flags' : m0?.subs?.[0] ?? ''   // a topic with no sub-topic is outside every page
-    const d = { ...m.lawBlank(m0?.cat ?? ''), subcategory: sub, law_type: 'flag', flag_key: chip.key, assignment, title: chip.label, text: (chip.about ?? chip.fix?.line ?? '') || `Fix the "${chip.label}" rows.` }
+    const d = { ...m.lawBlank(m0?.cat ?? ''), subcategory: sub, law_type: 'flag', flag_key: FLAG_REGISTRY.some(f => f.key === regKey) ? regKey : chip.key, assignment, title: chip.label, text: (chip.about ?? chip.fix?.line ?? '') || `Fix the "${chip.label}" rows.` }
     const hd = { 'Content-Type': 'application/json' }
     const r = await fetch('/api/page-laws', { method: 'POST', headers: hd, body: JSON.stringify({ ...d, minutes: null, violations: [{ text: 'Rows are left open on this fix task', points: 1, by: 'app' }] }) }).catch(() => null)
     const j = await r?.json().catch(() => ({})) as { id?: number; data?: { id?: number }; error?: string } | undefined
@@ -921,7 +923,7 @@ function ReminderSheet({ row, onSave, onClose }: { row: TodoRow; onSave: (type: 
 
 // A list of choices in a sheet (several can be picked), for the To do table's settings cells.
 // One sheet for several similar settings (18 Dec 2026): the owner changes the fields and taps Save; only the fields that changed are passed on. A staff member never gets one.
-type FField = { key: string; label: string; kind: 'text' | 'area' | 'number' | 'select' | 'tick' | 'date' | 'time' | 'days' | 'multi' | 'button'; value?: string | boolean | string[]; options?: [string, string][]; hint?: string; onClick?: () => void; hide?: boolean }
+type FField = { key: string; label: string; kind: 'text' | 'area' | 'number' | 'select' | 'tick' | 'date' | 'time' | 'days' | 'multi' | 'button' | 'note'; value?: string | boolean | string[]; options?: [string, string][]; hint?: string; onClick?: () => void; hide?: boolean }
 type FVal = string | boolean | string[]
 function FormSheet({ title, fields, onSave, onClose }: { title: string; fields: FField[]; onSave: (v: Record<string, FVal>, changed: string[]) => Promise<string | null>; onClose: () => void }) {
   const init = () => Object.fromEntries(fields.filter(f => f.kind !== 'button').map(f => [f.key, f.value ?? (f.kind === 'tick' ? false : f.kind === 'days' || f.kind === 'multi' ? [] : '')])) as Record<string, FVal>
@@ -941,7 +943,8 @@ function FormSheet({ title, fields, onSave, onClose }: { title: string; fields: 
         <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
           {visible.map(f => (
             <div key={f.key}>
-              {f.kind === 'button' ? <button type="button" onClick={f.onClick} className="w-full rounded-xl border border-gray-300 px-2 py-1.5 text-left text-[12px] font-semibold text-gray-800">{f.label}{f.hint ? <span className="ml-1 font-normal text-gray-500">{f.hint}</span> : null} ›</button>
+              {f.kind === 'note' ? <p className="rounded-lg bg-amber-50 p-2 text-[12px] font-semibold text-amber-900">{f.label}</p>
+                : f.kind === 'button' ? <button type="button" onClick={f.onClick} className="w-full rounded-xl border border-gray-300 px-2 py-1.5 text-left text-[12px] font-semibold text-gray-800">{f.label}{f.hint ? <span className="ml-1 font-normal text-gray-500">{f.hint}</span> : null} ›</button>
                 : f.kind === 'tick' ? <label className="flex items-start gap-2 text-[12px] text-gray-800"><input type="checkbox" checked={!!v[f.key]} onChange={e => setV(x => ({ ...x, [f.key]: e.target.checked }))} className="mt-0.5 h-4 w-4" /><span><b>{f.label}</b>{f.hint ? <span className="block text-[11px] text-gray-500">{f.hint}</span> : null}</span></label>
                 : <>
                     <span className={lab}>{f.label}</span>
@@ -1579,19 +1582,23 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
     } },
     target: { label: 'Target', w: 110, align: 'left', render: r => {
       const t = String(lf(r).law_type ?? ''); if (!r.law || (t !== 'flag' && t !== 'target')) return dash
-      const flag = t === 'flag', id = r.law.id, fkey = String(lf(r).flag_key ?? ''), anyOk = !!FIX_ACTIVITY[fkey], lockOn = cu.laws.includes(id), mode = lf(r).flag_week_mode === 'any' && anyOk ? 'any' : 'share'
-      const txt = flag ? [lf(r).flag_per_week ? `${lf(r).flag_per_week}/wk${mode === 'any' ? ' any' : ''}` : '', lf(r).flag_per_day ? `${lf(r).flag_per_day}/day` : '', lockOn && lf(r).flag_per_week ? 'lock' : ''].filter(Boolean).join(' · ') || 'none' : `${lf(r).target_n ?? '—'}/wk${lf(r).target_scale === false ? '' : ' · scaled'}`
+      const flag = t === 'flag', id = r.law.id, fkey = String(lf(r).flag_key ?? ''), readable = fixReadable(fkey), itemFix = ITEM_FIXES.includes(fkey), lockOn = cu.laws.includes(id), mode = lf(r).flag_week_mode === 'any' && itemFix ? 'any' : 'share'
+      const txt = flag ? [lf(r).flag_per_week ? `${lf(r).flag_per_week}/wk${mode === 'any' ? ' any' : ''}${lf(r).flag_week_from ? ' from ' + lf(r).flag_week_from : ''}` : '', lf(r).flag_per_day ? `${lf(r).flag_per_day}/day` : '', lockOn && lf(r).flag_per_week ? 'lock' : ''].filter(Boolean).join(' · ') || 'none' : `${lf(r).target_n ?? '—'}/wk${lf(r).target_scale === false ? '' : ' · scaled'}`
       return sumBtn(txt, () => setForm({ title: `${r.title}: target`, fields: flag ? [
-        { key: 'flag_per_week', label: 'Rows each person must clear in a week', kind: 'number', value: String(lf(r).flag_per_week ?? ''), hint: 'Monday to Sunday. Empty: no weekly number.' },
-        { key: 'flag_week_mode', label: 'Which rows count', kind: 'select', value: mode, options: anyOk ? [['share', 'The rows shared out to each person'], ['any', 'Any rows: each person counts what they did themselves']] : [['share', 'The rows shared out to each person']], hint: anyOk ? 'Shared: the rows open on the first morning are split among the people it is given to. Any: whoever does a row, it counts for them.' : 'Any rows needs the app to record who did the fix: available for No photo only for now.' },
-        { key: 'lock', label: 'Lock the clock-in until they reach the number', kind: 'tick', value: lockOn, hint: 'A person short of last week\'s number cannot clock in until they have done the rest (work done this week counts). Managers are never locked. The Pts (Now page) is a separate sanction.' },
-        { key: 'flag_per_day', label: 'Rows the manager must clear a day', kind: 'number', value: String(lf(r).flag_per_day ?? ''), hint: 'Empty: no daily number.' },
+        ...(readable ? [] : [{ key: 'note', label: 'The app works out the rows of this fix on the phone, so the server cannot count a weekly number or lock the clock-in for it yet. Only the manager daily number can be set.', kind: 'note' as const }]),
+        ...(readable ? [
+          { key: 'flag_per_week', label: 'Rows each person must clear in a week', kind: 'number' as const, value: String(lf(r).flag_per_week ?? ''), hint: 'Monday to Sunday. Empty: no weekly number.' },
+          { key: 'flag_week_from', label: 'Start (counting begins on the Monday on or after this date)', kind: 'date' as const, value: String(lf(r).flag_week_from ?? ''), hint: 'Empty: from the next morning list. Before the start nothing is counted, no point is given and nobody is locked.' },
+          { key: 'flag_week_mode', label: 'Which rows count', kind: 'select' as const, value: mode, options: itemFix ? [['share', 'The rows shared out to each person'], ['any', 'Any rows: each person counts the items they worked on']] as [string, string][] : [['share', 'The rows shared out to each person']] as [string, string][], hint: itemFix ? 'Shared: the rows open on the first morning are split among the people it is given to. Any: a row that is no longer open counts for each person who worked on that item this week (from the activity log).' : 'Any rows is for fixes whose rows are items (No photo, No SP, No CP, Review, Negative stock and the like). The rows of this fix are not items, so they are shared out.' },
+          { key: 'lock', label: 'Lock the clock-in until they reach the number', kind: 'tick' as const, value: lockOn, hint: 'A person short of last week\'s number cannot clock in until they have done the rest (work done this week counts). Managers are never locked. The Pts (Now page) is a separate sanction.' },
+        ] : []),
+        { key: 'flag_per_day', label: 'Rows the manager must clear a day', kind: 'number' as const, value: String(lf(r).flag_per_day ?? ''), hint: 'Empty: no daily number.' },
       ] : [
         { key: 'target_n', label: 'The number each week', kind: 'number', value: String(lf(r).target_n ?? '') },
         { key: 'target_scale', label: 'Lower it for days not worked', kind: 'tick', value: lf(r).target_scale !== false, hint: 'On: someone who worked half the week has half the number.' },
       ], onSave: async (v, ch) => {
         const b: Record<string, unknown> = { id }
-        for (const k of ch) { if (k === 'lock') continue; b[k] = k === 'target_scale' ? !!v[k] : k === 'flag_week_mode' ? String(v[k]) : Number(v[k]) }
+        for (const k of ch) { if (k === 'lock') continue; b[k] = k === 'target_scale' ? !!v[k] : k === 'flag_week_mode' || k === 'flag_week_from' ? String(v[k]) : Number(v[k]) }
         if (Object.keys(b).length > 1) { const err = await lawPatch(b); if (err) return err }
         if (ch.includes('lock')) { const err = await cuPatch({ lawId: id, on: !!v.lock }); if (err) return err }
         return null
