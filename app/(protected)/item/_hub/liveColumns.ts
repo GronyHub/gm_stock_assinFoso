@@ -36,6 +36,7 @@ export const COLS: Record<string, { label: string; w: number; tip: string }> = {
   tunit: { label: 'Time/unit', w: 54, tip: 'Time each unit takes' },
   gmc: { label: 'GMC type', w: 68, tip: 'GMC type: stock kept for use in the shop' },
   packof: { label: 'From pack', w: 104, tip: 'The pack this item is derived from' },
+  photo: { label: 'Photo', w: 56, tip: 'Does the item have a photo? Tap to add or change it' },
   sold90: { label: 'Sold 90d', w: 70, tip: 'Units sold through Live in the last 90 days (the old blue badge)' },
   why: { label: 'What is wrong', w: 200, tip: 'The detail of this fix task on the item' },
 }

@@ -23,7 +23,7 @@ import { liveOrder } from './liveOrder'
 // Each row also has the same Qty / Price / Who? boxes and green tick as a tile, so selling works here too.
 // Tapping a row opens the item sheet; tapping a flagged cell goes straight to where it is fixed
 // (Count tab for a due count, Ledger tab for losses and cost problems).
-type SortKey = 'name' | 'soh' | 'days' | 'lastsold' | 'avgmo' | 'daysleft' | 'acp' | 'sp' | 'margin' | 'netc' | 'flcost' | 'vcp' | 'below' | 'missing' | 'review'
+type SortKey = 'name' | 'photo' | 'soh' | 'days' | 'lastsold' | 'avgmo' | 'daysleft' | 'acp' | 'sp' | 'margin' | 'netc' | 'flcost' | 'vcp' | 'below' | 'missing' | 'review'
   | 'netq' | 'tied' | 'lastcnt' | 'interval' | 'grp' | 'vcplast' | 'belowlast' | 'flagtext' | 'why' | 'sold90' | 'dueorder'
   | 'ptype' | 'pack' | 'vcpval' | 'unit' | 'upp' | 'tunit' | 'gmc' | 'packof' | 'cntin' | 'egrp' | 'esp' | 'eint'
 type Row = {
@@ -94,7 +94,7 @@ const FIX: Record<string, FixDef> = {
   spok: { title: 'Is the price right?', line: 'Check each selling price is today\'s price. Change it if wrong, or tap ✔ if right.', keys: ['esp', 'acp', 'margin'], how: [{ what: 'SP', text: 'Tap to change it.' }] },
   acpeq: { title: 'Cost has no shared expenses', line: 'ACP equals VCP: no transport or other shared cost was added to the latest bill. Add it on the bill, or tap ✔ if there was none.', keys: ['vcpval', 'acp', 'sp'], how: [{ what: 'ACP', text: 'The bill cost plus its share of the bill\'s expenses.' }] },
   unkqty: { title: 'Quantity not recorded', line: 'A sale or bill for this item has no quantity. Open the ledger and enter it.', keys: ['soh', 'netq'], how: [{ what: 'Stk', text: 'Stock is off until the missing quantity is recorded.' }] },
-  nophoto: { title: 'Add photos', line: 'Tap the 📷 to add a photo. The best sellers are first.', keys: ['sold90', 'soh'], how: [{ what: 'Sold 90d', text: 'Units sold in the last 90 days: photograph the busiest items first.' }] },
+  nophoto: { title: 'Add photos', line: 'Tap the 📷 to add a photo. The best sellers are first.', keys: ['photo', 'sold90', 'soh'], how: [{ what: 'Photo', text: 'Tap 📷 add to take the photo.' }, { what: 'Sold 90d', text: 'Units sold in the last 90 days: photograph the busiest items first.' }] },
   short: { title: 'Running out', line: 'Under 14 days of stock at the average rate. Tell Joe to reorder.', keys: ['soh', 'avgmo', 'daysleft'], how: [{ what: 'Left', text: 'Days the stock will last.' }] },
 }
 const WHY = (title: string, line: string): FixDef => ({ title, line, keys: ['why'], how: [{ what: 'What is wrong', text: 'The detail of this fix task on each item. Tap the row to open the item and fix it.' }] })
@@ -380,6 +380,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const statCell = (key: string, r: Row): ReactNode => {
     const item = r.item, goods = item.product_type !== 'service'
     switch (key) {
+      case 'photo': return <button type="button" onClick={open(item.id, 'photo')} aria-label={`Photo of ${item.name}`} className={`chip-sm !min-h-0 rounded-full px-2 text-[11px] font-bold leading-5 ${r.photo ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>{r.photo ? '✓ yes' : '📷 add'}</button>
       case 'soh': return <span className={goods && r.soh < 0 ? 'font-bold text-red-600' : 'text-gray-800'}>{goods ? Math.ceil(r.soh) : '—'}</span>
       case 'days': return r.due ? <button type="button" onClick={open(item.id, 'count')} className={`font-extrabold ${r.overdue ? 'text-red-600' : 'text-amber-600'}`}>⏱{r.days != null && r.days > 0 ? `${r.days}d` : 'now'}</button> : dash
       case 'lastsold': return !goods ? '—' : r.lastsold == null ? <span className="text-gray-400">never</span> : <span className={r.lastsold > 60 ? 'font-semibold text-amber-600' : 'text-gray-700'}>{r.lastsold === 0 ? 'today' : `${r.lastsold}d`}</span>
@@ -437,6 +438,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const sortVal = (key: string, r: Row): number | string | null => {
     if (INFO_KEYS.includes(key)) return infoVal(key, r)
     if (key === 'egrp') return r.grp ?? ''
+    if (key === 'photo') return r.photo ? 1 : 0
     if (key === 'esp') return r.sp
     if (key === 'eint') { const v = r.interval ?? ''; return v === 'DL' ? 1 : v === 'DM' ? 9998 : v === 'NC' ? 9999 : /^\d+D$/.test(v) ? Number(v.slice(0, -1)) : null }
     if (key.startsWith('why_')) return null
