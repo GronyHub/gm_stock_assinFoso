@@ -43,7 +43,7 @@ export const COLS: Record<string, { label: string; w: number; tip: string }> = {
 export const STORY: { title: string; keys: string[]; wide?: boolean }[] = [
   { title: 'Sell it', keys: [] },
   { title: 'Stock and money', keys: ['sold90', 'lastsold', 'acp', 'margin', 'netc'] },
-  { title: 'About the item', keys: ['photo', 'egrp', 'ptype', 'eint', 'pack'], wide: true },
+  { title: 'About the item', keys: ['egrp', 'ptype', 'eint', 'pack'], wide: true },
 ]
 
 // Columns that are calculated here, not typed here (15 Dec 2026): where each figure is made. The header shows a small arrow; the owner and Joe hold the header

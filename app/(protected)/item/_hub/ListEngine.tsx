@@ -64,7 +64,7 @@ export type EngineExtra = { key: string; label: string; n: number; go: () => voi
 export type EngineProps<T> = {
   rows: T[]
   rowKey: (r: T) => string
-  leftHeader: string
+  leftHeader: ReactNode
   leftCell: (r: T, idx: number, ctx: { depth: number; hasChildren: boolean; expanded: boolean; toggle: () => void }) => ReactNode
   leftWidth?: number
   cols: Record<string, EngineCol<T>>
