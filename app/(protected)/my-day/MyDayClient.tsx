@@ -14,6 +14,8 @@ const TAG = { now: 'Now', soon: 'Today', later: 'Any time' } as const
 
 // Waiting for me: everything the signed-in person owes or must decide, from every part of the app, most urgent first.
 // everyone: the Team page's Tasks, every person's rows in one table with a Who column (read-only, like a person's page); extraTools sit on the table's button row.
+// The last list each view showed, kept while the app stays open: it is drawn at once when the page opens again and replaced when the new list arrives (19 Dec 2026: the page sat on "Nothing waiting" for a long time before the real list came).
+const lastSeen = new Map<string, { items: MyDayItem[]; who: Record<string, string[]> }>()
 export default function MyDayClient({ onNavigate, forName = '', lens = 'todo', team = false, everyone = false, extraTools, density: densityProp }: { onNavigate?: (i: MyDayItem) => void; forName?: string; lens?: 'todo' | 'notdone' | 'all'; team?: boolean; everyone?: boolean; extraTools?: React.ReactNode; density?: TileDensity } = {}) {
   const [items, setItems] = useState<MyDayItem[] | null>(null)
   // The owner and Joe may record a staff member's task for them and change a task in its rule (14 Dec 2026).
@@ -28,8 +30,9 @@ export default function MyDayClient({ onNavigate, forName = '', lens = 'todo', t
   // A supervisor looking at a team member's list gets it from that person's own page (forName): read-only, with a reminder button.
   const who = forName
   const [msg, setMsg] = useState('')
-  const load = (w = who) => fetch('/api/my-day?' + (everyone ? 'everyone=1' : team ? 'team=1' : `lens=${lens}` + (w ? `&for=${encodeURIComponent(w)}` : '')), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => { setItems(d?.items ?? []); setOwners(d?.who ?? {}) }).catch(() => setItems([]))
-  useEffect(() => { setItems(null); void load(forName) }, [forName, lens, team, everyone])
+  const viewKey = (w = who) => (everyone ? 'everyone' : team ? 'team' : `${lens}:${w}`)
+  const load = (w = who) => fetch('/api/my-day?' + (everyone ? 'everyone=1' : team ? 'team=1' : `lens=${lens}` + (w ? `&for=${encodeURIComponent(w)}` : '')), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => { setItems(d?.items ?? []); setOwners(d?.who ?? {}); if (d?.items) lastSeen.set(viewKey(w), { items: d.items, who: d.who ?? {} }) }).catch(() => setItems(p => p ?? []))
+  useEffect(() => { const seen = lastSeen.get(viewKey(forName)); setItems(seen ? seen.items : null); if (seen) setOwners(seen.who); void load(forName) }, [forName, lens, team, everyone])   // eslint-disable-line react-hooks/exhaustive-deps
   // Whatever gets done leaves the list (it is then in Done): refresh when the tab is shown again and every minute.
   useEffect(() => {
     const again = () => { if (document.visibilityState === 'visible') void load(forName) }
@@ -100,9 +103,10 @@ export default function MyDayClient({ onNavigate, forName = '', lens = 'todo', t
       {!viewing && !team && lens !== 'notdone' && <ClockNotices onChange={() => void load()} />}
       {!viewing && !team && lens !== 'notdone' && <div className={tileGrid(density)}><ClockApprovals density={density} /></div>}
       {!viewing && !team && lens !== 'notdone' && <PenaltyDecisions onChange={() => void load()} />}
-      {items === null && <p className="text-sm text-gray-500">Loading…</p>}
+      {items === null && (
+        <div className="space-y-1 px-1 py-2" aria-label="Loading the tasks">{[0, 1, 2, 3, 4, 5, 6].map(i => <div key={i} className="h-6 animate-pulse rounded bg-gray-100" style={{ width: `${96 - (i % 3) * 9}%` }} />)}<p className="pt-1 text-center text-[12px] text-gray-400">Loading the tasks…</p></div>)}
       {items && !shown.length && <p className="rounded-xl bg-green-50 p-3 text-sm font-bold text-green-800">✅ {team || lens === 'notdone' ? 'Nothing is overdue.' : `Nothing is waiting${everyone ? ' for anyone' : who ? ` for ${name}` : ' for you'}.`}</p>}
-      {density === 'full' ? (
+      {density === 'full' ? (items === null ? null :
         <TaskEngineList tools={<>{extraTools}{who && (lens === 'notdone' ? shown.length > 0 : true) && <button type="button" onClick={() => void remind()} title={`Remind ${name}`} aria-label={`Remind ${name}`} className="chip-xs flex h-5 shrink-0 items-center rounded-full border border-white/50 px-1 text-[10px]">🔔<span className="hidden sm:inline"> Remind {name}</span></button>}<button type="button" onClick={() => void load()} title="Refresh" aria-label="Refresh" className="chip-xs flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white/50 p-0 text-[10px]">↻<span className="hidden sm:inline"> Refresh</span></button></>} persistKey={`tlist-${everyone ? 'team' : who || 'me'}`} hideWho={everyone ? false : !!who || !team} emptyText="Nothing waiting." bands={everyone} onChanged={() => void load()} rows={listed.map(i => ({ ...lineOf({ act: actOf(i), lawHref: i.lawId ? `/laws?law=${i.lawId}&embed=1` : undefined, editHref: boss && i.lawId ? `/laws?law=${i.lawId}` : undefined, key: i.key, time: i.time ?? (i.state ? '' : TAG[i.urgency]), title: i.title, who: i.who, type: i.type, category: i.category, page: i.page, detail: i.detail, count: i.count,
             mark: i.state === 'done' ? 'done' : i.state === 'not' ? 'no' : isOver(i) ? 'miss' : undefined, onOpen: canTap(i) ? () => go(i) : undefined }), also: i.also?.join(', ') }))} />
       ) : (
