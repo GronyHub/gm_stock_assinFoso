@@ -153,7 +153,7 @@ export async function personalDuties(): Promise<Duty[]> {
   } catch { /* leave out */ }
   try {
     // Flag laws: while anything is open on a flag, a tile on the manager's Today with the number open.
-    const fl = await sql`SELECT id, flag_key, flag_per_day, violations FROM page_laws WHERE law_type = 'flag' AND status = 'live' AND flag_key IS NOT NULL` as unknown as { id: number; flag_key: string; flag_per_day: string | null; violations: string | null }[]
+    const fl = await sql`SELECT id, flag_key, flag_per_day, flag_per_week, flag_week_from, violations FROM page_laws WHERE law_type = 'flag' AND status = 'live' AND flag_key IS NOT NULL` as unknown as { id: number; flag_key: string; flag_per_day: string | null; flag_per_week: string | null; flag_week_from: string | null; violations: string | null }[]
     if (fl.length) {
       const counts = await (await import('./flagCounts')).openFlagCounts(), reg = await import('./flagRegistry'), prog = await (await import('./flagLaws')).flagLawProgress(todayKey).catch(() => ({} as Record<number, { fixed: number; needed: number }>))
       const { getSetting } = await import('./shopSettings'), { parseViolations } = await import('./lawViolations'), fs = await import('./flagShares')
@@ -165,6 +165,9 @@ export async function personalDuties(): Promise<Duty[]> {
       const links = await getSetting<Record<string, number>>('flag_law_links', {}), mgrOnly = await getSetting<string[]>('task_managers_only', [])
       // a fix task's settings are stored under "<list>|<chip>": find the chip(s) tied to this law (by link, or by the chip having the flag's own key)
       const chipOf = (m: Record<string, unknown>, l: { id: number; flag_key: string }) => { const chip = LAW_TO_CHIP[l.flag_key] ?? l.flag_key, ks = new Set([...Object.entries(links).filter(([, id]) => id === l.id).map(([k]) => k), ...Object.keys(m).filter(k => { const c = k.split('|')[1]; return c === l.flag_key || c === chip })]); for (const k of ks) if (m[k] !== undefined) return m[k]; return undefined }
+      // A fix with a weekly number is a weekly target too (19 Dec 2026): its line says how many of the number a person has cleared this week.
+      const wkAny = fl.some(l => Number(l.flag_per_week) > 0), wkStart = (() => { const d = new Date(todayKey + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10) })()
+      const wkProg = wkAny ? await (await import('./flagLaws')).flagLawWeek(wkStart).catch(() => ({} as Record<number, { people: { who: string; fixed: number; needed: number }[] }>)) : ({} as Record<number, { people: { who: string; fixed: number; needed: number }[] }>)
       for (const l of fl) {
         const f = reg.flagOf(l.flag_key), n = counts[l.flag_key] ?? 0
         if (!f || n <= 0) continue
@@ -191,6 +194,14 @@ export async function personalDuties(): Promise<Duty[]> {
           const isMo = Object.entries(links).some(([k, id]) => id === l.id && mgrOnly.includes(k)) || mgrOnly.some(k => { const c = k.split('|')[1]; return c === l.flag_key || c === (LAW_TO_CHIP[l.flag_key] ?? l.flag_key) })
           if (!(holders.ceo ?? []).includes(w) && !(holders.manager ?? []).includes(w) && isMo) continue   // a managers-only task is not shown to staff
           const single = positions.length === 1 && positions[0] !== 'staff'
+          const wk = Number(l.flag_per_week) > 0, wp = wk ? wkProg[l.id]?.people.find(x => x.who.toLowerCase() === w.toLowerCase()) : undefined
+          if (wk) {
+            const from = l.flag_week_from ? `, counting from ${l.flag_week_from}` : ''
+            out.push({ ...base, typeLabel: 'Weekly fix', mgr: isMo, key: `s:flag:${w}:${l.flag_key}`, owner: w, state: wp && wp.fixed >= wp.needed ? 'done' : 'now',
+              title: wp ? `${f.label}: ${wp.fixed} of ${wp.needed} this week` : `${f.label}: ${Number(l.flag_per_week)} a week${from}`,
+              detail: `${know ? `${know}. ` : ''}Fix ${Number(l.flag_per_week)} a week${from}. ${c} of the ${n} open rows are yours. Tap to open the rows.` })
+            continue
+          }
           out.push({ ...base, mgr: isMo, key: `s:flag:${w}:${l.flag_key}`, title: single ? `${f.label}: ${n} open${pr ? `, ${pr.fixed} of ${pr.needed} fixed today` : ''}` : `${f.label}: ${c} of the ${n} open rows are yours`, owner: w, state: met ? 'done' : 'now',
             detail: `${know ? `${know}. ` : ''}${l.flag_per_day ? `Fix at least ${Number(l.flag_per_day)} today${met ? ' (done, more are welcome)' : ''}. ` : ''}Tap to open ${single ? 'the rows' : 'your rows'} and fix them.` })
         }
