@@ -16,8 +16,13 @@ export type TaskLine = {
   editHref?: string   // the owner and Joe: the task's rule, to change the task itself
   band?: number       // a name band above a person's run of rows (the number of their rows); not a task
   also?: string       // the same task is on other people's lists too (shown once, with their names)
+  how?: 'Tap' | 'Form' | 'Page' | 'Info'   // how it is done: Tap = a yes or no tap on the row, Form = a form to fill, Page = work on a page of the app, Info = only to read
 }
 const dash = <span className="text-gray-300">—</span>
+// How a task is done (19 Dec 2026): a yes or no tap on its own row (swept the shop, laminator off), a form (a question, persons, a note), work on a page of the app (count, no cost price, no photo), or only to read.
+export const howOfItem = (i: { key: string; tile?: { kind: string } | null; href?: string; hub?: string }): 'Tap' | 'Form' | 'Page' | 'Info' =>
+  i.tile ? (i.tile.kind === 'tap' ? 'Tap' : 'Form') : /(?:^|:)flag-[^-]+-/.test(i.key) || i.href || i.hub ? 'Page' : 'Info'
+const HOW_TONE: Record<string, string> = { Tap: 'bg-green-100 text-green-800', Form: 'bg-blue-100 text-blue-800', Page: 'bg-indigo-100 text-indigo-800', Info: 'bg-gray-100 text-gray-600' }
 // A small tag in front of each task says what kind it is (19 Dec 2026), and a person's rows run late first, then due, then later, then done, and inside each by kind: tasks, targets, fixes, the rest.
 const kindTag = (k: string) => (/^task$/i.test(k) ? 'Task' : /target/i.test(k) ? 'Tgt' : /fix/i.test(k) ? 'Fix' : /assign/i.test(k) ? 'Given' : /not sched/i.test(k) ? 'No time' : k.slice(0, 5))
 const kindTone = (k: string) => (/^task$/i.test(k) ? 'bg-green-100 text-green-800' : /target/i.test(k) ? 'bg-sky-100 text-sky-800' : /fix/i.test(k) ? 'bg-red-100 text-red-800' : /not sched/i.test(k) ? 'bg-amber-100 text-amber-800' : 'bg-gray-100 text-gray-700')
@@ -37,19 +42,21 @@ const SORTS: SortOption[] = [
   { id: 'status', label: 'Status', hint: 'late first', key: 'status', dir: 1 },
   { id: 'kind', label: 'Kind', hint: 'A to Z', key: 'kind', dir: 1 },
   { id: 'from', label: 'From', hint: 'A to Z', key: 'from', dir: 1 },
+  { id: 'how', label: 'How', hint: 'A to Z', key: 'how', dir: 1 },
   { id: 'who', label: 'Who', hint: 'A to Z', key: 'who', dir: 1 },
   { id: 'task', label: 'Task', hint: 'A to Z', key: '__left', dir: 1 },
 ]
 const COLS: Record<string, EngineCol<TaskLine>> = {
+  how: { label: 'How', w: 40, align: 'left', tip: 'How it is done. Tap: a yes or no tap on its own row. Form: a form to fill. Page: work on a page of the app (it opens when you tap the task). Info: only to read.', render: r => (r.how ? <span className={`rounded px-1 text-[9px] font-extrabold uppercase ${HOW_TONE[r.how]}`}>{r.how}</span> : dash), sort: r => r.how ?? '' },
   // One Do cell (19 Dec 2026): ✓ ✗ ⏱ side by side for a task recorded on its line, Answer for one with a form, → for a task done on another page.
-  do: { label: 'Do', w: 96, align: 'left', tip: 'Record it here: ✓ done, ✗ not done (with the reason), ⏱ done earlier. Answer opens a task with a form. → opens the page where it is done.', render: r => (r.act ? <span className="flex items-center gap-1">{COLS.yes.render(r)}{COLS.no.render(r)}{COLS.earlier.render(r)}</span> : r.onOpen ? COLS.go.render(r) : dash) },
+  do: { label: 'Do', w: 90, align: 'left', tip: 'Record it here: ✓ done, ✗ not done (with the reason), ⏱ done earlier. Answer opens a task with a form. → opens the page where it is done.', render: r => (r.act ? <span className="flex items-center gap-1">{COLS.yes.render(r)}{COLS.no.render(r)}{COLS.earlier.render(r)}</span> : r.onOpen ? COLS.go.render(r) : dash) },
   yes: { label: 'Done', w: 40, tip: 'Record it as done now (a task with a form opens it: Answer)', render: r => (!r.act ? dash : r.act.recorded ? <span className="font-bold text-green-700">✓</span> : r.act.tap ? <button type="button" onClick={e => { e.stopPropagation(); void recordTap(r.act!.tileId, 'Done', {}, r.act!.forWho) }} className={`${btn} bg-green-600 text-white`}>✓</button> : <button type="button" onClick={e => { e.stopPropagation(); r.onOpen?.() }} className={`${btn} bg-blue-600 text-white`}>Answer</button>) },
   no: { label: 'Not', w: 36, tip: 'Not done, with the reason (a real reason excuses the point)', render: r => (r.act?.tap && !r.act.recorded ? <button type="button" onClick={e => { e.stopPropagation(); const why = window.prompt('Why was it not done? (a real reason excuses the point)')?.trim(); if (why && why.length >= 4) void recordTap(r.act!.tileId, 'Not done', { note: why }, r.act!.forWho); else if (why) window.alert('Write the reason in a few words.') }} className={`${btn} bg-gray-500 text-white`}>✗</button> : dash) },
   earlier: { label: 'Earlier', w: 46, tip: 'It was done earlier: give the time', render: r => (r.act?.tap && !r.act.recorded ? <button type="button" onClick={e => { e.stopPropagation(); const t = window.prompt('What time was it done? (for example 09:40)')?.trim(); if (!t) return; if (!/^\d{1,2}:\d{2}$/.test(t)) { window.alert('Write the time like 09:40.'); return } void recordTap(r.act!.tileId, 'Done', { done_at: t.padStart(5, '0') }, r.act!.forWho) }} className={`${btn} bg-indigo-100 text-indigo-800`}>⏱</button> : dash) },
   time: { label: 'Time', w: 40, tip: 'When it is due', render: r => <span className="font-bold tabular-nums text-gray-800">{r.time || '—'}</span>, sort: r => mins(r.time) },
   status: { label: 'Status', w: 58, tip: 'Late, due today, done', render: r => (r.status ? <span className={`font-bold ${r.tone}`}>{r.status}</span> : dash), sort: r => (r.rank ?? 2) * 10000 + mins(r.time) },
   takes: { label: 'Takes', w: 38, tip: 'How long it takes', render: r => (r.mins ? <span className="text-gray-600">{r.mins}</span> : dash) },
-  from: { align: 'left', label: 'Page', w: 84, tip: 'The page of the app the task comes from (Live, Count, Time, Team...)', render: r => (r.from ? <span className="block truncate text-gray-800">{r.from}</span> : dash), sort: r => r.from ?? '' },
+  from: { align: 'left', label: 'Page', w: 70, tip: 'The page of the app the task comes from (Live, Count, Time, Team...)', render: r => (r.from ? <span className="block truncate text-gray-800">{r.from}</span> : dash), sort: r => r.from ?? '' },
   // From and kind in one column (15 Dec 2026: they read as one idea): "Time · Decision", "Live · Fix task".
   fromkind: { align: 'left', label: 'From · Kind', w: 118, tip: 'The page it comes from, and what kind of task it is', render: r => <span className="block truncate"><span className="text-gray-800">{r.from}</span>{r.kind ? <span className="text-gray-500"> · {r.kind}</span> : null}</span>, sort: r => `${r.from ?? ''} ${r.kind ?? ''}` },
   kind: { align: 'left', label: 'Kind', w: 70, tip: 'Task, decision, review, fix task...', render: r => (r.kind ? <span className="block truncate text-gray-600">{r.kind}</span> : dash), sort: r => r.kind ?? '' },
@@ -71,7 +78,7 @@ export default function TaskEngineList({ rows, hideWho, persistKey, emptyText, o
   const canAct = rows.some(r => r.act)
   const pages = [
     // Do comes first: every choice the old pop-up gave is a column, so nothing needs opening (14 Dec 2026).
-    ...(canAct || rows.some(r => r.onOpen) ? [page('Do', 'Record each task right here: ✓ done, ✗ not done (with the reason), ⏱ done earlier; → opens the page where the rest are done.', [...(noWhoCol ? [] : ['who']), 'status', 'from', 'do'])] : []),
+    ...(canAct || rows.some(r => r.onOpen) ? [page('Do', 'Record each task right here: ✓ done, ✗ not done (with the reason), ⏱ done earlier; → opens the page where the rest are done.', [...(noWhoCol ? [] : ['who']), 'status', 'how', 'from', 'do'])] : []),
     page('When', 'The time it is due, its kind, and how long it takes. (Who, status and the page are on the first page.)', ['time', 'kind', 'takes']),   // a team list: Who comes first, the rest is the same as a person's list
     page('Note', 'More about each task.', ['note'], true),
     page('Card', 'The task card, and (owner and Joe) change the task in its rule.', rows.some(r => r.editHref) ? ['card', 'edit'] : ['card']),
@@ -100,7 +107,7 @@ export default function TaskEngineList({ rows, hideWho, persistKey, emptyText, o
 }
 
 // One task, whatever list it comes from, as a table line: the time split from its length, a short status (the time is not repeated), and the page it belongs to.
-export function lineOf(x: { key: string; time?: string | null; title: string; who?: string | null; type?: string | null; category?: string | null; page?: string | null; detail?: string | null; count?: number; mark?: 'done' | 'miss' | 'no'; fallback?: string; onOpen?: () => void; lawHref?: string; editHref?: string; act?: TaskLine['act'] }): TaskLine {
+export function lineOf(x: { key: string; time?: string | null; title: string; who?: string | null; type?: string | null; category?: string | null; page?: string | null; detail?: string | null; count?: number; mark?: 'done' | 'miss' | 'no'; fallback?: string; onOpen?: () => void; lawHref?: string; editHref?: string; act?: TaskLine['act']; how?: TaskLine['how'] }): TaskLine {
   const st = shortStatus(x.detail, x.mark, x.count)
   const rank = x.mark === 'done' || x.mark === 'no' ? 3 : x.mark === 'miss' || /late|missed/i.test(st.text) ? 0 : /^(Now|Today|To confirm)$/i.test(st.text || x.fallback || '') || /^Today$/i.test(String(x.time ?? '')) ? 1 : 2
   const kind0 = x.type && !/^(Recurring task|Task \(done on a schedule\))$/i.test(x.type) ? x.type : 'Task'
@@ -110,6 +117,6 @@ export function lineOf(x: { key: string; time?: string | null; title: string; wh
   return {
     key: x.key, time: t || '', mins: m ? m.replace(/\s*min$/, 'm') : undefined, title: x.title, who: x.who ?? undefined, kind,
     from: x.page || (x.category ? pageOfArea(areaForCategory(x.category)?.key) : undefined) || teamPageOf(x.key, x.type),   // a real page name; decisions, approvals, assigned and rule tasks name the Team chip they come from
-    status: st.text || x.fallback || '', tone: st.tone, note: x.detail ?? undefined, onOpen: x.onOpen, lawHref: x.lawHref, editHref: x.editHref, act: x.act, rank,
+    status: st.text || x.fallback || '', tone: st.tone, how: x.how, note: x.detail ?? undefined, onOpen: x.onOpen, lawHref: x.lawHref, editHref: x.editHref, act: x.act, rank,
   }
 }

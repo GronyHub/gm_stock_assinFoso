@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { MyDayItem } from '@/lib/myDay'
 import { addDays, CHECKLIST_START } from '@/lib/dailyChecksShared'
 import DateStrip from '@/components/DateStrip'
-import TaskEngineList, { lineOf } from '@/app/(protected)/item/_hub/TaskEngineList'
+import TaskEngineList, { lineOf, howOfItem } from '@/app/(protected)/item/_hub/TaskEngineList'
 import TaskTile, { TaskRow, TaskTable, DensityToggle, tileGrid, useTileDensity, type TileDensity } from '@/components/TaskTile'
 import MyDayClient from '@/app/(protected)/my-day/MyDayClient'
 import { DayReportButton } from '@/components/DayReportSheet'
@@ -59,7 +59,7 @@ export function PersonDayTiles({ person, date, density, everyone = false, tools 
           ))}
         </div>)}
       {items && shown.length > 0 && density === 'full' && (
-        <TaskEngineList persistKey={everyone ? 'tlist-teamday' : 'tlist-day'} hideWho={!everyone} bands={everyone} tools={tools} rows={shown.map(i => lineOf({ key: i.key, time: i.time, title: i.title, who: i.who, type: i.type, category: i.category, page: i.page, detail: i.detail,
+        <TaskEngineList persistKey={everyone ? 'tlist-teamday' : 'tlist-day'} hideWho={!everyone} bands={everyone} tools={tools} rows={shown.map(i => lineOf({ how: howOfItem(i), key: i.key, time: i.time, title: i.title, who: i.who, type: i.type, category: i.category, page: i.page, detail: i.detail,
             mark: i.state === 'done' ? 'done' : i.state === 'not' ? 'no' : i.state === 'miss' || i.state === 'late' ? 'miss' : undefined }))} />)}
       {items && shown.length > 0 && density !== 'full' && (
         <div className={tileGrid(density)}>
