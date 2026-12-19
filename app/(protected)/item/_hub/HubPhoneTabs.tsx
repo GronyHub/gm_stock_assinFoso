@@ -37,6 +37,7 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
     // Rota and Time: the team's shared pages, for everyone, first on the bar (14 Dec 2026). They are only here, not on the Team or person pages.
     { key: 'rota', icon: '🗓️', label: 'Rota', active: here(shop?.tab === 'rota'), go: () => openShop('rota') },
     { key: 'times', icon: '🕐', label: 'Time', active: here(shop?.tab === 'times'), go: () => openShop('times') },
+    { key: 'b:tasks', icon: '📋', label: 'Tasks', active: here(shop?.tab === 'b:tasks'), go: () => openShop('b:tasks') },   // right after Time (19 Dec 2026, owner)
     // Count: its own tab for everyone again (14 Dec 2026), right after Rota and Time.
     { key: 'count', icon: '🔢', label: 'Count', active: here(h.countPage || paneActive(lossView === 'counts' || h.inCountTab)), go: page(() => h.openCountList()), line: true },
     ...(canSeeCash ? [
@@ -68,7 +69,7 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
     ...([['b:done', '✔', 'Done'], ['b:points', '⚖', 'Points'], ['b:rulestasks', '📚', 'Rules and tasks'], ['b:training', '🎓', 'Training']] as const).map(([k, icon, label], i) => (
       { key: k, icon, label, active: here(shop?.tab === k), go: () => openShop(k), line: i === 0 })),
     // The rest of the old Team page (14 Dec 2026), the same way: Tasks, Summary, Dress and display, Meeting, Pay, Profile; Guide and Logs for the owner and Joe.
-    ...([['b:tasks', '📋', 'Tasks'], ['b:summary', '📊', 'Summary'], ['b:meeting', '🗣️', 'Meeting'],   // Dress and display, Pay and Profile are tabs of the Team page (15 Dec 2026)
+    ...([['b:summary', '📊', 'Summary'], ['b:meeting', '🗣️', 'Meeting'],   // Dress and display, Pay and Profile are tabs of the Team page (15 Dec 2026)
      
       ...(isOwnerOrJoe ? [['b:guide', '📘', 'Guide'] as const] : [])] as const).map(([k, icon, label]) => (
       { key: k, lock: k === 'b:guide', icon, label, active: here(shop?.tab === k), go: () => openShop(k) })),
