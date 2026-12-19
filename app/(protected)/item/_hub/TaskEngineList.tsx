@@ -72,7 +72,7 @@ export default function TaskEngineList({ rows, hideWho, persistKey, emptyText, o
   const pages = [
     // Do comes first: every choice the old pop-up gave is a column, so nothing needs opening (14 Dec 2026).
     ...(canAct || rows.some(r => r.onOpen) ? [page('Do', 'Record each task right here: ✓ done, ✗ not done (with the reason), ⏱ done earlier; → opens the page where the rest are done.', [...(noWhoCol ? [] : ['who']), 'status', 'from', 'do'])] : []),
-    page('When', 'Time, status, where it comes from and its kind, and how long it takes.', noWhoCol ? ['time', 'status', 'fromkind', 'takes'] : ['who', 'time', 'status', 'fromkind', 'takes']),   // a team list: Who comes first, the rest is the same as a person's list
+    page('When', 'The time it is due, its kind, and how long it takes. (Who, status and the page are on the first page.)', ['time', 'kind', 'takes']),   // a team list: Who comes first, the rest is the same as a person's list
     page('Note', 'More about each task.', ['note'], true),
     page('Card', 'The task card, and (owner and Joe) change the task in its rule.', rows.some(r => r.editHref) ? ['card', 'edit'] : ['card']),
   ]
