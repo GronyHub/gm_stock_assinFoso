@@ -6,9 +6,14 @@ import { getSetting, setSetting } from '@/lib/shopSettings'
 // The pages come in a fixed order: the individual pages first, then the bottom bar pages, then the top pages. The topics of each page are rows the owner can add to, rename,
 // delete and move (they are seeded once from the lists below), and the ticks are kept per person.
 export const TRAINING_GROUPS: { group: string; pages: string[] }[] = [
-  { group: 'Individual pages', pages: ['Me', 'Done', 'Points', 'Rules and tasks', 'Training', 'Tasks', 'Summary', 'Meeting', 'Dress and display', 'Pay', 'Profile', 'Contract', 'Guide'] },
-  { group: 'Bottom pages', pages: ['Rota', 'Time', 'Count', 'Live', 'Item 360', 'Sales Log', 'Customers', 'Vendors', 'Orders', 'Bills', 'Non Prop. Exp.', 'Prop. Exp.', 'Cash left', 'Profit', 'GDS LOSS'] },
-  { group: 'Top pages', pages: ['Customer relationship', 'Arrangement', 'Cleanliness', 'Customer display', 'Equipment', 'Repair works', 'Security', 'Unfortunate events', 'Adverts', 'Audio adverts', 'Facebook', 'TikTok', 'WhatsApp adverts', 'YouTube', 'Video', 'Cuttings', 'Item photos', 'Search'] },
+  // The top row of the app: Me, the Team box and its tabs, and each person's own page.
+  { group: 'Top row: individual pages', pages: ['Me', 'Team', 'Pay', 'Profile', 'Contract', 'Dress and display'] },
+  // The bottom bar, left to right as the bar runs (the pages of Shop checks and Adverts sit under their tabs; Done to Guide are the last tabs).
+  { group: 'Bottom bar', pages: ['Rota', 'Time', 'Count', 'Live', 'Item 360', 'Sales Log', 'Customers', 'Customer relationship', 'Vendors', 'Orders', 'Bills', 'Non Prop. Exp.', 'Prop. Exp.', 'Cash left', 'Profit', 'GDS LOSS',
+    'Shop checks', 'Arrangement', 'Cleanliness', 'Customer display', 'Equipment', 'Repair works', 'Security', 'Unfortunate events',
+    'Adverts', 'Audio adverts', 'Facebook', 'TikTok', 'WhatsApp adverts', 'YouTube', 'Video', 'Search',
+    'Done', 'Points', 'Rules and tasks', 'Training', 'Tasks', 'Summary', 'Meeting', 'Guide'] },
+  { group: 'Other pages', pages: ['Cuttings', 'Item photos'] },
 ]
 const DEFAULTS: Record<string, string[]> = {
   Me: ['How the app is laid out', 'Clocking in and out: the Opener and the Closer', 'The daily checklist: what to do and when', 'The To do list and the Waiting bar', 'Your day: tasks, rules and penalty points'],
@@ -24,6 +29,8 @@ const DEFAULTS: Record<string, string[]> = {
   Profile: ['Your profile and photo'],
   Contract: ['Your contract'],
   Guide: ['The Guide: how-to topics and the glossary'],
+  Team: ['What the Team page is for and its tabs', 'Reading the team box and the people boxes'],
+  'Shop checks': ['What the Shop checks page is for', 'The six checks: Arrangement, Cleanliness, Customer display, Equipment, Repair works and Security', 'Reporting a repair or an unfortunate event'],
   Rota: ['Reading the rota: who opens and who closes', 'Asking for a swap or a day off'],
   Time: ['Clocking in and out', 'Telling the shop you are late or absent', 'Extra time and approvals'],
   Count: ['Why we count and how often', 'Counting an item: type what is on the shelf and tap the tick', 'Below zero and overdue counts', 'Count records and history'],
@@ -54,5 +61,15 @@ export const ensureTrainingSession = once(async () => {
       }
     }
     await setSetting('training_topics_seeded', true, 'system')
+  }
+  // Pages added to the list after the first seeding (Team, Shop checks and the rest) get their starting topics once, so none of them is empty.
+  if (!(await getSetting<boolean>('training_topics_seeded_2', false))) {
+    for (const g of TRAINING_GROUPS) for (const page of g.pages) {
+      const [c] = await sql`SELECT COUNT(*)::int AS n FROM training_topics WHERE page = ${page}`
+      if (Number(c?.n)) continue
+      const list = DEFAULTS[page] ?? generic(page)
+      for (let i = 0; i < list.length; i++) await sql`INSERT INTO training_topics (page, title, sort) VALUES (${page}, ${list[i]}, ${(i + 1) * 10})`
+    }
+    await setSetting('training_topics_seeded_2', true, 'system')
   }
 })
