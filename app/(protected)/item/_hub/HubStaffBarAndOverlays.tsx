@@ -74,7 +74,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
   const [teamOpen, setTeamOpen] = useState(false)   // the owner's Team page (the bottom bar's Team tab opens it with this event)
   useEffect(() => { window.dispatchEvent(new CustomEvent('team-state', { detail: teamOpen || !!viewPerson })) }, [teamOpen, viewPerson])   // a page opened from the top row (a person, Team): the bottom bar shows nothing selected
   useEffect(() => { const f = (e: Event) => { setTeamTab(String((e as CustomEvent).detail ?? '') || undefined); setTeamOpen(true) }; const c = () => { setTeamOpen(false); setViewPerson(null) }; window.addEventListener('open-team', f); window.addEventListener('close-team', c); return () => { window.removeEventListener('open-team', f); window.removeEventListener('close-team', c) } }, [])
-  useEffect(() => { const f = (e: Event) => { const n = String((e as CustomEvent).detail ?? ''); if (n) { pendingWho['b:tasks'] = n.toLowerCase(); openShop('b:tasks'); bump(x => x + 1) } }; window.addEventListener('open-person', f); return () => window.removeEventListener('open-person', f) })
+  useEffect(() => { const f = (e: Event) => { const n = String((e as CustomEvent).detail ?? ''); if (n) { setTeamOpen(false); h.setShop(null); setViewPerson(n.toLowerCase()) } }; window.addEventListener('open-person', f); return () => window.removeEventListener('open-person', f) })
   const { initialTab, outerTab, lossView, search, setLiveManageSection, manageSideOptions, fixedCategoryIds, activeStaff, items, waitingBy, embedRef, embedUrl, personal, setPersonal, barH, barRef, shop, setShop, openShop, openPersonal, navSlotEl, isDesktop, role, username, isOwnerOrJoe, canManage, canSeeManage, canSeeTeam, routablePages, liveTapsStatus, liveTodaySalesTotal, salesByStaff, pickItemsMode, renderSectionFlags, goItemsMode, renderTabSwitcher } = h
   const { canSeeUsers, openerViolations, assignments, deadlines, assignedBy, assignedOn, vSettings, goToViolation, globalFlags, propertiesInitialTab, myStaffName, viewingName, staffTimeSignal } = h as any
   // The row's height, so the full-screen pages (Team, Item 360) start just under it.
@@ -165,6 +165,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
     const team = (k: string) => waitingSections({ person: '', self: me, canManage: true }).find(x => x.key === k)?.node ?? null
     const one = (w: string, k: string) => waitingSections({ person: w, self: me, canManage: boss || !!canManage }).find(x => x.key === k)?.node ?? <p className="p-3 text-sm text-gray-500">Nothing to show here.</p>
     return [
+      ...(boss ? [{ key: 'tasks', label: 'Tasks', node: <PersonWaiting everyone tools={<TeamTaskTools owner={role === 'owner'} />} /> }] : []),   // everyone's tasks, the owner's overview (it was the Tasks bottom tab)
       { key: 'dress', label: 'Dress and display', node: <WhoPage key="dr" id="t:dress" title="Who" me={me} boss={boss} everyone={boss ? team('dress') : null} person={w => one(w, 'dressCode')} /> },
       { key: 'pay', label: 'Pay', node: <WhoPage key="pa" id="t:pay" title="Who" me={me} boss={boss} everyone={canSeeTeam ? team('pay') : null} person={w => one(w, 'payslips')} /> },
       { key: 'profile', label: 'Profile', node: <WhoPage key="pr" id="t:profile" title="Who" me={me} boss={boss} everyone={boss ? team('profile') : null} person={w => <>{one(w, 'profile')}{w !== me && boss ? one(w, 'more') : null}</>} /> },
@@ -183,7 +184,7 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
           {!isDesktop && (
             <>
               <div ref={barRef} id="top-who-row" className="sticky top-0 z-[75]"><PresentStaffBar activeStaff={personal?.name ?? viewPerson ?? (pickedWho && (teamOpen || shop?.tab?.startsWith('b:') || shop?.tab === 'times') ? pickedWho : null) ?? (shop?.tab === 'todo' ? String(username ?? '') : null)} shopActive={teamOpen && !pickedWho} waitingBy={{ ...(waitingBy ?? {}), [String(username ?? '').toLowerCase()]: { total: Number((h as any).myDayBadge ?? 0), now: Number((h as any).myDayUrgent ?? 0) } }} onOpenShop={() => { if (teamOpen) setTeamOpen(false); else window.dispatchEvent(new CustomEvent('open-team')) }} roster={activeStaff} salesTotal={liveTapsStatus === 'ok' ? `₵${formatPrice(liveTodaySalesTotal)}` : '₵…'}
-                selfName={username} onOpenStaff={(n: string) => { const k = n.toLowerCase(); if (k === String(username ?? '').toLowerCase()) { setViewPerson(null); setTeamOpen(false); if (shop?.tab === 'todo') h.setShop(null); else openShop('todo') } else if (isOwnerOrJoe || canManage) { if (shop?.tab === 'b:tasks' && pickedWho === k) h.setShop(null); else { pendingWho['b:tasks'] = k; openShop('b:tasks'); bump(n => n + 1) } } }} salesBy={salesByStaff} includeSelf showPoints={!!isOwnerOrJoe} /></div>
+                selfName={username} onOpenStaff={(n: string) => { const k = n.toLowerCase(); if (k === String(username ?? '').toLowerCase()) { setViewPerson(null); setTeamOpen(false); if (shop?.tab === 'todo') h.setShop(null); else openShop('todo') } else if (isOwnerOrJoe || canManage) { if (viewPerson === k) setViewPerson(null); else { setTeamOpen(false); h.setShop(null); setViewPerson(k) } } }} salesBy={salesByStaff} includeSelf showPoints={!!isOwnerOrJoe} /></div>
               {viewPerson && <HubPersonPage canSeeAs={!!isOwnerOrJoe} key={viewPerson} name={viewPerson} onClose={() => setViewPerson(null)} sections={waitingSections({ person: viewPerson, self: String(username ?? '').toLowerCase(), canManage: true })} />}
             </>
           )}
@@ -254,7 +255,6 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
                     if (shop.tab === 'b:shopchecks') return <><ChipLine title="Shop checks" items={[]} cur="" onPick={() => {}} /><ShopChecksPage /></>
                     if (shop.tab === 'b:training') return <WhoPage key="t" id="b:training" title="Training" me={me} boss={boss} everyone={<HubTrainingList mgr={boss} me={me} />} person={w => <TrainingRecords key={w + 'tr'} person={w} canRecord={boss} />} />
                     // The rest of the Team's pages on the bottom bar (14 Dec 2026): Tasks, Summary, Meeting and Guide. Their branches were lost in an earlier cleanup (04d396b), which left them blank.
-                    if (shop.tab === 'b:tasks') return <WhoPage key={'k' + pickTick} id="b:tasks" title="Tasks" me={me} boss={boss} end={seeAs} everyone={boss ? team('tasks') : null} person={w => (w === me ? <PersonWaiting /> : <PersonWaiting forName={w} />)} />
                     if (shop.tab === 'b:summary') return <WhoPage key="s" id="b:summary" title="Summary" me={me} boss={boss} everyone={boss ? team('summary') : null} person={w => <PersonSummary key={w} who={w} />} />
                     if (shop.tab === 'b:meeting') return <WhoPage key="m" id="b:meeting" title="Meeting" me={me} boss={boss} everyone={boss ? team('meeting') : null} person={pt('meeting')} />
                     if (shop.tab === 'b:guide' && boss) return <><ChipLine title="Guide" items={[]} cur="" onPick={() => {}} />{team('guide')}</>
@@ -382,7 +382,7 @@ function RotaPage({ boss, week, plan }: { boss: boolean; week: React.ReactNode; 
 }
 
 // A bottom-bar page with a Who line: Everyone (when there is a whole-team view) and then each person (the owner and Joe) or Me (staff).
-const WHO_PAGE_TODO: Record<string, string[]> = { 'b:done': ['Done'], 'b:points': ['Points'], 'b:training': ['Training'], 'b:rulestasks': ['Rules and tasks'], 'b:tasks': ['Tasks'], 'b:summary': ['Summary'], 'b:meeting': ['Meeting'], 'b:guide': ['Guide'] }   // the To do table of each bottom-bar page
+const WHO_PAGE_TODO: Record<string, string[]> = { 'b:done': ['Done'], 'b:points': ['Points'], 'b:training': ['Training'], 'b:rulestasks': ['Rules and tasks'], 'b:summary': ['Summary'], 'b:meeting': ['Meeting'], 'b:guide': ['Guide'] }   // the To do table of each bottom-bar page
 const pendingWho: Record<string, string> = {}   // a link asked for this person on that page
 // extra: more chips after the people, each with its own page (Tasks: All set tasks).
 function WhoPage({ id, title, me, boss, everyone, person, end, extra }: { id: string; title: string; me: string; boss: boolean; everyone: React.ReactNode | null; person: (p: string) => React.ReactNode; end?: (p: string) => React.ReactNode; extra?: { key: string; label: string; node: React.ReactNode }[] }) {
