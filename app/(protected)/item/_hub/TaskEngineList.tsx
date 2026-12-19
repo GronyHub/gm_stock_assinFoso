@@ -49,7 +49,7 @@ const COLS: Record<string, EngineCol<TaskLine>> = {
   time: { label: 'Time', w: 40, tip: 'When it is due', render: r => <span className="font-bold tabular-nums text-gray-800">{r.time || '—'}</span>, sort: r => mins(r.time) },
   status: { label: 'Status', w: 58, tip: 'Late, due today, done', render: r => (r.status ? <span className={`font-bold ${r.tone}`}>{r.status}</span> : dash), sort: r => (r.rank ?? 2) * 10000 + mins(r.time) },
   takes: { label: 'Takes', w: 38, tip: 'How long it takes', render: r => (r.mins ? <span className="text-gray-600">{r.mins}</span> : dash) },
-  from: { align: 'left', label: 'From', w: 96, tip: 'The page or topic the task belongs to', render: r => (r.from ? <span className="block truncate text-gray-800">{r.from}</span> : dash), sort: r => r.from ?? '' },
+  from: { align: 'left', label: 'Page', w: 84, tip: 'The page of the app the task comes from (Live, Count, Time, Team...)', render: r => (r.from ? <span className="block truncate text-gray-800">{r.from}</span> : dash), sort: r => r.from ?? '' },
   // From and kind in one column (15 Dec 2026: they read as one idea): "Time · Decision", "Live · Fix task".
   fromkind: { align: 'left', label: 'From · Kind', w: 118, tip: 'The page it comes from, and what kind of task it is', render: r => <span className="block truncate"><span className="text-gray-800">{r.from}</span>{r.kind ? <span className="text-gray-500"> · {r.kind}</span> : null}</span>, sort: r => `${r.from ?? ''} ${r.kind ?? ''}` },
   kind: { align: 'left', label: 'Kind', w: 70, tip: 'Task, decision, review, fix task...', render: r => (r.kind ? <span className="block truncate text-gray-600">{r.kind}</span> : dash), sort: r => r.kind ?? '' },
@@ -71,7 +71,7 @@ export default function TaskEngineList({ rows, hideWho, persistKey, emptyText, o
   const canAct = rows.some(r => r.act)
   const pages = [
     // Do comes first: every choice the old pop-up gave is a column, so nothing needs opening (14 Dec 2026).
-    ...(canAct || rows.some(r => r.onOpen) ? [page('Do', 'Record each task right here: ✓ done, ✗ not done (with the reason), ⏱ done earlier; → opens the page where the rest are done.', [...(noWhoCol ? [] : ['who']), 'status', 'do'])] : []),
+    ...(canAct || rows.some(r => r.onOpen) ? [page('Do', 'Record each task right here: ✓ done, ✗ not done (with the reason), ⏱ done earlier; → opens the page where the rest are done.', [...(noWhoCol ? [] : ['who']), 'status', 'from', 'do'])] : []),
     page('When', 'Time, status, where it comes from and its kind, and how long it takes.', noWhoCol ? ['time', 'status', 'fromkind', 'takes'] : ['who', 'time', 'status', 'fromkind', 'takes']),   // a team list: Who comes first, the rest is the same as a person's list
     page('Note', 'More about each task.', ['note'], true),
     page('Card', 'The task card, and (owner and Joe) change the task in its rule.', rows.some(r => r.editHref) ? ['card', 'edit'] : ['card']),
