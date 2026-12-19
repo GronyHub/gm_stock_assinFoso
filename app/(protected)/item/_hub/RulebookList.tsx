@@ -1,6 +1,7 @@
 'use client'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import ListEngine, { type EngineChip, type EngineCol, type EnginePage, type SortOption } from './ListEngine'
+import ListEngine, { FormSheet, type EngineChip, type EngineCol, type EnginePage, type SortOption } from './ListEngine'
+import { LAW_AREAS } from '@/lib/lawAreas'
 import { openTaskCard } from '@/components/TaskTile'
 import { pageOfLaw, ALL_PAGES } from '@/lib/taskPage'
 import { ASSIGNMENTS } from '@/lib/assignment'
@@ -39,6 +40,7 @@ async function patch(body: Record<string, unknown>) {
 
 export default function RulebookList({ mode, person, boss, tools }: { mode: 'rules' | 'tasks' | 'both'; person?: string; boss: boolean; tools?: ReactNode }) {
   const [d, setD] = useState<Data | null>(null)
+  const [addRule, setAddRule] = useState(false)   // the ＋ Rule form (19 Dec 2026): a rule added by hand under the page it belongs to
   const [sheet, setSheet] = useState<number | null>(null)   // the rule (or task) whose links are being changed
   const [moveHere, setMoveHere] = useState<string | null>(null)   // an empty page that an existing rule or task is being moved into
   const [pageSheet, setPageSheet] = useState<number | null>(null)   // the rule or task being moved to another page
@@ -129,7 +131,22 @@ export default function RulebookList({ mode, person, boss, tools }: { mode: 'rul
   const accept = async () => { if (window.confirm(`Accept all ${d.suggestions.length} suggested links? You can still remove any one afterwards.`) && await patch({ action: 'accept-all' })) load() }
   return (
     <>
-      <ListEngine<Row> searchToggle chipsSlotId={`${pk}-chips`} titleExtra={<><span id={`${pk}-chips`} className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]" />{canEdit && nSug > 0 && <button type="button" onClick={() => void accept()} title="Accept every suggested link" className="chip-xs flex h-5 shrink-0 items-center rounded-full border border-white/50 px-1.5 text-[10px] font-bold">✓ {nSug} suggested</button>}{tools}</>} noFlagsColumn noLawsPage chips={chips} chipsOneLine
+      {addRule && <FormSheet title="Add a rule" onClose={() => setAddRule(false)} fields={[
+        { key: 'area', label: 'The page it belongs to', kind: 'select', value: LAW_AREAS[0]?.key ?? '', options: LAW_AREAS.map(a => [a.key, a.label] as [string, string]) },
+        { key: 'title', label: 'Short name', kind: 'text', value: '' },
+        { key: 'text', label: 'The rule, in plain words', kind: 'area', value: '' },
+        { key: 'breaks', label: 'What breaks it', kind: 'text', value: '', hint: 'One line that says exactly what counts as breaking the rule.' },
+        { key: 'points', label: 'Penalty points when it is broken', kind: 'number', value: '1', hint: '0 means no penalty.' },
+      ]} onSave={async v => {
+        const area = LAW_AREAS.find(a => a.key === v.area), m0 = area?.match[0], text = String(v.text ?? '').trim(), breaks = String(v.breaks ?? '').trim(), pts = Math.round(Number(v.points))
+        if (!m0) return 'Choose the page.'; if (!text) return 'Write the rule.'; if (!breaks) return 'Say what breaks it.'
+        const blank = (await import('../../laws/LawsClient')).lawBlank(m0.cat)
+        const r = await fetch('/api/page-laws', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...blank, subcategory: m0.subs?.[0] ?? '', law_type: 'standing', title: String(v.title ?? '').trim(), text, minutes: null, violations: [{ text: breaks, points: Number.isFinite(pts) && pts >= 0 && pts <= 20 ? pts : 1, by: 'staff' }] }) }).catch(() => null)
+        const j = await r?.json().catch(() => ({})) as { error?: string } | undefined
+        if (!r || !r.ok) return j?.error ?? 'Could not add the rule.'
+        load(); return null
+      }} />}
+      <ListEngine<Row> searchToggle chipsSlotId={`${pk}-chips`} titleExtra={<><span id={`${pk}-chips`} className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]" />{canEdit && nSug > 0 && <button type="button" onClick={() => void accept()} title="Accept every suggested link" className="chip-xs flex h-5 shrink-0 items-center rounded-full border border-white/50 px-1.5 text-[10px] font-bold">✓ {nSug} suggested</button>}{canEdit && mode === 'rules' && <button type="button" onClick={() => setAddRule(true)} className="chip-xs flex h-5 shrink-0 items-center rounded-full border border-white/50 px-1.5 text-[10px] font-bold">＋ Rule</button>}{tools}</>} noFlagsColumn noLawsPage chips={chips} chipsOneLine
         levelLabels={{ type: 'TYPE', tasks: 'TASKS', rule: 'RULE', page: 'PAGE', kind: mode === 'rules' ? 'CHECKED BY' : 'KIND' }} sortOptions={SORTS} rows={rows} rowKey={r => r.key} persistKey={pk}
         leftHeader={mode === 'rules' ? 'Rule' : mode === 'tasks' ? 'Task' : 'Rule or task'} leftWidth={mode === 'rules' ? 170 : mode === 'both' ? 200 : 180} leftSort={r => r.title.toLowerCase()} searchText={r => `${r.title} ${r.page} ${r.kind} ${r.who} ${r.tasks.map(b => b.title).join(' ')} ${r.rule?.text ?? ''}`}
         // The whole rule (or task), wrapped over as many lines as it needs; the row is as tall as the longer of that and its stacked tasks.

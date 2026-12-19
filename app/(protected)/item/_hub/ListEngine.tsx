@@ -939,9 +939,9 @@ function ReminderSheet({ row, onSave, onClose }: { row: TodoRow; onSave: (type: 
 
 // A list of choices in a sheet (several can be picked), for the To do table's settings cells.
 // One sheet for several similar settings (18 Dec 2026): the owner changes the fields and taps Save; only the fields that changed are passed on. A staff member never gets one.
-type FField = { key: string; label: string; kind: 'text' | 'area' | 'number' | 'select' | 'tick' | 'date' | 'time' | 'days' | 'multi' | 'button' | 'note'; value?: string | boolean | string[]; options?: [string, string][]; hint?: string; onClick?: () => void; hide?: boolean }
+export type FField = { key: string; label: string; kind: 'text' | 'area' | 'number' | 'select' | 'tick' | 'date' | 'time' | 'days' | 'multi' | 'button' | 'note'; value?: string | boolean | string[]; options?: [string, string][]; hint?: string; onClick?: () => void; hide?: boolean }
 type FVal = string | boolean | string[]
-function FormSheet({ title, fields, onSave, onClose }: { title: string; fields: FField[]; onSave: (v: Record<string, FVal>, changed: string[]) => Promise<string | null>; onClose: () => void }) {
+export function FormSheet({ title, fields, onSave, onClose }: { title: string; fields: FField[]; onSave: (v: Record<string, FVal>, changed: string[]) => Promise<string | null>; onClose: () => void }) {
   const init = () => Object.fromEntries(fields.filter(f => f.kind !== 'button').map(f => [f.key, f.value ?? (f.kind === 'tick' ? false : f.kind === 'days' || f.kind === 'multi' ? [] : '')])) as Record<string, FVal>
   const [v, setV] = useState<Record<string, FVal>>(init)
   const [first] = useState<Record<string, FVal>>(init)
