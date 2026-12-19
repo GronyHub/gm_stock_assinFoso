@@ -240,6 +240,9 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
                     // The Team's shared pages on the bottom bar (14 Dec 2026): Everyone, then each person (the owner and Joe), or the person themselves (staff).
                     const me = String(username ?? '').toLowerCase(), boss = !!isOwnerOrJoe
                     const pt = (key: string) => (w: string) => <StaffMemberPersonalTab key={w + key} hideTabs staffName={w} initialTab={key as never} username={h.username} role={h.role} canManage={h.canManage} staffRoster={STAFF_ROSTER} routablePages={h.routablePages} categoryIds={h.fixedCategoryIds} />
+    const team = (k: string) => waitingSections({ person: '', self: me, canManage: true }).find(x => x.key === k)?.node ?? null
+    const one = (w: string, k: string) => waitingSections({ person: w, self: me, canManage: boss || !!canManage }).find(x => x.key === k)?.node ?? <p className="p-3 text-sm text-gray-500">Nothing to show here.</p>
+                    const seeAs = (w: string) => (boss && w !== me ? <button type="button" title={`See the app as ${staffLabel(w)}`} aria-label={`See the app as ${staffLabel(w)}`} onClick={() => { void fetch('/api/impersonate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: w }) }).then(r => { if (r.ok) window.location.href = '/item' }) }} className="shrink-0 rounded-full bg-amber-100 px-1.5 text-[12px] leading-5">👁</button> : null)
                     if (shop.tab === 'b:done') return <WhoPage key="d" id="b:done" title="Done" me={me} boss={boss} everyone={<TodayContent />} person={pt('done')} />
                     if (shop.tab === 'b:points') return <WhoPage key="p" id="b:points" title="Points" me={me} boss={boss} everyone={boss ? <iframe key="pen" src="/penalties" title="Penalty Points" className="h-[75vh] w-full border-0" /> : null} person={pt('violations')} />
                     // The old Rules tab (b:rules) shows Rules and tasks (15 Dec 2026), so an old link still lands somewhere useful.
@@ -250,6 +253,11 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
                     if (shop.tab === 'b:advertfiles') return <><ChipLine title="Adverts" items={[]} cur="" onPick={() => {}} todo={ADVERT_PAGES} /><AdvertFilesPage /></>
                     if (shop.tab === 'b:shopchecks') return <><ChipLine title="Shop checks" items={[]} cur="" onPick={() => {}} /><ShopChecksPage /></>
                     if (shop.tab === 'b:training') return <WhoPage key="t" id="b:training" title="Training" me={me} boss={boss} everyone={<HubTrainingList mgr={boss} me={me} />} person={w => <TrainingRecords key={w + 'tr'} person={w} canRecord={boss} />} />
+                    // The rest of the Team's pages on the bottom bar (14 Dec 2026): Tasks, Summary, Meeting and Guide. Their branches were lost in an earlier cleanup (04d396b), which left them blank.
+                    if (shop.tab === 'b:tasks') return <WhoPage key={'k' + pickTick} id="b:tasks" title="Tasks" me={me} boss={boss} end={seeAs} everyone={boss ? team('tasks') : null} person={w => (w === me ? <PersonWaiting /> : <PersonWaiting forName={w} />)} />
+                    if (shop.tab === 'b:summary') return <WhoPage key="s" id="b:summary" title="Summary" me={me} boss={boss} everyone={boss ? team('summary') : null} person={w => <PersonSummary key={w} who={w} />} />
+                    if (shop.tab === 'b:meeting') return <WhoPage key="m" id="b:meeting" title="Meeting" me={me} boss={boss} everyone={boss ? team('meeting') : null} person={pt('meeting')} />
+                    if (shop.tab === 'b:guide' && boss) return <><ChipLine title="Guide" items={[]} cur="" onPick={() => {}} />{team('guide')}</>
                     return null
                   })()}
                   {shop.tab === 'penalties' && <iframe key="v" src="/penalties" title="Penalty Points" className="h-full w-full border-0" />}
