@@ -340,6 +340,17 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
     dropJson(`/api/page-laws?cats=${encodeURIComponent(lawCats)}`); reloadLaws()
     return null
   }
+  // A task added by hand from the To do table (19 Dec 2026): a recurring task under this page's first topic, with the one violation line the server asks for.
+  const makeNewTask = async (v: { title: string; text: string; assignment: string; frequency: string; days: string[]; time: string; minutes: number | null; breaks: string; points: number }): Promise<string | null> => {
+    const m = await import('../../laws/LawsClient'), m0 = lawAreaList[0]?.match[0]
+    if (!m0) return 'This page has no topic to keep a task under.'
+    const d = { ...m.lawBlank(m0.cat), subcategory: m0.subs?.[0] ?? '', law_type: 'recurring', title: v.title, text: v.text, assignment: v.assignment, frequency: v.frequency, days: v.days, law_time: v.time, minutes: v.minutes }
+    const r = await fetch('/api/page-laws', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...d, violations: [{ text: v.breaks, points: v.points, by: 'staff' }] }) }).catch(() => null)
+    const j = await r?.json().catch(() => ({})) as { error?: string } | undefined
+    if (!r || !r.ok) return j?.error ?? 'Could not add the task.'
+    dropJson(`/api/page-laws?cats=${encodeURIComponent(lawCats)}`); reloadLaws()
+    return null
+  }
   const [rulesOpen, setRulesOpen] = useState(false)
   const [detailLaw, setDetailLaw] = useState<FullLaw | null>(null)   // the shared details card (ⓘ)
   // The owner's pages quietly note which flag laws a flag already shows by itself, so the Law book can list the ones still unlinked.
@@ -663,7 +674,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
                 {shownExtras.length > 0 && openBtn('extras', <>{p.extrasLabel ? p.extrasLabel.charAt(0) + p.extrasLabel.slice(1).toLowerCase() : 'Elsewhere'} {shownExtras.length}</>, false, 'red', 'Fix tasks that are fixed on other pages: tap one to open that page')}
                 {p.chipTools}
                 {panel}
-                {todoOpen && typeof document !== 'undefined' && createPortal(<TodoTable pageName={Array.from(herePages)[0]} onMake={makeTask} onAddRule={lawAreaList.length ? makeRule : undefined} renderVoice={k => { const c = p.chips.find(x => x.key === k); return c ? howPanel(c) : null }} canEdit={owner} onChanged={() => { reloadHow(); dropJson('/api/flag-owners'); reloadOwners(); dropJson(`/api/page-laws?cats=${encodeURIComponent(lawCats)}`); reloadLaws(); dropJson('/api/rule-links?pages=1'); reloadOv() }} rows={todoRows} onClose={() => setTodoOpen(false)} onPick={k => { setFilter(k); setTodoOpen(false) }} onInfo={r => { const chip = r.chipKey ? p.chips.find(c => c.key === r.chipKey) : undefined; if (r.law || chip) setLawCard({ law: r.law ?? null, chip }) }} />, document.body)}
+                {todoOpen && typeof document !== 'undefined' && createPortal(<TodoTable pageName={Array.from(herePages)[0]} onMake={makeTask} onAddRule={lawAreaList.length ? makeRule : undefined} onAddTask={lawAreaList.length ? makeNewTask : undefined} renderVoice={k => { const c = p.chips.find(x => x.key === k); return c ? howPanel(c) : null }} canEdit={owner} onChanged={() => { reloadHow(); dropJson('/api/flag-owners'); reloadOwners(); dropJson(`/api/page-laws?cats=${encodeURIComponent(lawCats)}`); reloadLaws(); dropJson('/api/rule-links?pages=1'); reloadOv() }} rows={todoRows} onClose={() => setTodoOpen(false)} onPick={k => { setFilter(k); setTodoOpen(false) }} onInfo={r => { const chip = r.chipKey ? p.chips.find(c => c.key === r.chipKey) : undefined; if (r.law || chip) setLawCard({ law: r.law ?? null, chip }) }} />, document.body)}
                 {sortList.length > 0 && <button type="button" onClick={() => setSortOpen(o => !o)} aria-haspopup="listbox" aria-expanded={sortOpen} className={`chip-xs max-w-[7rem] shrink-0 truncate whitespace-nowrap rounded-full border px-2 text-[11px] font-bold leading-[20px] ${sort ? 'border-blue-500 bg-blue-50 text-blue-800' : 'border-gray-300 bg-white text-gray-700'}`}>↕ {(() => { const o = sortList.find(x => x.key === sort?.key); return o ? `${o.label} ${sort!.dir === -1 ? '▼' : '▲'}` : sort ? 'Sorted' : 'Sort' })()} ▾</button>}
               </div>
             )
@@ -722,7 +733,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
         {/* The frozen columns never scroll, so a swipe to the right on them is what opens the laws; the scrolling columns only ever scroll. */}
         <div className="shrink-0" style={{ width: W_ALL }} onTouchStart={ev => { drag.current = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, done: false } }} onTouchMove={ev => { const d = drag.current; if (!d || d.done || !(p.lawsArea || p.onFrozenSwipe || p.sidePage)) return; const dx = ev.touches[0].clientX - d.x, dy = Math.abs(ev.touches[0].clientY - d.y); if (dy >= 30) return; if (dx > 60) { d.done = true; if (p.lawsArea && !p.noLawsPage) setLawsPage(true); else p.onFrozenSwipe?.(1) } else if (dx < -60) { d.done = true; if (p.sidePage) openSide(); else p.onFrozenSwipe?.(-1) } }} onTouchEnd={() => { drag.current = null }}>
           {visible.slice(0, shown).map(({ row: r, depth, band }, i) => (
-            <div key={p.rowKey(r)} {...(band ? { 'data-gband': p.rowKey(r) } : {})} onClick={() => rowTap(r)} {...(p.rowProps?.(r) ?? {})} style={p.rowHeight ? { height: p.rowHeight(r, pages[pageIdx]?.keys ?? [], pageW) } : undefined} className={`flex ${p.rowHeight ? '' : 'h-6'} cursor-pointer select-none items-center ${band ? 'border-y-2 border-red-500 bg-slate-100' : 'border-b border-slate-200'} text-[11px] [-webkit-touch-callout:none] active:bg-blue-100 ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
+            <div key={p.rowKey(r)} {...(band ? { 'data-gband': p.rowKey(r) } : {})} onClick={() => rowTap(r)} {...(p.rowProps?.(r) ?? {})} style={p.rowHeight ? { height: p.rowHeight(r, pages[pageIdx]?.keys ?? [], pageW) } : undefined} className={`flex ${p.rowHeight ? '' : 'h-6'} cursor-pointer select-none items-center ${band ? 'border-y-2 border-red-500 bg-slate-100 [&>:first-child]:!text-red-600 [&>:first-child_*]:!text-red-600' : 'border-b border-slate-200'} text-[11px] [-webkit-touch-callout:none] active:bg-blue-100 ${p.rowFill?.(r, i) ?? (i % 2 === 0 ? 'bg-white' : 'bg-slate-100')}`}>
               {frozenCols.length === 0
                 ? p.leftCell(r, i, { depth, hasChildren: kids(r).length > 0, expanded: isOpen(r), toggle: () => toggleKey(p.rowKey(r)) })
                 : <>
@@ -1357,7 +1368,7 @@ const POS_SHORT: Record<string, string> = { ceo: 'CEO', manager: 'Mgr', opener: 
 const POSITIONS: [string, string][] = [['ceo', 'CEO'], ['manager', 'Manager'], ['opener', 'Opener'], ['closer', 'Closer'], ['staff', 'All staff']]
 const iniOf = (n: string) => { const t = n.trim(); return !t ? '' : /^j/i.test(t) ? t.charAt(0).toUpperCase() + t.slice(1, 2).toLowerCase() : t.charAt(0).toUpperCase() }
 const staffIni = (who: string) => (!who ? '' : /^(all|everyone|staff)/i.test(who.trim()) ? 'All' : who.split(/\s*[·,]\s*/).map(x => iniOf(x.replace(/^(manager|ceo|opener|closer)\s+/i, ''))).filter(Boolean).join('·'))
-export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, renderVoice, onMake, onAddRule, pageName }: { pageName?: string; onAddRule?: (v: { title: string; text: string; breaks: string; points: number }) => Promise<string | null>; onMake?: (chipKey: string) => Promise<string | null>; rows: TodoRow[]; onClose: () => void; onPick: (chipKey: string) => void; onInfo: (r: TodoRow) => void; canEdit: boolean; onChanged: () => void; renderVoice?: (chipKey: string) => ReactNode }) {
+export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, renderVoice, onMake, onAddRule, onAddTask, pageName }: { pageName?: string; onAddTask?: (v: { title: string; text: string; assignment: string; frequency: string; days: string[]; time: string; minutes: number | null; breaks: string; points: number }) => Promise<string | null>; onAddRule?: (v: { title: string; text: string; breaks: string; points: number }) => Promise<string | null>; onMake?: (chipKey: string) => Promise<string | null>; rows: TodoRow[]; onClose: () => void; onPick: (chipKey: string) => void; onInfo: (r: TodoRow) => void; canEdit: boolean; onChanged: () => void; renderVoice?: (chipKey: string) => ReactNode }) {
   // Tap a row: the list of items to correct. Hold it: its settings card. A task with nothing open is crossed out.
   const press = useRef<{ t: ReturnType<typeof setTimeout> | null; fired: boolean; x: number; y: number; left: boolean }>({ t: null, fired: false, x: 0, y: 0, left: false })
   const stop = () => { if (press.current.t) { clearTimeout(press.current.t); press.current.t = null } }
@@ -1715,7 +1726,17 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
   })()
   return (
     <div className="fixed inset-0 z-[80] flex flex-col bg-white" role="dialog" aria-label="To do">
-      <div className="flex items-center gap-2 bg-slate-800 px-3 py-1 text-white"><span className="min-w-0 flex-1 text-[13px] font-bold">✅ To do</span>{canEdit && onAddRule && <button type="button" onClick={() => setForm({ title: 'Add a rule', fields: [
+      <div className="flex items-center gap-2 bg-slate-800 px-3 py-1 text-white"><span className="min-w-0 flex-1 text-[13px] font-bold">✅ To do</span>{canEdit && onAddTask && <button type="button" onClick={() => setForm({ title: 'Add a task', fields: [
+        { key: 'title', label: 'Short name', kind: 'text', value: '' },
+        { key: 'text', label: 'What must be done', kind: 'area', value: '' },
+        { key: 'assignment', label: 'Who does it', kind: 'select', value: 'staff', options: [['staff', 'Any staff member on shift'], ['managers', 'The manager (Joe)'], ['ceo', 'The CEO (Grony)'], ['opener', 'The opener (first in)'], ['closer', 'The closer (last out)'], ['everyone', 'Everyone clocked in']] },
+        { key: 'frequency', label: 'How often', kind: 'select', value: 'daily', options: [['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']] },
+        { key: 'days', label: 'On which days', kind: 'days', value: [], options: DAY_CODES.map(d => [d, d.toUpperCase()] as [string, string]), hint: 'None chosen: every day.' },
+        { key: 'time', label: 'At what time', kind: 'time', value: '', hint: 'Empty: no set time (it then shows as Not scheduled).' },
+        { key: 'minutes', label: 'Minutes it takes', kind: 'number', value: '' },
+        { key: 'breaks', label: 'What counts as not done', kind: 'text', value: 'Not done', hint: 'One line.' },
+        { key: 'points', label: 'Penalty points if it is not done', kind: 'number', value: '1', hint: '0 means no penalty.' },
+      ], onSave: async v => { const text = String(v.text ?? '').trim(), breaks = String(v.breaks ?? '').trim(), pts = Math.round(Number(v.points)), mins = Math.round(Number(v.minutes)), time = String(v.time ?? '').trim(); if (!text) return 'Write what must be done.'; if (!breaks) return 'Say what counts as not done.'; if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return 'Write the time like 09:30.'; return onAddTask({ title: String(v.title ?? '').trim(), text, assignment: String(v.assignment ?? 'staff'), frequency: String(v.frequency ?? 'daily'), days: (v.days as string[]) ?? [], time, minutes: Number.isFinite(mins) && mins > 0 ? mins : null, breaks, points: Number.isFinite(pts) && pts >= 0 && pts <= 20 ? pts : 1 }).then(e => { if (!e) onChanged(); return e }) } })} className="chip-xs !min-h-0 rounded-full border border-white/60 px-3 text-[11px] font-bold leading-5">＋ Task</button>}{canEdit && onAddRule && <button type="button" onClick={() => setForm({ title: 'Add a rule', fields: [
         { key: 'title', label: 'Short name', kind: 'text', value: '' },
         { key: 'text', label: 'The rule, in plain words', kind: 'area', value: '' },
         { key: 'breaks', label: 'What breaks it', kind: 'text', value: '', hint: 'One line that says exactly what counts as breaking the rule.' },
