@@ -18,6 +18,12 @@ export const COLUMN_FIXES: Record<string, ColumnFix> = {
 export type ConfirmCfg = { on: boolean; days: number; perDay: number }   // days: a confirmation expires after this many (0 = never); perDay: at most this many items to check a day (0 = no limit)
 export type ColumnFixCfg = { off: string[]; on: string[]; confirm?: Record<string, ConfirmCfg> }
 export const DEFAULT_CONFIRM: Record<string, ConfirmCfg> = { egrp: { on: true, days: 0, perDay: 0 }, esp: { on: true, days: 0, perDay: 0 }, ptype: { on: false, days: 180, perDay: 20 } }
+// The Live column each fix task is centred on, by the fix's chip key (shown in the Column column of the Tasks page and in the To do table's left cell).
+export const CHIP_COLUMN_LABEL: Record<string, string> = {
+  nosp: 'SP', spok: 'SP', nogrp: 'Group', grpok: 'Group', tpok: 'Type', svc: 'Type', due: 'Count', neg: 'Count', over90: 'Count', never: 'Count',
+  cost: 'ACP', nocp: 'ACP', acpeq: 'ACP', vcp: 'ACP', loss: 'Net', gain: 'Net', empty: 'Ledger', notes: 'Ledger', dup: 'Item', review: 'Item', alias: 'Alias', nophoto: 'Photo',
+  short: 'Left', dead: 'Sold', gmcstock: 'GMC', pack: 'GMC', unlinked: 'Sale', unkqty: 'Sale', below: 'Sale',
+}
 // The fix tasks and checks that belong to a column: their settings live on the column, not on the task's own card.
 export const COLUMN_OF_CHIP: Record<string, string> = { due: 'eint', grpok: 'egrp', spok: 'esp', tpok: 'ptype', ...Object.fromEntries(Object.entries(COLUMN_FIXES).filter(([, f]) => f.chip).map(([k, f]) => [f.chip, k])) }
 
