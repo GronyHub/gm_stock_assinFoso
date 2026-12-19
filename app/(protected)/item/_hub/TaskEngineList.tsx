@@ -23,8 +23,11 @@ export type TaskLine = {
 }
 const dash = <span className="text-gray-300">—</span>
 // How a task is done (19 Dec 2026): a yes or no tap on its own row (swept the shop, laminator off), a form (a question, persons, a note), work on a page of the app (count, no cost price, no photo), or only to read.
-export const howOfItem = (i: { key: string; tile?: { kind: string } | null; href?: string; hub?: string }): 'Tap' | 'Form' | 'Page' | 'Info' =>
-  i.tile ? (i.tile.kind === 'tap' ? 'Tap' : 'Form') : /(?:^|:)flag-[^-]+-/.test(i.key) || i.href || i.hub ? 'Page' : 'Info'
+// The bottom-bar page a task's page name stands for: a target, a weekly tick or a check on that page opens it (19 Dec 2026).
+const BAR_OF_PAGE: Record<string, string> = { count: 'count', counts: 'count', live: 'live', 'sales log': 'log', time: 'times', rota: 'rota', customers: 'customers', vendors: 'vendors', orders: 'orders', bills: 'bills', adverts: 'b:advertfiles', video: 'b:advertfiles', 'audio adverts': 'b:advertfiles', 'shop checks': 'b:shopchecks', 'cash left': 'cash', profit: 'profit' }
+export const barTabOfPage = (page?: string): string | undefined => (page ? BAR_OF_PAGE[page.trim().toLowerCase()] : undefined)
+export const howOfItem = (i: { key: string; tile?: { kind: string } | null; href?: string; hub?: string; page?: string }): 'Tap' | 'Form' | 'Page' | 'Info' =>
+  i.tile ? (i.tile.kind === 'tap' ? 'Tap' : 'Form') : /(?:^|:)flag-[^-]+-/.test(i.key) || i.href || i.hub || barTabOfPage(i.page) ? 'Page' : 'Info'
 // The column of the page a fix task is solved in, from the fix's key in the task's own key.
 export const columnOfItem = (i: { key: string }): string | undefined => { const fk = /(?:^|:)flag-[^-]+-(.+)$/.exec(i.key)?.[1]; return fk ? CHIP_COLUMN_LABEL[LAW_TO_CHIP[fk] ?? fk] : undefined }
 const HOW_TONE: Record<string, string> = { Tap: 'bg-green-100 text-green-800', Form: 'bg-blue-100 text-blue-800', Page: 'bg-indigo-100 text-indigo-800', Info: 'bg-gray-100 text-gray-600' }

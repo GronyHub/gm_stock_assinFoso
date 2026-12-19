@@ -5,7 +5,7 @@ import type { MyDayItem } from '@/lib/myDay'
 import ClockNotices from '@/components/ClockNotices'
 import PenaltyDecisions from '@/components/PenaltyDecisions'
 import ClockApprovals from '@/components/ClockApprovals'
-import TaskEngineList, { lineOf, howOfItem, columnOfItem } from '@/app/(protected)/item/_hub/TaskEngineList'
+import TaskEngineList, { lineOf, howOfItem, columnOfItem, barTabOfPage } from '@/app/(protected)/item/_hub/TaskEngineList'
 import TaskTile, { openTaskCard, TaskRow, TaskTable, DensityToggle, tileGrid, useTileDensity, type TileDensity } from '@/components/TaskTile'
 
 
@@ -52,18 +52,21 @@ export default function MyDayClient({ onNavigate, forName = '', lens = 'todo', t
   const viewing = !!who || everyone   // someone else's rows: tap opens where it is read, nothing is answered here
   // Every task opens where it is solved (19 Dec 2026): a fix task opens its rows on the list, a task with a form or a page opens that, and anything else opens its card, so a tap is never dead.
   const flagKeyOf = (i: MyDayItem) => /(?:^|:)flag-[^-]+-(.+)$/.exec(i.key)?.[1]
-  const canTap = (i: MyDayItem) => !!(flagKeyOf(i) || i.lawId || (viewing ? (taskId(i) || i.href) : (i.href || i.hub)))
+  const barOf = (i: MyDayItem) => (i.tile ? undefined : barTabOfPage(i.page))   // a target or a weekly tick opens the page it is worked on
+  const openBar = (k: string) => (window.parent !== window ? window.parent : window).dispatchEvent(new CustomEvent('open-bar-tab', { detail: { key: k } }))
+  const canTap = (i: MyDayItem) => !!(flagKeyOf(i) || barOf(i) || i.lawId || (viewing ? (taskId(i) || i.href) : (i.href || i.hub)))
   const go = (i: MyDayItem) => {
     if (onNavigate) { onNavigate(i); return }
     const fk = flagKeyOf(i)
     if (viewing) {
       const t = taskId(i)
-      if (t) open(`/todo?tile=${t}`); else if (fk) (window.parent !== window ? window.parent : window).postMessage({ type: 'open-flag', key: fk }, window.location.origin); else if (i.href) open(i.href); else if (i.lawId) openTaskCard(`/laws?law=${i.lawId}`)
+      if (t) open(`/todo?tile=${t}`); else if (fk) (window.parent !== window ? window.parent : window).postMessage({ type: 'open-flag', key: fk }, window.location.origin); else if (i.href) open(i.href); else if (barOf(i)) openBar(barOf(i)!); else if (i.lawId) openTaskCard(`/laws?law=${i.lawId}`)
       return
     }
     if (i.hub) window.parent.postMessage({ type: 'open-personal', tab: i.hub }, window.location.origin)
     else if (fk) (window.parent !== window ? window.parent : window).postMessage({ type: 'open-flag', key: fk }, window.location.origin)
     else if (i.href) window.location.href = i.href
+    else if (barOf(i)) openBar(barOf(i)!)
     else if (i.lawId) openTaskCard(`/laws?law=${i.lawId}`)
   }
   // A checklist task on today's list is recorded on its own line: your own always; someone else's only by the owner or Joe (saved as ticked for them).

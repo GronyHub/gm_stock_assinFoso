@@ -77,6 +77,9 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
   // Without a saved setting, the order above applies, and the tabs marked lock are the owner-only ones.
   const bb = useBottomBar()
   const hiddenTabs = bb?.hidden ?? DEFAULT_HIDDEN_TABS   // Shop checks and Adverts are hidden until the owner saves a Bottom bar setting that shows them
+  // A task on the Tasks list asks for a bottom-bar page by its key (19 Dec 2026): the bar's own button does the opening.
+  const barRef = useRef(allTabs); barRef.current = allTabs
+  useEffect(() => { const f = (e: Event) => { const k = String((e as CustomEvent).detail?.key ?? ''); const t = barRef.current.find(x => x.key === k); if (t) { window.dispatchEvent(new Event('close-team')); t.go() } }; window.addEventListener('open-bar-tab', f); return () => window.removeEventListener('open-bar-tab', f) }, [])
   const ownerOnly = new Set(bb?.ownerOnly ?? allTabs.filter(t => t.lock).map(t => t.key))
   const pos = (k: string, i: number) => { const j = bb?.order.indexOf(k) ?? -1; return j >= 0 ? j : 1000 + i }
   const tabs: Tab[] = allTabs.map((t, i) => ({ t: { ...t, lock: ownerOnly.has(t.key) }, i }))
