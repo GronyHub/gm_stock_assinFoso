@@ -352,6 +352,8 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   // Holding a column's header (owner and Joe) opens the task card of the fix task behind it, with the column's own settings inside: the one place for the column.
   const [colSheet, setColSheet] = useState<string | null>(null)
   const [todoOpen, setTodoOpen] = useState(false)   // the To do page: a table like Rules and tasks (16 Dec 2026)
+  // The page's 📜 button (PageGuide) asks for this list's To do table; a list that holds that area answers it (19 Dec 2026). A page with no list falls back to the old sheet.
+  useEffect(() => { const f = (e: Event) => { const d = (e as CustomEvent).detail as { area?: string; handled?: boolean } | undefined; if (d?.area && p.lawsArea && p.lawsArea.split(',').includes(d.area)) { d.handled = true; setTodoOpen(true) } }; window.addEventListener('open-todo', f); return () => window.removeEventListener('open-todo', f) }, [p.lawsArea])
   const colEvt = useRef<(e: Event, forceCol?: string) => void>(() => {})
   colEvt.current = (e: Event, forceCol?: string) => {
     if (!owner) return
