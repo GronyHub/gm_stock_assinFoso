@@ -45,7 +45,8 @@ async function recordTap(tileId: number, value: 'Done' | 'Not done', extra: { no
 }
 const btn = '!min-h-0 !min-w-0 h-[18px] shrink-0 rounded px-1.5 text-[11px] font-bold leading-[18px]'   // the phone rule makes every button 36px tall: these sit inside a 22px row
 // The two groups of a person's list (19 Dec 2026, owner): daily tasks (tasks, fix tasks, clock, not scheduled, anything else) and weekly targets (targets and weekly ticks).
-const groupOf = (k?: string) => (/target|weekly/i.test(k ?? '') ? 'Weekly targets' : 'Daily tasks')
+const groupOf = (r: { kind?: string; rank?: number }) => (/target|weekly/i.test(r.kind ?? '') ? 'Weekly targets' : r.rank === 0 ? 'Overdue tasks' : 'Daily routines')
+const GROUP_ORDER = ['Overdue tasks', 'Daily routines', 'Weekly targets']
 const mins = (t: string) => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : 9999 }
 const SORTS: SortOption[] = [
   { id: 'time', label: 'Time', hint: 'earliest first', key: 'time', dir: 1 },
@@ -85,7 +86,7 @@ const page = (title: string, line: string, keys: string[], wide = false): Engine
 export default function TaskEngineList({ rows, hideWho, persistKey, emptyText, onChanged, tools, bands }: { rows: TaskLine[]; hideWho?: boolean; persistKey: string; emptyText?: string; onChanged?: () => void; tools?: ReactNode; bands?: boolean }) {
   const noWhoCol = hideWho || bands
   const whoPos = new Map<string, number>(); rows.forEach(r => { const w = r.who ?? ''; if (!whoPos.has(w)) whoPos.set(w, whoPos.size) })
-  const sorted = [...rows].sort((a, b) => (bands ? (whoPos.get(a.who ?? '') ?? 0) - (whoPos.get(b.who ?? '') ?? 0) : groupOf(a.kind).localeCompare(groupOf(b.kind))) || (a.rank ?? 2) - (b.rank ?? 2) || kindRank(a.kind) - kindRank(b.kind) || mins(a.time) - mins(b.time))
+  const sorted = [...rows].sort((a, b) => (bands ? (whoPos.get(a.who ?? '') ?? 0) - (whoPos.get(b.who ?? '') ?? 0) : GROUP_ORDER.indexOf(groupOf(a)) - GROUP_ORDER.indexOf(groupOf(b))) || (a.rank ?? 2) - (b.rank ?? 2) || kindRank(a.kind) - kindRank(b.kind) || mins(a.time) - mins(b.time))
   changed = onChanged
   const canAct = rows.some(r => r.act)
   const pages = [
@@ -110,10 +111,10 @@ export default function TaskEngineList({ rows, hideWho, persistKey, emptyText, o
     <ListEngine<TaskLine> searchToggle chipsSlotId={`tl-chips-${persistKey}`} titleExtra={<><span id={`tl-chips-${persistKey}`} className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]" />{tools}</>} noFlagsColumn noLawsPage chips={chips} chipsOneLine levelLabels={{ status: 'STATUS', kind: 'KIND', from: 'FROM', who: 'WHO' }} sortOptions={SORTS} rows={sorted} rowKey={r => r.key} persistKey={persistKey}
       leftHeader="Task" leftWidth={140} leftSort={r => r.title.toLowerCase()} searchText={r => `${r.title} ${r.from ?? ''} ${r.kind ?? ''} ${r.who ?? ''}`}
       leftCell={r => (r.band != null
-        ? <span className="block min-w-0 truncate bg-slate-100 pl-1.5 text-[10px] font-extrabold uppercase tracking-wide leading-[14px] text-[#14213D]">{r.title} · {r.band}</span>
+        ? <span className="block min-w-0 truncate bg-slate-100 pl-1.5 text-[10px] font-extrabold uppercase tracking-wide leading-[14px] text-red-600">{r.title} · {r.band}</span>
         : <span className="line-clamp-2 min-w-0 pl-1.5 pr-1 text-[11px] leading-[12px] text-gray-900">{r.kind ? <span className={`mr-1 rounded px-0.5 text-[8px] font-extrabold uppercase ${kindTone(r.kind)}`}>{kindTag(r.kind)}</span> : null}{r.title}{r.also ? <span className="text-[10px] text-gray-500"> · also {r.also}</span> : null}</span>)}
-      rowHeight={r => (r.band != null ? 14 : r.title.length + (r.also ? 10 : 0) > 34 ? 28 : 22)}
-      {...(!bands ? { groupKey: (r: TaskLine) => groupOf(r.kind), groupRow: (r: TaskLine, n: number): TaskLine => ({ key: `band:${groupOf(r.kind)}`, title: groupOf(r.kind), time: '', status: '', tone: '', band: n }) } : {})}
+      rowHeight={r => (r.band != null ? 18 : r.title.length + (r.also ? 10 : 0) > 34 ? 28 : 22)}
+      {...(!bands ? { groupKey: (r: TaskLine) => groupOf(r), groupRow: (r: TaskLine, n: number): TaskLine => ({ key: `band:${groupOf(r)}`, title: groupOf(r), time: '', status: '', tone: '', band: n }) } : {})}
       {...(bands ? { groupKey: (r: TaskLine) => r.who ?? '', groupRow: (r: TaskLine, n: number): TaskLine => ({ key: `band:${r.who ?? ''}`, title: r.who ?? '', time: '', status: '', tone: '', band: n }) } : {})}
       cols={COLS} pages={pages} onRowClick={r => r.onOpen?.()} emptyText={emptyText ?? 'Nothing here.'} />
   )
