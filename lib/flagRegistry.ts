@@ -57,4 +57,6 @@ export const FLAGS: FlagDef[] = [
   { key: 'cust_missing', label: 'Customers missing details', page: 'customers', list: 'extra', law: 'Every customer has a location, phone, email and WhatsApp group.', breaks: 'A customer is left with missing details' },
   { key: 'vend_missing', label: 'Vendors missing details', page: 'vendors', list: 'extra', law: 'Every vendor has a phone and a location.', breaks: 'A vendor is left with missing details' },
 ]
-export const flagOf = (k: string | null | undefined) => FLAGS.find(f => f.key === k)
+// A fix the server can read beyond the registry (SERVER_FIXES) has a small definition of its own, so the Tasks page can list it under the people it is given to.
+const SERVER_FIX_DEFS: Record<string, FlagDef> = { nophoto: { key: 'nophoto', label: 'No photo', page: 'live', list: 'items:nophoto', law: 'Every item has a photo.', breaks: 'An item is left with no photo' } }
+export const flagOf = (k: string | null | undefined) => FLAGS.find(f => f.key === k) ?? (k ? SERVER_FIX_DEFS[k] : undefined)

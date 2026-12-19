@@ -233,6 +233,22 @@ export async function personalDuties(): Promise<Duty[]> {
     } catch { /* leave out */ }
   } catch { /* leave out */ }
   try {
+    // A task given to someone but with no time or minutes has no checklist tile, so it never reached anyone's Tasks page (19 Dec 2026): it is listed here, today only, under the people it falls on, with the reason.
+    {
+      const unsched = await sql`SELECT id, COALESCE(NULLIF(title, ''), text) AS label, assignment FROM page_laws WHERE law_type = 'recurring' AND status = 'live' AND tile_id IS NULL` as unknown as { id: number; label: string; assignment: string | null }[]
+      if (unsched.length) {
+        const { getSetting: gsU } = await import('./shopSettings')
+        const holdU = await gsU<{ ceo: string[]; manager: string[] }>('position_holders', { ceo: ['grony'], manager: ['joe'] }), rrU = await rotaRolesFor(todayKey).catch(() => null), staffU = await (await import('./flagShares')).allStaff().catch(() => [] as string[])
+        for (const l of unsched) {
+          const a = String(l.assignment ?? '').toLowerCase()
+          const who = a.startsWith('person:') ? [a.slice(7)] : a === 'opener' ? [rrU?.opener ?? ''] : a === 'closer' ? [rrU?.closer ?? ''] : a === 'ceo' ? (holdU.ceo ?? []) : a === 'managers' ? (holdU.manager ?? []) : staffU
+          for (const w of who) if (w) out.push({ kind: 'standing', key: `s:unsched:${w.toLowerCase()}:${l.id}`, id: -1, title: `${String(l.label).slice(0, 80)}: no time set`, time: '', due: 24 * 60 + 2, owner: w.toLowerCase(), role: null, category: 'Task', lawType: 'recurring', lawId: l.id, typeLabel: 'Not scheduled', state: 'now', count: 1,
+            detail: 'This task is given to you but has no time or minutes, so it is not on the checklist. The owner sets them in To do, When, Schedule.' })
+        }
+      }
+    }
+  } catch { /* leave out */ }
+  try {
     // Weekly targets: each person's progress this week, as a tile on their own Today.
     const dow = (new Date(`${todayKey}T00:00:00Z`).getUTCDay() + 6) % 7
     for (const p of await (await import('./targets')).targetProgress(todayKey)) {
