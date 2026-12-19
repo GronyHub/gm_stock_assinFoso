@@ -37,6 +37,8 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
     // Rota and Time: the team's shared pages, for everyone, first on the bar (14 Dec 2026). They are only here, not on the Team or person pages.
     { key: 'rota', icon: '🗓️', label: 'Rota', active: here(shop?.tab === 'rota'), go: () => openShop('rota') },
     { key: 'times', icon: '🕐', label: 'Time', active: here(shop?.tab === 'times'), go: () => openShop('times') },
+    // Rules: the company's rules, right after Time (19 Dec 2026, owner).
+    { key: 'b:rules', icon: '📜', label: 'Rules', active: here(shop?.tab === 'b:rules'), go: () => openShop('b:rules') },
     // Count: its own tab for everyone again (14 Dec 2026), right after Rota and Time.
     { key: 'count', icon: '🔢', label: 'Count', active: here(h.countPage || paneActive(lossView === 'counts' || h.inCountTab)), go: page(() => h.openCountList()), line: true },
     ...(canSeeCash ? [

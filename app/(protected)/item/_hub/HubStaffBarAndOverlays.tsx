@@ -26,6 +26,7 @@ import HubAdvertsList from './HubAdvertsList'
 import HubRulesList from './HubRulesList'
 import ShopRota from '../_components/ShopRota'
 import PersonWaiting from '@/components/PersonWaiting'
+import RulebookList from './RulebookList'
 import TeamTaskTools from '@/components/TeamTaskTools'
 import SubPages from './SubPages'
 import AppTasksList from '@/components/AppTasksList'
@@ -250,6 +251,8 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
                     if (shop.tab === 'b:shopchecks') return <><ChipLine title="Shop checks" items={[]} cur="" onPick={() => {}} /><ShopChecksPage /></>
                     if (shop.tab === 'b:training') return <WhoPage key="t" id="b:training" title="Training" me={me} boss={boss} everyone={<HubTrainingList mgr={boss} me={me} />} person={w => <TrainingRecords key={w + 'tr'} person={w} canRecord={boss} />} />
                     // The rest of the Team's pages on the bottom bar (14 Dec 2026): Tasks, Summary, Meeting and Guide. Their branches were lost in an earlier cleanup (04d396b), which left them blank.
+                    // Rules (19 Dec 2026): the company's rules, each with the task or tasks that keep it. Rules are added from the To do table of the page they belong to (＋ Rule).
+                    if (shop.tab === 'b:rules') return <WhoPage key="rl" id="b:rules" title="Rules" me={me} boss={boss} everyone={<RulebookList mode="rules" boss={boss} />} person={w => <RulebookList key={w} mode="rules" person={w} boss={boss} />} />
                     if (shop.tab === 'b:summary') return <WhoPage key="s" id="b:summary" title="Summary" me={me} boss={boss} everyone={boss ? team('summary') : null} person={w => <PersonSummary key={w} who={w} />} />
                     if (shop.tab === 'b:meeting') return <WhoPage key="m" id="b:meeting" title="Meeting" me={me} boss={boss} everyone={boss ? team('meeting') : null} person={pt('meeting')} />
                     if (shop.tab === 'b:guide' && boss) return <><ChipLine title="Guide" items={[]} cur="" onPick={() => {}} />{team('guide')}</>
