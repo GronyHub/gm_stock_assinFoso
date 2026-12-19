@@ -161,12 +161,13 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const FW = frozenCols.reduce((s, x) => s + x.col.w, 0)
   const W_ALL = W_LEFT + FW
   const [filter, setFilter] = useState('all')
+  const chipAsked = useRef<string | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
   // A fix task opened from elsewhere (a Waiting tile, the checklist): show its rows. The key may be the chip's own or the flag law's (mapped by flagKeyMap).
   useEffect(() => {
     const match = (k: string): string | null => p.chips.some(c => c.key === k) ? k : p.flagKeyMap?.[k] && p.chips.some(c => c.key === p.flagKeyMap![k]) ? p.flagKeyMap[k] : null
-    const first = takeChip(match); if (first) setFilter(first)
-    const on = (e: Event) => { const c = takeChip(match); if (c) setFilter(c); void e }
+    const first = takeChip(match); if (first) { chipAsked.current = first; setFilter(first) }   // a fix asked for from elsewhere wins over the filter this list remembers
+    const on = (e: Event) => { const c = takeChip(match); if (c) { chipAsked.current = c; setFilter(c) }; void e }
     window.addEventListener('engine-chip', on)
     return () => window.removeEventListener('engine-chip', on)
   }, [p.chips, p.flagKeyMap]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -492,7 +493,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
       const raw = sessionStorage.getItem('gm:list:' + p.persistKey)
       if (raw) {
         const s = JSON.parse(raw) as { f?: string; s?: { key: string; dir: 1 | -1 } | null; o?: boolean; p?: number; v?: string | null }
-        if (s.f && s.f !== 'all') { skipReset.current = true; setFilter(s.f) }
+        if (s.f && s.f !== 'all' && !chipAsked.current) { skipReset.current = true; setFilter(s.f) }   // not when a fix was just asked for (a Tasks page tap): that one stays
         if (s.s !== undefined) setSort(s.s)
         if (s.o !== undefined) { setAllOpen(!!s.o); setOpenKeys(new Set()) }
         if (s.v) setView(s.v)
