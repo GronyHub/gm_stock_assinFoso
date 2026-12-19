@@ -12,7 +12,7 @@ export const TRAINING_GROUPS: { group: string; pages: string[] }[] = [
   { group: 'Bottom bar', pages: ['Rota', 'Time', 'Count', 'Live', 'Item 360', 'Sales Log', 'Customers', 'Customer relationship', 'Vendors', 'Orders', 'Bills', 'Non Prop. Exp.', 'Prop. Exp.', 'Cash left', 'Profit', 'GDS LOSS',
     'Shop checks', 'Arrangement', 'Cleanliness', 'Customer display', 'Equipment', 'Repair works', 'Security', 'Unfortunate events',
     'Adverts', 'Audio adverts', 'Facebook', 'TikTok', 'WhatsApp adverts', 'YouTube', 'Video', 'Search',
-    'Done', 'Points', 'Rules and tasks', 'Training', 'Tasks', 'Summary', 'Meeting', 'Guide'] },
+    'Done', 'Points', 'Training', 'Summary', 'Meeting', 'Guide'] },
   { group: 'Other pages', pages: ['Cuttings', 'Item photos'] },
 ]
 const DEFAULTS: Record<string, string[]> = {

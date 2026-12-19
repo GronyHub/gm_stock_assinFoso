@@ -328,6 +328,18 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
     dropJson(`/api/page-laws?cats=${encodeURIComponent(lawCats)}`); reloadLaws(); dropJson('/api/flag-law-links'); reloadLinks()
     return null
   }
+  // A rule added by hand from the To do table (19 Dec 2026): it belongs to this page's first topic, with the one violation line the server asks for.
+  const makeRule = async (v: { title: string; text: string; breaks: string; points: number }): Promise<string | null> => {
+    const m = await import('../../laws/LawsClient'), m0 = lawAreaList[0]?.match[0]
+    if (!m0) return 'This page has no topic to keep a rule under.'
+    const sub = m0.subs?.[0] ?? ''
+    const d = { ...m.lawBlank(m0.cat), subcategory: sub, law_type: 'standing', title: v.title, text: v.text }
+    const r = await fetch('/api/page-laws', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...d, minutes: null, violations: [{ text: v.breaks, points: v.points, by: 'staff' }] }) }).catch(() => null)
+    const j = await r?.json().catch(() => ({})) as { error?: string } | undefined
+    if (!r || !r.ok) return j?.error ?? 'Could not add the rule.'
+    dropJson(`/api/page-laws?cats=${encodeURIComponent(lawCats)}`); reloadLaws()
+    return null
+  }
   const [rulesOpen, setRulesOpen] = useState(false)
   const [detailLaw, setDetailLaw] = useState<FullLaw | null>(null)   // the shared details card (ⓘ)
   // The owner's pages quietly note which flag laws a flag already shows by itself, so the Law book can list the ones still unlinked.
@@ -651,7 +663,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
                 {shownExtras.length > 0 && openBtn('extras', <>{p.extrasLabel ? p.extrasLabel.charAt(0) + p.extrasLabel.slice(1).toLowerCase() : 'Elsewhere'} {shownExtras.length}</>, false, 'red', 'Fix tasks that are fixed on other pages: tap one to open that page')}
                 {p.chipTools}
                 {panel}
-                {todoOpen && typeof document !== 'undefined' && createPortal(<TodoTable pageName={Array.from(herePages)[0]} onMake={makeTask} renderVoice={k => { const c = p.chips.find(x => x.key === k); return c ? howPanel(c) : null }} canEdit={owner} onChanged={() => { reloadHow(); dropJson('/api/flag-owners'); reloadOwners(); dropJson(`/api/page-laws?cats=${encodeURIComponent(lawCats)}`); reloadLaws(); dropJson('/api/rule-links?pages=1'); reloadOv() }} rows={todoRows} onClose={() => setTodoOpen(false)} onPick={k => { setFilter(k); setTodoOpen(false) }} onInfo={r => { const chip = r.chipKey ? p.chips.find(c => c.key === r.chipKey) : undefined; if (r.law || chip) setLawCard({ law: r.law ?? null, chip }) }} />, document.body)}
+                {todoOpen && typeof document !== 'undefined' && createPortal(<TodoTable pageName={Array.from(herePages)[0]} onMake={makeTask} onAddRule={lawAreaList.length ? makeRule : undefined} renderVoice={k => { const c = p.chips.find(x => x.key === k); return c ? howPanel(c) : null }} canEdit={owner} onChanged={() => { reloadHow(); dropJson('/api/flag-owners'); reloadOwners(); dropJson(`/api/page-laws?cats=${encodeURIComponent(lawCats)}`); reloadLaws(); dropJson('/api/rule-links?pages=1'); reloadOv() }} rows={todoRows} onClose={() => setTodoOpen(false)} onPick={k => { setFilter(k); setTodoOpen(false) }} onInfo={r => { const chip = r.chipKey ? p.chips.find(c => c.key === r.chipKey) : undefined; if (r.law || chip) setLawCard({ law: r.law ?? null, chip }) }} />, document.body)}
                 {sortList.length > 0 && <button type="button" onClick={() => setSortOpen(o => !o)} aria-haspopup="listbox" aria-expanded={sortOpen} className={`chip-xs max-w-[7rem] shrink-0 truncate whitespace-nowrap rounded-full border px-2 text-[11px] font-bold leading-[20px] ${sort ? 'border-blue-500 bg-blue-50 text-blue-800' : 'border-gray-300 bg-white text-gray-700'}`}>↕ {(() => { const o = sortList.find(x => x.key === sort?.key); return o ? `${o.label} ${sort!.dir === -1 ? '▼' : '▲'}` : sort ? 'Sorted' : 'Sort' })()} ▾</button>}
               </div>
             )
@@ -1345,7 +1357,7 @@ const POS_SHORT: Record<string, string> = { ceo: 'CEO', manager: 'Mgr', opener: 
 const POSITIONS: [string, string][] = [['ceo', 'CEO'], ['manager', 'Manager'], ['opener', 'Opener'], ['closer', 'Closer'], ['staff', 'All staff']]
 const iniOf = (n: string) => { const t = n.trim(); return !t ? '' : /^j/i.test(t) ? t.charAt(0).toUpperCase() + t.slice(1, 2).toLowerCase() : t.charAt(0).toUpperCase() }
 const staffIni = (who: string) => (!who ? '' : /^(all|everyone|staff)/i.test(who.trim()) ? 'All' : who.split(/\s*[·,]\s*/).map(x => iniOf(x.replace(/^(manager|ceo|opener|closer)\s+/i, ''))).filter(Boolean).join('·'))
-export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, renderVoice, onMake, pageName }: { pageName?: string; onMake?: (chipKey: string) => Promise<string | null>; rows: TodoRow[]; onClose: () => void; onPick: (chipKey: string) => void; onInfo: (r: TodoRow) => void; canEdit: boolean; onChanged: () => void; renderVoice?: (chipKey: string) => ReactNode }) {
+export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, renderVoice, onMake, onAddRule, pageName }: { pageName?: string; onAddRule?: (v: { title: string; text: string; breaks: string; points: number }) => Promise<string | null>; onMake?: (chipKey: string) => Promise<string | null>; rows: TodoRow[]; onClose: () => void; onPick: (chipKey: string) => void; onInfo: (r: TodoRow) => void; canEdit: boolean; onChanged: () => void; renderVoice?: (chipKey: string) => ReactNode }) {
   // Tap a row: the list of items to correct. Hold it: its settings card. A task with nothing open is crossed out.
   const press = useRef<{ t: ReturnType<typeof setTimeout> | null; fired: boolean; x: number; y: number; left: boolean }>({ t: null, fired: false, x: 0, y: 0, left: false })
   const stop = () => { if (press.current.t) { clearTimeout(press.current.t); press.current.t = null } }
@@ -1673,10 +1685,10 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
   }
   for (const [k, [lab, w]] of Object.entries(SHORT)) if (cols[k]) { if (!cols[k].title) cols[k].title = cols[k].label; cols[k].label = lab; cols[k].w = w }
   const pages0: EnginePage[] = [
-    { title: 'Now', line: canEdit ? 'Tap the column and task name to see its items; hold it for its card. Tap any other cell to change it. A crossed-out row has nothing open.' : 'Tap the column and task name to see its items; hold it for its card. A crossed-out row has nothing open.', keys: ['who', 'pts', 'open', 'when'], how: [{ what: 'Staff', text: 'Who it belongs to, by initials.' }, { what: 'Open', text: 'Red: items still to fix. Green: items to look at again.' }] },
+    { title: 'Now', line: canEdit ? 'Tap the column and task name to see its items; hold it for its card. Tap any other cell to change it. A crossed-out row has nothing open.' : 'Tap the column and task name to see its items; hold it for its card. A crossed-out row has nothing open.', keys: ['who', 'pts', 'open', 'opts', 'deadline', 'target'], how: [{ what: 'Staff', text: 'Who it belongs to, by initials.' }, { what: 'Open', text: 'Red: items still to fix. Green: items to look at again.' }, { what: 'Options', text: 'Check, managers only, names, columns, voice note.' }, { what: 'Target', text: 'A fix: rows each person must clear a week. A weekly task: its number.' }] },
     { title: 'Words', line: canEdit ? 'Name, wording, what breaks it, and the notes. Tap to change; a cell with several settings opens one sheet.' : 'Name, wording, what breaks it, and the notes.', keys: ['w_title', 'w_text', 'brk', 'notes'], how: [], wide: true },
-    { title: 'Setup', line: canEdit ? 'On or off, the options, and what a fix leaves out. Tap to open its sheet.' : 'The setup, read only.', keys: ['sw', 'opts', 'leave'], how: [{ what: 'Switch', text: 'On or off, and how long a check lasts.' }, { what: 'Options', text: 'Check, managers only, names, columns, voice note.' }], wide: true },
-    { title: 'When', line: canEdit ? 'Deadline, schedule and target. Tap to open its sheet.' : 'Deadline, schedule and target.', keys: ['deadline', 'sched', 'target'], how: [{ what: 'Target', text: 'A fix: rows each person must clear a week. A weekly task: its number.' }], wide: true },
+    { title: 'Setup', line: canEdit ? 'On or off, and what a fix leaves out. Tap to open its sheet.' : 'The setup, read only.', keys: ['sw', 'leave'], how: [{ what: 'Switch', text: 'On or off, and how long a check lasts.' }], wide: true },
+    { title: 'When', line: canEdit ? 'Its schedule, and when it was last done. Tap the schedule to open its sheet.' : 'Its schedule, and when it was last done.', keys: ['sched', 'when'], how: [{ what: 'Done', text: 'When it was last done.' }], wide: true },
     { title: 'Manage', line: canEdit ? 'Its page, the rule it keeps, its type, and its status. Make, approve, log or delete here.' : 'Its page, the rule it keeps, its type and status.', keys: ['k_page', 'k_link', 'k_type', 'status', ...(canEdit ? ['acts'] : [])], how: [{ what: 'Type', text: 'On a schedule, or a number each week.' }, { what: 'Status', text: 'Live, or a draft to approve.' }], wide: true },
   ]
   // The fullest columns come first, the emptiest last (17 Dec 2026): how many rows have a value in the column, worked out once when the table has loaded so a cell you fill does not make the columns jump while you work. The Now page stays first.
@@ -1703,7 +1715,12 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
   })()
   return (
     <div className="fixed inset-0 z-[80] flex flex-col bg-white" role="dialog" aria-label="To do">
-      <div className="flex items-center gap-2 bg-slate-800 px-3 py-1 text-white"><span className="min-w-0 flex-1 text-[13px] font-bold">✅ To do</span><button type="button" onClick={onClose} className="chip-xs !min-h-0 rounded-full border border-white/60 px-3 text-[11px] font-bold leading-5">Close</button></div>
+      <div className="flex items-center gap-2 bg-slate-800 px-3 py-1 text-white"><span className="min-w-0 flex-1 text-[13px] font-bold">✅ To do</span>{canEdit && onAddRule && <button type="button" onClick={() => setForm({ title: 'Add a rule', fields: [
+        { key: 'title', label: 'Short name', kind: 'text', value: '' },
+        { key: 'text', label: 'The rule, in plain words', kind: 'area', value: '' },
+        { key: 'breaks', label: 'What breaks it', kind: 'text', value: '', hint: 'One line that says exactly what counts as breaking the rule.' },
+        { key: 'points', label: 'Penalty points when it is broken', kind: 'number', value: '1', hint: '0 means no penalty.' },
+      ], onSave: async v => { const text = String(v.text ?? '').trim(), breaks = String(v.breaks ?? '').trim(), pts = Math.round(Number(v.points)); if (!text) return 'Write the rule.'; if (!breaks) return 'Say what breaks it.'; return onAddRule({ title: String(v.title ?? '').trim(), text, breaks, points: Number.isFinite(pts) && pts >= 0 && pts <= 20 ? pts : 1 }).then(e => { if (!e) onChanged(); return e }) } })} className="chip-xs !min-h-0 rounded-full border border-white/60 px-3 text-[11px] font-bold leading-5">＋ Rule</button>}<button type="button" onClick={onClose} className="chip-xs !min-h-0 rounded-full border border-white/60 px-3 text-[11px] font-bold leading-5">Close</button></div>
       {canEdit && onMake && (() => { const missing = rows.filter(r => !r.law && r.chipKey && (r.kind === 'fix' || r.kind === 'check')); return missing.length > 0 ? (
         <div className="flex items-center gap-2 bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-900"><span className="min-w-0 flex-1">{missing.length} fix and check rows have no task yet, so their settings cannot be filled in.</span><button type="button" disabled={busyAll} onClick={async () => { setBusyAll(true); let n = 0; for (const r of missing) { const err = await onMake(r.chipKey as string); if (err) { window.alert(`${r.title}: ${err}`); break } n++ } setBusyAll(false); setNote(`Made ${n} task${n === 1 ? '' : 's'}.`); onChanged() }} className="chip-xs !min-h-0 shrink-0 rounded-full bg-[#14213D] px-3 text-[11px] font-bold leading-5 text-white disabled:opacity-50">{busyAll ? 'Making…' : 'Make all'}</button></div>) : null })()}
       <div className="min-h-0 flex-1 overflow-y-auto">

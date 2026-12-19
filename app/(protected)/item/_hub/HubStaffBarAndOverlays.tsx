@@ -28,7 +28,6 @@ import ShopRota from '../_components/ShopRota'
 import PersonWaiting from '@/components/PersonWaiting'
 import TeamTaskTools from '@/components/TeamTaskTools'
 import SubPages from './SubPages'
-import RulebookList from './RulebookList'
 import AppTasksList from '@/components/AppTasksList'
 import { PersonContract, ContractsOverview } from '@/components/ContractPage'
 import AdvertFilesPage from '@/components/AdvertFilesPage'
@@ -90,8 +89,8 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
     const mine = personal.name.toLowerCase() === String(username ?? '').toLowerCase()
     // Time and Rota are bottom-bar pages now: a link to someone's times opens the Time page on that person.
     if (personal.tab === 'times' || personal.tab === 'rota') { if (personal.tab === 'times') timesWho = personal.name.toLowerCase(); setPersonal(null); openShop(personal.tab); return }
-    // Done, Points, Tasks and rules and Training are bottom-bar pages too: open that page on the person.
-    const moved = ({ done: 'b:done', violations: 'b:points', laws: 'b:rulestasks', training: 'b:training' } as Record<string, string>)[personal.tab ?? '']
+    // Done, Points and Training are bottom-bar pages too: open that page on the person.
+    const moved = ({ done: 'b:done', violations: 'b:points', training: 'b:training' } as Record<string, string>)[personal.tab ?? '']
     if (moved) { pendingWho[moved] = personal.name.toLowerCase(); setPersonal(null); openShop(moved as ShopTab); return }
     if (mine) { requestSection(personal.tab ?? 'tasks'); setPersonal(null); openShop('todo') }
     else if (!(isOwnerOrJoe || canManage)) setPersonal(null)
@@ -246,10 +245,6 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
                     const seeAs = (w: string) => (boss && w !== me ? <button type="button" title={`See the app as ${staffLabel(w)}`} aria-label={`See the app as ${staffLabel(w)}`} onClick={() => { void fetch('/api/impersonate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: w }) }).then(r => { if (r.ok) window.location.href = '/item' }) }} className="shrink-0 rounded-full bg-amber-100 px-1.5 text-[12px] leading-5">👁</button> : null)
                     if (shop.tab === 'b:done') return <WhoPage key="d" id="b:done" title="Done" me={me} boss={boss} everyone={<TodayContent />} person={pt('done')} />
                     if (shop.tab === 'b:points') return <WhoPage key="p" id="b:points" title="Points" me={me} boss={boss} everyone={boss ? <iframe key="pen" src="/penalties" title="Penalty Points" className="h-[75vh] w-full border-0" /> : null} person={pt('violations')} />
-                    // The old Rules tab (b:rules) shows Rules and tasks (15 Dec 2026), so an old link still lands somewhere useful.
-                    if (shop.tab === 'b:rules') return <WhoPage key="rt0" id="b:rulestasks" title="Rules and tasks" me={me} boss={boss} everyone={<RulebookList mode="both" boss={boss} />} person={w => <RulebookList key={w} mode="both" person={w} boss={boss} />} />
-                    // Rules and tasks (15 Dec 2026): every rule (R) and task (T) in one list, grouped by the app page it belongs to.
-                    if (shop.tab === 'b:rulestasks') return <WhoPage key="rt" id="b:rulestasks" title="Rules and tasks" me={me} boss={boss} everyone={<RulebookList mode="both" boss={boss} />} person={w => <RulebookList key={w} mode="both" person={w} boss={boss} />} />
                     // Adverts (15 Dec 2026): the page is the advert files; its tasks and rules sit in the To do dropdown, like every other page.
                     if (shop.tab === 'b:advertfiles') return <><ChipLine title="Adverts" items={[]} cur="" onPick={() => {}} todo={ADVERT_PAGES} /><AdvertFilesPage /></>
                     if (shop.tab === 'b:shopchecks') return <><ChipLine title="Shop checks" items={[]} cur="" onPick={() => {}} /><ShopChecksPage /></>
@@ -382,7 +377,7 @@ function RotaPage({ boss, week, plan }: { boss: boolean; week: React.ReactNode; 
 }
 
 // A bottom-bar page with a Who line: Everyone (when there is a whole-team view) and then each person (the owner and Joe) or Me (staff).
-const WHO_PAGE_TODO: Record<string, string[]> = { 'b:done': ['Done'], 'b:points': ['Points'], 'b:training': ['Training'], 'b:rulestasks': ['Rules and tasks'], 'b:summary': ['Summary'], 'b:meeting': ['Meeting'], 'b:guide': ['Guide'] }   // the To do table of each bottom-bar page
+const WHO_PAGE_TODO: Record<string, string[]> = { 'b:done': ['Done'], 'b:points': ['Points'], 'b:training': ['Training'], 'b:summary': ['Summary'], 'b:meeting': ['Meeting'], 'b:guide': ['Guide'] }   // the To do table of each bottom-bar page
 const pendingWho: Record<string, string> = {}   // a link asked for this person on that page
 // extra: more chips after the people, each with its own page (Tasks: All set tasks).
 function WhoPage({ id, title, me, boss, everyone, person, end, extra }: { id: string; title: string; me: string; boss: boolean; everyone: React.ReactNode | null; person: (p: string) => React.ReactNode; end?: (p: string) => React.ReactNode; extra?: { key: string; label: string; node: React.ReactNode }[] }) {
