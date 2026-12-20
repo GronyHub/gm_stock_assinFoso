@@ -1719,13 +1719,20 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
     return out
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows.length, !!cfg, cuReady])
+  // The top row and the bottom bar stay on screen while the To do table is open (20 Dec 2026): the table sits between them.
+  const [edge, setEdge] = useState<{ top: number; bottom: number }>({ top: 0, bottom: 0 })
+  useEffect(() => {
+    const m = () => { const t = document.getElementById('top-who-row')?.getBoundingClientRect(), n = document.querySelector('nav[aria-label="Main tabs"]')?.getBoundingClientRect(); setEdge({ top: t ? Math.max(0, Math.round(t.bottom)) : 0, bottom: n ? Math.max(0, Math.round(window.innerHeight - n.top)) : 0 }) }
+    m(); window.addEventListener('resize', m); const iv = setInterval(m, 1000)
+    return () => { window.removeEventListener('resize', m); clearInterval(iv) }
+  }, [])
   const pages: EnginePage[] = (() => {
     const avg = (pg: EnginePage) => { const ks = pg.keys.filter(k => k !== 'who'); return ks.length ? ks.reduce((a, k) => a + (fillOf[k] ?? 0), 0) / ks.length : 0 }
     const inner = pages0.map(pg => ({ ...pg, keys: pg.title === 'Now' ? pg.keys : [...pg.keys].sort((a, b) => (fillOf[b] ?? 0) - (fillOf[a] ?? 0)) }))
     return [inner[0], ...inner.slice(1).sort((a, b) => avg(b) - avg(a))]
   })()
   return (
-    <div className="fixed inset-0 z-[80] flex flex-col bg-white" role="dialog" aria-label="To do">
+    <div className="fixed inset-x-0 z-[80] flex flex-col bg-white" style={{ top: edge.top, bottom: edge.bottom }} role="dialog" aria-label="To do">
       <div className="flex items-center gap-2 bg-slate-800 px-3 py-1 text-white"><span className="min-w-0 flex-1 text-[13px] font-bold">✅ To do</span>{canEdit && onAddTask && <button type="button" onClick={() => setForm({ title: 'Add a task', fields: [
         { key: 'title', label: 'Short name', kind: 'text', value: '' },
         { key: 'text', label: 'What must be done', kind: 'area', value: '' },
