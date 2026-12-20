@@ -27,7 +27,7 @@ const LawEditor = dynamic(() => import('../../laws/LawsClient').then(m => ({ def
 import { isOwnerLevel } from '@/lib/roles'
 import { dropJson, useJson } from './HubListKit'
 import { TARGET_MEASURES, measureOf } from '@/lib/targetMeasures'
-import { pageOfLaw, pageOfArea } from '@/lib/taskPage'
+import { pageOfLaw, pageOfArea, ALL_PAGES } from '@/lib/taskPage'
 import { ITEM_FIXES, fixReadable, FLAGS as FLAG_REGISTRY } from '@/lib/flagRegistry'
 import { LAW_TO_CHIP } from '@/lib/flagChipMap'
 type Layout = { order?: string[]; hiddenPages?: string[]; hiddenCols?: string[]; sortHidden?: string[]; sortDefault?: string; todoAll?: boolean }
@@ -1758,6 +1758,7 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
           cols={cols} pages={pages} onRowClick={r => { if (r.key.startsWith('g:') || !press.current.left) return; if (r.chipKey) onPick(r.chipKey); else onInfo(r) }} emptyText="Nothing to do here."
           groupKey={r => ((r.kind === 'fix' || r.kind === 'check') && r.n === 0 ? 'zero' : r.kind)} groupRow={(f, n) => { const z = (f.kind === 'fix' || f.kind === 'check') && f.n === 0; return ({ key: 'g:' + (z ? 'zero' : f.kind), kind: f.kind, col: '', ord: 0, title: `${z ? 'NOTHING OPEN' : ({ fix: 'FIX', check: 'CHECK', task: 'TASKS', rule: 'RULES' } as Record<string, string>)[f.kind]} · ${n}`, who: '', pts: null, n: null, how: '', facts: '', when: '', mgr: false, law: null, pos: [], viol: [] }) }} />
       </div>
+      {canEdit && pageName && <AppTasksShelf page={pageName} />}
       {note && <p className="fixed inset-x-3 bottom-16 z-[96] rounded-lg bg-gray-900 px-3 py-1.5 text-center text-[12px] font-semibold text-white" onClick={() => setNote('')}>{note}</p>}
       {logPick?.law && <div className="fixed inset-0 z-[95] flex items-end bg-black/40" onClick={() => setLogPick(null)}><div className="mx-auto w-full max-w-md space-y-1 rounded-t-2xl bg-white p-3" onClick={e => e.stopPropagation()}><p className="text-[13px] font-bold">{logPick.title}: which line was broken?</p>{logPick.viol.map((v, i) => v.by !== 'app' ? <button key={i} type="button" onClick={() => { setLogFor({ law: logPick.law as FullLaw, vi: i }); setLogPick(null) }} className="block w-full rounded-lg border border-gray-300 px-2 py-1.5 text-left text-[12px]">{v.text} <span className="font-bold text-red-700">({v.points} pt)</span></button> : null)}</div></div>}
       {logFor && <LawLogViolation target={logFor} targets={logTargets} onClose={() => setLogFor(null)} onDone={m => { setNote(m); setLogFor(null); onChanged() }} />}
@@ -1805,4 +1806,35 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
       )}
     </div>
   )
+}
+
+
+// The app's own build tasks for this page (20 Dec 2026, owner only): the last group of the To do table. Tasks with no page of their own sit under General.
+type AppTaskRow = { id: number; title: string; notes: string | null; done: boolean; page: string | null }
+function AppTasksShelf({ page }: { page: string }) {
+  const [rows, setRows] = useState<AppTaskRow[] | null>(null)
+  const [open, setOpen] = useState<number | null>(null)
+  const [showGen, setShowGen] = useState(false)
+  const load = useCallback(() => { fetch(`/api/app-tasks?page=${encodeURIComponent(page)}`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => setRows(((j?.data ?? j) as AppTaskRow[] | null) ?? [])).catch(() => setRows([])) }, [page])
+  useEffect(load, [load])
+  const patch = async (b: Record<string, unknown>) => { await fetch('/api/app-tasks', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).catch(() => null); load() }
+  if (!rows || rows.length === 0) return null   // staff and Joe get nothing back: the shelf never shows
+  const mine = rows.filter(r => r.page === page), gen = rows.filter(r => !r.page)
+  const line = (r: AppTaskRow) => (
+    <li key={r.id} className="border-b border-slate-200 px-2 py-1">
+      <div className="flex items-start gap-1.5">
+        <input type="checkbox" aria-label="Done" checked={r.done} onChange={e => void patch({ id: r.id, done: e.target.checked })} className="mt-0.5 h-4 w-4 shrink-0" />
+        <button type="button" onClick={() => setOpen(o => (o === r.id ? null : r.id))} className={`min-w-0 flex-1 text-left text-[11px] leading-[14px] ${r.done ? 'text-gray-400 line-through' : 'text-gray-900'}`}>{r.title}</button>
+      </div>
+      {open === r.id && <div className="ml-6 mt-1 space-y-1"><p className="whitespace-pre-wrap text-[11px] leading-[14px] text-gray-600">{r.notes || 'No notes.'}</p>
+        <label className="flex items-center gap-1 text-[10px] font-bold text-gray-500">Page <select value={r.page ?? ''} onChange={e => void patch({ id: r.id, page: e.target.value })} className="rounded border border-gray-300 px-1 text-[11px] font-normal text-gray-800"><option value="">General (every page)</option>{ALL_PAGES.map(pg => <option key={pg} value={pg}>{pg}</option>)}</select></label></div>}
+    </li>)
+  return (
+    <div className="max-h-[38%] shrink-0 overflow-y-auto border-t-2 border-red-500 bg-slate-50">
+      <p className="sticky top-0 bg-slate-100 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-red-600">App tasks · {mine.filter(r => !r.done).length} open (only you see this)</p>
+      <ul>{mine.map(line)}</ul>
+      {mine.length === 0 && <p className="px-2 py-1 text-[11px] text-gray-400">None for this page.</p>}
+      {gen.length > 0 && <button type="button" onClick={() => setShowGen(g => !g)} className="w-full bg-slate-100 px-2 py-0.5 text-left text-[10px] font-extrabold uppercase tracking-wide text-red-600">General · {gen.filter(r => !r.done).length} open {showGen ? '▾' : '▸'}</button>}
+      {showGen && <ul>{gen.map(line)}</ul>}
+    </div>)
 }
