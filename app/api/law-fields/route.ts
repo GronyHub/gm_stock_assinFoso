@@ -49,6 +49,15 @@ export async function PATCH(req: NextRequest) {
     }
     if ('category' in b) { if (!LAW_CATEGORIES.some(c => c.key === b.category)) return badRequest('Choose one of the categories.'); await sql`UPDATE page_laws SET category = ${String(b.category)} WHERE id = ${id}` }
     if ('subcategory' in b) await sql`UPDATE page_laws SET subcategory = ${txt(b.subcategory, 60)} WHERE id = ${id}`
+    if ('quiz' in b) {   // a task's own quiz, written one question to a line: Question | option | option | ... | number of the right option | why (21 Dec 2026)
+      const lines = String(b.quiz ?? '').split('\n').map(x => x.trim()).filter(Boolean), qs: { q: string; options: string[]; answer: number; why: string }[] = []
+      for (const ln of lines) {
+        const p = ln.split('|').map(x => x.trim()), n = p.findIndex((x, i) => i >= 3 && /^\d+$/.test(x) && Number(x) >= 1 && Number(x) <= i - 1)
+        if (n < 0) return badRequest(`Quiz line not understood: "${ln.slice(0, 60)}". Write: Question | option 1 | option 2 | ... | number of the right option | why`)
+        qs.push({ q: p[0], options: p.slice(1, n), answer: Number(p[n]) - 1, why: p.slice(n + 1).join(' | ') })
+      }
+      await sql`UPDATE page_laws SET quiz = ${qs.length ? JSON.stringify(qs.slice(0, 6)) : null} WHERE id = ${id}`
+    }
     if ('audience' in b) await sql`UPDATE page_laws SET audience = ${b.audience === 'managers' ? 'managers' : 'staff'} WHERE id = ${id}`
     if ('dos' in b) await sql`UPDATE page_laws SET dos = ${txt(b.dos, 1500)} WHERE id = ${id}`
     if ('donts' in b) await sql`UPDATE page_laws SET donts = ${txt(b.donts, 1500)} WHERE id = ${id}`

@@ -22,6 +22,7 @@ export async function GET(req: NextRequest) {
       body.all = locked; body.laws = st.laws; body.poRequireCounted = await getSetting<boolean>('po_require_counted', true); body.openerNeedsCounts = await getSetting<boolean>('opener_needs_counts', false); body.gates = await getSetting<Record<string, string>>('clock_gate', {}); body.activities = await getSetting<Record<string, unknown>>('task_activity', {})
     }
     body.within = await getSetting<Record<string, { hours: number; block: boolean }>>('task_within', {})
+    body.missQuiz = await getSetting<Record<string, { n: number; days: number }>>('task_miss_quiz', {})
     return success(body)
   } catch (e) { return handleError('catchup GET', e) }
 }
@@ -58,6 +59,11 @@ export async function PATCH(req: NextRequest) {
       const all = await getSetting<Record<string, { hours: number; block: boolean }>>('task_within', {}), id = String(Number(b.within.lawId)), h = Number(b.within.hours)
       if (Number.isFinite(h) && h > 0 && h <= 24) all[id] = { hours: Math.round(h * 4) / 4, block: !!b.within.block }; else delete all[id]
       await setSetting('task_within', all, by)
+    }
+    if (b.missQuiz && Number.isInteger(Number(b.missQuiz.lawId))) {   // a task that, once missed N times in D days, must be followed by a quiz before the app is used again (lib/missQuiz)
+      const all = await getSetting<Record<string, { n: number; days: number }>>('task_miss_quiz', {}), id = String(Number(b.missQuiz.lawId)), n = Math.round(Number(b.missQuiz.n)), d = Math.round(Number(b.missQuiz.days))
+      if (Number.isFinite(n) && n >= 1 && n <= 60) all[id] = { n, days: [7, 14, 30, 60].includes(d) ? d : 14 }; else delete all[id]
+      await setSetting('task_miss_quiz', all, by)
     }
     if (typeof b.openerNeedsCounts === 'boolean') await setSetting('opener_needs_counts', b.openerNeedsCounts, by)
     if (typeof b.poRequireCounted === 'boolean') await setSetting('po_require_counted', b.poRequireCounted, by)
