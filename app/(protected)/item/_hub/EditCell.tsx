@@ -7,7 +7,7 @@ export default function EditCell({ kind, value, shown, options, save }: { kind: 
   const [v, setV] = useState(value)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  const go = async (val: string) => { setBusy(true); setErr(''); const e = await save(val); setBusy(false); if (e) setErr(e); else setEdit(false) }
+  const go = async (val: string) => { setBusy(true); setErr(''); const e = await save(val); setBusy(false); if (e) { setErr(e); window.alert(e) } else setEdit(false) }   // a refusal is said out loud, not only as a small red mark (21 Dec 2026)
   if (!edit) return <button type="button" onClick={e => { e.stopPropagation(); setV(value); setEdit(true) }} className="block w-full truncate rounded px-0.5 text-left text-gray-800 underline decoration-dotted decoration-gray-300 underline-offset-2">{shown}{err && <span className="text-red-600" title={err}> !</span>}</button>
   return (
     <span onClick={e => e.stopPropagation()} className="flex w-full min-w-0 items-center gap-0.5">
