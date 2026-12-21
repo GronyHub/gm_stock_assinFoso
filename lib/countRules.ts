@@ -241,9 +241,11 @@ export async function openingCountItemIds(): Promise<number[]> {
     SELECT id FROM items
     WHERE COALESCE(count_excluded, false) = false AND COALESCE(product_type, 'goods') <> 'service'
       AND (status IS NULL OR LOWER(status) <> 'inactive')
-      AND (count_cadence_days = 1 OR (id = ANY(${DAILY_ITEM_IDS}) AND count_cadence_days IS NULL))
+      AND count_cadence_days = 1
   ` as { id: number }[]
-  return rows.map(r => Number(r.id))
+  // Plus what the Daily Count's Includes setting chooses (by type, group, stock level, single items; the original ten singles are its default).
+  const extra = await (await import('@/lib/dailyInclude')).dailyIncludedIds().catch(() => DAILY_ITEM_IDS.filter(() => false))
+  return Array.from(new Set([...rows.map(r => Number(r.id)), ...extra]))
 }
 
 export async function outstandingDailyItems() {
