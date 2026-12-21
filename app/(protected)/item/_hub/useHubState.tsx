@@ -921,7 +921,7 @@ export function useHubState() {
       case 'bills': return into(() => { setShop(null); goItemsMode('bills'); selectLiveBillsRadio('all') })
       case 'po': return into(() => { setShop(null); goItemsMode('bills'); selectLiveBillsRadio('purchase_orders') })
       case 'expenses': return into(() => { setShop(null); goItemsMode('expenses') })
-      case 'adverts': return into(() => { setManageGroup('adverts'); openShop('manage') })
+      case 'adverts': return into(() => { openShop('b:advertfiles') })   // the Advert tools page is gone: its tasks and rules are in the Adverts page's To do (21 Dec 2026)
       case 'clean': case 'display': case 'equipment': case 'service': case 'security': return into(() => { setManageGroup('shop'); openShop('manage') })
       case 'staff': return into(() => { window.dispatchEvent(new CustomEvent('open-team')) })
       default: setShop(null); setEmbedUrl(path); return
@@ -1039,7 +1039,7 @@ export function useHubState() {
     { label: 'GDS LOSS', names: ['gds loss', 'goods loss', 'losses'], run: () => goLossSubView('loss_by_date') },
     { label: 'Property Expenses', names: ['properties', 'property expenses'], run: () => pickLossView('properties') },
     { label: 'Shop checks', names: ['shop checks'], run: () => { setManageGroup('shop'); openShop('manage') } },
-    { label: 'Adverts', names: ['adverts'], run: () => { setManageGroup('adverts'); openShop('manage') } },
+    { label: 'Adverts', names: ['adverts'], run: () => { openShop('b:advertfiles') } },
     { label: 'Vendors', names: ['vendors', 'suppliers'], run: () => pickLossView('vendors') },
     { label: 'Done', names: ['done', 'home', 'today', 'shop', 'the shop', 'total'], run: () => openShop('home') },
     { label: 'my page', names: ['my profile', 'profile', 'my times'], run: () => openPersonal(username, 'times') },
@@ -1673,7 +1673,7 @@ export function useHubState() {
     { label: 'Me', action: () => openShop('todo') },
     ...(isOwnerOrJoe ? [
       { label: 'Shop checks', action: () => { setManageGroup('shop'); openShop('manage') } },
-      { label: 'Adverts', action: () => { setManageGroup('adverts'); openShop('manage') } },
+      { label: 'Adverts', action: () => { openShop('b:advertfiles') } },
     ] : []),
     ...(canSeeCash ? [
       // Items is listed as "Live" by hand below (one entry for the sale screen).

@@ -59,7 +59,7 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
       { key: 'lossdate', icon: '📉', label: 'GDS LOSS', active: here(paneActive(lossView === 'pl' && h.plSubView === 'loss_by_date')), go: page(() => h.goLossSubView('loss_by_date')) },
     ] : []),
     // Manage is three buttons: the shop's checks, the adverts, and the rules. (The team is in Waiting.)
-    ...(manage ? ([['shop', '🧹', 'Shop tools'], ['adverts', '📢', 'Advert tools']] as const).map(([g, icon, label], i) => (
+    ...(manage ? ([['shop', '🧹', 'Shop tools']] as const).map(([g, icon, label], i) => (
       { key: 'manage-' + g, lock: true, icon, label, active: !moreOpen && !!shop && shop.tab === 'manage' && h.manageGroup === g, go: () => { h.setManageGroup(g); openShop('manage') }, line: i === 0 }
     )) : []),
     // Advert files (14 Dec 2026): the shop's audio, photo and video adverts to play, view and send, and the Drive folders with the Photoshop masters. For everyone.
