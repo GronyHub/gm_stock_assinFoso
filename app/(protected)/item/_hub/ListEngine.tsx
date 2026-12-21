@@ -1827,7 +1827,7 @@ function AppTasksShelf({ page }: { page: string }) {
         <button type="button" onClick={() => setOpen(o => (o === r.id ? null : r.id))} className={`min-w-0 flex-1 text-left text-[11px] leading-[14px] ${r.done ? 'text-gray-400 line-through' : 'text-gray-900'}`}>{r.title}</button>
       </div>
       {open === r.id && <div className="ml-6 mt-1 space-y-1"><p className="whitespace-pre-wrap text-[11px] leading-[14px] text-gray-600">{r.notes || 'No notes.'}</p>
-        <label className="flex items-center gap-1 text-[10px] font-bold text-gray-500">Page <select value={r.page ?? ''} onChange={e => void patch({ id: r.id, page: e.target.value })} className="rounded border border-gray-300 px-1 text-[11px] font-normal text-gray-800"><option value="">General (every page)</option>{ALL_PAGES.map(pg => <option key={pg} value={pg}>{pg}</option>)}</select></label></div>}
+        <label className="flex items-center gap-1 text-[10px] font-bold text-gray-500">Page <select value={r.page ?? ''} onChange={e => void patch({ id: r.id, page: e.target.value })} className="rounded border border-gray-300 px-1 text-[11px] font-normal text-gray-800"><option value="">General (every page)</option>{ALL_PAGES.map(pg => <option key={pg} value={pg}>{pg}</option>)}</select></label><button type="button" onClick={async () => { if (!window.confirm(`Delete "${r.title}"? This cannot be undone.`)) return; await fetch(`/api/app-tasks?id=${r.id}`, { method: 'DELETE' }).catch(() => null); setOpen(null); load() }} className="chip-xs !min-h-0 rounded-full bg-red-50 px-2 text-[10px] font-bold leading-4 text-red-700">Delete this task</button></div>}
     </li>)
   return (
     <div className="max-h-[38%] shrink-0 overflow-y-auto border-t-2 border-red-500 bg-slate-50">

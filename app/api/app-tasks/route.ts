@@ -37,3 +37,15 @@ export async function PATCH(req: NextRequest) {
     return success({ ok: true })
   } catch (e) { return handleError('app-tasks PATCH', e) }
 }
+
+export async function DELETE(req: NextRequest) {
+  const { session, error } = await requireAuth()
+  if (error) return error
+  if (!ownerOnly(session?.user as never)) return badRequest('Only the owner can delete the app tasks.')
+  try {
+    const id = Number(req.nextUrl.searchParams.get('id'))
+    if (!Number.isInteger(id)) return badRequest('Missing id')
+    await sql`DELETE FROM custom_tasks WHERE id = ${id} AND task_type = 'App task' AND LOWER(COALESCE(assigned_to, '')) = 'grony'`
+    return success({ ok: true })
+  } catch (e) { return handleError('app-tasks DELETE', e) }
+}
