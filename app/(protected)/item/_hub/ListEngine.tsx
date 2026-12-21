@@ -14,7 +14,7 @@ import { parseViolations } from '@/lib/lawViolations'
 import { scheduleText } from '@/lib/lawCategories'
 import { setPendingLaw } from '@/lib/pendingLaw'
 import { takeChip } from '@/lib/pendingChip'
-import type { FixExclusion } from '@/lib/fixExclusions'
+import { EVERY_OPTIONS, type FixExclusion } from '@/lib/fixExclusions'
 export type ExcludeOptions = { types: string[]; gmc: string[]; groups: string[]; items: { id: number; name: string }[] }
 import type { FullLaw } from '../../laws/LawsClient'
 import HubLawsList from './HubLawsList'
@@ -1344,7 +1344,7 @@ function BelowDays() {
 
 // THE To do page (16 Dec 2026): the fix tasks, checks, scheduled tasks and rules of a page as a table like Rules and tasks, with the name frozen on the left and the figures on
 // swipe pages. The first thing in the frozen cell is the column the fix is centred on. The settings are columns too: the owner changes them in the cell, staff only read them.
-type FixFe = { textKey: string; howText?: string; fallback: string; isCheck: boolean; managersOnly: boolean; showNames: boolean; exclude?: { value: { types?: string[]; gmc?: string[]; groups?: string[]; items?: number[]; stock?: { op: string; n: number }; only?: string[] }; options: { types: string[]; gmc: string[]; groups: string[]; items: { id: number; name: string }[] } }; colsNone?: boolean; cols: { key: string; label: string; on: boolean }[] }
+type FixFe = { textKey: string; howText?: string; fallback: string; isCheck: boolean; managersOnly: boolean; showNames: boolean; exclude?: { value: { types?: string[]; gmc?: string[]; groups?: string[]; items?: number[]; stock?: { op: string; n: number }; only?: string[]; every?: string[] }; options: { types: string[]; gmc: string[]; groups: string[]; items: { id: number; name: string }[] } }; colsNone?: boolean; cols: { key: string; label: string; on: boolean }[] }
 export type AppTaskRow = { id: number; title: string; notes: string | null; done: boolean; page: string | null }
 export type TodoRow = { sw?: 'opener' | 'po'; app?: AppTaskRow; fe?: FixFe; key: string; kind: 'fix' | 'check' | 'task' | 'rule' | 'app'; col: string; ord: number; title: string; who: string; pts: number | null; n: number | null; how: string; facts: string; when: string; mgr: boolean; chipKey?: string; law: FullLaw | null; colId?: string; pos: string[]; viol: { text: string; by: string; points: number; dismissal?: boolean }[] }
 type TodoCfg = { off: string[]; on: string[]; confirm: Record<string, { on: boolean; days: number; perDay: number }> }
@@ -1553,7 +1553,7 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
     } },
     leave: { label: 'Leaves out', w: 80, align: 'left', render: r => {
       const ex = r.fe?.exclude; if (!ex) return dash
-      const n = (ex.value.types?.length ?? 0) + (ex.value.gmc?.length ?? 0) + (ex.value.groups?.length ?? 0) + (ex.value.items?.length ?? 0) + (ex.value.stock ? 1 : 0)
+      const n = (ex.value.every?.length ?? 0) + (ex.value.types?.length ?? 0) + (ex.value.gmc?.length ?? 0) + (ex.value.groups?.length ?? 0) + (ex.value.items?.length ?? 0) + (ex.value.stock ? 1 : 0)
       return sumBtn(n ? `${n} rule${n === 1 ? '' : 's'}` : 'nothing', () => setLeaveFor(r))
     } },
     incl: { label: 'Includes', w: 90, align: 'left', render: r => (isDaily(r) ? (canEdit ? sumBtn(dailyInc ? `${incN(dailyInc)} rule${incN(dailyInc) === 1 ? '' : 's'}` : '…', () => { if (dailyInc) incOpen(r, dailyInc) }) : <span className="text-[10px] text-gray-700">{incN(dailyInc)} rules</span>) : <span className="text-gray-300">—</span>) },
@@ -1836,12 +1836,13 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
       {form && <FormSheet title={form.title} fields={form.fields} onClose={() => setForm(null)} onSave={form.onSave} />}
       {leaveFor?.fe?.exclude && (() => {
         const r = leaveFor, ex = r.fe!.exclude!, val = ex.value, only = val.only ?? [], mode = (d: string) => (only.includes(d) ? 'only: ' : 'out: ')
-        const tick = (d: 'types' | 'gmc' | 'groups' | 'stock' | 'items') => ({ key: 'only_' + d, label: 'Only these (not: leave these out)', kind: 'tick' as const, value: only.includes(d), hint: 'Off: rows matching your choice are left out. On: rows that do NOT match it are left out.' })
+        const tick = (d: 'types' | 'gmc' | 'groups' | 'stock' | 'items' | 'every') => ({ key: 'only_' + d, label: 'Only these (not: leave these out)', kind: 'tick' as const, value: only.includes(d), hint: 'Off: rows matching your choice are left out. On: rows that do NOT match it are left out.' })
         const pick = (d: 'types' | 'gmc' | 'groups', label: string, opts: string[]) => (opts.length ? [{ key: d, label, kind: 'button' as const, hint: ((val[d] ?? []).length ? mode(d) + (val[d] ?? []).join(', ') : 'none'), onClick: () => setSheet({ title: `${r.title}: ${only.includes(d) ? 'only these' : 'leaves out these'} ${label.toLowerCase()}`, options: opts.map(x => [x, x] as [string, string]), picked: val[d] ?? [], save: exSave(r, d) }) }, tick(d)] : [])
         return <FormSheet title={`${r.title}: leaves out (this page: ${pageName ?? 'items'})`} onClose={() => setLeaveFor(null)} fields={[
           ...pick('types', 'Types', ex.options.types),
           ...pick('gmc', 'Pack kinds', ex.options.gmc),
           ...pick('groups', 'Groups', ex.options.groups),
+          ...(ex.options.items.length ? [{ key: 'every', label: 'Count every', kind: 'button' as const, hint: (val.every ?? []).length ? mode('every') + (val.every ?? []).map(k => EVERY_OPTIONS.find(o => o[0] === k)?.[1] ?? k).join(', ') : 'none', onClick: () => setSheet({ title: `${r.title}: ${only.includes('every') ? 'only these' : 'leaves out these'} Count every choices`, options: EVERY_OPTIONS, picked: val.every ?? [], save: async v => { const cur = r.fe!.exclude?.value ?? {}; return fixPatch({ key: r.fe!.textKey, exclude: { ...cur, every: v } }) } }) }, tick('every')] : []),
           { key: 'stock', label: 'Stock level', kind: 'button', hint: val.stock ? `${mode('stock')}${({ lt: '<', lte: '≤', eq: '=', gte: '≥', gt: '>' } as Record<string, string>)[val.stock.op] ?? val.stock.op} ${val.stock.n}` : 'none', onClick: () => setStockSheet({ row: r, op: val.stock?.op ?? 'lte', n: String(val.stock?.n ?? 0) }) }, tick('stock'),
           ...(ex.options.items.length ? [{ key: 'items', label: 'Single items', kind: 'button' as const, hint: `${(val.items ?? []).length ? mode('items') + val.items!.length : 'none'}`, onClick: () => setSheet({ title: `${r.title}: ${only.includes('items') ? 'only these' : 'leaves out these'} items`, options: ex.options.items.map(i => [String(i.id), i.name] as [string, string]), picked: (val.items ?? []).map(String), save: async v => { const cur = r.fe!.exclude?.value ?? {}; return fixPatch({ key: r.fe!.textKey, exclude: { ...cur, items: v.map(Number).filter(Number.isInteger) } }) } }) }, tick('items')] : []),
         ]} onSave={async (v, ch) => {

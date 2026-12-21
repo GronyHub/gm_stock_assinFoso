@@ -1,8 +1,10 @@
 // Rows a fix task leaves out (setting fix_exclusions, keyed "<list>|<chip>"): by type, pack kind, group, a stock rule, or picked items. Chosen in the task's settings.
-export type FixExclusion = { types?: string[]; gmc?: string[]; groups?: string[]; items?: number[]; stock?: { op: 'lt' | 'lte' | 'eq' | 'gte' | 'gt'; n: number } | null; only?: ExDim[] }   // only: the parts that read "Only these" instead of "Leave these out"
-export type ExDim = 'types' | 'gmc' | 'groups' | 'items' | 'stock'
-export const EX_DIMS: ExDim[] = ['types', 'gmc', 'groups', 'stock', 'items']
-export type ExcludeRow = { id: number; type: string; gmc: string; group: string; soh: number }
+export type FixExclusion = { types?: string[]; gmc?: string[]; groups?: string[]; items?: number[]; stock?: { op: 'lt' | 'lte' | 'eq' | 'gte' | 'gt'; n: number } | null; every?: string[]; only?: ExDim[] }   // only: the parts that read "Only these" instead of "Leave these out"
+export type ExDim = 'types' | 'gmc' | 'groups' | 'items' | 'stock' | 'every'
+export const EX_DIMS: ExDim[] = ['types', 'gmc', 'groups', 'every', 'stock', 'items']
+// How often an item is counted (its Count every column on Live): daily, every 3, 7, 15, 30 or 45 days, or Automatic.
+export const EVERY_OPTIONS: [string, string][] = [['daily', 'Daily'], ['3', 'Every 3 days'], ['7', 'Every 7 days'], ['15', 'Every 15 days'], ['30', 'Every 30 days'], ['45', 'Every 45 days'], ['auto', 'Automatic']]
+export type ExcludeRow = { id: number; type: string; gmc: string; group: string; soh: number; every?: string }
 // Does the row match one part of the rule (its types, pack kinds, groups, stock level or single items)? A part with nothing chosen matches nothing and is skipped.
 export function matchesDim(ex: FixExclusion | undefined, d: ExDim, r: ExcludeRow): boolean | null {
   if (!ex) return null
@@ -10,6 +12,7 @@ export function matchesDim(ex: FixExclusion | undefined, d: ExDim, r: ExcludeRow
   if (d === 'types') return ex.types?.length ? ex.types.includes(r.type) : null
   if (d === 'gmc') return ex.gmc?.length ? !!r.gmc && ex.gmc.includes(r.gmc) : null
   if (d === 'groups') return ex.groups?.length ? ex.groups.includes(r.group || '(no group)') : null
+  if (d === 'every') return ex.every?.length ? !!r.every && ex.every.includes(r.every) : null
   const s = ex.stock
   if (!s || !Number.isFinite(s.n)) return null
   const v = r.soh, n = s.n

@@ -247,7 +247,7 @@ export default function HubCatalogueList({ h }: { h: HubCtx }) {
   const { data: confRaw, reload: reloadConf } = useJson<{ rows?: { item_id: number; kind: string; signature: string }[]; data?: { rows?: { item_id: number; kind: string; signature: string }[] } }>('/api/item-confirmations', {})
   const { data: howRaw } = useJson<{ checks?: string[]; exclusions?: Record<string, FixExclusion>; data?: { checks?: string[]; exclusions?: Record<string, FixExclusion> } }>('/api/fix-howto', {})
   const exclusions = howRaw?.exclusions ?? howRaw?.data?.exclusions ?? {}   // setting fix_exclusions: rows each fix task leaves out
-  const exRow = (r: Row) => ({ id: Number(r.item.id), type: String(r.item.product_type ?? 'goods'), gmc: String((r.item as { gmc_type?: string }).gmc_type ?? ''), group: r.grp, soh: r.soh })
+  const exRow = (r: Row) => { const cd = (r.item as { count_cadence_days?: number | null }).count_cadence_days; return { id: Number(r.item.id), type: String(r.item.product_type ?? 'goods'), gmc: String((r.item as { gmc_type?: string }).gmc_type ?? ''), group: r.grp, soh: r.soh, every: cd === 1 || (!cd && r.interval === 'DL') ? 'daily' : cd ? String(cd) : 'auto' } }
   const leftOut = (chip: string, r: Row) => isExcluded(exclusions[`live|${chip}`], exRow(r))
   const tpokOn = !!colCfg.confirm?.ptype?.on
   const checkKinds = [...(howRaw?.checks ?? howRaw?.data?.checks ?? []).filter(k => k.startsWith('live|')).map(k => k.slice(5)), ...(tpokOn ? ['tpok'] : [])]
