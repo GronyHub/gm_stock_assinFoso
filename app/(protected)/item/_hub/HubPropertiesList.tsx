@@ -16,7 +16,7 @@ type Prop = {
   not_working_reason: string | null; not_available_reason: string | null; stock_use?: boolean; avail_checked_at?: string | null; working_checked_at?: string | null; expense_account?: string | null; expense_description?: string | null
   last_check_at?: string | null; last_check_by?: string | null; last_check_result?: string | null; last_check_photo?: string | null; last_check_note?: string | null
 }
-type Row = { key: string; date: string; name: string; type: string; cost: number | null; via: Prop['acquired_via']; prec: string; status: string; avail: string; working: string; location: string; reason: string; stockUse: boolean; availDue: boolean; workDue: boolean; availChk: string; workChk: string; isTotal?: boolean; n?: number; raw?: Prop; chkAt?: string; chkBy?: string; chkRes?: string }
+type Row = { key: string; date: string; name: string; type: string; cost: number | null; via: Prop['acquired_via']; prec: string; status: string; avail: string; working: string; location: string; reason: string; stockUse: boolean; availDue: boolean; workDue: boolean; availChk: string; workChk: string; isTotal?: boolean; n?: number; raw?: Prop; chkAt?: string; chkBy?: string; chkRes?: string; chkLate?: boolean }
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const dayLabel = (iso: string) => { if (!iso) return '—'; const d = new Date(iso.slice(0, 10) + 'T00:00:00Z'); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]} '${String(d.getUTCFullYear()).slice(2)}` }
 const dateLabel = (iso: string, prec?: string | null) => { if (!iso) return 'Unknown'; const d = new Date(iso.slice(0, 10) + 'T00:00:00Z'); return prec === 'year' ? `about ${d.getUTCFullYear()}` : prec === 'month' ? `about ${MON[d.getUTCMonth()]} '${String(d.getUTCFullYear()).slice(2)}` : dayLabel(iso) }
@@ -84,6 +84,8 @@ const BASE_CHIPS: EngineChip<Row>[] = [
 export default function HubPropertiesList() {
   usePropertyTypes()   // re-draws when the shop's list of types changes
   const { data, loading, reload } = useJson<Prop[]>('/api/properties', [])
+  const { data: fdRaw } = useJson<{ fixDays?: Record<string, number>; data?: { fixDays?: Record<string, number> } }>('/api/fix-howto', {})
+  const notCheckedDays = (fdRaw?.fixDays ?? fdRaw?.data?.fixDays ?? {})['properties|notchecked'] ?? 30   // a setting, changed in the To do table's Days column
   const [showStock, setShowStock] = useState(false)
   const [sel, setSel] = useState<Prop | null>(null)
   const [adding, setAdding] = useState(false)
@@ -97,13 +99,15 @@ export default function HubPropertiesList() {
     availChk: p.avail_checked_at ? String(p.avail_checked_at) : '', workChk: p.working_checked_at ? String(p.working_checked_at) : '',
     availDue: isDue(p.avail_checked_at, p.acquired_date), workDue: isDue(p.working_checked_at, p.acquired_date),
     chkAt: p.last_check_at ? String(p.last_check_at) : '', chkBy: p.last_check_by ?? '', chkRes: p.last_check_result ?? '',
-  })), [all, showStock])
+    chkLate: (() => { const t = p.last_check_at ? new Date(String(p.last_check_at)).getTime() : p.acquired_date ? new Date(String(p.acquired_date).slice(0, 10) + 'T00:00:00Z').getTime() : 0; return Date.now() - t > notCheckedDays * 86400000 })(),
+  })), [all, showStock, notCheckedDays])
   const chips = useMemo(() => {
     const kinds = new Map<string, number>()
     for (const p of all) if (p.property_type && (showStock || !p.stock_use)) kinds.set(p.property_type, (kinds.get(p.property_type) ?? 0) + 1)
     const types: EngineChip<Row>[] = Array.from(kinds.keys()).sort().map(t => ({ key: 'type:' + t, level: 'type', kind: 'info' as const, label: t, test: (r: Row) => !r.isTotal && r.type === t, fix: fix(`${t}s`, `Every ${t.toLowerCase()} we own.`, ['name', 'cost', 'status', 'avail', 'working', 'location']) }))
-    return [...BASE_CHIPS, ...types]
-  }, [all, showStock])
+    const late: EngineChip<Row> = { key: 'notchecked', level: 'flag', kind: 'flag', label: `Not checked ${notCheckedDays}d`, test: r => !r.isTotal && !!r.chkLate, fix: fix(`Not checked in ${notCheckedDays} days`, 'Tap Check it: OK or Faulty, with a note and a photo.', ['name', 'check', 'chkby']) }
+    return [...BASE_CHIPS, late, ...types]
+  }, [all, showStock, notCheckedDays])
   const totalOf = (shown: Row[]): Row => {
     const known = shown.filter(r => r.cost != null)
     return { key: '__total', date: '', name: '', type: '', status: '', avail: '', working: '', location: '', reason: '', via: 'external_expense', prec: 'exact', stockUse: false, availDue: false, workDue: false, availChk: '', workChk: '', isTotal: true, n: shown.length, cost: known.length ? known.reduce((s, r) => s + (r.cost ?? 0), 0) : null }
@@ -117,7 +121,7 @@ export default function HubPropertiesList() {
   const addBtn = <button type="button" onClick={() => setAdding(true)} className="chip-sm shrink-0 rounded-full bg-green-500 px-2.5 py-0.5 text-[11px] font-bold text-white">＋ Property</button>
   return (
     <>
-      <ListEngine<Row> lawsArea="properties" searchText={r => `${r.name} ${r.type} ${r.location} ${r.status} ${r.avail} ${r.working} ${r.reason}`} persistKey="properties" rows={rows} rowKey={r => r.key} leftHeader="Date bought" leftWidth={104} frozen={["name"]} leftSort={r => (r.isTotal ? '' : r.date)}
+      <ListEngine<Row> lawsArea="properties" searchText={r => `${r.name} ${r.type} ${r.location} ${r.status} ${r.avail} ${r.working} ${r.reason}`} persistKey="properties" fixDays={k => (k === 'notchecked' ? { value: notCheckedDays, def: 30 } : undefined)} rows={rows} rowKey={r => r.key} leftHeader="Date bought" leftWidth={104} frozen={["name"]} leftSort={r => (r.isTotal ? '' : r.date)}
         leftCell={leftCell} cols={COLS} pages={PAGES} chips={chips} levelLabels={{ flag: 'FLAGS', state: 'STATE', origin: 'ORIGIN', type: 'TYPE' }} totalOf={totalOf} titleExtra={<span className="flex shrink-0 items-center gap-1">{addBtn}{pill}</span>}
         onRowClick={r => { if (!r.isTotal && r.raw) setSel(r.raw) }}
         rowFill={r => (r.isTotal ? 'bg-amber-50 font-bold' : r.stockUse ? 'bg-gray-50' : undefined)}

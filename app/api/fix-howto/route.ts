@@ -11,7 +11,7 @@ const DEFAULT_CHECKS = ['live|vcp', 'live|loss', 'live|review', 'live|dup', 'liv
 export async function GET() {
   const { error } = await requireAuth()
   if (error) return error
-  try { return success({ howto: await getSetting<Record<string, string>>('fix_howto', {}), checks: await getSetting<string[]>('check_tasks', DEFAULT_CHECKS), belowDays: await getSetting<number>('below_cost_days', 30), cols: await getSetting<Record<string, string[]>>('fix_cols', {}), showNames: await getSetting<string[]>('fix_label_names', []), exclusions: await getSetting<Record<string, unknown>>('fix_exclusions', {}), managersOnly: await getSetting<string[]>('task_managers_only', []) }) } catch (e) { return handleError('fix-howto GET', e) }
+  try { return success({ howto: await getSetting<Record<string, string>>('fix_howto', {}), checks: await getSetting<string[]>('check_tasks', DEFAULT_CHECKS), belowDays: await getSetting<number>('below_cost_days', 30), cols: await getSetting<Record<string, string[]>>('fix_cols', {}), showNames: await getSetting<string[]>('fix_label_names', []), exclusions: await getSetting<Record<string, unknown>>('fix_exclusions', {}), managersOnly: await getSetting<string[]>('task_managers_only', []), fixDays: await getSetting<Record<string, number>>('fix_days', {}) }) } catch (e) { return handleError('fix-howto GET', e) }
 }
 export async function PATCH(req: NextRequest) {
   const { session, error } = await requireAuth()
@@ -22,6 +22,12 @@ export async function PATCH(req: NextRequest) {
     if (typeof b.belowDays === 'number') { await setSetting('below_cost_days', Math.max(1, Math.min(3650, Math.round(b.belowDays))), actorKey(session.user as never)); return success({ ok: true }) }
     const key = String(b.key ?? '').slice(0, 120)
     if (!key) return badRequest('Which fix task?')
+    if ('days' in (b as object)) {   // the number of days a fix task counts (setting fix_days, "<list>|<chip>"): for example Not checked in N days
+      const n = Math.round(Number((b as { days?: unknown }).days)), all = await getSetting<Record<string, number>>('fix_days', {})
+      if (Number.isFinite(n) && n >= 1 && n <= 365) all[key] = n; else delete all[key]
+      await setSetting('fix_days', all, actorKey(session.user as never))
+      return success({ ok: true })
+    }
     if ('exclude' in (b as object)) {   // the rows this fix task leaves out (lib/fixExclusions); null or empty clears it
       const e = (b as { exclude?: Record<string, unknown> | null }).exclude
       const strs = (x: unknown) => (Array.isArray(x) ? x.map(v => String(v).slice(0, 80)).slice(0, 200) : [])
