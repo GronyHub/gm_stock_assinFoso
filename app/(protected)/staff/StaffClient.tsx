@@ -615,8 +615,7 @@ export function TimesTab({ username, role, openAddSignal, viewingStaff, readOnly
 
   const timeTools = (slot: boolean) => (<>
             {extraToolbar}
-            <button onClick={() => { setAbsOpen(v => !v); setOptsOpen(false) }} title="Report an absence" aria-label="Report an absence"
-              className={`${slot ? 'h-5 w-6 text-[12px] rounded-md' : 'h-8 w-8 text-base rounded-lg'} flex items-center justify-center border ${absOpen ? 'border-blue-400 bg-blue-50' : 'border-gray-200 bg-white'}`}>🙋</button>
+            <button onClick={() => { setAbsOpen(v => !v); setOptsOpen(false) }} className={`${slot ? 'h-5 rounded-md px-1.5 text-[10px]' : 'h-8 rounded-lg px-2 text-xs'} flex items-center whitespace-nowrap border font-bold ${absOpen ? 'border-blue-400 bg-blue-50' : 'border-gray-200 bg-white'}`}>Report late, absent or availability</button>
             {ownerLevel && <button onClick={() => { setOptsOpen(v => !v); setAbsOpen(false) }} title="Who the team sees on this page" aria-label="Who the team sees"
               className={`${slot ? 'h-5 w-6 text-[12px] rounded-md' : 'h-8 w-8 text-base rounded-lg'} flex items-center justify-center border ${optsOpen ? 'border-blue-400 bg-blue-50' : 'border-gray-200 bg-white'}`}>👁</button>}
             <button onClick={() => setShowAnalytics(v => !v)} title="Analytics" aria-label="Analytics"

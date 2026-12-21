@@ -1,4 +1,5 @@
 'use client'
+import AbsenceButton from '@/components/AbsenceButton'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import PersonSummary from '@/components/PersonSummary'
@@ -127,7 +128,7 @@ export default function WaitingForTeam({ canManage, below, noPeople, sections, r
       {secs.length > 0 && <ChipLine title={meOnly ? 'Me' : teamLabel} items={[{ key: 'tasks', label: 'Tasks' }, ...secs]} cur={section} onPick={setSection} />}
       <div className="flex items-start gap-1 px-2">
         <DateStrip dates={dates} sel={sel} today={today} onSel={setSel} more={more} />
-        <button type="button" onClick={() => { const d = { handled: false }; window.dispatchEvent(new CustomEvent('open-absence-report', { detail: d })); if (!d.handled) window.location.href = '/item?me=times' }} title="Report late or absent" aria-label="Report late or absent" className="shrink-0 self-center rounded-full bg-amber-100 px-1.5 text-[13px] leading-6">🙋</button>
+        <AbsenceButton className="shrink-0 self-center whitespace-nowrap rounded-full bg-amber-100 px-2 text-[11px] font-bold leading-6 text-amber-900" />
         {canAdd && <button type="button" onClick={() => setAdding(a => !a)} title="Add a to-do for a date" className="shrink-0 rounded-lg bg-[#14213D] px-2 py-1.5 text-[12px] font-bold text-white">{adding ? '✕' : '+ To do'}</button>}
       </div>
       {canManage && !meOnly && chipNames.length > 0 && (

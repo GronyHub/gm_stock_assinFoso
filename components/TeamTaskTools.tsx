@@ -1,4 +1,5 @@
 'use client'
+import AbsenceButton from '@/components/AbsenceButton'
 import { useEffect, useState } from 'react'
 
 // The small buttons on the Team Tasks table's button row (14 Dec 2026): report late or absent, add a to-do for a date, and (owner) prompt Joe.
@@ -29,8 +30,7 @@ export default function TeamTaskTools({ owner }: { owner: boolean }) {
   }
   return (
     <>
-      <button type="button" title="Report late or absent" aria-label="Report late or absent" className={chip}
-        onClick={() => { const d = { handled: false }; window.dispatchEvent(new CustomEvent('open-absence-report', { detail: d })); if (!d.handled) window.location.href = '/item?me=times' }}>🙋</button>
+      <AbsenceButton className={chip} />
       {canAdd && <button type="button" title="Add a to-do for a date" aria-label="Add a to-do" className={chip} onClick={() => setAdding(true)}>＋<span className="hidden sm:inline"> To do</span></button>}
       {owner && <button type="button" title="Prompt Joe to check clock times to approve and CCTV reviews (nothing is sent when nothing is waiting)" aria-label="Prompt Joe" className={chip} onClick={() => void prompt()}>📣</button>}
       {msg && <span className="fixed inset-x-2 bottom-[calc(var(--tabs-h,56px)+8px)] z-[90] rounded-lg bg-gray-900 px-3 py-1.5 text-xs text-white">{msg}</span>}
