@@ -167,6 +167,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
                 count_excluded, count_cadence_days, count_excluded_reason
     `
     if (!row) return notFound()
+    clearItemsCache()   // again after the write: another request between the first clear and this update could have saved the old list for ten minutes (21 Dec 2026)
 
     const intervals = await itemCountIntervalLabels().catch(() => new Map<number, string>())
     const count_interval = formatCountInterval(intervals.get(itemId))
