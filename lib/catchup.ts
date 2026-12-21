@@ -1,5 +1,5 @@
 import { getSetting } from '@/lib/shopSettings'
-import { measured, scaled, daysWorked, label, targetLaws } from '@/lib/targets'
+import { measured, scaled, daysWorked, label, targetLaws, targetNFor } from '@/lib/targets'
 import { measureOf } from '@/lib/targetMeasures'
 import { addDays, dayKey, weekStart } from '@/lib/dailyChecksShared'
 import { isManagerName } from '@/lib/signers'
@@ -29,7 +29,7 @@ export async function debtOf(who0: string): Promise<Debt[]> {
     for (const l of (await targetLaws()).filter(x => st.laws.includes(x.id))) {
       const m = measureOf(l.target_measure); if (!m || m.manager || !SUPPORTED.has(m.key)) continue
       if (prev < weekStart(l.target_from ?? prev)) continue
-      const target = scaled(Number(l.target_n), await daysWorked(who, prev), l.target_scale !== false)
+      const target = scaled(await targetNFor(l, prev), await daysWorked(who, prev), l.target_scale !== false)
       if (target <= 0) continue
       const mine = await measured(m.key, who, prev, l.target_ref)
       const credit = m.key === 'whatsapp_pct' ? 0 : await measured(m.key, who, thisWeek, l.target_ref)

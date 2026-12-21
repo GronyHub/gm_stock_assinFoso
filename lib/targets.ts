@@ -1,5 +1,5 @@
 import sql from '@/lib/db'
-import { getSetting } from '@/lib/shopSettings'
+import { getSetting, setSetting } from '@/lib/shopSettings'
 import { addPoint, ensurePenalties } from '@/lib/penalties'
 import { parseViolations } from '@/lib/lawViolations'
 import { addDays, dayKey, weekStart } from '@/lib/dailyChecksShared'
@@ -61,7 +61,7 @@ export async function carriedDebt(l: Law, measure: string, who: string, ws: stri
   if (unlocked[who] === ws) return 0
   const prev = addDays(ws, -7)
   if (prev < weekStart(l.target_from ?? prev)) return 0
-  const target = scaled(Number(l.target_n), await daysWorked(who, prev), l.target_scale !== false)
+  const target = scaled(await targetNFor(l, prev), await daysWorked(who, prev), l.target_scale !== false)
   if (target <= 0) return 0
   return Math.max(0, target - await measured(measure, who, prev, l.target_ref))
 }
@@ -80,8 +80,31 @@ export async function daysWorked(who: string, ws: string): Promise<number> {
 export const scaled = (n: number, days: number, scale: boolean) => (!scale ? n : days <= 0 ? 0 : Math.max(1, Math.round(n * Math.min(days, FULL_WEEK_DAYS) / FULL_WEEK_DAYS * 10) / 10))
 export const label = (l: Law) => (l.title && l.title.trim()) || l.text.split(/[.:]/)[0].trim().slice(0, 70)
 
+// A changed weekly number applies from the week of the change, never to the weeks before (21 Dec 2026: Bino met last week's 30 and was held to a new 50).
+// Setting target_n_history: { "<lawId>": [{ from: "<Monday>", n }] }. It is kept up to date here, whenever the targets are read, whoever changed the number.
+type NHist = Record<string, { from: string; n: number }[]>
+export async function syncTargetHistory(laws: { id: number; target_n: string | number | null }[]): Promise<NHist> {
+  const h = await getSetting<NHist>('target_n_history', {}); let changed = false
+  for (const l of laws) {
+    const n = Number(l.target_n); if (!(n > 0)) continue
+    const list = h[String(l.id)] ?? []
+    if (!list.length) { h[String(l.id)] = [{ from: '0000-00-00', n }]; changed = true }
+    else if (list[list.length - 1].n !== n) { list.push({ from: weekStart(dayKey()), n }); h[String(l.id)] = list; changed = true }
+  }
+  if (changed) await setSetting('target_n_history', h, 'system').catch(() => {})
+  return h
+}
+// The number that applied in the week starting `ws`.
+export async function targetNFor(l: { id: number; target_n: string | number | null }, ws: string): Promise<number> {
+  const list = (await syncTargetHistory([l]))[String(l.id)] ?? []
+  let n = Number(l.target_n)
+  for (const e of list) if (e.from <= ws) n = e.n
+  return n
+}
 export async function targetLaws(): Promise<Law[]> {
-  return await sql`SELECT id, text, title, target_measure, target_n, target_scale, target_from, target_ref, violations, points FROM page_laws WHERE law_type = 'target' AND status = 'live' AND target_measure IS NOT NULL AND target_n IS NOT NULL ORDER BY id` as unknown as Law[]
+  const rows = await sql`SELECT id, text, title, target_measure, target_n, target_scale, target_from, target_ref, violations, points FROM page_laws WHERE law_type = 'target' AND status = 'live' AND target_measure IS NOT NULL AND target_n IS NOT NULL ORDER BY id` as unknown as Law[]
+  await syncTargetHistory(rows).catch(() => {})
+  return rows
 }
 // The people a weekly target (and the catch-up lock) applies to: every active staff member except the CEO and the Managers (the owner's choice: "the manager is not part of any of the target tasks").
 export async function staffNames(): Promise<string[]> {
@@ -123,7 +146,7 @@ export async function assessTargets(day: string) {
     const pts = parseViolations(l.violations)[0]?.points ?? l.points ?? 1
     if (!(pts > 0)) continue
     for (const who of (m.manager ? ['joe'] : staff)) {
-      const target = scaled(Number(l.target_n), await daysWorked(who, prev), l.target_scale !== false)
+      const target = scaled(await targetNFor(l, prev), await daysWorked(who, prev), l.target_scale !== false)
       if (target <= 0) continue
       const raw = await measured(m.key, who, prev, l.target_ref)
       const mine = raw - Math.min(raw, await carriedDebt(l, m.key, who, prev))   // work that paid the week before's catch-up does not count twice

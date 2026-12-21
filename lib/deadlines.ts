@@ -61,7 +61,7 @@ async function isDone(l: Law, who: string, d: Deadline): Promise<boolean> {
   if (l.law_type === 'target') {
     const t = await import('@/lib/targets'), { measureOf } = await import('@/lib/targetMeasures')
     const m = measureOf(l.target_measure); if (!m || m.key === 'ticks') return true
-    const ws = weekStart(d.date), target = t.scaled(Number(l.target_n), await t.daysWorked(who, ws), l.target_scale !== false)
+    const ws = weekStart(d.date), target = t.scaled(await t.targetNFor({ id: l.id, target_n: l.target_n }, ws), await t.daysWorked(who, ws), l.target_scale !== false)
     return target <= 0 || (await t.measured(m.key, who, ws, l.target_ref)) >= target
   }
   if (l.law_type === 'flag') return ((await flagShares(l)).get(who) ?? 0) <= 0
