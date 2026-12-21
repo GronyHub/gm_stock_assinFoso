@@ -1346,7 +1346,7 @@ function BelowDays() {
 // swipe pages. The first thing in the frozen cell is the column the fix is centred on. The settings are columns too: the owner changes them in the cell, staff only read them.
 type FixFe = { textKey: string; howText?: string; fallback: string; isCheck: boolean; managersOnly: boolean; showNames: boolean; exclude?: { value: { types?: string[]; gmc?: string[]; groups?: string[]; items?: number[]; stock?: { op: string; n: number } }; options: { types: string[]; gmc: string[]; groups: string[]; items: { id: number; name: string }[] } }; colsNone?: boolean; cols: { key: string; label: string; on: boolean }[] }
 export type AppTaskRow = { id: number; title: string; notes: string | null; done: boolean; page: string | null }
-export type TodoRow = { app?: AppTaskRow; fe?: FixFe; key: string; kind: 'fix' | 'check' | 'task' | 'rule' | 'app'; col: string; ord: number; title: string; who: string; pts: number | null; n: number | null; how: string; facts: string; when: string; mgr: boolean; chipKey?: string; law: FullLaw | null; colId?: string; pos: string[]; viol: { text: string; by: string; points: number; dismissal?: boolean }[] }
+export type TodoRow = { sw?: 'opener' | 'po'; app?: AppTaskRow; fe?: FixFe; key: string; kind: 'fix' | 'check' | 'task' | 'rule' | 'app'; col: string; ord: number; title: string; who: string; pts: number | null; n: number | null; how: string; facts: string; when: string; mgr: boolean; chipKey?: string; law: FullLaw | null; colId?: string; pos: string[]; viol: { text: string; by: string; points: number; dismissal?: boolean }[] }
 type TodoCfg = { off: string[]; on: string[]; confirm: Record<string, { on: boolean; days: number; perDay: number }> }
 const POS_SHORT: Record<string, string> = { ceo: 'CEO', manager: 'Mgr', opener: 'Opn', closer: 'Cls', staff: 'All' }
 const POSITIONS: [string, string][] = [['ceo', 'CEO'], ['manager', 'Manager'], ['opener', 'Opener'], ['closer', 'Closer'], ['staff', 'All staff']]
@@ -1664,6 +1664,13 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
   for (const k of Object.keys(cols)) {
     const orig = cols[k].render
     cols[k].render = r => {
+      if (r.sw) {   // a shop-wide rule of this page: its Options cell holds the switch
+        if (k === 'opts') return canEdit ? <EditCell kind="select" value={pageSw?.[r.sw] ? 'on' : 'off'} shown={pageSw?.[r.sw] ? 'On' : 'Off'} options={[['on', 'On: the rule is kept'], ['off', 'Off: the rule is not enforced']]} save={v => swSave(r.sw!, v === 'on')} /> : <span className="text-[10px] text-gray-700">{pageSw?.[r.sw] ? 'On' : 'Off'}</span>
+        if (k === 'who') return <span className="text-[10px] text-gray-500">All</span>
+        if (k === 'k_page') return <span className="block truncate text-[10px] text-gray-700">{pageName ?? '—'}</span>
+        if (k === 'status') return <span className="text-[10px] font-bold text-green-700">Live</span>
+        return naNode
+      }
       if (r.kind === 'app' && r.app) {   // an app task: only its notes, page and status mean anything; every other column is n/a
         const a = r.app
         if (k === 'who') return <span className="text-[10px] font-bold text-indigo-700">Gr</span>
@@ -1727,16 +1734,9 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
   const [pageSw, setPageSw] = useState<{ opener: boolean; po: boolean } | null>(null)
   useEffect(() => { if (!canEdit) return; fetch('/api/catchup?all=1', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const k = j?.data ?? j; setPageSw({ opener: !!k?.openerNeedsCounts, po: k?.poRequireCounted !== false }) }).catch(() => {}) }, [canEdit])
   const hasOpener = rows.some(r => r.chipKey === 'due'), hasPo = pageName === 'Orders'
-  const openSwitches = () => { if (!pageSw) return; setForm({ title: 'Shop rules of this page', fields: [
-    ...(hasOpener ? [{ key: 'opener', label: 'The Opener cannot clock in until the daily counts are done', kind: 'tick' as const, value: pageSw.opener, hint: 'The opening count list is every item whose Count every is Daily: set it on Live, About the item page, Count every column. Counting does not need a clock-in.' }] : []),
-    ...(hasPo ? [{ key: 'po', label: 'Items not counted this week cannot go on a purchase order', kind: 'tick' as const, value: pageSw.po, hint: 'Services and items left out of counts are not held to it.' }] : []),
-  ], onSave: async (v, ch) => {
-    const body: Record<string, unknown> = {}
-    if (ch.includes('opener')) body.openerNeedsCounts = !!v.opener
-    if (ch.includes('po')) body.poRequireCounted = !!v.po
-    if (Object.keys(body).length) { const r = await fetch('/api/catchup', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null); if (!r || !r.ok) return 'Could not save.'; dropJson('/api/catchup?all=1'); setPageSw(sw => (sw ? { opener: 'openerNeedsCounts' in body ? !!body.openerNeedsCounts : sw.opener, po: 'poRequireCounted' in body ? !!body.poRequireCounted : sw.po } : sw)) }
-    return null
-  } }) }
+  const swTitle = { opener: 'The Opener cannot clock in until the daily counts are done', po: 'Items not counted this week cannot go on a purchase order' }
+  const swSave = async (k: 'opener' | 'po', on: boolean) => { const r = await fetch('/api/catchup', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(k === 'opener' ? { openerNeedsCounts: on } : { poRequireCounted: on }) }).catch(() => null); if (!r || !r.ok) return 'Could not save.'; dropJson('/api/catchup?all=1'); setPageSw(sw => (sw ? { ...sw, [k]: on } : sw)); return null }
+  const swRows: TodoRow[] = pageSw ? ([...(hasOpener ? ['opener' as const] : []), ...(hasPo ? ['po' as const] : [])]).map(k => ({ key: 'sw:' + k, kind: 'rule' as const, col: 'Rule', ord: 300, title: swTitle[k], who: '', pts: null, n: null, how: '', facts: '', when: '', mgr: false, law: null, pos: [], viol: [], sw: k })) : []
   // The app's own build tasks (21 Dec 2026, owner only) are the last rows of the table: this page's first, then the ones with no page of their own.
   const [appRows, setAppRows] = useState<AppTaskRow[]>([])
   const loadApp = useCallback(() => { if (!canEdit || !pageName) return; fetch(`/api/app-tasks?page=${encodeURIComponent(pageName)}`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => setAppRows(((j?.data ?? j) as AppTaskRow[] | null) ?? [])).catch(() => {}) }, [canEdit, pageName])
@@ -1762,7 +1762,7 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
   })()
   return (
     <div className="fixed inset-x-0 z-[80] flex flex-col bg-white" style={{ top: edge.top, bottom: edge.bottom }} role="dialog" aria-label="To do">
-      <div className="flex items-center gap-2 bg-slate-800 px-3 py-1 text-white"><span className="min-w-0 flex-1 text-[13px] font-bold">✅ To do</span>{canEdit && pageSw && (hasOpener || hasPo) && <button type="button" onClick={openSwitches} aria-label="Shop rules of this page" title="Shop rules of this page" className="chip-xs !min-h-0 rounded-full border border-white/60 px-2 text-[11px] font-bold leading-5">⚙</button>}{canEdit && onAddTask && <button type="button" onClick={() => setForm({ title: 'Add a task', fields: [
+      <div className="flex items-center gap-2 bg-slate-800 px-3 py-1 text-white"><span className="min-w-0 flex-1 text-[13px] font-bold">✅ To do</span>{canEdit && onAddTask && <button type="button" onClick={() => setForm({ title: 'Add a task', fields: [
         { key: 'title', label: 'Short name', kind: 'text', value: '' },
         { key: 'text', label: 'What must be done', kind: 'area', value: '' },
         { key: 'assignment', label: 'Who does it', kind: 'select', value: 'staff', options: [['staff', 'Any staff member on shift'], ['managers', 'The manager (Joe)'], ['ceo', 'The CEO (Grony)'], ['opener', 'The opener (first in)'], ['closer', 'The closer (last out)'], ['everyone', 'Everyone clocked in']] },
@@ -1781,10 +1781,10 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
       {canEdit && onMake && (() => { const missing = rows.filter(r => !r.law && r.chipKey && (r.kind === 'fix' || r.kind === 'check')); return missing.length > 0 ? (
         <div className="flex items-center gap-2 bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-900"><span className="min-w-0 flex-1">{missing.length} fix and check rows have no task yet, so their settings cannot be filled in.</span><button type="button" disabled={busyAll} onClick={async () => { setBusyAll(true); let n = 0; for (const r of missing) { const err = await onMake(r.chipKey as string); if (err) { window.alert(`${r.title}: ${err}`); break } n++ } setBusyAll(false); setNote(`Made ${n} task${n === 1 ? '' : 's'}.`); onChanged() }} className="chip-xs !min-h-0 shrink-0 rounded-full bg-[#14213D] px-3 text-[11px] font-bold leading-5 text-white disabled:opacity-50">{busyAll ? 'Making…' : 'Make all'}</button></div>) : null })()}
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <ListEngine<TodoRow> frozen={["who"]} noFlagsColumn noLawsPage searchToggle chips={[]} rows={[...rows, ...appAsRows]} rowKey={r => r.key} persistKey="todo-table" leftHeader="Column · To do" leftWidth={124} rowProps={rowProps}
+        <ListEngine<TodoRow> frozen={["who"]} noFlagsColumn noLawsPage searchToggle chips={[]} rows={[...rows, ...swRows, ...appAsRows]} rowKey={r => r.key} persistKey="todo-table" leftHeader="Column · To do" leftWidth={124} rowProps={rowProps}
           leftSort={r => r.title.toLowerCase()} searchText={r => `${r.col} ${r.title} ${r.who}`} hideAllChip
           leftCell={r => r.kind === 'app' && r.app ? <span data-todo-left="" className="flex w-full min-w-0 items-center gap-1 pl-1 pr-0.5"><input type="checkbox" aria-label="Done" checked={r.app.done} onClick={e => e.stopPropagation()} onChange={e => void appPatch({ id: r.app!.id, done: e.target.checked })} className="h-3.5 w-3.5 shrink-0" /><span className={`min-w-0 truncate text-[11px] font-semibold ${r.app.done ? 'text-gray-400 line-through' : 'text-gray-900'}`}>{r.title}</span></span> : <span data-todo-left="" className="flex w-full min-w-0 items-center gap-0.5 pl-1 pr-0.5"><span className="w-7 shrink-0 truncate text-[7px] font-extrabold uppercase tracking-tighter text-slate-500">{r.col}</span><span className={`min-w-0 truncate text-[11px] font-semibold ${done(r) ? 'text-gray-400 line-through' : 'text-gray-900'}`}>{r.mgr ? '🔒 ' : ''}{r.title}</span></span>}
-          cols={cols} pages={pages} onRowClick={r => { if (r.key.startsWith('g:') || !press.current.left) return; if (r.kind === 'app') { openApp(r); return } if (r.chipKey) onPick(r.chipKey); else onInfo(r) }} emptyText="Nothing to do here."
+          cols={cols} pages={pages} onRowClick={r => { if (r.key.startsWith('g:') || !press.current.left) return; if (r.kind === 'app') { openApp(r); return } if (r.sw) return; if (r.chipKey) onPick(r.chipKey); else onInfo(r) }} emptyText="Nothing to do here."
           groupKey={r => (r.kind === 'app' ? (r.app?.page ? 'app' : 'appgen') : (r.kind === 'fix' || r.kind === 'check') && r.n === 0 ? 'zero' : r.kind)} groupRow={(f, n) => { const z = (f.kind === 'fix' || f.kind === 'check') && f.n === 0, gk = f.kind === 'app' ? (f.app?.page ? 'app' : 'appgen') : z ? 'zero' : f.kind; return ({ key: 'g:' + gk, kind: f.kind, col: '', ord: 0, title: `${({ zero: 'NOTHING OPEN', fix: 'FIX', check: 'CHECK', task: 'TASKS', rule: 'RULES', app: 'APP TASKS (ONLY YOU)', appgen: 'APP TASKS: ANY PAGE (ONLY YOU)' } as Record<string, string>)[gk]} · ${n}`, who: '', pts: null, n: null, how: '', facts: '', when: '', mgr: false, law: null, pos: [], viol: [] }) }} />
       </div>
       {canEdit && hiddenFixes && hiddenFixes.length > 0 && <div className="shrink-0 border-t border-gray-300 bg-gray-50 px-2 py-1 text-[11px]"><p className="font-extrabold uppercase tracking-wide text-gray-600">Hidden fix tasks · {hiddenFixes.length}</p><div className="mt-0.5 flex flex-wrap gap-1">{hiddenFixes.map(h => <span key={h.chipKey} className="flex items-center gap-1 rounded-full bg-white px-2 py-0.5 ring-1 ring-gray-300">{h.title}<button type="button" onClick={() => onShowFix?.(h.chipKey)} className="chip-xs !min-h-0 rounded-full bg-blue-600 px-1.5 text-[10px] font-bold leading-4 text-white">Show</button></span>)}</div></div>}
