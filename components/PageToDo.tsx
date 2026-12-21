@@ -28,7 +28,7 @@ export default function PageToDo({ pages }: { pages: string[] }) {
   }, [])
   useEffect(load, [load])
   const mine = (laws ?? []).filter(l => ['recurring', 'target', 'flag', 'standing', 'app'].includes(l.law_type) && (l.status === 'live' || (owner && l.status === 'draft')) && pages.includes(over[l.id] ?? pageOfLaw(l.category, l.subcategory) ?? ''))
-  if (!laws || mine.length === 0) return null
+  if (!laws || (mine.length === 0 && !owner)) return null   // the owner keeps the button on an empty page: the app tasks of the page are in its table
   const who = (l: L) => { const a = String(l.assignment ?? '').trim(); const low = a.toLowerCase(); return low.startsWith('person:') ? cap(a.slice(7)) : ASSIGNMENTS.find(x => x.key === low)?.label ?? (a ? cap(a) : 'Everyone') }
   const rows: TodoRow[] = mine.map(l => {
     const vs = parseViolations(l.violations), kind = l.law_type === 'flag' ? 'fix' as const : l.law_type === 'recurring' || l.law_type === 'target' ? 'task' as const : 'rule' as const
@@ -39,7 +39,7 @@ export default function PageToDo({ pages }: { pages: string[] }) {
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="chip-xs !min-h-0 shrink-0 rounded-full border border-amber-400 bg-amber-50 px-2 text-[11px] font-bold leading-5 text-amber-900">✅ To do {n}</button>
-      {open && <TodoTable rows={rows} canEdit={owner} onChanged={load} onClose={() => setOpen(false)} onPick={() => {}} onInfo={r => { if (r.law) setCard(r.law as L) }} />}
+      {open && <TodoTable appPages={pages} pageName={pages[0]} rows={rows} canEdit={owner} onChanged={load} onClose={() => setOpen(false)} onPick={() => {}} onInfo={r => { if (r.law) setCard(r.law as L) }} />}
       {card && <TaskRuleCard law={card} onClose={() => setCard(null)} onChanged={load} />}
     </>
   )

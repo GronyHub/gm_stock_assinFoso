@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
     const rows = await sql`
       SELECT id, title, notes, done, page FROM custom_tasks
       WHERE LOWER(COALESCE(assigned_to, '')) = 'grony' AND task_type = 'App task'
-        AND (${page}::text IS NULL OR page = ${page} OR page IS NULL)
+        AND (${page}::text IS NULL OR page = ANY(string_to_array(${page}, '|')) OR page IS NULL)
       ORDER BY done ASC, id DESC`
     return success(rows)
   } catch (e) { return handleError('app-tasks GET', e) }

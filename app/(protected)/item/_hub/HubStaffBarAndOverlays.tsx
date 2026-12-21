@@ -383,7 +383,7 @@ function RotaPage({ boss, week, plan }: { boss: boolean; week: React.ReactNode; 
 }
 
 // A bottom-bar page with a Who line: Everyone (when there is a whole-team view) and then each person (the owner and Joe) or Me (staff).
-const WHO_PAGE_TODO: Record<string, string[]> = { 'b:done': ['Done'], 'b:points': ['Points'], 'b:training': ['Training'], 'b:summary': ['Summary'], 'b:meeting': ['Meeting'] }   // the To do table of each bottom-bar page
+const WHO_PAGE_TODO: Record<string, string[]> = { 'b:done': ['Done'], 'b:points': ['Points'], 'b:training': ['Training'], 'b:summary': ['Summary'], 'b:meeting': ['Meeting'], 'b:rules': ['Rules and tasks'] }   // the To do table of each bottom-bar page
 const pendingWho: Record<string, string> = {}   // a link asked for this person on that page
 // extra: more chips after the people, each with its own page (Tasks: All set tasks).
 function WhoPage({ id, title, me, boss, everyone, person, end, extra }: { id: string; title: string; me: string; boss: boolean; everyone: React.ReactNode | null; person: (p: string) => React.ReactNode; end?: (p: string) => React.ReactNode; extra?: { key: string; label: string; node: React.ReactNode }[] }) {
