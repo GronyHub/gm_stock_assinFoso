@@ -1775,6 +1775,12 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
     { key: 'page', label: 'Page', kind: 'select', value: a.page ?? '', options: [['', 'General (every page)'], ...ALL_PAGES.map(pg => [pg, pg] as [string, string])] },
     { key: 'del', label: 'Delete this task', kind: 'button', onClick: async () => { if (!window.confirm(`Delete "${a.title}"? This cannot be undone.`)) return; await fetch(`/api/app-tasks?id=${a.id}`, { method: 'DELETE' }).catch(() => null); setForm(null); loadApp() } },
   ], onSave: async (v, changed) => { if (changed.includes('page')) await appPatch({ id: a.id, page: String(v.page ?? '') }); return null } }) }
+  // A tap on the top row or the bottom bar while the table is open closes it, and the tap then does its own job (21 Dec 2026).
+  useEffect(() => {
+    const f = (e: MouseEvent) => { const t = e.target as HTMLElement | null; if (t?.closest('nav[aria-label="Main tabs"], #top-who-row')) onClose() }
+    document.addEventListener('click', f, true)
+    return () => document.removeEventListener('click', f, true)
+  }, [onClose])
   // The top row and the bottom bar stay on screen while the To do table is open (20 Dec 2026): the table sits between them.
   const [edge, setEdge] = useState<{ top: number; bottom: number }>({ top: 0, bottom: 0 })
   useEffect(() => {
