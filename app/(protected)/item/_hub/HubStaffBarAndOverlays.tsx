@@ -27,6 +27,8 @@ import HubRulesList from './HubRulesList'
 import ShopRota from '../_components/ShopRota'
 import PersonWaiting from '@/components/PersonWaiting'
 import RulebookList from './RulebookList'
+import AbsenceButton from '@/components/AbsenceButton'
+import AvailabilityList from '@/components/AvailabilityList'
 import TeamTaskTools from '@/components/TeamTaskTools'
 import SubPages from './SubPages'
 import AppTasksList from '@/components/AppTasksList'
@@ -374,7 +376,8 @@ function TimesPage({ who, boss, team, person }: { who: string; boss: boolean; te
 function RotaPage({ boss, week, plan }: { boss: boolean; week: React.ReactNode; plan: React.ReactNode }) {
   const [sel, setSel] = useState('week')
   return (<>
-    <ChipLine todo={['Rota']} title="Rota" items={boss ? [{ key: 'week', label: 'Month' }, { key: 'plan', label: 'Plan' }] : []} cur={sel} onPick={setSel} end={sel === 'week' || !boss ? <span id="rota-tools" className="flex shrink-0 items-center gap-0.5" /> : undefined} />
+    <ChipLine todo={['Rota']} title="Rota" items={boss ? [{ key: 'week', label: 'Month' }, { key: 'plan', label: 'Plan' }] : []} cur={sel} onPick={setSel} end={sel === 'week' || !boss ? <span className="flex shrink-0 items-center gap-1"><AbsenceButton /><span id="rota-tools" className="flex shrink-0 items-center gap-0.5" /></span> : <AbsenceButton />} />
+    <AvailabilityList boss={boss} />
     {sel === 'plan' && boss ? plan : week}
   </>)
 }

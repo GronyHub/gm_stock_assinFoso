@@ -7,6 +7,7 @@ import TaskEngineList, { lineOf, howOfItem, columnOfItem } from '@/app/(protecte
 import TaskTile, { TaskRow, TaskTable, DensityToggle, tileGrid, useTileDensity, type TileDensity } from '@/components/TaskTile'
 import MyDayClient from '@/app/(protected)/my-day/MyDayClient'
 import { DayReportButton } from '@/components/DayReportSheet'
+import AbsenceButton from '@/components/AbsenceButton'
 
 // Waiting for me: the same date strip as Waiting for team, filtered to one person. Today is their live list; another date holds only their own duties
 // for that date (what they did, what they marked not done, what they missed; or what is planned for them).
@@ -21,7 +22,7 @@ export default function PersonWaiting({ forName = '', onNavigate, everyone = fal
   for (let i = 1; i <= 31; i++) ahead.push(addDays(today, i))
   const dates = [...past, today, ...ahead]
   // 📋 the day report for the chosen day: the Team report on the Team page, the person's own report on their page (not for coming days).
-  const allTools = <>{tools}{sel <= today && <DayReportButton day={sel} person={everyone ? undefined : forName || undefined} />}</>
+  const allTools = <>{tools}{!forName && !everyone && <AbsenceButton />}{sel <= today && <DayReportButton day={sel} person={everyone ? undefined : forName || undefined} />}</>
   return (
     <div>
       <div className="sticky top-0 z-20 flex items-start gap-1 bg-white px-2 pb-0.5 pt-0.5">   {/* stays on screen while the tiles scroll under it */}

@@ -246,7 +246,7 @@ export function TimesTab({ username, role, openAddSignal, viewingStaff, readOnly
   const [viewMode, setViewMode] = useState<'all' | 'future' | 'past'>(readOnly ? 'past' : 'all')
   const [optsOpen, setOptsOpen] = useState(false)
   const [absOpen, setAbsOpen] = useState(false)
-  const [absForm, setAbsForm] = useState({ type: 'absent' as 'absent' | 'late', from: '', to: '', expected: '', reason: '' })
+  const [absForm, setAbsForm] = useState({ type: 'absent' as 'absent' | 'late' | 'more' | 'less' | 'change', from: '', to: '', expected: '', reason: '', fromTime: '', toTime: '' })
   const [absMsg, setAbsMsg] = useState('')
   // "Report late or absent" from the clock-out card opens this panel.
   useEffect(() => { const f = (e: Event) => { (e as CustomEvent).detail.handled = true; setAbsOpen(true) }; window.addEventListener('open-absence-report', f); return () => window.removeEventListener('open-absence-report', f) }, [])
@@ -284,10 +284,17 @@ export function TimesTab({ username, role, openAddSignal, viewingStaff, readOnly
   }
   async function reportAbsence() {
     setAbsMsg('')
+    if (absForm.type === 'more' || absForm.type === 'less' || absForm.type === 'change') {   // a change in availability (21 Dec 2026), not an absence
+      const r = await fetch('/api/rota/availability', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: absForm.type, from: absForm.from, to: absForm.to, fromTime: absForm.fromTime, toTime: absForm.toTime, note: absForm.reason }) })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) { setAbsMsg(j.error ?? 'Could not report it.'); return }
+      setAbsMsg('Reported. Joe and the owner have been told.'); setAbsForm({ type: 'absent', from: '', to: '', expected: '', reason: '', fromTime: '', toTime: '' }); window.dispatchEvent(new Event('availability-changed'))
+      return
+    }
     const r = await fetch('/api/rota/absences/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: absForm.type, from: absForm.from, to: absForm.type === 'late' ? absForm.from : absForm.to || absForm.from, expected: absForm.expected, reason: absForm.reason }) })
     const j = await r.json().catch(() => ({}))
     if (!r.ok) { setAbsMsg(j.error ?? 'Could not report it.'); return }
-    setAbsMsg('Reported. Joe and the owner have been told.'); setAbsForm({ type: 'absent', from: '', to: '', expected: '', reason: '' }); void loadAbsences(); load()
+    setAbsMsg('Reported. Joe and the owner have been told.'); setAbsForm({ type: 'absent', from: '', to: '', expected: '', reason: '', fromTime: '', toTime: '' }); void loadAbsences(); load()
   }
 
   const [mine, setMine] = useState<Mine>(null)
@@ -645,16 +652,23 @@ export function TimesTab({ username, role, openAddSignal, viewingStaff, readOnly
           </div>
           {absOpen && (
             <div className="mt-2 space-y-2 rounded-xl border border-gray-300 bg-white p-3">
-              <p className="text-xs font-bold text-gray-900">Tell the shop: late or absent</p>
+              <p className="text-xs font-bold text-gray-900">Tell the shop: late, absent, or a change in your availability</p>
               <div className="grid grid-cols-2 gap-1">
                 {(['late', 'absent'] as const).map(k => <button key={k} type="button" onClick={() => setAbsForm(f => ({ ...f, type: k }))} className={`rounded-lg py-1.5 text-xs font-bold ${absForm.type === k ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'}`}>{k === 'late' ? 'I will be late' : 'I will be absent'}</button>)}
               </div>
-              <p className="text-[12px] text-gray-600">Tell the shop here before you arrive late or before your shift starts. Late without telling = 1 penalty point. Absent without notice = 2 points.</p>
+              <div className="grid grid-cols-3 gap-1">
+                {([['more', 'I can work more'], ['less', 'I can work less'], ['change', 'My times changed']] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setAbsForm(f => ({ ...f, type: k }))} className={`rounded-lg py-1.5 text-[11px] font-bold ${absForm.type === k ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700'}`}>{l}</button>)}
+              </div>
+              {(absForm.type === 'late' || absForm.type === 'absent')
+                ? <p className="text-[12px] text-gray-600">Tell the shop here before you arrive late or before your shift starts. Late without telling = 1 penalty point. Absent without notice = 2 points.</p>
+                : <p className="text-[12px] text-gray-600">Tell Joe and the owner when your free time changes, so the rota can use it. Pick the first day, the last day if it ends (empty: from then on), and the hours if they are set (for example 14:00 to 18:00).</p>}
               <div className="grid grid-cols-2 gap-2">
                 <label className="text-[12px] font-semibold text-gray-700">From<input type="date" min={ownerLevel ? undefined : new Date().toISOString().slice(0, 10)} value={absForm.from} onChange={e => setAbsForm(f => ({ ...f, from: e.target.value }))} className="mt-0.5 w-full rounded-lg border border-gray-300 p-1.5 text-sm" /></label>
-                {absForm.type === 'late' ? <label className="text-[12px] font-semibold text-gray-700">I expect to arrive at<input type="time" value={absForm.expected} onChange={e => setAbsForm(f => ({ ...f, expected: e.target.value }))} className="mt-0.5 w-full rounded-lg border border-gray-300 p-1.5 text-sm" /></label> : <label className="text-[12px] font-semibold text-gray-700">To (optional)<input type="date" min={absForm.from || undefined} value={absForm.to} onChange={e => setAbsForm(f => ({ ...f, to: e.target.value }))} className="mt-0.5 w-full rounded-lg border border-gray-300 p-1.5 text-sm" /></label>}
+                {absForm.type === 'more' || absForm.type === 'less' || absForm.type === 'change' ? <><label className="text-[12px] font-semibold text-gray-700">Until (optional)<input type="date" min={absForm.from || undefined} value={absForm.to} onChange={e => setAbsForm(f => ({ ...f, to: e.target.value }))} className="mt-0.5 w-full rounded-lg border border-gray-300 p-1.5 text-sm" /></label>
+                <label className="text-[12px] font-semibold text-gray-700">From time (optional)<input type="time" value={absForm.fromTime} onChange={e => setAbsForm(f => ({ ...f, fromTime: e.target.value }))} className="mt-0.5 w-full rounded-lg border border-gray-300 p-1.5 text-sm" /></label>
+                <label className="text-[12px] font-semibold text-gray-700">To time (optional)<input type="time" value={absForm.toTime} onChange={e => setAbsForm(f => ({ ...f, toTime: e.target.value }))} className="mt-0.5 w-full rounded-lg border border-gray-300 p-1.5 text-sm" /></label></> : absForm.type === 'late' ? <label className="text-[12px] font-semibold text-gray-700">I expect to arrive at<input type="time" value={absForm.expected} onChange={e => setAbsForm(f => ({ ...f, expected: e.target.value }))} className="mt-0.5 w-full rounded-lg border border-gray-300 p-1.5 text-sm" /></label> : <label className="text-[12px] font-semibold text-gray-700">To (optional)<input type="date" min={absForm.from || undefined} value={absForm.to} onChange={e => setAbsForm(f => ({ ...f, to: e.target.value }))} className="mt-0.5 w-full rounded-lg border border-gray-300 p-1.5 text-sm" /></label>}
               </div>
-              <input value={absForm.reason} onChange={e => setAbsForm(f => ({ ...f, reason: e.target.value }))} placeholder="Reason" className="w-full rounded-lg border border-gray-300 p-2 text-sm" />
+              <input value={absForm.reason} onChange={e => setAbsForm(f => ({ ...f, reason: e.target.value }))} placeholder={absForm.type === 'late' || absForm.type === 'absent' ? 'Reason' : 'Note (optional): for example, my exams are over'} className="w-full rounded-lg border border-gray-300 p-2 text-sm" />
               <button onClick={() => void reportAbsence()} disabled={!absForm.from || (absForm.type === 'late' && !absForm.expected)} className="w-full rounded-xl bg-green-600 py-2 text-sm font-bold text-white disabled:opacity-40">Report it</button>
               {absMsg && <p className="text-xs font-semibold text-gray-800">{absMsg}</p>}
             </div>
