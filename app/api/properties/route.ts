@@ -1,6 +1,7 @@
 import { requireAuth, getActorName, badRequest, success, handleError } from '@/lib/api'
 import sql from '@/lib/db'
 import { logActivity } from '@/lib/logger'
+import { ensurePropertyChecks } from '@/lib/propertyChecks'
 
 // Properties are their own table now (see migration in
 // .claude/PROPERTIES_TABLE_MIGRATION.md) -- a property acquired externally
@@ -41,14 +42,17 @@ export async function GET(req: Request) {
     // stock_use: a property row that is really stock used up in the shop (envelopes, staple pins...). The Properties list hides these unless asked.
     if (!stockUseReady) { await sql`ALTER TABLE properties ADD COLUMN IF NOT EXISTS stock_use boolean NOT NULL DEFAULT false`; await sql`ALTER TABLE properties ADD COLUMN IF NOT EXISTS avail_checked_at timestamptz`; await sql`ALTER TABLE properties ADD COLUMN IF NOT EXISTS working_checked_at timestamptz`; await sql`CREATE TABLE IF NOT EXISTS property_events (id serial PRIMARY KEY, property_id integer NOT NULL REFERENCES properties(id) ON DELETE CASCADE, at timestamptz NOT NULL DEFAULT now(), kind text NOT NULL, note text, by text)`; stockUseReady = true }
     await ensureOwned()
+    await ensurePropertyChecks()
     const rows = await sql`
       SELECT p.id, p.item_id, p.name, p.acquired_date, p.date_precision, p.acquired_via, p.expense_id, p.amount,
              COALESCE(p.vendor_name, e.vendor_name) AS vendor_name,
              p.property_status, p.property_type, p.availability, p.working, p.location,
              p.not_working_reason, p.not_available_reason, p.source, p.entered_by, p.stock_use, p.avail_checked_at, p.working_checked_at,
-             e.expense_account, e.description AS expense_description
+             e.expense_account, e.description AS expense_description,
+             lc.at AS last_check_at, lc.by AS last_check_by, lc.result AS last_check_result, lc.photo_url AS last_check_photo, lc.note AS last_check_note
       FROM properties p
       LEFT JOIN expenses e ON e.id = p.expense_id
+      LEFT JOIN LATERAL (SELECT at, by, result, photo_url, note FROM property_events WHERE property_id = p.id AND kind = 'checked' ORDER BY at DESC, id DESC LIMIT 1) lc ON true
       ORDER BY p.acquired_date DESC NULLS LAST, p.id DESC
     `
     return success(rows)

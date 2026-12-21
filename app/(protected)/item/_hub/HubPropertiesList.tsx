@@ -5,6 +5,7 @@ import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './
 import { c0, c2, dash, dropJson, how, useJson, InlineField, patchRecord } from './HubListKit'
 import { useSession } from 'next-auth/react'
 import { isOwnerLevel } from '@/lib/roles'
+import PropertyCheckSheet from './PropertyCheckSheet'
 
 // Properties: the equipment the shop owns, on the shared list engine. Date bought first, then the property's name. Everyone can see it and keep its state up to date
 // (status, available, working, where, why); what it cost is shown. The money side (the expense that bought it) lives in Expenses, so nothing is repeated here.
@@ -13,8 +14,9 @@ type Prop = {
   id: number; acquired_date: string | null; name: string; acquired_via: 'external_expense' | 'gmc_stock' | 'owned_before'; date_precision?: string | null; expense_id: number | null; amount: string | null
   property_status: string | null; property_type: string | null; availability: string | null; working: string | null; location: string | null
   not_working_reason: string | null; not_available_reason: string | null; stock_use?: boolean; avail_checked_at?: string | null; working_checked_at?: string | null; expense_account?: string | null; expense_description?: string | null
+  last_check_at?: string | null; last_check_by?: string | null; last_check_result?: string | null; last_check_photo?: string | null; last_check_note?: string | null
 }
-type Row = { key: string; date: string; name: string; type: string; cost: number | null; via: Prop['acquired_via']; prec: string; status: string; avail: string; working: string; location: string; reason: string; stockUse: boolean; availDue: boolean; workDue: boolean; availChk: string; workChk: string; isTotal?: boolean; n?: number; raw?: Prop }
+type Row = { key: string; date: string; name: string; type: string; cost: number | null; via: Prop['acquired_via']; prec: string; status: string; avail: string; working: string; location: string; reason: string; stockUse: boolean; availDue: boolean; workDue: boolean; availChk: string; workChk: string; isTotal?: boolean; n?: number; raw?: Prop; chkAt?: string; chkBy?: string; chkRes?: string }
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const dayLabel = (iso: string) => { if (!iso) return '—'; const d = new Date(iso.slice(0, 10) + 'T00:00:00Z'); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]} '${String(d.getUTCFullYear()).slice(2)}` }
 const dateLabel = (iso: string, prec?: string | null) => { if (!iso) return 'Unknown'; const d = new Date(iso.slice(0, 10) + 'T00:00:00Z'); return prec === 'year' ? `about ${d.getUTCFullYear()}` : prec === 'month' ? `about ${MON[d.getUTCMonth()]} '${String(d.getUTCFullYear()).slice(2)}` : dayLabel(iso) }
@@ -27,6 +29,7 @@ const flagCell = (on: boolean, tone = 'text-red-600') => (on ? <span className={
 const savePropRow = (r: Row, body: Record<string, unknown>) => patchRecord(`/api/properties/${r.raw!.id}`, body, ['/api/properties', '/api/expenses'])
 // The Type picker's choices: the shop's list (Settings first: a shop setting), plus "+ New type…" for the owner and Joe.
 const typeOptions = (): [string, string][] => [...propertyTypesNow().map(t => [t, t] as [string, string]), ...(canEditPropertyTypesNow() ? [[NEW_TYPE, '+ New type…'] as [string, string]] : [])]
+let setChkFor: (p: Prop) => void = () => {}   // set by the list: the Check it button opens the check sheet
 const COLS: Record<string, EngineCol<Row>> = {
   name: { align: 'left', label: 'Property', w: 130, tip: 'What it is', render: r => (r.isTotal ? null : <span className="block truncate text-gray-900">{r.name}</span>), sort: r => (r.isTotal ? null : r.name.toLowerCase()) },
   type: { align: 'left', label: 'Type', w: 80, tip: 'The kind of equipment', render: r => (r.isTotal ? null : r.type ? <span className="block truncate text-gray-700">{r.type}</span> : r.raw ? <InlineField kind="select" placeholder="kind?" options={typeOptions()} save={async v => { const t = v === NEW_TYPE ? await addPropertyType() : v; return t ? savePropRow(r, { property_type: t }) : 'No type added.' }} /> : null), sort: r => (r.isTotal ? null : r.type.toLowerCase()) },
@@ -40,6 +43,8 @@ const COLS: Record<string, EngineCol<Row>> = {
   owned: { label: 'Owned', w: 60, tip: 'How long we have had it', render: r => (r.isTotal ? null : <span className="text-gray-600">{owned(r.date)}</span>), sort: r => (r.isTotal ? null : r.date) },
   availchk: { label: 'Avail. confirmed', w: 92, tip: 'When someone last confirmed it is available (every Thursday)', render: r => (r.isTotal ? null : r.raw && r.availDue ? <InlineField kind="button" label="✓ Here" save={() => savePropRow(r, { confirm: 'availability' })} /> : chkLabel(r.availChk, r.availDue)), sort: r => (r.isTotal ? null : r.availChk) },
   workchk: { label: 'Working confirmed', w: 98, tip: 'When someone last confirmed whether it works (every Thursday)', render: r => (r.isTotal ? null : r.raw && r.workDue ? <InlineField kind="button" label="✓ Works" save={() => savePropRow(r, { confirm: 'working' })} /> : chkLabel(r.workChk, r.workDue)), sort: r => (r.isTotal ? null : r.workChk) },
+  check: { label: 'Last check', w: 96, align: 'left', tip: 'The last check of this property: OK or Faulty, when and by whom. Tap to check it now, with a note and a photo.', render: r => (r.isTotal || !r.raw ? null : <button type="button" onClick={e => { e.stopPropagation(); r.raw && setChkFor(r.raw) }} className="!min-h-0 !min-w-0 block w-full truncate rounded px-0.5 text-left text-[11px] font-semibold">{r.chkAt ? <span className={r.chkRes === 'faulty' ? 'text-red-700' : 'text-emerald-700'}>{r.chkRes === 'faulty' ? '⚠ Faulty' : '✓ OK'} · {dayLabel(r.chkAt)}</span> : <span className="text-blue-700 underline">Check it</span>}</button>), sort: r => (r.isTotal ? null : r.chkAt ?? '') },
+  chkby: { align: 'left', label: 'Checked by', w: 70, tip: 'Who made the last check', render: r => (r.isTotal ? null : r.chkBy ? <span className="block truncate text-gray-700">{r.chkBy}</span> : dash), sort: r => (r.isTotal ? null : r.chkBy ?? '') },
   availdue: { label: 'Avail. due', w: 62, tip: 'Fix task: availability not confirmed since Thursday', render: r => (r.isTotal ? null : flagCell(r.availDue, 'text-orange-600')) },
   workdue: { label: 'Working due', w: 68, tip: 'Fix task: working / repair not confirmed since Thursday', render: r => (r.isTotal ? null : flagCell(r.workDue, 'text-orange-600')) },
   notype: { label: 'Type', w: 52, tip: 'Fix task: no type', render: r => (r.isTotal ? null : flagCell(!r.type)) },
@@ -57,6 +62,7 @@ const PAGES: EnginePage[] = [
   { title: 'Where is it, does it work?', line: 'Its state. Tap a property to change it.', keys: ['status', 'avail', 'working', 'location', 'reason'], how: [how('Status', 'At the shop, not at the shop, or spoilt.'), how('Available, Working', 'Whether it is available and whether it works.'), how('Location', 'Where it is kept.'), how('Reason', 'Why it is away or not working.')] },
   { title: 'Where did it come from?', line: 'How we got it and how long ago.', keys: ['origin', 'owned'], how: [how('Origin', 'Bought: paid for with an expense (see it in Expenses). GMC stock: taken from the shop stock.'), how('Owned', 'How long we have had it.')] },
   { title: 'Confirmed this week?', line: 'Every Thursday: still here? working?', keys: ['availchk', 'workchk'], how: [how('Avail. confirmed', 'The last time someone confirmed it is available. Orange: not yet this Thursday-week. Red: never.'), how('Working confirmed', 'The last time someone confirmed it works or needs repair.')] },
+  { title: 'Checked?', line: 'Tap Check it: OK or Faulty, with a note and a photo. Every check is in the property history.', keys: ['check', 'chkby'], how: [how('Last check', 'OK or Faulty, and when. Red: faulty. Blue Check it: never checked.'), how('Checked by', 'Who made the last check.')] },
   { title: "What's wrong?", line: 'Tap a property with a ⚠ to fix it.', keys: ['availdue', 'workdue', 'notype', 'noavail', 'noloc', 'noreason'], how: [how('Avail. due', 'Nobody has confirmed it is available since Thursday.'), how('Working due', 'Nobody has confirmed whether it works since Thursday.'), how('Type', 'No type was set.'), how('State', 'Whether it is available was never recorded.'), how('Location', 'Available, but no place is recorded.'), how('Reason', 'Away or not working, with no reason.')] },
 ]
 const fix = (title: string, line: string, keys: string[]): EnginePage => ({ title, line, keys, how: [] })
@@ -81,6 +87,8 @@ export default function HubPropertiesList() {
   const [showStock, setShowStock] = useState(false)
   const [sel, setSel] = useState<Prop | null>(null)
   const [adding, setAdding] = useState(false)
+  const [chk, setChk] = useState<Prop | null>(null)
+  setChkFor = setChk
   const all = useMemo(() => (Array.isArray(data) ? data : []), [data])
   const stockCount = all.filter(p => p.stock_use).length
   const rows: Row[] = useMemo(() => all.filter(p => showStock || !p.stock_use).map((p): Row => ({
@@ -88,6 +96,7 @@ export default function HubPropertiesList() {
     status: p.property_status ?? 'at_shop', avail: p.availability ?? '', working: p.working ?? '', location: p.location ?? '', reason: p.not_working_reason ?? p.not_available_reason ?? '', stockUse: !!p.stock_use, raw: p,
     availChk: p.avail_checked_at ? String(p.avail_checked_at) : '', workChk: p.working_checked_at ? String(p.working_checked_at) : '',
     availDue: isDue(p.avail_checked_at, p.acquired_date), workDue: isDue(p.working_checked_at, p.acquired_date),
+    chkAt: p.last_check_at ? String(p.last_check_at) : '', chkBy: p.last_check_by ?? '', chkRes: p.last_check_result ?? '',
   })), [all, showStock])
   const chips = useMemo(() => {
     const kinds = new Map<string, number>()
@@ -115,6 +124,7 @@ export default function HubPropertiesList() {
         edgeClass={r => (r.isTotal ? 'border-l-transparent' : !r.type || noReason(r) || r.availDue || r.workDue ? 'border-l-orange-400' : r.status !== 'at_shop' || r.avail === 'not_available' || r.working === 'not_working' ? 'border-l-red-400' : 'border-l-transparent')}
         emptyText={loading ? 'Loading…' : 'No properties match.'} />
       {adding && <NewPropertySheet onClose={() => setAdding(false)} onSaved={() => { dropJson('/api/properties'); dropJson('/api/expenses'); setAdding(false); reload() }} />}
+      {chk && <PropertyCheckSheet p={{ ...chk, name: chk.expense_description?.trim() || chk.name }} onClose={() => setChk(null)} onSaved={() => { dropJson('/api/properties'); setChk(null); reload() }} />}
       {sel && <PropertySheet p={sel} onClose={() => setSel(null)} onSaved={() => { dropJson('/api/properties'); dropJson('/api/expenses'); setSel(null); reload() }} />}
     </>
   )
@@ -122,9 +132,9 @@ export default function HubPropertiesList() {
 
 const box = 'w-full rounded-xl border border-gray-300 bg-white px-3 py-3 text-base text-gray-900 outline-none focus:ring-2 focus:ring-blue-400'
 const lab = 'mb-1 block text-sm font-semibold text-gray-700'
-type Ev = { id: number; at: string; kind: string; note: string | null; by: string | null }
+type Ev = { id: number; at: string; kind: string; note: string | null; by: string | null; result?: string | null; photo_url?: string | null }
 const KIND: Record<string, { label: string; tone: string }> = {
-  change: { label: 'Changed', tone: 'bg-sky-100 text-sky-900' }, check: { label: 'Confirmed', tone: 'bg-emerald-100 text-emerald-900' }, note: { label: 'Note', tone: 'bg-gray-100 text-gray-800' },
+  change: { label: 'Changed', tone: 'bg-sky-100 text-sky-900' }, check: { label: 'Confirmed', tone: 'bg-emerald-100 text-emerald-900' }, checked: { label: 'Checked', tone: 'bg-indigo-100 text-indigo-900' }, note: { label: 'Note', tone: 'bg-gray-100 text-gray-800' },
   repair_sent: { label: 'Sent for repair', tone: 'bg-orange-100 text-orange-900' }, repaired: { label: 'Repaired', tone: 'bg-emerald-100 text-emerald-900' }, moved: { label: 'Moved', tone: 'bg-sky-100 text-sky-900' },
   lost: { label: 'Lost', tone: 'bg-red-100 text-red-900' }, found: { label: 'Found', tone: 'bg-emerald-100 text-emerald-900' }, sold: { label: 'Sold or given away', tone: 'bg-gray-200 text-gray-800' }, other: { label: 'Other', tone: 'bg-gray-100 text-gray-800' },
 }
@@ -273,7 +283,8 @@ function PropertySheet({ p, onClose, onSaved }: { p: Prop; onClose: () => void; 
                   <span className={`rounded px-1.5 py-0.5 text-[11px] font-bold ${(KIND[e.kind] ?? KIND.other).tone}`}>{(KIND[e.kind] ?? KIND.other).label}</span>
                   <span className="text-[11px] text-gray-500">{when(e.at)}{e.by ? ` · ${e.by}` : ''}</span>
                 </div>
-                <p className="mt-1 text-[13px] text-gray-800">{e.note}</p>
+                <p className="mt-1 text-[13px] text-gray-800">{e.kind === 'checked' ? <b className={e.result === 'faulty' ? 'text-red-700' : 'text-emerald-700'}>{e.result === 'faulty' ? 'Faulty: ' : 'OK '}</b> : null}{e.kind === 'checked' && e.result !== 'faulty' && e.note === 'OK' ? '' : e.note}</p>
+                {e.photo_url && <img src={e.photo_url} alt="" className="mt-1 h-20 w-20 rounded-lg border border-gray-200 object-cover" />}
               </li>
             ))}
             <li className="rounded-lg border border-dashed border-gray-300 p-2 text-[13px] text-gray-600">{p.acquired_via === 'gmc_stock' ? 'Taken from GMC stock' : 'Bought'}{p.acquired_date ? ` on ${dayLabel(String(p.acquired_date))}` : ''}{p.amount != null ? ` for ${c2(Number(p.amount))}` : ''}. The start of its history.</li>
