@@ -316,7 +316,13 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   // "Make it a task" (the To do table, Actions page): the task row of a fix task that has none yet, made in one tap with the same defaults the old form started from (flag key, staff, short name, one app line).
   const makeTask = async (chipKey: string): Promise<string | null> => {
     const chip = p.chips.find(c => c.key === chipKey); if (!chip) return 'Could not find that fix task.'
-    if (links[`${p.persistKey ?? ''}|${chip.key}`]) return null   // it already has its task (a second tap or Make all must never make a copy)
+    // It already has its task (a second tap or Make all must never make a copy), but only if that task still exists: a link left behind by a deleted task made Make all report success and make nothing (21 Dec 2026).
+    const had = links[`${p.persistKey ?? ''}|${chip.key}`]
+    if (had) {
+      const j = await fetch(`/api/page-laws?id=${had}`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).catch(() => null) as unknown
+      const arr = Array.isArray(j) ? j : (j as { data?: unknown } | null)?.data
+      if (Array.isArray(arr) && arr.length > 0) return null
+    }
     const m = await import('../../laws/LawsClient'), a0 = lawAreaList[0], k = `${p.persistKey ?? ''}|${chip.key}`, sh = own?.shares?.[k], o = own?.owners?.[k]
     const assignment = sh && sh[0] === 'staff' ? 'staff' : o === 'manager' ? 'managers' : o === 'ceo' || o === 'opener' || o === 'closer' ? o : o ? 'managers' : 'everyone'
     const regKey = Object.entries(LAW_TO_CHIP).find(([, chipKey]) => chipKey === chip.key)?.[0]   // a fix the registry knows is saved under its own key, so the server can read its rows
