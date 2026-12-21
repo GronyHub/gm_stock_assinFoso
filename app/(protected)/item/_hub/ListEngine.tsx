@@ -804,7 +804,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
           </div>
         </div>, document.body)}
       {lawDraft && <LawEditor kind={lawKind} d={lawDraft} tasks={[]} subs={Array.from(new Set(pageLaws.map(l => l.subcategory).filter(Boolean) as string[]))} onClose={() => { setLawDraft(null); setLawKind(undefined) }} onSaved={() => { setLawDraft(null); setLawKind(undefined); dropJson(`/api/page-laws?cats=${encodeURIComponent(lawCats)}`); reloadLaws(); dropJson('/api/flag-law-links'); reloadLinks() }} />}
-      {detailLaw && <TaskRuleCard law={detailLaw} extra={owner && detailLaw.law_type === 'target' ? <CatchUpSettings part="lock" /> : undefined} onClose={() => setDetailLaw(null)} onChanged={() => { dropJson(`/api/page-laws?cats=${encodeURIComponent(lawCats)}`); reloadLaws() }} />}
+      {detailLaw && <TaskRuleCard law={detailLaw} onClose={() => setDetailLaw(null)} onChanged={() => { dropJson(`/api/page-laws?cats=${encodeURIComponent(lawCats)}`); reloadLaws() }} />}
       {rulesOpen && <RulesWindow owner={owner} linkedFix={new Set(p.chips.filter(c => c.kind === 'flag').map(c => lawForChip(c.key)?.id).filter((x): x is number => !!x))} laws={pageLaws} areaKeys={lawAreaList.map(a => a.key)} who={whoOfLaw} onClose={() => setRulesOpen(false)} onLaw={l => { setRulesOpen(false); setDetailLaw(l) }} />}
       {sortOpen && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-[80]" onClick={() => setSortOpen(false)}>
@@ -1399,9 +1399,9 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
   }
   // Everything the task editor holds, as columns (16 Dec 2026): how to fix it, check, managers only, names, what it leaves out, the columns its rows show, the deadline and the
   // clock-in gate. The owner changes a value in its cell (a sheet for the lists), staff only read it. The wording and the violation lines are edited on the card.
-  const [cu, setCu] = useState<{ deadlines: Record<string, { date?: string; after?: string; time?: string }>; gates: Record<string, string>; laws: number[] }>({ deadlines: {}, gates: {}, laws: [] })
+  const [cu, setCu] = useState<{ deadlines: Record<string, { date?: string; after?: string; time?: string }>; gates: Record<string, string>; laws: number[]; block: boolean; locked: { who: string; items: { label: string; left: number; unit: string }[] }[] }>({ deadlines: {}, gates: {}, laws: [], block: true, locked: [] })
   const [cuReady, setCuReady] = useState(false)
-  const loadCu = () => { fetch('/api/catchup?all=1', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const k = j?.data ?? j; setCu({ deadlines: k?.deadlines ?? {}, gates: k?.gates ?? {}, laws: Array.isArray(k?.laws) ? k.laws : [] }); setCuReady(true) }).catch(() => setCuReady(true)) }
+  const loadCu = () => { fetch('/api/catchup?all=1', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const k = j?.data ?? j; setCu({ deadlines: k?.deadlines ?? {}, gates: k?.gates ?? {}, laws: Array.isArray(k?.laws) ? k.laws : [], block: k?.blockClockIn !== false, locked: Array.isArray(k?.all) ? k.all : [] }); setCuReady(true) }).catch(() => setCuReady(true)) }
   useEffect(loadCu, [])
   const [sheet, setSheet] = useState<{ title: string; options: [string, string][]; picked: string[]; save: (v: string[]) => Promise<string | null> } | null>(null)
   const [linesFor, setLinesFor] = useState<TodoRow | null>(null)
@@ -1629,16 +1629,25 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
           { key: 'flag_week_mode', label: 'Which rows count', kind: 'select' as const, value: mode, options: itemFix ? [['share', 'The rows shared out to each person'], ['any', 'Any rows: each person counts the items they worked on']] as [string, string][] : [['share', 'The rows shared out to each person']] as [string, string][], hint: itemFix ? 'Shared: the rows open on the first morning are split among the people it is given to. Any: a row that is no longer open counts for each person who worked on that item this week (from the activity log).' : 'Any rows is for fixes whose rows are items (No photo, No SP, No CP, Review, Negative stock and the like). The rows of this fix are not items, so they are shared out.' },
           { key: 'lock', label: 'Lock the clock-in until they reach the number', kind: 'tick' as const, value: lockOn, hint: 'A person short of last week\'s number cannot clock in until they have done the rest (work done this week counts). Managers are never locked. The Pts (Now page) is a separate sanction.' },
         ] : []),
+        ...(canEdit ? [
+          { key: 'block', label: 'Locks are switched on for everyone', kind: 'tick' as const, value: cu.block, hint: 'The master switch for every clock-in lock in the shop (this one and the other tasks). Off: nobody is locked.' },
+          ...(cu.locked.length ? [{ key: 'lockedNote', label: `Locked now: ${cu.locked.map(x => `${x.who.charAt(0).toUpperCase()}${x.who.slice(1)} (${x.items.map(i => `${i.left} ${i.unit} ${i.label}`).join(', ')})`).join('; ')}`, kind: 'note' as const }, ...cu.locked.map(x => ({ key: 'unlock:' + x.who, label: `Unlock ${x.who.charAt(0).toUpperCase()}${x.who.slice(1)} for this week`, kind: 'button' as const, onClick: async () => { const err = await cuPatch({ unlock: x.who }); if (err) window.alert(err); else setForm(null) } }))] : [{ key: 'lockedNote', label: 'Locked now: nobody.', kind: 'note' as const }]),
+        ] : []),
         { key: 'flag_per_day', label: 'Rows the manager must clear a day', kind: 'number' as const, value: String(lf(r).flag_per_day ?? ''), hint: 'Empty: no daily number.' },
       ] : [
         { key: 'target_n', label: 'The number each week', kind: 'number', value: String(lf(r).target_n ?? '') },
         { key: 'target_scale', label: 'Lower it for days not worked', kind: 'tick', value: lf(r).target_scale !== false, hint: 'On: someone who worked half the week has half the number.' },
-        { key: 'lock', label: 'Lock the clock-in until they catch up', kind: 'tick', value: lockOn, hint: 'A person short of last week\'s number cannot clock in until they have made it up (work done this week counts). Managers are never locked. The master switch for all locks is on the task card (ⓘ), Catch-up rule.' },
+        { key: 'lock', label: 'Lock the clock-in until they catch up', kind: 'tick', value: lockOn, hint: 'A person short of last week\'s number cannot clock in until they have made it up (work done this week counts). Managers are never locked.' },
+        ...(canEdit ? [
+          { key: 'block', label: 'Locks are switched on for everyone', kind: 'tick' as const, value: cu.block, hint: 'The master switch for every clock-in lock in the shop (this one and the other tasks). Off: nobody is locked.' },
+          ...(cu.locked.length ? [{ key: 'lockedNote', label: `Locked now: ${cu.locked.map(x => `${x.who.charAt(0).toUpperCase()}${x.who.slice(1)} (${x.items.map(i => `${i.left} ${i.unit} ${i.label}`).join(', ')})`).join('; ')}`, kind: 'note' as const }, ...cu.locked.map(x => ({ key: 'unlock:' + x.who, label: `Unlock ${x.who.charAt(0).toUpperCase()}${x.who.slice(1)} for this week`, kind: 'button' as const, onClick: async () => { const err = await cuPatch({ unlock: x.who }); if (err) window.alert(err); else setForm(null) } }))] : [{ key: 'lockedNote', label: 'Locked now: nobody.', kind: 'note' as const }]),
+        ] : []),
       ], onSave: async (v, ch) => {
         const b: Record<string, unknown> = { id }
-        for (const k of ch) { if (k === 'lock') continue; b[k] = k === 'target_scale' ? !!v[k] : k === 'flag_week_mode' || k === 'flag_week_from' ? String(v[k]) : Number(v[k]) }
+        for (const k of ch) { if (k === 'lock' || k === 'block') continue; b[k] = k === 'target_scale' ? !!v[k] : k === 'flag_week_mode' || k === 'flag_week_from' ? String(v[k]) : Number(v[k]) }
         if (Object.keys(b).length > 1) { const err = await lawPatch(b); if (err) return err }
         if (ch.includes('lock')) { const err = await cuPatch({ lawId: id, on: !!v.lock }); if (err) return err }
+        if (ch.includes('block')) { const err = await cuPatch({ blockClockIn: !!v.block }); if (err) return err }
         return null
       } }))
     } },
