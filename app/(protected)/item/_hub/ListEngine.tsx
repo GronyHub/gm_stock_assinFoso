@@ -400,7 +400,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const isCheck = (k: string) => !grouped.has(k) && checkSet.includes(`${p.persistKey ?? ''}|${k}`)
   // The owner's tools for a fix task (how-to text, check or fault, voice note), shown at the top of its ⓘ card.
   const howPanel = (c?: EngineChip<T> | null, noEdit?: boolean) => (c && owner ? <FixHowPanel noEdit={noEdit} k={`fix:${p.persistKey ?? ''}|${c.key}`} textKey={`${p.persistKey ?? ''}|${c.key}`} fallback={c.fix?.line ?? ''} text={howto[`${p.persistKey ?? ''}|${c.key}`]} note={voiceNotes[`fix:${p.persistKey ?? ''}|${c.key}`]?.url} owner={owner} isCheck={isCheck(c.key)} managersOnly={isMgrOnly(c.key)} onChanged={() => { reloadHow(); dropJson('/api/list-voice'); window.location.reload() }} onSaved={reloadHow} /> : null)
-  const ownerTools = (c?: EngineChip<T> | null, noEdit?: boolean) => (c && owner ? <>{howPanel(c, noEdit)}{c.key === 'due' && <CatchUpSettings part="opener" />}{c.key === 'below' && <BelowDays />}</> : null)
+  const ownerTools = (c?: EngineChip<T> | null, noEdit?: boolean) => (c && owner ? <>{howPanel(c, noEdit)}{c.key === 'below' && <BelowDays />}</> : null)
   const voiceNotes = voiceRaw?.notes ?? voiceRaw?.data?.notes ?? {}
   const voice = p.persistKey ? (voiceRaw?.notes ?? voiceRaw?.data?.notes)?.[p.persistKey] : undefined
   const audioEl = useRef<HTMLAudioElement | null>(null)
@@ -826,7 +826,6 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
               {help?.how.map(h2 => <div key={h2.what} className="rounded-lg bg-gray-50 px-3 py-2"><dt className="text-[13px] font-bold text-blue-700">{h2.what}</dt><dd className="text-[13px] text-gray-700">{h2.text}</dd></div>)}
             </dl>
             {pageLaws.filter(l => l.law_type === 'info').map(l => <div key={l.id} className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3"><p className="text-[13px] font-bold text-gray-900">{l.title || 'Good to know'}</p><p className="whitespace-pre-line text-[13px] text-gray-700">{l.text}</p></div>)}
-            {owner && p.persistKey === 'orders' && <CatchUpSettings part="po" />}
             {owner && p.persistKey === 'live' && <BelowDays />}
             {owner && p.persistKey && <CustomiseSheet sortOptions={p.sortOptions} pages={p.pages} cols={p.cols as Record<string, EngineCol<unknown>>} layout={layout} listKey={p.persistKey} onSaved={() => { dropJson('/api/list-layouts'); setHelpOpen(false); window.location.reload() }} onVoiceChanged={() => { dropJson('/api/list-voice'); window.location.reload() }} hasVoice={!!voice} voiceUrl={voice?.url} />}
           </div>
@@ -1279,31 +1278,6 @@ function RulesWindow({ owner, linkedFix, laws, areaKeys, who, onClose, onLaw }: 
   )
 }
 
-// The shop rules for catching up and for ordering (owner only): can a person who missed a weekly target clock in, who is locked now (with an unlock for the week), and the purchase-order rule.
-function CatchUpSettings({ part }: { part: 'lock' | 'opener' | 'po' }) {
-  const { data: raw, reload } = useJson<{ all?: { who: string; items: { label: string; left: number; unit: string }[] }[]; blockClockIn?: boolean; poRequireCounted?: boolean; openerNeedsCounts?: boolean; data?: { all?: { who: string; items: { label: string; left: number; unit: string }[] }[]; blockClockIn?: boolean; poRequireCounted?: boolean; openerNeedsCounts?: boolean } }>('/api/catchup?all=1', {})
-  const d = raw?.all ? raw : raw?.data
-  const [saved, setSaved] = useState(false)
-  const send = async (body: Record<string, unknown>) => { await fetch('/api/catchup', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); dropJson('/api/catchup?all=1'); reload(); setSaved(true); setTimeout(() => setSaved(false), 3000) }
-  if (!d) return null
-  return (
-    <div className="mt-3 space-y-2 rounded-xl border border-gray-200 bg-gray-50 p-3">
-      {saved && <p className="rounded-lg bg-green-100 px-3 py-1 text-[12px] font-bold text-green-800">✓ Saved. It is already in effect.</p>}
-      <p className="text-[13px] font-bold text-gray-900">🔒 {part === 'po' ? 'Ordering rule' : part === 'opener' ? 'Morning count rule' : 'Catch-up rule'} · managers and owners only</p>
-      {part === 'lock' && <>
-      <label className="flex items-start gap-3 text-[13px] text-gray-800"><input type="checkbox" checked={d.blockClockIn !== false} onChange={e => void send({ blockClockIn: e.target.checked })} className="mt-0.5 h-5 w-5" /><span><b>Someone who has not caught up cannot clock in</b><span className="block text-[12px] text-gray-500">Switch a target on from its card in the To do list (&quot;Finish it before using the app&quot;).</span></span></label>
-      <div><p className="text-[12px] font-semibold text-gray-700">Locked now</p>{(d.all ?? []).length === 0 ? <p className="text-[12px] text-gray-500">Nobody.</p> : (d.all ?? []).map(x => <div key={x.who} className="flex items-center justify-between gap-2 border-t border-gray-200 py-1 text-[12px]"><span><b>{x.who.charAt(0).toUpperCase() + x.who.slice(1)}</b>: {x.items.map(i => `${i.left} ${i.unit}`).join(', ')}</span><button type="button" onClick={() => void send({ unlock: x.who })} className="shrink-0 rounded bg-white px-2 py-1 text-[12px] font-bold text-gray-800 ring-1 ring-gray-300">Unlock this week</button></div>)}</div>
-      </>}
-      {part === 'opener' && <>
-      <label className="flex items-start gap-3 text-[13px] text-gray-800"><input type="checkbox" checked={!!d.openerNeedsCounts} onChange={e => void send({ openerNeedsCounts: e.target.checked })} className="mt-0.5 h-5 w-5" /><span><b>The Opener cannot clock in until the daily counts are done</b><span className="block text-[12px] text-gray-500">The opening count list is every item whose Count every is Daily: set it on Live, About the item page, Count every column. Counting does not need a clock-in.</span></span></label>
-      </>}
-      {part === 'po' && <>
-      <label className="flex items-start gap-3 text-[13px] text-gray-800"><input type="checkbox" checked={d.poRequireCounted !== false} onChange={e => void send({ poRequireCounted: e.target.checked })} className="mt-0.5 h-5 w-5" /><span><b>Items not counted this week cannot go on a purchase order</b><span className="block text-[12px] text-gray-500">Services and items left out of counts are not held to it.</span></span></label>
-      </>}
-    </div>
-  )
-}
-
 // A fix task that has no task or rule yet: its card (position, share, link) with the full new-task form right under it, on the same page.
 function FlagShell({ title, onClose, card, draft, onSaved, fix }: { fix?: import('./TaskRuleCard').FixEdit; title: string; onClose: () => void; card: ReactNode; draft: ReturnType<typeof import('../../laws/LawsClient').lawToDraft> | null; onSaved: () => void }) {
   return (
@@ -1749,6 +1723,20 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
     return out
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows.length, !!cfg, cuReady])
+  // Shop-wide switches of this page (21 Dec 2026, moved off the cards): the Opener's morning count rule (the To count fix) and the ordering rule (Orders).
+  const [pageSw, setPageSw] = useState<{ opener: boolean; po: boolean } | null>(null)
+  useEffect(() => { if (!canEdit) return; fetch('/api/catchup?all=1', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const k = j?.data ?? j; setPageSw({ opener: !!k?.openerNeedsCounts, po: k?.poRequireCounted !== false }) }).catch(() => {}) }, [canEdit])
+  const hasOpener = rows.some(r => r.chipKey === 'due'), hasPo = pageName === 'Orders'
+  const openSwitches = () => { if (!pageSw) return; setForm({ title: 'Shop rules of this page', fields: [
+    ...(hasOpener ? [{ key: 'opener', label: 'The Opener cannot clock in until the daily counts are done', kind: 'tick' as const, value: pageSw.opener, hint: 'The opening count list is every item whose Count every is Daily: set it on Live, About the item page, Count every column. Counting does not need a clock-in.' }] : []),
+    ...(hasPo ? [{ key: 'po', label: 'Items not counted this week cannot go on a purchase order', kind: 'tick' as const, value: pageSw.po, hint: 'Services and items left out of counts are not held to it.' }] : []),
+  ], onSave: async (v, ch) => {
+    const body: Record<string, unknown> = {}
+    if (ch.includes('opener')) body.openerNeedsCounts = !!v.opener
+    if (ch.includes('po')) body.poRequireCounted = !!v.po
+    if (Object.keys(body).length) { const r = await fetch('/api/catchup', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null); if (!r || !r.ok) return 'Could not save.'; dropJson('/api/catchup?all=1'); setPageSw(sw => (sw ? { opener: 'openerNeedsCounts' in body ? !!body.openerNeedsCounts : sw.opener, po: 'poRequireCounted' in body ? !!body.poRequireCounted : sw.po } : sw)) }
+    return null
+  } }) }
   // The app's own build tasks (21 Dec 2026, owner only) are the last rows of the table: this page's first, then the ones with no page of their own.
   const [appRows, setAppRows] = useState<AppTaskRow[]>([])
   const loadApp = useCallback(() => { if (!canEdit || !pageName) return; fetch(`/api/app-tasks?page=${encodeURIComponent(pageName)}`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => setAppRows(((j?.data ?? j) as AppTaskRow[] | null) ?? [])).catch(() => {}) }, [canEdit, pageName])
@@ -1774,7 +1762,7 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
   })()
   return (
     <div className="fixed inset-x-0 z-[80] flex flex-col bg-white" style={{ top: edge.top, bottom: edge.bottom }} role="dialog" aria-label="To do">
-      <div className="flex items-center gap-2 bg-slate-800 px-3 py-1 text-white"><span className="min-w-0 flex-1 text-[13px] font-bold">✅ To do</span>{canEdit && onAddTask && <button type="button" onClick={() => setForm({ title: 'Add a task', fields: [
+      <div className="flex items-center gap-2 bg-slate-800 px-3 py-1 text-white"><span className="min-w-0 flex-1 text-[13px] font-bold">✅ To do</span>{canEdit && pageSw && (hasOpener || hasPo) && <button type="button" onClick={openSwitches} aria-label="Shop rules of this page" title="Shop rules of this page" className="chip-xs !min-h-0 rounded-full border border-white/60 px-2 text-[11px] font-bold leading-5">⚙</button>}{canEdit && onAddTask && <button type="button" onClick={() => setForm({ title: 'Add a task', fields: [
         { key: 'title', label: 'Short name', kind: 'text', value: '' },
         { key: 'text', label: 'What must be done', kind: 'area', value: '' },
         { key: 'assignment', label: 'Who does it', kind: 'select', value: 'staff', options: [['staff', 'Any staff member on shift'], ['managers', 'The manager (Joe)'], ['ceo', 'The CEO (Grony)'], ['opener', 'The opener (first in)'], ['closer', 'The closer (last out)'], ['everyone', 'Everyone clocked in']] },
