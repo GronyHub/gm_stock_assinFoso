@@ -6,6 +6,7 @@ import { LAW_CATEGORIES, LAW_TYPES, DAY_CODES, LAW_FREQUENCIES, CATEGORY_FOR_SCO
 import { isOwnerLevel } from '@/lib/roles'
 import { syncLawTile } from '@/lib/lawTiles'
 import { NextRequest } from 'next/server'
+import { clearMyDayCache } from '@/lib/myDay'
 import { isManagerName } from '@/lib/signers'
 import { actorKey } from '@/lib/clockState'
 import { appliesOn } from '@/lib/dailyChecksShared'
@@ -93,6 +94,7 @@ export async function POST(req: NextRequest) {
       RETURNING id, text, scope_key, created_at, display_in_carousel, carousel_message, carousel_order, carousel_type, category, subcategory, code, title, audience, reminder, violations, not_violation, COALESCE(jsonb_array_length(NULLIF(quiz, '')::jsonb), 0) AS quiz_n, law_type, days, law_time, frequency, minutes, dos, donts, status, tile_id, proof, points, assignment, month_day, needs_confirm, flag_key, flag_per_day, target_measure, target_n, target_scale, target_from, target_items, target_ref
     `
     await syncLawTile(row.id).catch(e => console.error('task or rule tile sync failed:', e instanceof Error ? e.message : String(e)))
+    clearMyDayCache()
     return success(row)
   } catch (e) {
     return handleError('page-laws POST', e)

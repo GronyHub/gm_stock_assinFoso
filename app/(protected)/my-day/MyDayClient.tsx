@@ -37,8 +37,9 @@ export default function MyDayClient({ onNavigate, forName = '', lens = 'todo', t
   useEffect(() => {
     const again = () => { if (document.visibilityState === 'visible') void load(forName) }
     document.addEventListener('visibilitychange', again); window.addEventListener('focus', again)
+    window.addEventListener('my-day-changed', again)   // the To do table saved a change: the list reads it again at once
     const t = setInterval(again, 60000)
-    return () => { document.removeEventListener('visibilitychange', again); window.removeEventListener('focus', again); clearInterval(t) }
+    return () => { document.removeEventListener('visibilitychange', again); window.removeEventListener('focus', again); window.removeEventListener('my-day-changed', again); clearInterval(t) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [forName, lens, team, everyone])
   async function remind() {

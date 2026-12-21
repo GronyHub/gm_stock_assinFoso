@@ -58,7 +58,7 @@ function lawPages(): Promise<Map<number, string>> {
   lawPageCache = { at: Date.now(), p }
   return p
 }
-export function clearMyDayCache() { g.__myDayCache?.clear() }
+export function clearMyDayCache() { g.__myDayCache?.clear(); void import('./targets').then(m => m.clearTargetProgressCache()).catch(() => {}) }   // the weekly target progress is kept a few minutes too: a changed number must show at once
 export function myDay(me: string, user: unknown, opts: DayOpts = {}): Promise<MyDayItem[]> {
   const cache = (g.__myDayCache ??= new Map())
   const key = [me, opts.viewing ? 'v' : '', opts.plain ? 'p' : '', opts.lens ?? 'all', !opts.viewing && isOwnerLevel(user as never) ? 'o' : ''].join('|')

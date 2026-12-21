@@ -92,6 +92,7 @@ export async function staffNames(): Promise<string[]> {
 
 // Where each person stands this week on every live target (Today tiles and the login reminder). Kept for a few minutes.
 const cache = new Map<string, { at: number; data: Progress[] }>()
+export const clearTargetProgressCache = () => cache.clear()   // a changed target number must show at once, not after the few minutes it is kept (21 Dec 2026)
 export type Progress = { lawId: number; who: string; label: string; measure: string; unit: string; mine: number; target: number; started: boolean; from: string; href?: string; paidBack?: number; noSales?: boolean }
 export async function targetProgress(day = dayKey(), only?: string): Promise<Progress[]> {
   const ws = weekStart(day), key = `${ws}|${only ?? ''}`, hit = cache.get(key)
