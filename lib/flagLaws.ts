@@ -3,6 +3,7 @@ import { FLAGS, ITEM_FIXES } from '@/lib/flagRegistry'
 import { parseViolations } from '@/lib/lawViolations'
 import { addPoint, ensurePenalties } from '@/lib/penalties'
 import { keyOf, managerWorked, FLAG_MANAGER } from '@/lib/flagQuota'
+import { getSetting, setSetting } from '@/lib/shopSettings'
 
 // THE OPEN ITEMS BEHIND EVERY FLAG, as stable keys (an item id, a receipt, a day...). `ok` lists the flags whose source could be read this time:
 // some sources need a signed-in request, so in a background job they are left out (never counted as "nothing open").
@@ -95,7 +96,23 @@ async function ensure() {
 }
 type FlagLaw = { id: number; flag_key: string; flag_per_day: string | number | null; flag_per_week: string | number | null; flag_week_mode: string | null; flag_week_from: string | null; label: string; violations: string | null; points: number | null }
 // Every live flag law that has a daily or a weekly number (the morning list is written for both, so a week can be counted from its first list).
-const dailyLaws = async (): Promise<FlagLaw[]> => (await sql`SELECT id, flag_key, flag_per_day, flag_per_week, flag_week_mode, flag_week_from, COALESCE(NULLIF(title, ''), text) AS label, violations, points FROM page_laws WHERE law_type = 'flag' AND status = 'live' AND flag_key IS NOT NULL AND ((flag_per_day IS NOT NULL AND flag_per_day > 0) OR (flag_per_week IS NOT NULL AND flag_per_week > 0))`) as unknown as FlagLaw[]
+// A changed weekly number applies from the week of the change, never to the weeks before (21 Dec 2026): setting flag_week_history { "<lawId>": [{ from: "<Monday>", n }] },
+// kept up to date whenever the laws are read, whoever changed the number.
+type WHist = Record<string, { from: string; n: number }[]>
+async function syncWeekHistory(laws: FlagLaw[]): Promise<WHist> {
+  const h = await getSetting<WHist>('flag_week_history', {}); let changed = false
+  for (const l of laws) {
+    const n = Number(l.flag_per_week); if (!(n > 0)) continue
+    const list = h[String(l.id)] ?? []
+    if (!list.length) { h[String(l.id)] = [{ from: '0000-00-00', n }]; changed = true }
+    else if (list[list.length - 1].n !== n) { list.push({ from: weekStartK(new Date().toISOString().slice(0, 10)), n }); h[String(l.id)] = list; changed = true }
+  }
+  if (changed) await setSetting('flag_week_history', h, 'system').catch(() => {})
+  return h
+}
+const weekNumberFor = (h: WHist, l: FlagLaw, ws: string) => { let n = Number(l.flag_per_week); for (const e of h[String(l.id)] ?? []) if (e.from <= ws) n = e.n; return n }
+const dailyLaws = async (): Promise<FlagLaw[]> => { const rows = await dailyLawsRaw(); await syncWeekHistory(rows).catch(() => {}); return rows }
+const dailyLawsRaw = async (): Promise<FlagLaw[]> => (await sql`SELECT id, flag_key, flag_per_day, flag_per_week, flag_week_mode, flag_week_from, COALESCE(NULLIF(title, ''), text) AS label, violations, points FROM page_laws WHERE law_type = 'flag' AND status = 'live' AND flag_key IS NOT NULL AND ((flag_per_day IS NOT NULL AND flag_per_day > 0) OR (flag_per_week IS NOT NULL AND flag_per_week > 0))`) as unknown as FlagLaw[]
 
 export type FlagProgress = { fixed: number; needed: number; start: number }
 // Where each daily flag law stands today (the morning list is written the first time it is asked for, once the flag could be read).
@@ -160,11 +177,11 @@ async function lawPositions(l: FlagLaw): Promise<string[]> {
 export type WeekPerson = { who: string; slot: string; fixed: number; needed: number }
 export type WeekProgress = { start: number; from: string; label: string; mode: 'share' | 'any'; people: WeekPerson[] }
 export async function flagLawWeek(ws: string): Promise<Record<number, WeekProgress>> {
-  const laws = (await dailyLaws()).filter(l => Number(l.flag_per_week) > 0), out: Record<number, WeekProgress> = {}
+  const laws = (await dailyLaws()).filter(l => Number(l.flag_per_week) > 0), out: Record<number, WeekProgress> = {}, hist = await getSetting<WHist>('flag_week_history', {})
   if (!laws.length) return out
   await ensure()
   const open = await openKeysAll(), we = addDaysK(ws, 6)
-  const fs = await import('@/lib/flagShares'), { getSetting } = await import('@/lib/shopSettings')
+  const fs = await import('@/lib/flagShares')
   const holders = await getSetting<{ ceo: string[]; manager: string[] }>('position_holders', { ceo: ['grony'], manager: ['joe'] })
   const roles = await (await import('@/lib/rota')).rotaRolesFor(we).catch(() => null), staff = await fs.allStaff()
   for (const l of laws) {
@@ -183,12 +200,12 @@ export async function flagLawWeek(ws: string): Promise<Record<number, WeekProgre
       const gone = rows.filter(k => !now.has(k)).map(k => Number((k.match(/(\d+)$/) ?? [])[1])).filter(Number.isInteger)
       for (const w of Array.from(new Set(slots.flatMap(whoOf)))) {
         const [c] = gone.length ? await sql`SELECT COUNT(DISTINCT i.id)::int AS n FROM items i WHERE i.id = ANY(${gone}) AND EXISTS (SELECT 1 FROM activity_logs a WHERE LOWER(a.staff_name) = ${w.toLowerCase()} AND a.created_at >= ${ws}::date AND strpos(LOWER(COALESCE(a.details, '')), LOWER(i.canonical_name)) > 0)` : [{ n: 0 }]
-        people.push({ who: w, slot: 'any', fixed: Number(c?.n ?? 0), needed: Math.min(Number(l.flag_per_week), Number(q.start_n)) })
+        people.push({ who: w, slot: 'any', fixed: Number(c?.n ?? 0), needed: Math.min(weekNumberFor(hist, l, ws), Number(q.start_n)) })
       }
     } else {
       slots.forEach((slot, si) => {
         const mine = rows.filter((_, i) => i % slots.length === si)
-        for (const w of whoOf(slot)) people.push({ who: w, slot, fixed: mine.filter(k => !now.has(k)).length, needed: Math.min(Number(l.flag_per_week), mine.length) })
+        for (const w of whoOf(slot)) people.push({ who: w, slot, fixed: mine.filter(k => !now.has(k)).length, needed: Math.min(weekNumberFor(hist, l, ws), mine.length) })
       })
     }
     out[l.id] = { start: Number(q.start_n), from: String(q.day), label: String(l.label).slice(0, 90), mode, people }
@@ -206,7 +223,7 @@ export async function assessFlagLawsWeek(day: string) {
     const f = FLAGS.find(x => x.key === l.flag_key)
     for (const x of p.people) {
       if (x.fixed >= x.needed) continue
-      await addPoint({ staff: x.who, points: pts, lawId: l.id, reason: `${f?.label ?? l.flag_key}: only ${x.fixed} of ${x.needed} fixed in the week from ${prev} (the task: fix at least ${Number(l.flag_per_week)} a week)`, source: 'flaglaw', ref: `flaglaw-week:${l.id}:${prev}:${x.who}`, day, by: 'system' })
+      await addPoint({ staff: x.who, points: pts, lawId: l.id, reason: `${f?.label ?? l.flag_key}: only ${x.fixed} of ${x.needed} fixed in the week from ${prev} (the task: fix at least ${weekNumberFor(await getSetting<WHist>('flag_week_history', {}), l, prev)} a week)`, source: 'flaglaw', ref: `flaglaw-week:${l.id}:${prev}:${x.who}`, day, by: 'system' })
     }
   }
 }
