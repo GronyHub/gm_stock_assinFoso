@@ -1620,7 +1620,7 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
     target: { label: 'Target', w: 110, align: 'left', render: r => {
       const t = String(lf(r).law_type ?? ''); if (!r.law || (t !== 'flag' && t !== 'target')) return dash
       const flag = t === 'flag', id = r.law.id, fkey = String(lf(r).flag_key ?? ''), readable = fixReadable(fkey), itemFix = ITEM_FIXES.includes(fkey), lockOn = cu.laws.includes(id), mode = lf(r).flag_week_mode === 'any' && itemFix ? 'any' : 'share'
-      const txt = flag ? [lf(r).flag_per_week ? `${lf(r).flag_per_week}/wk${mode === 'any' ? ' any' : ''}${lf(r).flag_week_from ? ' from ' + lf(r).flag_week_from : ''}` : '', lf(r).flag_per_day ? `${lf(r).flag_per_day}/day` : '', lockOn && lf(r).flag_per_week ? 'lock' : ''].filter(Boolean).join(' · ') || 'none' : `${lf(r).target_n ?? '—'}/wk${lf(r).target_scale === false ? '' : ' · scaled'}`
+      const txt = flag ? [lf(r).flag_per_week ? `${lf(r).flag_per_week}/wk${mode === 'any' ? ' any' : ''}${lf(r).flag_week_from ? ' from ' + lf(r).flag_week_from : ''}` : '', lf(r).flag_per_day ? `${lf(r).flag_per_day}/day` : '', lockOn && lf(r).flag_per_week ? 'lock' : ''].filter(Boolean).join(' · ') || 'none' : `${lf(r).target_n ?? '—'}/wk${lf(r).target_scale === false ? '' : ' · scaled'}${lockOn ? ' · lock' : ''}`
       return sumBtn(txt, () => setForm({ title: `${r.title}: target`, fields: flag ? [
         ...(readable ? [] : [{ key: 'note', label: 'The app works out the rows of this fix on the phone, so the server cannot count a weekly number or lock the clock-in for it yet. Only the manager daily number can be set.', kind: 'note' as const }]),
         ...(readable ? [
@@ -1633,6 +1633,7 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
       ] : [
         { key: 'target_n', label: 'The number each week', kind: 'number', value: String(lf(r).target_n ?? '') },
         { key: 'target_scale', label: 'Lower it for days not worked', kind: 'tick', value: lf(r).target_scale !== false, hint: 'On: someone who worked half the week has half the number.' },
+        { key: 'lock', label: 'Lock the clock-in until they catch up', kind: 'tick', value: lockOn, hint: 'A person short of last week\'s number cannot clock in until they have made it up (work done this week counts). Managers are never locked. The master switch for all locks is on the task card (ⓘ), Catch-up rule.' },
       ], onSave: async (v, ch) => {
         const b: Record<string, unknown> = { id }
         for (const k of ch) { if (k === 'lock') continue; b[k] = k === 'target_scale' ? !!v[k] : k === 'flag_week_mode' || k === 'flag_week_from' ? String(v[k]) : Number(v[k]) }
