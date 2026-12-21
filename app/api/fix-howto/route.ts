@@ -26,9 +26,9 @@ export async function PATCH(req: NextRequest) {
       const e = (b as { exclude?: Record<string, unknown> | null }).exclude
       const strs = (x: unknown) => (Array.isArray(x) ? x.map(v => String(v).slice(0, 80)).slice(0, 200) : [])
       const clean = e ? { types: strs(e.types), gmc: strs(e.gmc), groups: strs(e.groups), items: (Array.isArray(e.items) ? e.items : []).map(Number).filter(Number.isInteger).slice(0, 2000),
-        stock: e.stock && typeof e.stock === 'object' && ['lt', 'lte', 'eq', 'gte', 'gt'].includes(String((e.stock as { op?: unknown }).op)) && Number.isFinite(Number((e.stock as { n?: unknown }).n)) ? { op: String((e.stock as { op: string }).op), n: Number((e.stock as { n: unknown }).n) } : null, only: (Array.isArray(e.only) ? e.only : []).map(v => String(v)).filter(v => ['types', 'gmc', 'groups', 'items', 'stock', 'every'].includes(v)), every: strs(e.every) } : null
+        stock: e.stock && typeof e.stock === 'object' && ['lt', 'lte', 'eq', 'gte', 'gt'].includes(String((e.stock as { op?: unknown }).op)) && Number.isFinite(Number((e.stock as { n?: unknown }).n)) ? { op: String((e.stock as { op: string }).op), n: Number((e.stock as { n: unknown }).n) } : null, only: (Array.isArray(e.only) ? e.only : []).map(v => String(v)).filter(v => ['types', 'gmc', 'groups', 'items', 'stock', 'every'].includes(v)), every: strs(e.every), rules: (Array.isArray(e.rules) ? e.rules : []).map(x => ({ col: String((x as { col?: unknown }).col ?? '').slice(0, 60), op: String((x as { op?: unknown }).op ?? '').slice(0, 20), v: String((x as { v?: unknown }).v ?? '').slice(0, 80) })).filter(x => x.col && x.op).slice(0, 20), rulesJoin: e.rulesJoin === 'any' ? 'any' : 'all', rulesMode: e.rulesMode === 'only' ? 'only' : 'out' } : null
       const all = await getSetting<Record<string, unknown>>('fix_exclusions', {})
-      if (clean && (clean.types.length || clean.gmc.length || clean.groups.length || clean.items.length || clean.every.length || clean.stock)) all[key] = clean; else delete all[key]
+      if (clean && (clean.types.length || clean.gmc.length || clean.groups.length || clean.items.length || clean.every.length || clean.rules.length || clean.stock)) all[key] = clean; else delete all[key]
       await setSetting('fix_exclusions', all, actorKey(session.user as never))
       return success({ ok: true })
     }

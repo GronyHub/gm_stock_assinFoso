@@ -1,5 +1,36 @@
 // Rows a fix task leaves out (setting fix_exclusions, keyed "<list>|<chip>"): by type, pack kind, group, a stock rule, or picked items. Chosen in the task's settings.
-export type FixExclusion = { types?: string[]; gmc?: string[]; groups?: string[]; items?: number[]; stock?: { op: 'lt' | 'lte' | 'eq' | 'gte' | 'gt'; n: number } | null; every?: string[]; only?: ExDim[] }   // only: the parts that read "Only these" instead of "Leave these out"
+export type FixExclusion = { types?: string[]; gmc?: string[]; groups?: string[]; items?: number[]; stock?: { op: 'lt' | 'lte' | 'eq' | 'gte' | 'gt'; n: number } | null; every?: string[]; only?: ExDim[]; rules?: ColRule[]; rulesJoin?: 'all' | 'any'; rulesMode?: 'out' | 'only' }   // only: the parts that read "Only these" instead of "Leave these out"
+// Rules on any column of the page's list (21 Dec 2026): "Group is Stationery", "Sold 90d is at most 0", "Phone is empty". A rule names a column of the list, a test and a value.
+export type ColRule = { col: string; op: string; v: string }
+export const NUM_OPS: [string, string][] = [['lt', 'is below'], ['lte', 'is at most'], ['eq', 'is exactly'], ['ne', 'is not'], ['gte', 'is at least'], ['gt', 'is above'], ['empty', 'is empty'], ['filled', 'is filled']]
+export const TEXT_OPS: [string, string][] = [['is', 'is'], ['isnot', 'is not'], ['contains', 'contains'], ['notcontains', 'does not contain'], ['empty', 'is empty'], ['filled', 'is filled']]
+export const ALL_OPS: [string, string][] = [...NUM_OPS, ...TEXT_OPS.filter(([k]) => !['empty', 'filled'].includes(k))]
+export function ruleMatches(r: ColRule, val: unknown): boolean {
+  const blank = val === null || val === undefined || val === '' || (typeof val === 'number' && Number.isNaN(val))
+  if (r.op === 'empty') return blank
+  if (r.op === 'filled') return !blank
+  if (blank) return r.op === 'isnot' || r.op === 'notcontains' || r.op === 'ne'
+  const t = String(val).trim().toLowerCase(), want = r.v.trim().toLowerCase(), a = Number(val), b = Number(r.v)
+  const nums = Number.isFinite(a) && Number.isFinite(b) && r.v.trim() !== ''
+  switch (r.op) {
+    case 'lt': return nums && a < b
+    case 'lte': return nums && a <= b
+    case 'gte': return nums && a >= b
+    case 'gt': return nums && a > b
+    case 'eq': case 'is': return nums ? a === b : t === want
+    case 'ne': case 'isnot': return nums ? a !== b : t !== want
+    case 'contains': return t.includes(want)
+    case 'notcontains': return !t.includes(want)
+    default: return false
+  }
+}
+// Left out when the rules (all of them, or any of them) match, or, in Only these mode, when they do NOT match.
+export function rulesExclude(ex: FixExclusion | undefined, get: (col: string) => unknown): boolean {
+  const rs = ex?.rules?.filter(r => r.col && r.op)
+  if (!ex || !rs?.length) return false
+  const hit = ex.rulesJoin === 'any' ? rs.some(r => ruleMatches(r, get(r.col))) : rs.every(r => ruleMatches(r, get(r.col)))
+  return ex.rulesMode === 'only' ? !hit : hit
+}
 export type ExDim = 'types' | 'gmc' | 'groups' | 'items' | 'stock' | 'every'
 export const EX_DIMS: ExDim[] = ['types', 'gmc', 'groups', 'every', 'stock', 'items']
 // How often an item is counted (its Count every column on Live): daily, every 3, 7, 15, 30 or 45 days, or Automatic.

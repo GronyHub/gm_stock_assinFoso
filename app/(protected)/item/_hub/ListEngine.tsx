@@ -14,7 +14,7 @@ import { parseViolations } from '@/lib/lawViolations'
 import { scheduleText } from '@/lib/lawCategories'
 import { setPendingLaw } from '@/lib/pendingLaw'
 import { takeChip } from '@/lib/pendingChip'
-import { EVERY_OPTIONS, type FixExclusion } from '@/lib/fixExclusions'
+import { EVERY_OPTIONS, rulesExclude, NUM_OPS, TEXT_OPS, type ColRule, type FixExclusion } from '@/lib/fixExclusions'
 export type ExcludeOptions = { types: string[]; gmc: string[]; groups: string[]; items: { id: number; name: string }[] }
 import type { FullLaw } from '../../laws/LawsClient'
 import HubLawsList from './HubLawsList'
@@ -139,7 +139,17 @@ export type EngineProps<T> = {
 
 const CHIP = 'chip-xs shrink-0 whitespace-nowrap rounded-full border px-2 text-[11px] font-semibold leading-[20px]'   // the one slim filter chip of every list (16 Dec 2026)
 
-export default function ListEngine<T>(props0: EngineProps<T>) {
+export default function ListEngine<T>(props00: EngineProps<T>) {
+  // The rules a fix leaves out by any column of this list (21 Dec 2026): each flag chip's test also drops the rows those rules leave out, so every page counts, lists and shows its fix tasks the same way.
+  const { data: exRaw0 } = useJson<{ exclusions?: Record<string, FixExclusion>; data?: { exclusions?: Record<string, FixExclusion> } }>('/api/fix-howto', {})
+  const exAll0 = exRaw0?.exclusions ?? exRaw0?.data?.exclusions ?? {}
+  const props0 = useMemo(() => {
+    if (!props00.persistKey) return props00
+    const keyed = props00.chips.filter(c => c.kind === 'flag' && exAll0[`${props00.persistKey}|${c.key}`]?.rules?.length)
+    if (!keyed.length) return props00
+    const cols = props00.cols as Record<string, EngineCol<T>>
+    return { ...props00, chips: props00.chips.map(c => { const ex = c.kind === 'flag' ? exAll0[`${props00.persistKey}|${c.key}`] : undefined; return ex?.rules?.length ? { ...c, test: (r: T) => c.test(r) && !rulesExclude(ex, col => { try { return cols[col]?.sort?.(r) } catch { return null } }) } : c }) }
+  }, [props00, exAll0])
   // Every flag of a row, together: the last page of every list that has flags is a Flags column with a small chip for each flag the row has. A tap on one shows only those rows.
   const flagSetter = useRef<(k: string) => void>(() => {})
   const p = useMemo(() => {
@@ -378,7 +388,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
   const namesOn = howRaw?.showNames ?? howRaw?.data?.showNames ?? []   // setting fix_label_names: fix tasks whose label names the people, not the position
   const fixColsMap = howRaw?.cols ?? howRaw?.data?.cols ?? {}   // setting fix_cols: the columns each fix task's rows show
   const fixCols = fixPage && active ? fixColsMap[`${p.persistKey ?? ''}|${active.key}`] : undefined
-  const fixEditFor = (c: EngineChip<T>) => ({ link: p.persistKey ? { listKey: p.persistKey, chipKey: c.key } : undefined, textKey: `${p.persistKey ?? ''}|${c.key}`, howText: howto[`${p.persistKey ?? ''}|${c.key}`], fallback: c.fix?.line ?? '', isCheck: isCheck(c.key), showCheck: true, managersOnly: isMgrOnly(c.key), showNames: namesOn.includes(`${p.persistKey ?? ''}|${c.key}`), exclude: p.excludeOptions ? { value: (howRaw?.exclusions ?? howRaw?.data?.exclusions ?? {})[`${p.persistKey ?? ''}|${c.key}`] ?? {}, options: p.excludeOptions } : undefined, colsNone: (fixColsMap[`${p.persistKey ?? ''}|${c.key}`] ?? []).includes('__none__'), cols: Object.entries(p.cols as Record<string, EngineCol<unknown>>).filter(([k, v]) => v?.label && !(k.startsWith('why_') && k !== 'why_' + c.key) && !(k.startsWith('cf_') && k !== 'cf_' + c.key) && !(['sp', 'grp'].includes(k) && (p.cols as Record<string, unknown>)['e' + k])).map(([k, v]) => ({ key: k, label: v.label, on: (fixColsMap[`${p.persistKey ?? ''}|${c.key}`] ?? c.fix?.keys ?? []).includes(k) })), onSaved: reloadHow })
+  const fixEditFor = (c: EngineChip<T>) => ({ link: p.persistKey ? { listKey: p.persistKey, chipKey: c.key } : undefined, textKey: `${p.persistKey ?? ''}|${c.key}`, howText: howto[`${p.persistKey ?? ''}|${c.key}`], fallback: c.fix?.line ?? '', isCheck: isCheck(c.key), showCheck: true, managersOnly: isMgrOnly(c.key), showNames: namesOn.includes(`${p.persistKey ?? ''}|${c.key}`), exclude: { value: (howRaw?.exclusions ?? howRaw?.data?.exclusions ?? {})[`${p.persistKey ?? ''}|${c.key}`] ?? {}, options: p.excludeOptions ?? { types: [], gmc: [], groups: [], items: [] } }, colsNone: (fixColsMap[`${p.persistKey ?? ''}|${c.key}`] ?? []).includes('__none__'), cols: Object.entries(p.cols as Record<string, EngineCol<unknown>>).filter(([k, v]) => v?.label && !(k.startsWith('why_') && k !== 'why_' + c.key) && !(k.startsWith('cf_') && k !== 'cf_' + c.key) && !(['sp', 'grp'].includes(k) && (p.cols as Record<string, unknown>)['e' + k])).map(([k, v]) => ({ key: k, label: v.label, on: (fixColsMap[`${p.persistKey ?? ''}|${c.key}`] ?? c.fix?.keys ?? []).includes(k) })), onSaved: reloadHow })
   const colOf = (k: string) => (owner ? p.columnOf?.(k) ?? null : null)
   const colBtn = (c?: EngineChip<T> | null) => { const o = c ? colOf(c.key) : null; if (o?.col === 'eint') return <div className="mt-2"><CountPanel /></div>; if (o?.col) return <div className="mt-2"><ColumnPanel col={o.col} hidePoints tasks={p.chips.filter(x => x.kind === 'flag' && p.columnOf?.(x.key)?.col === o.col).map(x => ({ label: x.label, check: isCheck(x.key), n: everyRow.filter(x.test).length, go: () => { setLawCard(null); setMenu(null); setFilter(x.key) } }))} /></div>; return o ? <button type="button" onClick={() => { setLawCard(null); setMenu(null); o.open() }} className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-left text-[13px] font-bold text-slate-800">⚙ Who, points and when: change in the {o.label} column settings</button> : null }
   // Holding a column's header (owner and Joe) opens the task card of the fix task behind it, with the column's own settings inside: the one place for the column.
@@ -683,7 +693,7 @@ export default function ListEngine<T>(props0: EngineProps<T>) {
                 {shownExtras.length > 0 && openBtn('extras', <>{p.extrasLabel ? p.extrasLabel.charAt(0) + p.extrasLabel.slice(1).toLowerCase() : 'Elsewhere'} {shownExtras.length}</>, false, 'red', 'Fix tasks that are fixed on other pages: tap one to open that page')}
                 {p.chipTools}
                 {panel}
-                {todoOpen && typeof document !== 'undefined' && createPortal(<TodoTable pageName={Array.from(herePages)[0]} onMake={makeTask} exOptions={p.excludeOptions} onHideFix={k => void hideFix(k, true)} hiddenFixes={hiddenFixes.filter(k => k.startsWith(`${p.persistKey ?? ''}|`)).map(k => { const ck = k.slice(k.indexOf('|') + 1); return { chipKey: ck, title: p.chips.find(c => c.key === ck)?.label ?? ck } })} onShowFix={k => void hideFix(k, false)} onAddRule={lawAreaList.length ? makeRule : undefined} onAddTask={lawAreaList.length ? makeNewTask : undefined} renderVoice={k => { const c = p.chips.find(x => x.key === k); return c ? howPanel(c) : null }} canEdit={owner} onChanged={() => { window.dispatchEvent(new Event('my-day-changed')); reloadHow(); dropJson('/api/flag-owners'); reloadOwners(); dropJson(`/api/page-laws?cats=${encodeURIComponent(lawCats)}`); reloadLaws(); dropJson('/api/rule-links?pages=1'); reloadOv() }} rows={todoRows} onClose={() => setTodoOpen(false)} onPick={k => { setFilter(k); setTodoOpen(false) }} onInfo={r => { const chip = r.chipKey ? p.chips.find(c => c.key === r.chipKey) : undefined; if (r.law || chip) setLawCard({ law: r.law ?? null, chip }) }} />, document.body)}
+                {todoOpen && typeof document !== 'undefined' && createPortal(<TodoTable pageName={Array.from(herePages)[0]} onMake={makeTask} exOptions={p.excludeOptions} ruleCols={Object.entries(p.cols as Record<string, EngineCol<T>>).filter(([k, c]) => c.sort && c.label && k !== '__flags' && !k.startsWith('why_') && !k.startsWith('cf_')).map(([k, c]) => ({ key: k, label: c.title ?? c.label }))} onHideFix={k => void hideFix(k, true)} hiddenFixes={hiddenFixes.filter(k => k.startsWith(`${p.persistKey ?? ''}|`)).map(k => { const ck = k.slice(k.indexOf('|') + 1); return { chipKey: ck, title: p.chips.find(c => c.key === ck)?.label ?? ck } })} onShowFix={k => void hideFix(k, false)} onAddRule={lawAreaList.length ? makeRule : undefined} onAddTask={lawAreaList.length ? makeNewTask : undefined} renderVoice={k => { const c = p.chips.find(x => x.key === k); return c ? howPanel(c) : null }} canEdit={owner} onChanged={() => { window.dispatchEvent(new Event('my-day-changed')); reloadHow(); dropJson('/api/flag-owners'); reloadOwners(); dropJson(`/api/page-laws?cats=${encodeURIComponent(lawCats)}`); reloadLaws(); dropJson('/api/rule-links?pages=1'); reloadOv() }} rows={todoRows} onClose={() => setTodoOpen(false)} onPick={k => { setFilter(k); setTodoOpen(false) }} onInfo={r => { const chip = r.chipKey ? p.chips.find(c => c.key === r.chipKey) : undefined; if (r.law || chip) setLawCard({ law: r.law ?? null, chip }) }} />, document.body)}
                 {sortList.length > 0 && <button type="button" onClick={() => setSortOpen(o => !o)} aria-haspopup="listbox" aria-expanded={sortOpen} className={`chip-xs max-w-[7rem] shrink-0 truncate whitespace-nowrap rounded-full border px-2 text-[11px] font-bold leading-[20px] ${sort ? 'border-blue-500 bg-blue-50 text-blue-800' : 'border-gray-300 bg-white text-gray-700'}`}>↕ {(() => { const o = sortList.find(x => x.key === sort?.key); return o ? `${o.label} ${sort!.dir === -1 ? '▼' : '▲'}` : sort ? 'Sorted' : 'Sort' })()} ▾</button>}
               </div>
             )
@@ -1344,7 +1354,7 @@ function BelowDays() {
 
 // THE To do page (16 Dec 2026): the fix tasks, checks, scheduled tasks and rules of a page as a table like Rules and tasks, with the name frozen on the left and the figures on
 // swipe pages. The first thing in the frozen cell is the column the fix is centred on. The settings are columns too: the owner changes them in the cell, staff only read them.
-type FixFe = { textKey: string; howText?: string; fallback: string; isCheck: boolean; managersOnly: boolean; showNames: boolean; exclude?: { value: { types?: string[]; gmc?: string[]; groups?: string[]; items?: number[]; stock?: { op: string; n: number }; only?: string[]; every?: string[] }; options: { types: string[]; gmc: string[]; groups: string[]; items: { id: number; name: string }[] } }; colsNone?: boolean; cols: { key: string; label: string; on: boolean }[] }
+type FixFe = { textKey: string; howText?: string; fallback: string; isCheck: boolean; managersOnly: boolean; showNames: boolean; exclude?: { value: { types?: string[]; gmc?: string[]; groups?: string[]; items?: number[]; stock?: { op: string; n: number }; only?: string[]; every?: string[]; rules?: ColRule[]; rulesJoin?: 'all' | 'any'; rulesMode?: 'out' | 'only' }; options: { types: string[]; gmc: string[]; groups: string[]; items: { id: number; name: string }[] } }; colsNone?: boolean; cols: { key: string; label: string; on: boolean }[] }
 export type AppTaskRow = { id: number; title: string; notes: string | null; done: boolean; page: string | null }
 export type TodoRow = { sw?: 'opener' | 'po'; app?: AppTaskRow; fe?: FixFe; key: string; kind: 'fix' | 'check' | 'task' | 'rule' | 'app'; col: string; ord: number; title: string; who: string; pts: number | null; n: number | null; how: string; facts: string; when: string; mgr: boolean; chipKey?: string; law: FullLaw | null; colId?: string; pos: string[]; viol: { text: string; by: string; points: number; dismissal?: boolean }[] }
 type TodoCfg = { off: string[]; on: string[]; confirm: Record<string, { on: boolean; days: number; perDay: number }> }
@@ -1352,7 +1362,7 @@ const POS_SHORT: Record<string, string> = { ceo: 'CEO', manager: 'Mgr', opener: 
 const POSITIONS: [string, string][] = [['ceo', 'CEO'], ['manager', 'Manager'], ['opener', 'Opener'], ['closer', 'Closer'], ['staff', 'All staff']]
 const iniOf = (n: string) => { const t = n.trim(); return !t ? '' : /^j/i.test(t) ? t.charAt(0).toUpperCase() + t.slice(1, 2).toLowerCase() : t.charAt(0).toUpperCase() }
 const staffIni = (who: string) => (!who ? '' : /^(all|everyone|staff)/i.test(who.trim()) ? 'All' : who.split(/\s*[·,]\s*/).map(x => iniOf(x.replace(/^(manager|ceo|opener|closer)\s+/i, ''))).filter(Boolean).join('·'))
-export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, renderVoice, onMake, onAddRule, onAddTask, onHideFix, hiddenFixes, onShowFix, exOptions, pageName }: { pageName?: string; exOptions?: ExcludeOptions; onHideFix?: (chipKey: string) => void; hiddenFixes?: { chipKey: string; title: string }[]; onShowFix?: (chipKey: string) => void; onAddTask?: (v: { title: string; text: string; assignment: string; frequency: string; days: string[]; time: string; minutes: number | null; breaks: string; points: number }) => Promise<string | null>; onAddRule?: (v: { title: string; text: string; breaks: string; points: number }) => Promise<string | null>; onMake?: (chipKey: string) => Promise<string | null>; rows: TodoRow[]; onClose: () => void; onPick: (chipKey: string) => void; onInfo: (r: TodoRow) => void; canEdit: boolean; onChanged: () => void; renderVoice?: (chipKey: string) => ReactNode }) {
+export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, renderVoice, onMake, onAddRule, onAddTask, onHideFix, hiddenFixes, onShowFix, exOptions, ruleCols, pageName }: { pageName?: string; exOptions?: ExcludeOptions; ruleCols?: { key: string; label: string }[]; onHideFix?: (chipKey: string) => void; hiddenFixes?: { chipKey: string; title: string }[]; onShowFix?: (chipKey: string) => void; onAddTask?: (v: { title: string; text: string; assignment: string; frequency: string; days: string[]; time: string; minutes: number | null; breaks: string; points: number }) => Promise<string | null>; onAddRule?: (v: { title: string; text: string; breaks: string; points: number }) => Promise<string | null>; onMake?: (chipKey: string) => Promise<string | null>; rows: TodoRow[]; onClose: () => void; onPick: (chipKey: string) => void; onInfo: (r: TodoRow) => void; canEdit: boolean; onChanged: () => void; renderVoice?: (chipKey: string) => ReactNode }) {
   // Tap a row: the list of items to correct. Hold it: its settings card. A task with nothing open is crossed out.
   const press = useRef<{ t: ReturnType<typeof setTimeout> | null; fired: boolean; x: number; y: number; left: boolean }>({ t: null, fired: false, x: 0, y: 0, left: false })
   const stop = () => { if (press.current.t) { clearTimeout(press.current.t); press.current.t = null } }
@@ -1402,6 +1412,7 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
   const [busyAll, setBusyAll] = useState(false)
   const [form, setForm] = useState<{ title: string; fields: FField[]; onSave: (v: Record<string, FVal>, changed: string[]) => Promise<string | null> } | null>(null)
   const [leaveFor, setLeaveFor] = useState<TodoRow | null>(null)
+  const [rulesFor, setRulesFor] = useState<TodoRow | null>(null)
   const [typeFor, setTypeFor] = useState<{ row: TodoRow; to: 'recurring' | 'target'; measure: string; n: string } | null>(null)
   const [voiceFor, setVoiceFor] = useState<TodoRow | null>(null)
   const [stockSheet, setStockSheet] = useState<{ row: TodoRow; op: string; n: string } | null>(null)
@@ -1553,7 +1564,7 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
     } },
     leave: { label: 'Leaves out', w: 80, align: 'left', render: r => {
       const ex = r.fe?.exclude; if (!ex) return dash
-      const n = (ex.value.every?.length ?? 0) + (ex.value.types?.length ?? 0) + (ex.value.gmc?.length ?? 0) + (ex.value.groups?.length ?? 0) + (ex.value.items?.length ?? 0) + (ex.value.stock ? 1 : 0)
+      const n = (ex.value.rules?.length ?? 0) + (ex.value.every?.length ?? 0) + (ex.value.types?.length ?? 0) + (ex.value.gmc?.length ?? 0) + (ex.value.groups?.length ?? 0) + (ex.value.items?.length ?? 0) + (ex.value.stock ? 1 : 0)
       return sumBtn(n ? `${n} rule${n === 1 ? '' : 's'}` : 'nothing', () => setLeaveFor(r))
     } },
     incl: { label: 'Includes', w: 90, align: 'left', render: r => (isDaily(r) ? (canEdit ? sumBtn(dailyInc ? `${incN(dailyInc)} rule${incN(dailyInc) === 1 ? '' : 's'}` : '…', () => { if (dailyInc) incOpen(r, dailyInc) }) : <span className="text-[10px] text-gray-700">{incN(dailyInc)} rules</span>) : <span className="text-gray-300">—</span>) },
@@ -1843,7 +1854,8 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
           ...pick('gmc', 'Pack kinds', ex.options.gmc),
           ...pick('groups', 'Groups', ex.options.groups),
           ...(ex.options.items.length ? [{ key: 'every', label: 'Count every', kind: 'button' as const, hint: (val.every ?? []).length ? mode('every') + (val.every ?? []).map(k => EVERY_OPTIONS.find(o => o[0] === k)?.[1] ?? k).join(', ') : 'none', onClick: () => setSheet({ title: `${r.title}: ${only.includes('every') ? 'only these' : 'leaves out these'} Count every choices`, options: EVERY_OPTIONS, picked: val.every ?? [], save: async v => { const cur = r.fe!.exclude?.value ?? {}; return fixPatch({ key: r.fe!.textKey, exclude: { ...cur, every: v } }) } }) }, tick('every')] : []),
-          { key: 'stock', label: 'Stock level', kind: 'button', hint: val.stock ? `${mode('stock')}${({ lt: '<', lte: '≤', eq: '=', gte: '≥', gt: '>' } as Record<string, string>)[val.stock.op] ?? val.stock.op} ${val.stock.n}` : 'none', onClick: () => setStockSheet({ row: r, op: val.stock?.op ?? 'lte', n: String(val.stock?.n ?? 0) }) }, tick('stock'),
+          ...(ex.options.items.length ? [{ key: 'stock', label: 'Stock level', kind: 'button' as const, hint: val.stock ? `${mode('stock')}${({ lt: '<', lte: '≤', eq: '=', gte: '≥', gt: '>' } as Record<string, string>)[val.stock.op] ?? val.stock.op} ${val.stock.n}` : 'none', onClick: () => setStockSheet({ row: r, op: val.stock?.op ?? 'lte', n: String(val.stock?.n ?? 0) }) }, tick('stock')] : []),
+          ...((ruleCols?.length ?? 0) ? [{ key: 'rules', label: 'Other columns of this page', kind: 'button' as const, hint: (val.rules ?? []).length ? `${val.rulesMode === 'only' ? 'only: ' : 'out: '}${val.rules!.length} rule${val.rules!.length === 1 ? '' : 's'}` : 'none', onClick: () => setRulesFor(r) }] : []),
           ...(ex.options.items.length ? [{ key: 'items', label: 'Single items', kind: 'button' as const, hint: `${(val.items ?? []).length ? mode('items') + val.items!.length : 'none'}`, onClick: () => setSheet({ title: `${r.title}: ${only.includes('items') ? 'only these' : 'leaves out these'} items`, options: ex.options.items.map(i => [String(i.id), i.name] as [string, string]), picked: (val.items ?? []).map(String), save: async v => { const cur = r.fe!.exclude?.value ?? {}; return fixPatch({ key: r.fe!.textKey, exclude: { ...cur, items: v.map(Number).filter(Number.isInteger) } }) } }) }, tick('items')] : []),
         ]} onSave={async (v, ch) => {
           const flips = ch.filter(k => k.startsWith('only_')); if (!flips.length) return null
@@ -1851,6 +1863,7 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
           return fixPatch({ key: r.fe!.textKey, exclude: { ...val, only: Array.from(next) } })
         }} />
       })()}
+      {rulesFor?.fe?.exclude && ruleCols && <ColumnRulesSheet title={`${rulesFor.title}: leaves out by columns`} cols={ruleCols} value={rulesFor.fe.exclude.value} onClose={() => setRulesFor(null)} onSave={async next => { const cur = rulesFor.fe!.exclude!.value ?? {}; const err = await fixPatch({ key: rulesFor.fe!.textKey, exclude: { ...cur, ...next } }); if (!err) setRulesFor(null); return err }} />}
       {typeFor && (
         <div className="fixed inset-0 z-[95] flex items-end bg-black/40" onClick={() => setTypeFor(null)}>
           <div className="mx-auto w-full max-w-md space-y-2 rounded-t-2xl bg-white p-3" onClick={e => e.stopPropagation()}>
@@ -1881,3 +1894,40 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
 }
 
 
+
+
+// Rules on the columns of the page (21 Dec 2026): each rule is a column, a test and a value; the rules are joined by all or any, and either leave rows out or keep only the ones that match.
+function ColumnRulesSheet({ title, cols, value, onSave, onClose }: { title: string; cols: { key: string; label: string }[]; value: { rules?: ColRule[]; rulesJoin?: 'all' | 'any'; rulesMode?: 'out' | 'only' }; onSave: (v: { rules: ColRule[]; rulesJoin: 'all' | 'any'; rulesMode: 'out' | 'only' }) => Promise<string | null>; onClose: () => void }) {
+  const [rules, setRules] = useState<ColRule[]>(value.rules?.length ? value.rules : [])
+  const [join, setJoin] = useState<'all' | 'any'>(value.rulesJoin ?? 'all')
+  const [mode, setMode] = useState<'out' | 'only'>(value.rulesMode ?? 'out')
+  const [busy, setBusy] = useState(false), [err, setErr] = useState('')
+  const set = (i: number, p: Partial<ColRule>) => setRules(rs => rs.map((r, k) => (k === i ? { ...r, ...p } : r)))
+  const inp = 'rounded border border-gray-300 px-1.5 py-1 text-[12px]'
+  const ops: [string, string][] = [...NUM_OPS, ...TEXT_OPS.filter(([k]) => !['empty', 'filled'].includes(k))]
+  return (
+    <div className="fixed inset-0 z-[95] flex items-end bg-black/40" onClick={onClose}>
+      <div className="mx-auto flex max-h-[88vh] w-full max-w-md flex-col rounded-t-2xl bg-white" onClick={e => e.stopPropagation()}>
+        <p className="border-b border-gray-200 px-3 py-2 text-[13px] font-bold">{title}</p>
+        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2">
+          <label className="block"><span className="text-[11px] font-semibold text-gray-700">What the rules do</span><select value={mode} onChange={e => setMode(e.target.value as 'out' | 'only')} className={`${inp} w-full`}><option value="out">Leave out the rows that match</option><option value="only">Keep only the rows that match</option></select></label>
+          <label className="block"><span className="text-[11px] font-semibold text-gray-700">A row matches when</span><select value={join} onChange={e => setJoin(e.target.value as 'all' | 'any')} className={`${inp} w-full`}><option value="all">All the rules are true</option><option value="any">Any one rule is true</option></select></label>
+          {rules.length === 0 && <p className="text-[12px] text-gray-500">No rules yet. Tap Add a rule.</p>}
+          {rules.map((r, i) => (
+            <div key={i} className="space-y-1 rounded-xl border border-gray-200 p-1.5">
+              <div className="flex gap-1"><select value={r.col} onChange={e => set(i, { col: e.target.value })} className={`${inp} min-w-0 flex-1`}><option value="">Column…</option>{cols.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}</select>
+                <button type="button" onClick={() => setRules(rs => rs.filter((_, k) => k !== i))} aria-label="Remove this rule" className="chip-xs !min-h-0 rounded-full bg-red-50 px-2 text-[11px] font-bold text-red-700">✕</button></div>
+              <div className="flex gap-1"><select value={r.op} onChange={e => set(i, { op: e.target.value })} className={`${inp} min-w-0 flex-1`}>{ops.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+                {r.op !== 'empty' && r.op !== 'filled' && <input value={r.v} onChange={e => set(i, { v: e.target.value })} placeholder="value" className={`${inp} w-24`} />}</div>
+            </div>))}
+          <button type="button" onClick={() => setRules(rs => [...rs, { col: '', op: 'eq', v: '' }])} className="rounded-xl bg-gray-100 px-3 py-1.5 text-[12px] font-bold text-gray-800">＋ Add a rule</button>
+          {err && <p className="text-[12px] font-semibold text-red-600">{err}</p>}
+        </div>
+        <div className="flex gap-2 border-t border-gray-200 p-2">
+          <button type="button" disabled={busy} onClick={async () => { setBusy(true); setErr(''); const e = await onSave({ rules: rules.filter(r => r.col && r.op), rulesJoin: join, rulesMode: mode }); setBusy(false); if (e) setErr(e) }} className="flex-1 rounded-xl bg-[#14213D] py-1.5 text-[12px] font-bold text-white disabled:opacity-40">Save</button>
+          <button type="button" onClick={onClose} className="rounded-xl bg-gray-100 px-4 py-1.5 text-[12px] font-bold text-gray-700">Cancel</button>
+        </div>
+      </div>
+    </div>
+  )
+}
