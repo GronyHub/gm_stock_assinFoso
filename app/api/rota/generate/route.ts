@@ -30,6 +30,16 @@ const OFF_ROTATION: Record<string, number[]> = {
   James:    [4, 6, 2, 3],  // Thu, Sat, Tue, Wed
 }
 
+// Changes in availability that staff reported (staff_availability, 21 Dec 2026), used by the plan:
+//   can work more: with times, the shift becomes those times; without, a longer shift (the 10:00am-7:00pm one);
+//   can work less / times changed: with times, the shift is cut to those times; without times it cannot be applied and is listed for the manager.
+// The full-time staff keep their off day; their "can work more" is listed (nothing to add). The rota is still checked by hand.
+type Avail = { staff_name: string; kind: string; start_date: string; end_date: string | null; days: string | null; from_time: string | null; to_time: string | null }
+const DOW3 = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
+const toMin12 = (t: string) => { const m = /^(\d{1,2}):(\d{2})(am|pm)$/i.exec(t); if (!m) return null; let h = Number(m[1]) % 12; if (m[3].toLowerCase() === 'pm') h += 12; return h * 60 + Number(m[2]) }
+const toMin24 = (t: string | null) => { const m = /^(\d{2}):(\d{2})$/.exec(t ?? ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null }
+const fmt12 = (min: number) => { const h = Math.floor(min / 60), m = min % 60, ap = h >= 12 ? 'pm' : 'am', h12 = h % 12 === 0 ? 12 : h % 12; return `${h12}:${String(m).padStart(2, '0')}${ap}` }
+
 function isoDate(y: number, m: number, d: number) {
   return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`
 }
@@ -73,6 +83,27 @@ export async function POST(req: NextRequest) {
     FROM staff_absences
     WHERE COALESCE(absence_type, '') <> 'late' AND start_date <= ${lastDay} AND end_date >= ${firstDay}
   `
+
+  let avail: Avail[] = []
+  try { avail = await sql`SELECT staff_name, kind, start_date::text AS start_date, end_date::text AS end_date, days, from_time, to_time FROM staff_availability WHERE start_date <= ${lastDay} AND (end_date IS NULL OR end_date >= ${firstDay})` as unknown as Avail[] } catch { /* no availability reported yet */ }
+  const applied: string[] = [], unapplied: string[] = []
+  // The shift a person gets on a day once their reported availability is taken into account.
+  function withAvail(staff: string, dateStr: string, dow: number, shift: { in: string; out: string; hours: number }): { in: string; out: string; hours: number } {
+    let cur = shift
+    for (const a of avail.filter(x => x.staff_name.toLowerCase() === staff.toLowerCase() && x.start_date <= dateStr && (!x.end_date || x.end_date >= dateStr) && (!x.days || x.days.split(',').includes(DOW3[dow])))) {
+      const f = toMin24(a.from_time), t = toMin24(a.to_time), ci = toMin12(cur.in), co = toMin12(cur.out)
+      if (ci == null || co == null) continue
+      if (a.kind === 'more') {
+        if (FULL_TIME.includes(staff)) { const m = `${staff}: can work more from ${a.start_date} (already full-time)`; if (!unapplied.includes(m)) unapplied.push(m); continue }
+        const nin = f ?? toMin12(SHIFTS.mid.in)!, nout = t ?? toMin12(SHIFTS.mid.out)!
+        if (nout > nin) { cur = { in: fmt12(Math.min(ci, nin)), out: fmt12(Math.max(co, nout)), hours: Math.round((Math.max(co, nout) - Math.min(ci, nin)) / 30) / 2 }; applied.push(`${staff} ${dateStr}: longer shift ${cur.in}-${cur.out}`) }
+      } else if (f != null || t != null) {
+        const nin = Math.max(ci, f ?? ci), nout = Math.min(co, t ?? co)
+        if (nout > nin) { cur = { in: fmt12(nin), out: fmt12(nout), hours: Math.round((nout - nin) / 30) / 2 }; applied.push(`${staff} ${dateStr}: shift cut to ${cur.in}-${cur.out}`) }
+      } else { const m = `${staff}: reported "${a.kind === 'less' ? 'can work less' : 'times changed'}" from ${a.start_date} without hours, not applied`; if (!unapplied.includes(m)) unapplied.push(m) }
+    }
+    return cur
+  }
 
   function isAbsent(staff: string, dateStr: string): boolean {
     return absences.some(a =>
@@ -140,9 +171,9 @@ export async function POST(req: NextRequest) {
         if (isAbsent('Bino', dateStr)) {
           entries.push({ staff_name: 'Bino', rota_date: dateStr, sched_in: null, sched_out: null, is_off: true, role: null })
         } else if (isSat) {
-          entries.push({ staff_name: 'Bino', rota_date: dateStr, sched_in: BINO_SAT.in, sched_out: BINO_SAT.out, is_off: false, role: 'normal' })
+          { const sh = withAvail('Bino', dateStr, dow, BINO_SAT); entries.push({ staff_name: 'Bino', rota_date: dateStr, sched_in: sh.in, sched_out: sh.out, is_off: false, role: 'normal' }) }
         } else {
-          entries.push({ staff_name: 'Bino', rota_date: dateStr, sched_in: BINO_WKDAY.in, sched_out: BINO_WKDAY.out, is_off: false, role: 'normal' })
+          { const sh = withAvail('Bino', dateStr, dow, BINO_WKDAY); entries.push({ staff_name: 'Bino', rota_date: dateStr, sched_in: sh.in, sched_out: sh.out, is_off: false, role: 'normal' }) }
         }
         continue
       }
@@ -180,7 +211,8 @@ export async function POST(req: NextRequest) {
         role = 'normal'
       }
 
-      entries.push({ staff_name: staff, rota_date: dateStr, sched_in: shift.in, sched_out: shift.out, is_off: false, role })
+      const sh2 = withAvail(staff, dateStr, dow, shift)
+      entries.push({ staff_name: staff, rota_date: dateStr, sched_in: sh2.in, sched_out: sh2.out, is_off: false, role })
     }
   }
 
@@ -196,5 +228,5 @@ export async function POST(req: NextRequest) {
     ))
   }
 
-  return success({ ok: true, count: entries.length })
+  return success({ ok: true, count: entries.length, applied, unapplied })
 }

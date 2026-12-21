@@ -2298,10 +2298,13 @@ export function RotaTab({ canManage }: { canManage: boolean }) {
 
   async function generate() {
     setGenerating(true)
-    await fetch('/api/rota/generate', {
+    const gr = await fetch('/api/rota/generate', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ year, month, leaveStaff: [] }),
     })
+    const gj = await gr.json().catch(() => ({})) as { data?: { applied?: string[]; unapplied?: string[] }; applied?: string[]; unapplied?: string[] }
+    const ap = gj.data?.applied ?? gj.applied ?? [], un = gj.data?.unapplied ?? gj.unapplied ?? []
+    if (ap.length || un.length) window.alert(`Availability changes used in the plan: ${ap.length}${ap.length ? '\n' + ap.slice(0, 12).join('\n') + (ap.length > 12 ? '\n…' : '') : ''}${un.length ? '\n\nNot applied:\n' + un.join('\n') : ''}`)
     const res = await fetch(`/api/rota?year=${year}&month=${month}`)
     setRota(await res.json())
     setGenerating(false)
