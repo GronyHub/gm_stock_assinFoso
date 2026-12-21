@@ -72,8 +72,8 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
     // The rest of the old Team page (14 Dec 2026), the same way: Tasks, Summary, Dress and display, Meeting, Pay, Profile; Guide and Logs for the owner and Joe.
     ...([['b:summary', '📊', 'Summary'], ['b:meeting', '🗣️', 'Meeting'],   // Dress and display, Pay and Profile are tabs of the Team page (15 Dec 2026)
      
-      ...(isOwnerOrJoe ? [['b:guide', '📘', 'Guide'] as const] : [])] as const).map(([k, icon, label]) => (
-      { key: k, lock: k === 'b:guide', icon, label, active: here(shop?.tab === k), go: () => openShop(k) })),
+    ] as const).map(([k, icon, label]) => (
+      { key: k, icon, label, active: here(shop?.tab === k), go: () => openShop(k) })),
   ]
   // Settings > Bottom bar (15 Dec 2026): the owner's order, hidden tabs and owner-and-Joe-only tabs, the same for everyone.
   // Without a saved setting, the order above applies, and the tabs marked lock are the owner-only ones.
