@@ -14,6 +14,7 @@ import MainContainer from '@/components/MainContainer'
 import PhotoReminder from '@/components/PhotoReminder'
 import WaitingBar from '@/components/WaitingBar'
 import LawReminder from '@/components/LawReminder'
+import AppBlock from '@/components/AppBlock'
 import ClockOutPrompt from '@/components/ClockOutPrompt'
 import FinanceCheck from '@/components/FinanceCheck'
 import FrameFlag, { NoFrame } from '@/components/FrameFlag'
@@ -69,6 +70,7 @@ export default async function ProtectedLayout({ children }: { children: React.Re
         <VideoGate />
         <PhotoReminder />
         <LawReminder />
+        <AppBlock />
         <FinanceCheck />
         <ClockOutPrompt />
         </>}

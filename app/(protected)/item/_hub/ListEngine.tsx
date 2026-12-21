@@ -1383,9 +1383,9 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
   }
   // Everything the task editor holds, as columns (16 Dec 2026): how to fix it, check, managers only, names, what it leaves out, the columns its rows show, the deadline and the
   // clock-in gate. The owner changes a value in its cell (a sheet for the lists), staff only read it. The wording and the violation lines are edited on the card.
-  const [cu, setCu] = useState<{ deadlines: Record<string, { date?: string; after?: string; time?: string }>; gates: Record<string, string>; laws: number[]; block: boolean; locked: { who: string; items: { label: string; left: number; unit: string }[] }[] }>({ deadlines: {}, gates: {}, laws: [], block: true, locked: [] })
+  const [cu, setCu] = useState<{ deadlines: Record<string, { date?: string; after?: string; time?: string }>; gates: Record<string, string>; laws: number[]; block: boolean; within: Record<string, { hours: number; block: boolean }>; locked: { who: string; items: { label: string; left: number; unit: string }[] }[] }>({ deadlines: {}, gates: {}, laws: [], block: true, within: {}, locked: [] })
   const [cuReady, setCuReady] = useState(false)
-  const loadCu = () => { fetch('/api/catchup?all=1', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const k = j?.data ?? j; setCu({ deadlines: k?.deadlines ?? {}, gates: k?.gates ?? {}, laws: Array.isArray(k?.laws) ? k.laws : [], block: k?.blockClockIn !== false, locked: Array.isArray(k?.all) ? k.all : [] }); setCuReady(true) }).catch(() => setCuReady(true)) }
+  const loadCu = () => { fetch('/api/catchup?all=1', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const k = j?.data ?? j; setCu({ deadlines: k?.deadlines ?? {}, gates: k?.gates ?? {}, laws: Array.isArray(k?.laws) ? k.laws : [], block: k?.blockClockIn !== false, within: (k?.within as Record<string, { hours: number; block: boolean }> | undefined) ?? {}, locked: Array.isArray(k?.all) ? k.all : [] }); setCuReady(true) }).catch(() => setCuReady(true)) }
   useEffect(loadCu, [])
   const [sheet, setSheet] = useState<{ title: string; options: [string, string][]; picked: string[]; save: (v: string[]) => Promise<string | null> } | null>(null)
   const [linesFor, setLinesFor] = useState<TodoRow | null>(null)
@@ -1571,16 +1571,25 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
     deadline: { label: 'Deadline', w: 130, align: 'left', render: r => {
       if (!r.law) return dash
       const d = cu.deadlines[String(r.law.id)], id = r.law.id
-      return sumBtn(d?.date ? `${d.date}${d.time ? ' ' + d.time : ''}${d.after && d.after !== 'none' ? ' · ' + d.after : ''}` : 'no deadline', () => setForm({ title: `${r.title}: deadline`, fields: [
+      const wi = cu.within[String(id)]
+      return sumBtn([d?.date ? `${d.date}${d.time ? ' ' + d.time : ''}${d.after && d.after !== 'none' ? ' · ' + d.after : ''}` : '', wi ? `within ${wi.hours}h of clock-in${wi.block ? ' · blocks' : ''}` : ''].filter(Boolean).join(' · ') || 'no deadline', () => setForm({ title: `${r.title}: deadline`, fields: [
         { key: 'date', label: 'Date', kind: 'date', value: d?.date ?? '', hint: 'Clear it to remove the deadline.' },
         { key: 'time', label: 'Time (empty: the end of the day)', kind: 'time', value: d?.time ?? '' },
         { key: 'after', label: 'After the deadline', kind: 'select', value: d?.after ?? 'none', options: [['none', 'Nothing happens'], ['late', 'Marked late'], ['lock', 'Locks the clock-in until it is done']] },
+        { key: 'within', label: 'Or: within this many hours of clocking in (daily tasks)', kind: 'number', value: wi ? String(wi.hours) : '', hint: 'For example 2: each person must do it within 2 hours of clocking in. Empty: no such limit.' },
+        { key: 'blockApp', label: 'If it is not done in time: the app is locked', kind: 'tick', value: !!wi?.block, hint: 'The person sees a full-screen cover with this task until it is done. Phone only for now: it does not stop other devices. Managers are never locked.' },
         { key: 'gate', label: 'Clock-in rule', kind: 'select', value: cu.gates[String(id)] ?? 'none', options: [['none', 'Nothing happens'], ['missed', 'Missed: no clock-in until done'], ['before', 'Must be done before clocking in']] },
         { key: 'rem', label: 'Reminder', kind: 'button', hint: ({ none: 'none', login: 'at login', first_sale: 'first sale', time: 'at a time' } as Record<string, string>)[String(lf(r).reminder ?? 'none')] ?? 'none', onClick: () => setRemFor(r) },
       ], onSave: async (v, ch) => {
         if (['date', 'time', 'after'].some(k => ch.includes(k))) {
           if (String(v.time) && !String(v.date)) return 'Set the date first: a time needs a day.'
           const err = await cuPatch({ deadline: { lawId: id, date: String(v.date ?? ''), time: String(v.time ?? ''), after: String(v.after ?? 'none') } }); if (err) return err
+        }
+        if (['within', 'blockApp'].some(k => ch.includes(k))) {
+          const h = String(v.within ?? '').trim()
+          if (h !== '' && !(Number(h) > 0 && Number(h) <= 24)) return 'Write the hours as a number from 0.25 to 24.'
+          if (v.blockApp && h === '') return 'To lock the app, say within how many hours.'
+          const err = await cuPatch({ within: { lawId: id, hours: h === '' ? 0 : Number(h), block: !!v.blockApp } }); if (err) return err
         }
         if (ch.includes('gate')) { const err = await cuPatch({ gate: { lawId: id, mode: String(v.gate) } }); if (err) return err }
         return null

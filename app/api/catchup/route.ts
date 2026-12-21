@@ -21,6 +21,7 @@ export async function GET(req: NextRequest) {
       for (const w of await staffNames()) { const d = await debtOf(w); if (d.length) locked.push({ who: w, items: d }) }
       body.all = locked; body.laws = st.laws; body.poRequireCounted = await getSetting<boolean>('po_require_counted', true); body.openerNeedsCounts = await getSetting<boolean>('opener_needs_counts', false); body.gates = await getSetting<Record<string, string>>('clock_gate', {}); body.activities = await getSetting<Record<string, unknown>>('task_activity', {})
     }
+    body.within = await getSetting<Record<string, { hours: number; block: boolean }>>('task_within', {})
     return success(body)
   } catch (e) { return handleError('catchup GET', e) }
 }
@@ -52,6 +53,11 @@ export async function PATCH(req: NextRequest) {
       const time = b.deadline.time === undefined ? (all[id]?.time ?? '') : String(b.deadline.time ?? '')   // omitted: keep the time already set
       if (/^\d{4}-\d{2}-\d{2}$/.test(date)) all[id] = { date, after, from: all[id]?.date === date ? all[id].from : dayKey(), ...(/^([01]\d|2[0-3]):[0-5]\d$/.test(time) ? { time } : {}) }; else delete all[id]
       await setSetting('task_deadlines', all, by)
+    }
+    if (b.within && Number.isInteger(Number(b.within.lawId))) {   // a daily task that must be done within N hours of the person clocking in; block: the app is covered until it is done (lib/appBlock)
+      const all = await getSetting<Record<string, { hours: number; block: boolean }>>('task_within', {}), id = String(Number(b.within.lawId)), h = Number(b.within.hours)
+      if (Number.isFinite(h) && h > 0 && h <= 24) all[id] = { hours: Math.round(h * 4) / 4, block: !!b.within.block }; else delete all[id]
+      await setSetting('task_within', all, by)
     }
     if (typeof b.openerNeedsCounts === 'boolean') await setSetting('opener_needs_counts', b.openerNeedsCounts, by)
     if (typeof b.poRequireCounted === 'boolean') await setSetting('po_require_counted', b.poRequireCounted, by)
