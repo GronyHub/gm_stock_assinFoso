@@ -30,7 +30,7 @@ import { TARGET_MEASURES, measureOf } from '@/lib/targetMeasures'
 import { pageOfLaw, pageOfArea, ALL_PAGES } from '@/lib/taskPage'
 import { ITEM_FIXES, fixReadable, FLAGS as FLAG_REGISTRY } from '@/lib/flagRegistry'
 import { LAW_TO_CHIP } from '@/lib/flagChipMap'
-type Layout = { order?: string[]; hiddenPages?: string[]; hiddenCols?: string[]; sortHidden?: string[]; sortDefault?: string; todoAll?: boolean }
+type Layout = { order?: string[]; hiddenPages?: string[]; hiddenCols?: string[]; sortHidden?: string[]; sortDefault?: string; todoAll?: boolean; colOrder?: Record<string, string[]> }
 export type SortOption = { id: string; label: string; hint?: string; key: string; dir: 1 | -1 }
 
 // The shared list engine: one machine that draws any list the same way, so every page behaves alike and a fix is made once.
@@ -422,7 +422,9 @@ export default function ListEngine<T>(props00: EngineProps<T>) {
     if (!layout) return p.pages
     const hp = new Set(layout.hiddenPages ?? []), hc = new Set(layout.hiddenCols ?? []), ord = layout.order ?? []
     const rank = (t: string) => { const i = ord.indexOf(t); return i < 0 ? 999 : i }
-    const out = p.pages.filter(pg => !hp.has(pg.title)).map(pg => (pg.keys.some(k => hc.has(k)) ? { ...pg, keys: pg.keys.filter(k => !hc.has(k)) } : pg)).filter(pg => pg.keys.length > 0 || pg.custom)
+    // The owner's order of the columns inside a page (Customise this page): the columns named in it first, in that order; any others after, as before.
+    const inOrder = (title: string, keys: string[]) => { const co = layout.colOrder?.[title]; if (!co?.length) return keys; const r = (k: string) => { const i = co.indexOf(k); return i < 0 ? 999 : i }; return [...keys].sort((a, b) => r(a) - r(b)) }
+    const out = p.pages.filter(pg => !hp.has(pg.title)).map(pg => ({ ...pg, keys: inOrder(pg.title, pg.keys.filter(k => !hc.has(k))) })).filter(pg => pg.keys.length > 0 || pg.custom)
     return out.length ? [...out].sort((a, b) => rank(a.title) - rank(b.title)) : p.pages
   }, [fixPage, fixCols, p.pages, layout, p.cols])
   // Each column is as wide as its longest figure needs (and its header, shortened when that helps), never wider than its designed width.
@@ -855,6 +857,9 @@ function CustomiseSheet({ sortOptions, pages: pages0, cols, layout, listKey, onS
   const [order, setOrder] = useState<string[]>([...ord0, ...rest])
   const [hp, setHp] = useState<Set<string>>(new Set(layout?.hiddenPages ?? []))
   const [hc, setHc] = useState<Set<string>>(new Set(layout?.hiddenCols ?? []))
+  const [co, setCo] = useState<Record<string, string[]>>(layout?.colOrder ?? {})   // the order of the columns inside each page
+  const colsOf = (pg: EnginePage) => { const o = co[pg.title]; if (!o?.length) return pg.keys; const r = (k: string) => { const i = o.indexOf(k); return i < 0 ? 999 : i }; return [...pg.keys].sort((a, b) => r(a) - r(b)) }
+  const moveCol = (pg: EnginePage, k: string, d: number) => setCo(m => { const ks = colsOf(pg), i = ks.indexOf(k), j = i + d; if (j < 0 || j >= ks.length) return m; const n = [...ks]; n[i] = n[j]; n[j] = k; return { ...m, [pg.title]: n } })
   const [openT, setOpenT] = useState<string | null>(null)
   const [sh, setSh] = useState<Set<string>>(new Set(layout?.sortHidden ?? []))   // sort choices the owner switched off
   const [sd, setSd] = useState(layout?.sortDefault ?? '')
@@ -875,7 +880,7 @@ function CustomiseSheet({ sortOptions, pages: pages0, cols, layout, listKey, onS
     <div className="mt-3 rounded-xl border border-gray-200 p-3">
       <div>
         <p className="text-[13px] font-bold text-gray-900">🔒 ⚙ Pages and columns · owners only</p>
-        <p className="mb-2 text-[12px] text-gray-500">Tick to show or hide, arrows to change the order. Tap a page to choose its columns. Everyone in the shop sees the same.</p>
+        <p className="mb-2 text-[12px] text-gray-500">Tick to show or hide, arrows to change the order. Tap a page to show, hide and reorder its columns. Everyone in the shop sees the same.</p>
         <ul className="space-y-1.5">
           {order.map((t, i) => { const pg = byTitle(t), off = hp.has(t); return (
             <li key={t} className="rounded-xl border border-gray-200">
@@ -885,7 +890,13 @@ function CustomiseSheet({ sortOptions, pages: pages0, cols, layout, listKey, onS
                 <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => move(t, -1)} className="h-7 w-7 shrink-0 rounded-lg bg-gray-100 text-[13px] disabled:opacity-30">▲</button>
                 <button type="button" aria-label="Move down" disabled={i === order.length - 1} onClick={() => move(t, 1)} className="h-7 w-7 shrink-0 rounded-lg bg-gray-100 text-[13px] disabled:opacity-30">▼</button>
               </div>
-              {openT === t && <div className="flex flex-wrap gap-1 border-t border-gray-100 px-2 py-1.5">{pg.keys.map(k => { const c = cols[k], off2 = hc.has(k); return <button key={k} type="button" onClick={() => toggle(hc, setHc, k)} className={`rounded-full px-2.5 py-1 text-[12px] font-semibold ${off2 ? 'bg-gray-100 text-gray-400 line-through' : 'bg-blue-50 text-blue-800'}`}>{off2 ? '' : '✓ '}{c?.label || k}</button> })}</div>}
+              {openT === t && <ul className="space-y-1 border-t border-gray-100 px-2 py-1.5">{colsOf(pg).map((k, ci, arr) => { const c = cols[k], off2 = hc.has(k); return (
+                <li key={k} className="flex items-center gap-1">
+                  <button type="button" onClick={() => toggle(hc, setHc, k)} aria-label={off2 ? 'Show this column' : 'Hide this column'} className={`h-7 w-7 shrink-0 rounded-lg text-[13px] ${off2 ? 'bg-gray-100 text-gray-400' : 'bg-blue-50 text-blue-800'}`}>{off2 ? '' : '✓'}</button>
+                  <span className={`min-w-0 flex-1 truncate text-[12px] font-semibold ${off2 ? 'text-gray-400 line-through' : 'text-gray-900'}`}>{c?.title || c?.label || k}</span>
+                  <button type="button" aria-label="Move this column earlier" disabled={ci === 0} onClick={() => moveCol(pg, k, -1)} className="h-7 w-7 shrink-0 rounded-lg bg-gray-100 text-[12px] disabled:opacity-30">▲</button>
+                  <button type="button" aria-label="Move this column later" disabled={ci === arr.length - 1} onClick={() => moveCol(pg, k, 1)} className="h-7 w-7 shrink-0 rounded-lg bg-gray-100 text-[12px] disabled:opacity-30">▼</button>
+                </li>) })}</ul>}
             </li>) })}
         </ul>
         <label className="mt-3 flex items-start gap-2 rounded-xl border border-gray-200 p-2.5 text-[13px] text-gray-800"><input type="checkbox" checked={todoAll} onChange={e => setTodoAll(e.target.checked)} className="mt-0.5 h-4 w-4" /><span><b>To do list: show every fix task.</b> The counts cover all items, so a Filter or search never hides a fix task; one with nothing to fix is dimmed. Untick it to list only the fix tasks that have rows in what you are looking at.</span></label>
@@ -899,7 +910,7 @@ function CustomiseSheet({ sortOptions, pages: pages0, cols, layout, listKey, onS
                 <VoiceEditor listKey={listKey} hasVoice={hasVoice} voiceUrl={voiceUrl} onChanged={onVoiceChanged} />
         {err && <p className="mt-2 text-[12px] font-semibold text-red-600">{err}</p>}
         <div className="mt-3 flex gap-2">
-          <button type="button" disabled={busy} onClick={() => void save({ order, hiddenPages: Array.from(hp), hiddenCols: Array.from(hc), sortHidden: Array.from(sh), sortDefault: sd && !sh.has(sd) ? sd : '', todoAll })} className="flex-1 rounded-xl bg-blue-600 py-2.5 text-[14px] font-bold text-white disabled:opacity-50">Save for everyone</button>
+          <button type="button" disabled={busy} onClick={() => void save({ order, hiddenPages: Array.from(hp), hiddenCols: Array.from(hc), sortHidden: Array.from(sh), sortDefault: sd && !sh.has(sd) ? sd : '', todoAll, colOrder: co })} className="flex-1 rounded-xl bg-blue-600 py-2.5 text-[14px] font-bold text-white disabled:opacity-50">Save for everyone</button>
           <button type="button" disabled={busy} onClick={() => void save(null)} className="rounded-xl bg-gray-100 px-3 py-2.5 text-[13px] font-bold text-gray-700 disabled:opacity-50">Back to default</button>
         </div>
       </div>
