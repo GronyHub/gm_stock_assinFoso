@@ -433,9 +433,11 @@ export default function ListEngine<T>(props00: EngineProps<T>) {
       const fo = layout.flatOrder, r = (k: string) => { const i = fo.indexOf(k); return i < 0 ? 999 : i }
       keys.sort((a, b) => r(a) - r(b))
       const budget = Math.max(200, (typeof window !== 'undefined' ? window.innerWidth : 400) - (p.leftWidth ?? 150) - 24 - (p.frozen ?? []).reduce((a, k) => a + ((p.cols as Record<string, EngineCol<T> | undefined>)[k]?.w ?? 0), 0))
-      const packed: EnginePage[] = []; let cur: string[] = [], w = 0
-      for (const k of keys) { const cw = (p.cols as Record<string, EngineCol<T>>)[k].w; if (cur.length && w + cw > budget) { packed.push({ title: `${packed.length + 1}`, line: 'The columns in your order.', keys: cur, how: [] }); cur = []; w = 0 } cur.push(k); w += cw }
-      if (cur.length) packed.push({ title: `${packed.length + 1}`, line: 'The columns in your order.', keys: cur, how: [] })
+      const packed: EnginePage[] = [], cl = (k: string) => { const c = (p.cols as Record<string, EngineCol<T>>)[k]; return c.title ?? c.label }
+      const name = (ks: string[]) => { const t = ks.length > 1 ? `${cl(ks[0])} to ${cl(ks[ks.length - 1])}` : cl(ks[0]); return packed.some(x => x.title === t) ? `${t} (${packed.length + 1})` : t }   // a page is named by its first and last column
+      let cur: string[] = [], w = 0
+      for (const k of keys) { const cw = (p.cols as Record<string, EngineCol<T>>)[k].w; if (cur.length && w + cw > budget) { packed.push({ title: name(cur), line: 'The columns in your order.', keys: cur, how: [] }); cur = []; w = 0 } cur.push(k); w += cw }
+      if (cur.length) packed.push({ title: name(cur), line: 'The columns in your order.', keys: cur, how: [] })
       if (packed.length) return packed
     }
     return sorted
