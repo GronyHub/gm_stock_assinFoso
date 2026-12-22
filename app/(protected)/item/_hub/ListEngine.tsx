@@ -1444,7 +1444,20 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
   const isRec = (r: TodoRow) => lf(r).law_type === 'recurring'
   const lawTick = (r: TodoRow, key: string, val: boolean) => (r.law ? (canEdit ? <input type="checkbox" checked={(ov[r.key + key] as boolean | undefined) ?? val} onChange={async e => { const v = e.target.checked; const err = await lawPatch({ id: r.law!.id, [key]: key === 'audience' ? (v ? 'managers' : 'staff') : v }); if (err) window.alert(err); else setOv(o => ({ ...o, [r.key + key]: v })) }} onClick={e => e.stopPropagation()} className="h-4 w-4" /> : <span className="text-[11px]">{val ? '✓' : '–'}</span>) : <span className="text-gray-300">—</span>)
   const lawBtn = (r: TodoRow, shown: string, go: () => void) => (r.law ? (canEdit ? <button type="button" onClick={e => { e.stopPropagation(); go() }} className="block w-full truncate rounded px-0.5 text-left text-[10px] text-gray-800 underline decoration-dotted decoration-gray-300 underline-offset-2">{shown}</button> : <span className="truncate text-[10px] text-gray-700">{shown}</span>) : <span className="text-gray-300">—</span>)
-  const sumBtn = (txt: string, go: () => void) => (canEdit ? <button type="button" onClick={e => { e.stopPropagation(); go() }} className="block w-full truncate rounded px-0.5 text-left text-[10px] text-gray-800 underline decoration-dotted decoration-gray-300 underline-offset-2">{txt}</button> : <span className="block truncate text-[10px] text-gray-700">{txt}</span>)
+  // What a Leaves out or Includes setting says, in words, so the cell shows it without opening the sheet (22 Dec 2026).
+  const exWords = (v: { types?: string[]; gmc?: string[]; groups?: string[]; items?: number[]; stock?: { op: string; n: number } | null; only?: string[]; every?: string[]; rules?: ColRule[]; rulesJoin?: 'all' | 'any'; rulesMode?: 'out' | 'only' } | null | undefined, colLabel: (k: string) => string): string => {
+    if (!v) return ''
+    const op = ({ lt: '<', lte: '≤', eq: '=', gte: '≥', gt: '>' } as Record<string, string>)
+    const pre = (d: string) => (v.only?.includes(d) ? 'only ' : '')
+    const parts = [
+      v.types?.length ? `${pre('types')}type ${v.types.join(', ')}` : '', v.gmc?.length ? `${pre('gmc')}pack ${v.gmc.join(', ')}` : '', v.groups?.length ? `${pre('groups')}group ${v.groups.join(', ')}` : '',
+      v.every?.length ? `${pre('every')}count every ${v.every.map(k => EVERY_OPTIONS.find(o => o[0] === k)?.[1] ?? k).join(', ')}` : '',
+      v.stock ? `${pre('stock')}stock ${op[v.stock.op] ?? v.stock.op} ${v.stock.n}` : '', v.items?.length ? `${pre('items')}${v.items.length} item${v.items.length === 1 ? '' : 's'}` : '',
+      v.rules?.length ? `${v.rulesMode === 'only' ? 'only ' : ''}${v.rules.map(r => `${colLabel(r.col)} ${[...NUM_OPS, ...TEXT_OPS].find(o => o[0] === r.op)?.[1] ?? r.op}${r.op === 'empty' || r.op === 'filled' ? '' : ' ' + r.v}`).join(v.rulesJoin === 'any' ? ' or ' : ' and ')}` : '',
+    ].filter(Boolean)
+    return parts.join('; ')
+  }
+  const sumBtn = (txt: string, go: () => void) => (canEdit ? <button type="button" onClick={e => { e.stopPropagation(); go() }} title={txt} className="!min-h-0 !min-w-0 line-clamp-2 block w-full whitespace-normal break-words rounded px-0.5 text-left text-[9px] leading-[10px] text-gray-800 underline decoration-dotted decoration-gray-300 underline-offset-2">{txt}</button> : <span title={txt} className="line-clamp-2 block whitespace-normal break-words text-[9px] leading-[10px] text-gray-700">{txt}</span>)
   const cuPatch = async (body: Record<string, unknown>): Promise<string | null> => {
     const r = await fetch('/api/catchup', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null)
     if (!r || !r.ok) { const j = await r?.json().catch(() => null); return (j as { error?: string } | null)?.error ?? 'Could not save.' }
@@ -1558,7 +1571,7 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
     } },
     opts: { label: 'Options', w: 96, align: 'left', render: r => {
       if (!r.fe && !r.law) return dash
-      const mgr = r.fe ? !!r.fe.managersOnly : lf(r).audience === 'managers', parts = [r.fe?.isCheck ? 'Check' : '', mgr ? 'Mgrs' : '', r.fe?.showNames ? 'Names' : ''].filter(Boolean)
+      const mgr = r.fe ? !!r.fe.managersOnly : lf(r).audience === 'managers', parts = [r.fe?.isCheck ? 'Check' : '', mgr ? 'Mgrs only' : '', r.fe?.showNames ? 'Names' : '', r.fe?.colsNone ? 'no extra cols' : (r.fe?.cols ?? []).filter(c => c.on).length && r.fe?.cols.some(c => !c.on) ? `cols: ${(r.fe?.cols ?? []).filter(c => c.on).slice(0, 3).map(c => c.label).join(', ')}${(r.fe?.cols ?? []).filter(c => c.on).length > 3 ? '…' : ''}` : '', ({ login: 'remind at login', first_sale: 'remind at first sale', time: 'remind at a time' } as Record<string, string>)[String(lf(r).reminder ?? 'none')] ?? ''].filter(Boolean)
       return sumBtn(parts.join(' · ') || 'default', () => setForm({ title: `${r.title}: options`, fields: [
         ...(r.fe ? [{ key: 'check', label: 'A check, not a fault', kind: 'tick' as const, value: !!r.fe.isCheck, hint: 'The manager looks, then confirms fine.' }] : []),
         { key: 'mgr', label: 'Only managers see it', kind: 'tick' as const, value: mgr, hint: 'Staff do not see it in the To do list.' },
@@ -1577,12 +1590,12 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
     leave: { label: 'Leaves out', w: 80, align: 'left', render: r => {
       const ex = r.fe?.exclude; if (!ex) return dash
       const n = (ex.value.rules?.length ?? 0) + (ex.value.every?.length ?? 0) + (ex.value.types?.length ?? 0) + (ex.value.gmc?.length ?? 0) + (ex.value.groups?.length ?? 0) + (ex.value.items?.length ?? 0) + (ex.value.stock ? 1 : 0)
-      return sumBtn(n ? `${n} rule${n === 1 ? '' : 's'}` : 'nothing', () => setLeaveFor(r))
+      return sumBtn(n ? `Leaves out: ${exWords(ex.value, k => ruleCols?.find(c => c.key === k)?.label ?? k)}` : 'nothing', () => setLeaveFor(r))
     } },
     mq: { label: 'If missed', w: 100, align: 'left', render: r => {
       if (!r.law) return dash
       const id = r.law.id, m = cu.missQuiz[String(id)], qn = Number(lf(r).quiz_n ?? 0)
-      return sumBtn(m ? `quiz after ${m.n} in ${m.days}d` : 'nothing', () => setForm({ title: `${r.title}: if it is missed`, fields: [
+      return sumBtn(m ? `quiz after ${m.n} in ${m.days}d · ${qn} question${qn === 1 ? '' : 's'}` : 'nothing', () => setForm({ title: `${r.title}: if it is missed`, fields: [
         { key: 'note', label: 'A task is missed, or a rule is broken, when a penalty point is given to the person for it (by the app, or logged by a manager). After that many misses within the days chosen, the person sees a quiz that covers the app until they pass it (75%).', kind: 'note' },
         { key: 'n', label: 'Quiz after this many misses or breaks', kind: 'number', value: m ? String(m.n) : '', hint: 'Empty: no quiz.' },
         { key: 'days', label: 'Within the last', kind: 'select', value: String(m?.days ?? 14), options: [['7', '7 days'], ['14', '14 days'], ['30', '30 days'], ['60', '60 days']] },
@@ -1601,7 +1614,7 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
       } }))
     } },
     fdays: { label: 'Days', w: 56, align: 'left', render: r => { const d = r.fe?.days; if (!d) return dash; return canEdit ? <EditCell kind="number" value={String(d.value)} shown={`${d.value} d`} save={async v => { const err = await fixPatch({ key: r.fe!.textKey, days: v }); return err }} /> : <span className="text-[10px] text-gray-700">{d.value} d</span> } },
-    incl: { label: 'Includes', w: 90, align: 'left', render: r => (isDaily(r) ? (canEdit ? sumBtn(dailyInc ? `${incN(dailyInc)} rule${incN(dailyInc) === 1 ? '' : 's'}` : '…', () => { if (dailyInc) incOpen(r, dailyInc) }) : <span className="text-[10px] text-gray-700">{incN(dailyInc)} rules</span>) : <span className="text-gray-300">—</span>) },
+    incl: { label: 'Includes', w: 90, align: 'left', render: r => (isDaily(r) ? (canEdit ? sumBtn(dailyInc ? (incN(dailyInc) ? exWords(dailyInc, k => k) : 'nothing') : '…', () => { if (dailyInc) incOpen(r, dailyInc) }) : <span className="text-[10px] text-gray-700">{exWords(dailyInc, k => k)}</span>) : <span className="text-gray-300">—</span>) },
     deadline: { label: 'Deadline', w: 130, align: 'left', render: r => {
       if (!r.law) return dash
       const d = cu.deadlines[String(r.law.id)], id = r.law.id
@@ -1631,7 +1644,7 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
     } },
     sched: { label: 'Schedule', w: 120, align: 'left', render: r => {
       if (!isRec(r)) return dash
-      return sumBtn(`${String(lf(r).frequency ?? '')} ${String(lf(r).law_time ?? '').slice(0, 5)} ${lf(r).minutes ? lf(r).minutes + 'm' : ''}`.trim() || 'set it', () => setForm({ title: `${r.title}: schedule`, fields: [
+      return sumBtn([String(lf(r).frequency ?? ''), String(lf(r).days ?? '').replace(/,/g, ' '), String(lf(r).law_time ?? '').slice(0, 5), lf(r).minutes ? lf(r).minutes + 'm' : '', lf(r).proof && lf(r).proof !== 'tick' ? 'proof: ' + lf(r).proof : '', lf(r).needs_confirm ? 'confirmed by a supervisor' : ''].filter(Boolean).join(' ') || 'set it', () => setForm({ title: `${r.title}: schedule`, fields: [
         { key: 'frequency', label: 'How often', kind: 'select', value: String(lf(r).frequency ?? 'daily'), options: [['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']] },
         { key: 'days', label: 'On which days', kind: 'days', value: String(lf(r).days ?? '').split(',').filter(Boolean), options: DAY_CODES.map(d => [d, d.toUpperCase()] as [string, string]), hint: 'None chosen: every day.' },
         { key: 'law_time', label: 'Time (like 08:30)', kind: 'time', value: String(lf(r).law_time ?? '').slice(0, 5) },
@@ -1759,7 +1772,7 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
     sc_freq: ['Freq', 52], sc_days: ['Days', 70], sc_time: ['At', 40], sc_mins: ['Mins', 36], sc_mday: ['Day', 32], sc_proof: ['Proof', 62], sc_conf: ['Conf.', 36],
     k_page: ['Page', 80], k_link: ['Keeps', 150], k_type: ['Type', 70], k_cat: ['Category', 100], k_sub: ['Sub', 80], m_perday: ['Fix/day', 42], m_perweek: ['Fix/wk', 42], m_tgt: ['Weekly', 42], m_scale: ['Scale', 38],
     a_make: ['Make', 72], a_log: ['Log', 44], a_ok: ['Approve', 54], a_del: ['Delete', 46],
-    brk: ['Breaks it', 190], notes: ['Notes', 76], sw: ['Switch', 96], opts: ['Options', 96], leave: ['Leaves out', 80], incl: ['Includes', 80], fdays: ['Days', 44], mq: ['If missed', 90], deadline: ['Deadline', 130], sched: ['Schedule', 120], target: ['Target', 96], status: ['Status', 70], acts: ['Actions', 84],
+    brk: ['Breaks it', 190], notes: ['Notes', 76], sw: ['Switch', 96], opts: ['Options', 120], leave: ['Leaves out', 190], incl: ['Includes', 190], fdays: ['Days', 44], mq: ['If missed', 130], deadline: ['Deadline', 130], sched: ['Schedule', 190], target: ['Target', 96], status: ['Status', 70], acts: ['Actions', 84],
   }
   for (const [k, [lab, w]] of Object.entries(SHORT)) if (cols[k]) { if (!cols[k].title) cols[k].title = cols[k].label; cols[k].label = lab; cols[k].w = w }
   const pages0: EnginePage[] = [
