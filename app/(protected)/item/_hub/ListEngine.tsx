@@ -1571,7 +1571,7 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
     } },
     opts: { label: 'Options', w: 96, align: 'left', render: r => {
       if (!r.fe && !r.law) return dash
-      const mgr = r.fe ? !!r.fe.managersOnly : lf(r).audience === 'managers', parts = [r.fe?.isCheck ? 'Check' : '', mgr ? 'Mgrs only' : '', r.fe?.showNames ? 'Names' : '', r.fe?.colsNone ? 'no extra cols' : (r.fe?.cols ?? []).filter(c => c.on).length && r.fe?.cols.some(c => !c.on) ? `cols: ${(r.fe?.cols ?? []).filter(c => c.on).slice(0, 3).map(c => c.label).join(', ')}${(r.fe?.cols ?? []).filter(c => c.on).length > 3 ? '…' : ''}` : '', ({ login: 'remind at login', first_sale: 'remind at first sale', time: 'remind at a time' } as Record<string, string>)[String(lf(r).reminder ?? 'none')] ?? ''].filter(Boolean)
+      const mgr = r.fe ? !!r.fe.managersOnly : lf(r).audience === 'managers', parts = [r.fe?.isCheck ? 'Check' : '', mgr ? 'Mgrs only' : '', r.fe?.showNames ? 'Names' : '', r.fe?.colsNone ? 'no extra cols' : (r.fe?.cols ?? []).filter(c => c.on).length && r.fe?.cols.some(c => !c.on) ? `cols: ${(r.fe?.cols ?? []).filter(c => c.on).slice(0, 3).map(c => c.label).join(', ')}${(r.fe?.cols ?? []).filter(c => c.on).length > 3 ? '…' : ''}` : '', remWords(r)].filter(Boolean)
       return sumBtn(parts.join(' · ') || 'default', () => setForm({ title: `${r.title}: options`, fields: [
         ...(r.fe ? [{ key: 'check', label: 'A check, not a fault', kind: 'tick' as const, value: !!r.fe.isCheck, hint: 'The manager looks, then confirms fine.' }] : []),
         { key: 'mgr', label: 'Only managers see it', kind: 'tick' as const, value: mgr, hint: 'Staff do not see it in the To do list.' },
@@ -1803,6 +1803,18 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
   const [pageSw, setPageSw] = useState<{ opener: boolean; po: boolean } | null>(null)
   useEffect(() => { if (!canEdit) return; fetch('/api/catchup?all=1', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const k = j?.data ?? j; setPageSw({ opener: !!k?.openerNeedsCounts, po: k?.poRequireCounted !== false }) }).catch(() => {}) }, [canEdit])
   const hasOpener = rows.some(r => r.chipKey === 'due'), hasPo = pageName === 'Orders'
+  // The reminders' details (time, repeat, days, who), so the Options cell can say them (22 Dec 2026).
+  type RemC = { at?: string; repeat?: string; repeatAt?: string; every?: number; until?: string; days?: string[]; who?: string; confirm?: string; place?: string; snooze?: boolean }
+  const [remCfg, setRemCfg] = useState<Record<string, RemC>>({})
+  const loadRem = useCallback(() => { if (!canEdit) return; fetch('/api/law-reminders?cfg=1', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => setRemCfg(((j?.cfg ?? j?.data?.cfg) as Record<string, RemC> | undefined) ?? {})).catch(() => {}) }, [canEdit])
+  useEffect(loadRem, [loadRem])
+  const remWords = (r: TodoRow): string => {
+    const type = String(lf(r).reminder ?? 'none'); if (type === 'none' || !r.law) return ''
+    const c = remCfg[String(r.law.id)] ?? {}, rp = c.repeat ?? (type === 'first_sale' ? 'midday' : 'none')
+    return ['remind ' + ({ login: 'at login', first_sale: 'at first sale', time: `at ${c.at ?? '08:00'}` } as Record<string, string>)[type],
+      rp === 'midday' ? `again ${c.repeatAt ?? '13:30'}` : rp === 'every' ? `every ${c.every ?? 120} min` : '', c.until ? `until ${c.until}` : '', c.days?.length ? c.days.join(' ') : '',
+      c.who === 'staff' ? 'staff only' : '', c.place === 'banner' ? 'bar' : '', c.snooze === false ? 'no snooze' : '', c.confirm === 'ok' ? 'tap OK' : c.confirm === 'sign' ? 'sign' : ''].filter(Boolean).join(', ')
+  }
   // The Daily Count's Includes (21 Dec 2026): which items are counted every morning, by the same parts as a fix's Leaves out.
   type Inc = { types?: string[]; gmc?: string[]; groups?: string[]; items?: number[]; stock?: { op: string; n: number } | null }
   const isDaily = (r: TodoRow) => !!r.law && r.kind === 'task' && /^daily count$/i.test(String(r.law.title ?? '').trim())
@@ -1934,7 +1946,7 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
         </div>
       )}
       {linesFor?.law && <LinesSheet row={linesFor} onClose={() => setLinesFor(null)} onSave={async lines => { const err = await lawPatch({ id: linesFor.law!.id, lines }); if (err) { window.alert(err); return } setLinesFor(null) }} />}
-      {remFor?.law && <ReminderSheet row={remFor} onClose={() => setRemFor(null)} onSave={async (type, cfg) => { let err = await lawPatch({ id: remFor.law!.id, reminder: type }); if (!err) { const r = await fetch('/api/law-reminders', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lawId: remFor.law!.id, cfg: type === 'none' ? {} : cfg }) }).catch(() => null); if (!r || !r.ok) err = 'Could not save the reminder.' } if (err) { window.alert(err); return } setRemFor(null) }} />}
+      {remFor?.law && <ReminderSheet row={remFor} onClose={() => setRemFor(null)} onSave={async (type, cfg) => { let err = await lawPatch({ id: remFor.law!.id, reminder: type }); if (!err) { const r = await fetch('/api/law-reminders', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lawId: remFor.law!.id, cfg: type === 'none' ? {} : cfg }) }).catch(() => null); if (!r || !r.ok) err = 'Could not save the reminder.' } if (err) { window.alert(err); return } setRemFor(null); loadRem() }} />}
       {voiceFor && renderVoice && <div className="fixed inset-0 z-[95] flex items-end bg-black/40" onClick={() => setVoiceFor(null)}><div className="mx-auto max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-3" onClick={e => e.stopPropagation()}><div className="mb-2 flex items-center justify-between"><p className="text-[13px] font-bold">{voiceFor.title}: voice note</p><button type="button" onClick={() => setVoiceFor(null)} className="rounded-full bg-gray-100 px-3 py-1 text-[12px] font-bold text-gray-700">Close</button></div>{renderVoice(voiceFor.chipKey as string)}</div></div>}
       {sheet && <ChoiceSheet title={sheet.title} options={sheet.options} picked={sheet.picked} onClose={() => setSheet(null)} onSave={async v => { const err = await sheet.save(v); if (err) { window.alert(err); return } setSheet(null) }} />}
       {stockSheet && (
