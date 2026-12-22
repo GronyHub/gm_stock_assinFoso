@@ -30,7 +30,7 @@ import { TARGET_MEASURES, measureOf } from '@/lib/targetMeasures'
 import { pageOfLaw, pageOfArea, ALL_PAGES } from '@/lib/taskPage'
 import { ITEM_FIXES, fixReadable, FLAGS as FLAG_REGISTRY } from '@/lib/flagRegistry'
 import { LAW_TO_CHIP } from '@/lib/flagChipMap'
-type Layout = { order?: string[]; hiddenPages?: string[]; hiddenCols?: string[]; sortHidden?: string[]; sortDefault?: string; todoAll?: boolean; colOrder?: Record<string, string[]> }
+type Layout = { order?: string[]; hiddenPages?: string[]; hiddenCols?: string[]; sortHidden?: string[]; sortDefault?: string; todoAll?: boolean; colOrder?: Record<string, string[]>; flat?: boolean; flatOrder?: string[] }
 export type SortOption = { id: string; label: string; hint?: string; key: string; dir: 1 | -1 }
 
 // The shared list engine: one machine that draws any list the same way, so every page behaves alike and a fix is made once.
@@ -425,8 +425,21 @@ export default function ListEngine<T>(props00: EngineProps<T>) {
     // The owner's order of the columns inside a page (Customise this page): the columns named in it first, in that order; any others after, as before.
     const inOrder = (title: string, keys: string[]) => { const co = layout.colOrder?.[title]; if (!co?.length) return keys; const r = (k: string) => { const i = co.indexOf(k); return i < 0 ? 999 : i }; return [...keys].sort((a, b) => r(a) - r(b)) }
     const out = p.pages.filter(pg => !hp.has(pg.title)).map(pg => ({ ...pg, keys: inOrder(pg.title, pg.keys.filter(k => !hc.has(k))) })).filter(pg => pg.keys.length > 0 || pg.custom)
-    return out.length ? [...out].sort((a, b) => rank(a.title) - rank(b.title)) : p.pages
-  }, [fixPage, fixCols, p.pages, layout, p.cols])
+    const sorted = out.length ? [...out].sort((a, b) => rank(a.title) - rank(b.title)) : p.pages
+    // Arranged by the columns (Customise this page): every column in the owner's one order, and the swipe pages are made by packing them left to right to the width of the screen.
+    if (layout.flat && layout.flatOrder?.length && !sorted.some(pg => pg.custom)) {
+      const fz = new Set(p.frozen ?? []), seen = new Set<string>(), keys: string[] = []
+      for (const pg of sorted) for (const k of pg.keys) if (!fz.has(k) && !seen.has(k) && (p.cols as Record<string, EngineCol<T> | undefined>)[k]) { seen.add(k); keys.push(k) }
+      const fo = layout.flatOrder, r = (k: string) => { const i = fo.indexOf(k); return i < 0 ? 999 : i }
+      keys.sort((a, b) => r(a) - r(b))
+      const budget = Math.max(200, (typeof window !== 'undefined' ? window.innerWidth : 400) - (p.leftWidth ?? 150) - 24 - (p.frozen ?? []).reduce((a, k) => a + ((p.cols as Record<string, EngineCol<T> | undefined>)[k]?.w ?? 0), 0))
+      const packed: EnginePage[] = []; let cur: string[] = [], w = 0
+      for (const k of keys) { const cw = (p.cols as Record<string, EngineCol<T>>)[k].w; if (cur.length && w + cw > budget) { packed.push({ title: `${packed.length + 1}`, line: 'The columns in your order.', keys: cur, how: [] }); cur = []; w = 0 } cur.push(k); w += cw }
+      if (cur.length) packed.push({ title: `${packed.length + 1}`, line: 'The columns in your order.', keys: cur, how: [] })
+      if (packed.length) return packed
+    }
+    return sorted
+  }, [fixPage, fixCols, p.pages, layout, p.cols, p.frozen, p.leftWidth])
   // Each column is as wide as its longest figure needs (and its header, shortened when that helps), never wider than its designed width.
   const fit = useMemo(() => {
     const sample: T[] = []
@@ -857,6 +870,10 @@ function CustomiseSheet({ sortOptions, pages: pages0, cols, layout, listKey, onS
   const [order, setOrder] = useState<string[]>([...ord0, ...rest])
   const [hp, setHp] = useState<Set<string>>(new Set(layout?.hiddenPages ?? []))
   const [hc, setHc] = useState<Set<string>>(new Set(layout?.hiddenCols ?? []))
+  const [flat, setFlat] = useState(!!layout?.flat)   // arrange by the columns: one list of every column, the pages follow
+  const flatKeys0 = Array.from(new Set(pages.flatMap(pg => pg.keys)))
+  const [fo, setFo] = useState<string[]>(() => { const o = (layout?.flatOrder ?? []).filter(k => flatKeys0.includes(k)); return [...o, ...flatKeys0.filter(k => !o.includes(k))] })
+  const moveFlat = (k: string, d: number) => setFo(a => { const i = a.indexOf(k), j = i + d; if (j < 0 || j >= a.length) return a; const n = [...a]; n[i] = n[j]; n[j] = k; return n })
   const [co, setCo] = useState<Record<string, string[]>>(layout?.colOrder ?? {})   // the order of the columns inside each page
   const colsOf = (pg: EnginePage) => { const o = co[pg.title]; if (!o?.length) return pg.keys; const r = (k: string) => { const i = o.indexOf(k); return i < 0 ? 999 : i }; return [...pg.keys].sort((a, b) => r(a) - r(b)) }
   const moveCol = (pg: EnginePage, k: string, d: number) => setCo(m => { const ks = colsOf(pg), i = ks.indexOf(k), j = i + d; if (j < 0 || j >= ks.length) return m; const n = [...ks]; n[i] = n[j]; n[j] = k; return { ...m, [pg.title]: n } })
@@ -881,7 +898,15 @@ function CustomiseSheet({ sortOptions, pages: pages0, cols, layout, listKey, onS
       <div>
         <p className="text-[13px] font-bold text-gray-900">🔒 ⚙ Pages and columns · owners only</p>
         <p className="mb-2 text-[12px] text-gray-500">Tick to show or hide, arrows to change the order. Tap a page to show, hide and reorder its columns. Everyone in the shop sees the same.</p>
-        <ul className="space-y-1.5">
+        <label className="mb-2 flex items-start gap-2 rounded-xl border border-indigo-200 bg-indigo-50 p-2 text-[13px] text-gray-900"><input type="checkbox" checked={flat} onChange={e => setFlat(e.target.checked)} className="mt-0.5 h-4 w-4" /><span><b>Arrange by the columns</b><span className="block text-[12px] text-gray-600">One list of every column, each moved on its own. The swipe pages are then made from your order, filled left to right to the width of the screen.</span></span></label>
+        {flat && <ul className="mb-2 space-y-1">{fo.filter(k => cols[k]).map((k, i, arr) => { const off2 = hc.has(k), c = cols[k]; return (
+          <li key={k} className="flex items-center gap-1 rounded-lg border border-gray-200 px-1.5 py-1">
+            <button type="button" onClick={() => toggle(hc, setHc, k)} aria-label={off2 ? 'Show this column' : 'Hide this column'} className={`h-7 w-7 shrink-0 rounded-lg text-[13px] ${off2 ? 'bg-gray-100 text-gray-400' : 'bg-blue-50 text-blue-800'}`}>{off2 ? '' : '✓'}</button>
+            <span className={`min-w-0 flex-1 truncate text-[12px] font-semibold ${off2 ? 'text-gray-400 line-through' : 'text-gray-900'}`}>{c?.title || c?.label || k}</span>
+            <button type="button" aria-label="Move this column earlier" disabled={i === 0} onClick={() => moveFlat(k, -1)} className="h-7 w-7 shrink-0 rounded-lg bg-gray-100 text-[12px] disabled:opacity-30">▲</button>
+            <button type="button" aria-label="Move this column later" disabled={i === arr.length - 1} onClick={() => moveFlat(k, 1)} className="h-7 w-7 shrink-0 rounded-lg bg-gray-100 text-[12px] disabled:opacity-30">▼</button>
+          </li>) })}</ul>}
+        {!flat && <ul className="space-y-1.5">
           {order.map((t, i) => { const pg = byTitle(t), off = hp.has(t); return (
             <li key={t} className="rounded-xl border border-gray-200">
               <div className="flex items-center gap-1 px-2 py-1.5">
@@ -898,7 +923,7 @@ function CustomiseSheet({ sortOptions, pages: pages0, cols, layout, listKey, onS
                   <button type="button" aria-label="Move this column later" disabled={ci === arr.length - 1} onClick={() => moveCol(pg, k, 1)} className="h-7 w-7 shrink-0 rounded-lg bg-gray-100 text-[12px] disabled:opacity-30">▼</button>
                 </li>) })}</ul>}
             </li>) })}
-        </ul>
+        </ul>}
         <label className="mt-3 flex items-start gap-2 rounded-xl border border-gray-200 p-2.5 text-[13px] text-gray-800"><input type="checkbox" checked={todoAll} onChange={e => setTodoAll(e.target.checked)} className="mt-0.5 h-4 w-4" /><span><b>To do list: show every fix task.</b> The counts cover all items, so a Filter or search never hides a fix task; one with nothing to fix is dimmed. Untick it to list only the fix tasks that have rows in what you are looking at.</span></label>
         {sortOptions && sortOptions.length > 0 && <div className="mt-3 rounded-xl border border-gray-200 p-2.5">
           <p className="text-[13px] font-bold text-gray-900">↕ Sort choices</p>
@@ -910,7 +935,7 @@ function CustomiseSheet({ sortOptions, pages: pages0, cols, layout, listKey, onS
                 <VoiceEditor listKey={listKey} hasVoice={hasVoice} voiceUrl={voiceUrl} onChanged={onVoiceChanged} />
         {err && <p className="mt-2 text-[12px] font-semibold text-red-600">{err}</p>}
         <div className="mt-3 flex gap-2">
-          <button type="button" disabled={busy} onClick={() => void save({ order, hiddenPages: Array.from(hp), hiddenCols: Array.from(hc), sortHidden: Array.from(sh), sortDefault: sd && !sh.has(sd) ? sd : '', todoAll, colOrder: co })} className="flex-1 rounded-xl bg-blue-600 py-2.5 text-[14px] font-bold text-white disabled:opacity-50">Save for everyone</button>
+          <button type="button" disabled={busy} onClick={() => void save({ order, hiddenPages: Array.from(hp), hiddenCols: Array.from(hc), sortHidden: Array.from(sh), sortDefault: sd && !sh.has(sd) ? sd : '', todoAll, colOrder: co, flat, flatOrder: fo })} className="flex-1 rounded-xl bg-blue-600 py-2.5 text-[14px] font-bold text-white disabled:opacity-50">Save for everyone</button>
           <button type="button" disabled={busy} onClick={() => void save(null)} className="rounded-xl bg-gray-100 px-3 py-2.5 text-[13px] font-bold text-gray-700 disabled:opacity-50">Back to default</button>
         </div>
       </div>
@@ -1457,7 +1482,7 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
     ].filter(Boolean)
     return parts.join('; ')
   }
-  const sumBtn = (txt: string, go: () => void) => (canEdit ? <button type="button" onClick={e => { e.stopPropagation(); go() }} title={txt} className="!min-h-0 !min-w-0 line-clamp-2 block w-full whitespace-normal break-words rounded px-0.5 text-left text-[9px] leading-[10px] text-gray-800 underline decoration-dotted decoration-gray-300 underline-offset-2">{txt}</button> : <span title={txt} className="line-clamp-2 block whitespace-normal break-words text-[9px] leading-[10px] text-gray-700">{txt}</span>)
+  const sumBtn = (txt: string, go: () => void) => (canEdit ? <button type="button" onClick={e => { e.stopPropagation(); go() }} title={txt} className="!min-h-0 !min-w-0 line-clamp-2 max-h-[20px] w-full overflow-hidden whitespace-normal break-words rounded px-0.5 text-left text-[9px] leading-[10px] text-gray-800 underline decoration-dotted decoration-gray-300 underline-offset-2">{txt}</button> : <span title={txt} className="line-clamp-2 max-h-[20px] overflow-hidden whitespace-normal break-words text-[9px] leading-[10px] text-gray-700">{txt}</span>)
   const cuPatch = async (body: Record<string, unknown>): Promise<string | null> => {
     const r = await fetch('/api/catchup', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null)
     if (!r || !r.ok) { const j = await r?.json().catch(() => null); return (j as { error?: string } | null)?.error ?? 'Could not save.' }
