@@ -8,6 +8,7 @@ import TaskRuleCardHost from './TaskRuleCardHost'
 import { useEffect, useRef, useState } from 'react'
 import type { HubCtx } from './useHubState'
 import { useBottomBar, saveBottomBar } from '@/lib/usePropertyTypes'
+import { CH_ITEMS, CH_CHILD_PERSON } from '../_components/chViewData'
 
 // Shop checks and Adverts are made of rules and tasks, which are on Rules and tasks (15 Dec 2026); Advert files stays. Bring them back in Settings > Bottom bar.
 const DEFAULT_HIDDEN_TABS = ['manage-shop', 'manage-adverts']
@@ -75,6 +76,27 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
     ] as const).map(([k, icon, label]) => (
       { key: k, icon, label, active: here(shop?.tab === k), go: () => openShop(k) })),
   ]
+  // UK and C&H on the phone (22 Dec 2026): their own bottom bar, in the same shape as Biz's. The left side menu does not exist on a phone,
+  // so every place of the area is a tab here; the submenus of a person or a child are the chips along the top (see HubAreaTopMenu).
+  const area = (h as unknown as { outerTab?: string }).outerTab
+  const A = h as unknown as { uk: { person: string; selectedSubmenuId: number | null; pickPerson: (p: never) => void; pickSubmenu: (id: number) => void }; ukAllSubmenus: { id: number; person: string; name: string }[]; ukGeneralSubmenus: { id: number; name: string }[]; changeTab: (t: never) => void; pickCHView: (v: never) => void; canSeeUK?: boolean; canSeeCH?: boolean; canSeeCaretake?: boolean; canSeeCHTab?: boolean; canOpenUkSettings?: boolean; settingsOpen?: boolean; setSettingsOpen: (f: (v: boolean) => boolean) => void; isCaretakerOnly?: boolean }
+  const areaTabs: Tab[] | null = (area === 'uk' || area === 'ch') ? (() => {
+    const out: Tab[] = []
+    if (!A.isCaretakerOnly && (A.canSeeUK || A.canSeeCHTab)) out.push({ key: 'a:biz', icon: '💰', label: 'Biz', active: false, go: page(() => A.changeTab('loss' as never)) })
+    if (area === 'ch' && A.canSeeUK) out.push({ key: 'a:uk', icon: '🇬🇧', label: 'UK', active: false, go: page(() => A.changeTab('uk' as never)) })
+    if (area === 'uk' && A.canSeeCHTab) out.push({ key: 'a:ch', icon: '🏢', label: 'C&H', active: false, go: page(() => A.changeTab('ch' as never)) })
+    if (area === 'uk') {
+      const sel = A.ukAllSubmenus.find(s => s.id === A.uk.selectedSubmenuId)?.person ?? (A.ukGeneralSubmenus.some(g => g.id === A.uk.selectedSubmenuId) ? 'General' : '')
+      const people = Array.from(new Set(A.ukAllSubmenus.map(s => s.person)))
+      people.forEach((p, i) => out.push({ key: 'a:p:' + p, icon: '👤', label: p, active: here(sel === p && !A.settingsOpen), line: i === 0, go: page(() => { const f = A.ukAllSubmenus.find(s => s.person === p); A.setSettingsOpen(() => false); A.uk.pickPerson(p as never); if (f) A.uk.pickSubmenu(f.id) }) }))
+      if (A.ukGeneralSubmenus.length > 0) out.push({ key: 'a:general', icon: '📁', label: 'General', active: here(sel === 'General' && !A.settingsOpen), go: page(() => { A.setSettingsOpen(() => false); A.uk.pickPerson('General' as never); A.uk.pickSubmenu(A.ukGeneralSubmenus[0].id) }) })
+      if (A.canOpenUkSettings) out.push({ key: 'a:uksettings', icon: '⚙️', label: 'UK Settings', active: here(A.settingsOpen), line: true, go: page(() => A.setSettingsOpen(v => !v)) })
+    } else {
+      CH_ITEMS.filter(item => (A.canSeeCH || item.key.startsWith('ch_care_')) && (item.key !== 'ch_personal' || isOwnerOrJoe) && (!CH_CHILD_PERSON[item.key] || A.canSeeUK))
+        .forEach((item, i) => out.push({ key: 'a:' + item.key, icon: item.icon, label: item.label, active: here(lossView === item.key), line: i === 0, go: page(() => A.pickCHView(item.key as never)) }))
+    }
+    return out
+  })() : null
   // Settings > Bottom bar (15 Dec 2026): the owner's order, hidden tabs and owner-and-Joe-only tabs, the same for everyone.
   // Without a saved setting, the order above applies, and the tabs marked lock are the owner-only ones.
   const bb = useBottomBar()
@@ -84,7 +106,7 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
   useEffect(() => { const f = (e: Event) => { const k = String((e as CustomEvent).detail?.key ?? ''); const t = barRef.current.find(x => x.key === k); if (t) { window.dispatchEvent(new Event('close-team')); t.go() } }; window.addEventListener('open-bar-tab', f); return () => window.removeEventListener('open-bar-tab', f) }, [])
   const ownerOnly = new Set(bb?.ownerOnly ?? allTabs.filter(t => t.lock).map(t => t.key))
   const pos = (k: string, i: number) => { const j = bb?.order.indexOf(k) ?? -1; return j >= 0 ? j : 1000 + i }
-  const tabs: Tab[] = allTabs.map((t, i) => ({ t: { ...t, lock: ownerOnly.has(t.key) }, i }))
+  const tabs: Tab[] = areaTabs ?? allTabs.map((t, i) => ({ t: { ...t, lock: ownerOnly.has(t.key) }, i }))
     .filter(({ t }) => !hiddenTabs.includes(t.key) && (isOwnerOrJoe || !ownerOnly.has(t.key)))
     .sort((a, b) => pos(a.t.key, a.i) - pos(b.t.key, b.i)).map(({ t }) => (bb ? { ...t, line: false } : t))
   // Keep the page you are on in view when the row first shows and when you move between pages.

@@ -1,4 +1,5 @@
 'use client'
+import HubAreaTopMenu from './HubAreaTopMenu'
 import { ListOrClassic } from './HubListKit'
 import HubBillsList from './HubBillsList'
 import HubPOList from './HubPOList'
@@ -211,6 +212,7 @@ export default function HubContentColumn({ h }: { h: HubCtx }) {
             )}
           </TabErrorBoundary>
         )}
+        {(outerTab === 'uk' || outerTab === 'ch') && <HubAreaTopMenu h={h} />}
         {outerTab === 'uk' && (
           <TabErrorBoundary><UKTab uk={uk} rolePermissions={rolePermissions} /></TabErrorBoundary>
         )}
