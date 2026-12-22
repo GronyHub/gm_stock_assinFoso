@@ -38,9 +38,14 @@ export async function PUT() {
   try {
     const st = await lockStateForManager(undefined, true)
     const what = [st.approvals ? `${st.approvals} clock time${st.approvals === 1 ? '' : 's'} to decide` : '', st.cash ? `Cash Counted for ${st.day}` : '', st.shortage ? `a cash shortage on ${st.day}` : '', st.questions ? `closing questions for ${st.day}` : ''].filter(Boolean).join(', ')
-    void recordActivity(getActorName(session), 'skipped the start-of-day block', what || 'nothing was waiting')
-    const { pushToUsers } = await import('@/lib/checklistAlerts')
-    void pushToUsers(['grony'], 'Joe skipped the start-of-day block', what ? `Still waiting: ${what}.` : 'Nothing was waiting.')
+    // Said once a day: a second skip the same day is not recorded or told again (the toast and the push appeared three times).
+    const who = getActorName(session)
+    const [again] = await sql`SELECT 1 FROM activity_logs WHERE LOWER(staff_name) = ${String(who).toLowerCase()} AND action = 'skipped the start-of-day block' AND created_at::date = now()::date LIMIT 1`.catch(() => [undefined])
+    if (!again) {
+      void recordActivity(who, 'skipped the start-of-day block', what || 'nothing was waiting')
+      const { pushToUsers } = await import('@/lib/checklistAlerts')
+      void pushToUsers(['grony'], 'Joe skipped the start-of-day block', what ? `Still waiting: ${what}.` : 'Nothing was waiting.')
+    }
     return success({ ok: true })
   } catch (e) { return handleError('manager lock skip', e) }
 }

@@ -11,6 +11,7 @@ export default function ActivityToaster() {
   const lastIdRef = useRef<number | null>(null)
   const seededRef = useRef(false)
   const [toasts, setToasts] = useState<LogRow[]>([])
+  const seenRef = useRef<Map<string, number>>(new Map())   // the same message shown a minute ago is not shown again (22 Dec 2026: three identical toasts stacked)
 
   async function poll() {
     try {
@@ -28,9 +29,15 @@ export default function ActivityToaster() {
       }
 
       lastIdRef.current = rows[rows.length - 1].id
-      const fromOthers = rows.filter(r => (r.staff_name ?? '').toLowerCase() !== username)
+      const now = Date.now(), fromOthers: LogRow[] = []
+      for (const r of rows) {
+        if ((r.staff_name ?? '').toLowerCase() === username) continue
+        const k = `${(r.staff_name ?? '').toLowerCase()}|${r.action}|${r.details ?? ''}`, at = seenRef.current.get(k)
+        if (at && now - at < 5 * 60000) continue
+        seenRef.current.set(k, now); fromOthers.push(r)
+      }
       if (fromOthers.length) {
-        setToasts(prev => [...prev, ...fromOthers].slice(-4))
+        setToasts(prev => [...prev, ...fromOthers].slice(-3))
         fromOthers.forEach(r => {
           setTimeout(() => setToasts(prev => prev.filter(t => t.id !== r.id)), 6000)
         })

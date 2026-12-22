@@ -1804,7 +1804,7 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
   useEffect(() => { if (!canEdit) return; fetch('/api/catchup?all=1', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { const k = j?.data ?? j; setPageSw({ opener: !!k?.openerNeedsCounts, po: k?.poRequireCounted !== false }) }).catch(() => {}) }, [canEdit])
   const hasOpener = rows.some(r => r.chipKey === 'due'), hasPo = pageName === 'Orders'
   // The reminders' details (time, repeat, days, who), so the Options cell can say them (22 Dec 2026).
-  type RemC = { at?: string; repeat?: string; repeatAt?: string; every?: number; until?: string; days?: string[]; who?: string; confirm?: string; place?: string; snooze?: boolean }
+  type RemC = { message?: string; at?: string; repeat?: string; repeatAt?: string; every?: number; until?: string; days?: string[]; who?: string; confirm?: string; place?: string; snooze?: boolean }
   const [remCfg, setRemCfg] = useState<Record<string, RemC>>({})
   const loadRem = useCallback(() => { if (!canEdit) return; fetch('/api/law-reminders?cfg=1', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => setRemCfg(((j?.cfg ?? j?.data?.cfg) as Record<string, RemC> | undefined) ?? {})).catch(() => {}) }, [canEdit])
   useEffect(loadRem, [loadRem])
@@ -1813,7 +1813,7 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
     const c = remCfg[String(r.law.id)] ?? {}, rp = c.repeat ?? (type === 'first_sale' ? 'midday' : 'none')
     return ['remind ' + ({ login: 'at login', first_sale: 'at first sale', time: `at ${c.at ?? '08:00'}` } as Record<string, string>)[type],
       rp === 'midday' ? `again ${c.repeatAt ?? '13:30'}` : rp === 'every' ? `every ${c.every ?? 120} min` : '', c.until ? `until ${c.until}` : '', c.days?.length ? c.days.join(' ') : '',
-      c.who === 'staff' ? 'staff only' : '', c.place === 'banner' ? 'bar' : '', c.snooze === false ? 'no snooze' : '', c.confirm === 'ok' ? 'tap OK' : c.confirm === 'sign' ? 'sign' : ''].filter(Boolean).join(', ')
+      c.who === 'staff' ? 'staff only' : '', c.place === 'banner' ? 'bar' : '', c.snooze === false ? 'no snooze' : '', c.confirm === 'ok' ? 'tap OK' : c.confirm === 'sign' ? 'sign' : '', c.message ? `“${c.message.slice(0, 40)}${c.message.length > 40 ? '…' : ''}”` : ''].filter(Boolean).join(', ')
   }
   // The Daily Count's Includes (21 Dec 2026): which items are counted every morning, by the same parts as a fix's Leaves out.
   type Inc = { types?: string[]; gmc?: string[]; groups?: string[]; items?: number[]; stock?: { op: string; n: number } | null }
