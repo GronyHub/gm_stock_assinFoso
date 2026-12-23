@@ -75,6 +75,9 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
      
     ] as const).map(([k, icon, label]) => (
       { key: k, icon, label, active: here(shop?.tab === k), go: () => openShop(k) })),
+    // UK and C&H (23 Dec 2026): the other two areas, one tap from the bar. Their own bars (below) have a Biz button to come back. Order and hiding: Settings > Bottom bar.
+    ...(((h as unknown as { canSeeUK?: boolean }).canSeeUK) ? [{ key: 'area-uk', icon: '🇬🇧', label: 'UK', active: false, line: true, go: page(() => (h as unknown as { changeTab: (t: string) => void }).changeTab('uk')) }] : []),
+    ...(((h as unknown as { canSeeCHTab?: boolean }).canSeeCHTab) ? [{ key: 'area-ch', icon: '🏢', label: 'C&H', active: false, go: page(() => (h as unknown as { changeTab: (t: string) => void }).changeTab('ch')) }] : []),
   ]
   // UK and C&H on the phone (22 Dec 2026): their own bottom bar, in the same shape as Biz's. The left side menu does not exist on a phone,
   // so every place of the area is a tab here; the submenus of a person or a child are the chips along the top (see HubAreaTopMenu).
