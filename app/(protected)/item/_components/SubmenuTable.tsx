@@ -165,6 +165,9 @@ function SubmenuGrid({ submenu, columns, rows, editCell, saveCell, deleteRow, ad
   toggleColumnWide: (id: number, isWide: boolean) => void
 }) {
   const [editingCellKey, setEditingCellKey] = useState<string | null>(null)
+  // On a phone the columns share the whole screen width (a list, edge to edge); on a computer they keep their own widths.
+  const [phone, setPhone] = useState(false)
+  useEffect(() => { const m = window.matchMedia('(max-width: 639px)'); const f = () => setPhone(m.matches); f(); m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, [])
   // Wide columns skip the resizable grid entirely -- their value renders as
   // its own full-width block underneath each row instead, for fields with
   // too much text to fit comfortably in a narrow cell (options, long
@@ -178,30 +181,35 @@ function SubmenuGrid({ submenu, columns, rows, editCell, saveCell, deleteRow, ad
 
   if (columns.length === 0) return null
 
-  const tableWidth = shown.reduce((s, c) => s + prefs.getWidth(String(c.id), GRID_DEFAULT_WIDTH), 0) + GRID_DELETE_COL_WIDTH
+  const sumW = shown.reduce((s, c) => s + prefs.getWidth(String(c.id), GRID_DEFAULT_WIDTH), 0)
+  const delW = phone ? 22 : GRID_DELETE_COL_WIDTH
+  const tableWidth = phone ? '100%' : sumW + GRID_DELETE_COL_WIDTH
+  const colW = (c: UKColumn) => (phone ? `calc((100% - ${delW}px) * ${prefs.getWidth(String(c.id), GRID_DEFAULT_WIDTH) / (sumW || 1)})` : prefs.getWidth(String(c.id), GRID_DEFAULT_WIDTH))
 
   // Wide blocks intentionally use the same small text size as narrow cells
   // (not bigger) -- a lot of pasted text (a whole letter, say) reads better
   // dense than blown up, and auto-grow already handles a wide cell's HEIGHT
   // scaling with however much text is actually in it.
-  function renderCell(r: UKRow, c: UKColumn) {
+  // A cell is two lines when you are not editing it (23-24 Dec 2026): tap anywhere on it to open the whole text to change it. A link inside still opens when tapped.
+  function renderCell(r: UKRow, c: UKColumn, clamp = true) {
     const val = r.values[c.id] ?? ''
     const key = `${r.id}-${c.id}`
-    const showAsLink = val.trim() !== '' && containsUrl(val) && editingCellKey !== key
-    if (showAsLink) {
+    if (editingCellKey !== key) {
       return (
-        <div className="flex items-start gap-1 px-2 py-1.5">
-          <Linkify text={val} as="p" className="flex-1 min-w-0 text-xs whitespace-pre-wrap break-words" />
-          <button onClick={() => setEditingCellKey(key)} className="text-gray-300 hover:text-gray-600 shrink-0" title="Edit">✎</button>
+        <div role="button" tabIndex={0} onClick={() => setEditingCellKey(key)} onKeyDown={e => { if (e.key === 'Enter') setEditingCellKey(key) }}
+          className={`min-h-[34px] cursor-text px-1.5 py-1.5 text-xs leading-[16px] whitespace-pre-wrap break-words ${clamp ? 'line-clamp-2' : ''}`}>
+          {val.trim() !== '' && containsUrl(val)
+            ? <span onClick={e => { if ((e.target as HTMLElement).closest('a')) e.stopPropagation() }}><Linkify text={val} as="span" className="" /></span>
+            : val}
         </div>
       )
     }
     return (
-      <textarea value={val} autoFocus={editingCellKey === key} rows={1}
+      <textarea value={val} autoFocus rows={1}
         ref={autoGrow}
         onChange={e => { editCell(r.id, c.id, e.target.value); autoGrow(e.target) }}
         onBlur={e => { saveCell(r.id, c.id, e.target.value); setEditingCellKey(null) }}
-        className="w-full min-w-[80px] text-xs px-2 py-1.5 rounded-lg border border-transparent hover:border-gray-200 focus:border-blue-300 outline-none resize-none overflow-hidden whitespace-pre-wrap break-words" />
+        className="w-full min-h-[34px] text-xs leading-[16px] px-1.5 py-1.5 border border-blue-300 outline-none resize-none overflow-hidden whitespace-pre-wrap break-words" />
     )
   }
 
@@ -216,18 +224,18 @@ function SubmenuGrid({ submenu, columns, rows, editCell, saveCell, deleteRow, ad
       </div>
 
       {narrowColumns.length > 0 && (
-        <div className="bg-white border border-gray-200 rounded-xl overflow-x-auto">
+        <div className="-mx-3 overflow-x-auto border-y border-gray-200 bg-white sm:mx-0 sm:rounded-xl sm:border">
           <table className="border-collapse text-xs" style={{ tableLayout: 'fixed', width: tableWidth }}>
             <colgroup>
-              {shown.map(c => <col key={c.id} style={{ width: prefs.getWidth(String(c.id), GRID_DEFAULT_WIDTH) }} />)}
-              <col style={{ width: GRID_DELETE_COL_WIDTH }} />
+              {shown.map(c => <col key={c.id} style={{ width: colW(c) }} />)}
+              <col style={{ width: delW }} />
             </colgroup>
             <thead className="sticky top-0 bg-gray-50 z-10">
               <tr>
                 {shown.map(c => (
                   <ResizableTh key={c.id}
                     onResize={d => prefs.resizeWidth(String(c.id), d, GRID_DEFAULT_WIDTH)}
-                    onReset={() => prefs.resetWidth(String(c.id))}>
+                    onReset={() => prefs.resetWidth(String(c.id))} paddingClassName="px-1.5 py-1.5">
                     {prefs.columnLabels[String(c.id)] ?? c.name}
                   </ResizableTh>
                 ))}
@@ -238,10 +246,10 @@ function SubmenuGrid({ submenu, columns, rows, editCell, saveCell, deleteRow, ad
               {rows.map((r, ri) => (
                 <tr key={r.id} className={`border-b border-gray-100 last:border-0 ${ri % 2 === 1 ? 'bg-gray-50/60' : 'bg-white'}`}>
                   {shown.map(c => (
-                    <td key={c.id} className="px-1 py-1 align-top">{renderCell(r, c)}</td>
+                    <td key={c.id} className="p-0 align-top">{renderCell(r, c, true)}</td>
                   ))}
-                  <td className="px-1 text-center align-top">
-                    <button onClick={() => deleteRow(r.id)} className="text-gray-300 hover:text-red-500 px-1" title="Delete row">×</button>
+                  <td className="p-0 text-center align-top">
+                    <button onClick={() => deleteRow(r.id)} className="!min-h-[34px] !min-w-0 px-1 text-gray-300 hover:text-red-500" title="Delete row">×</button>
                   </td>
                 </tr>
               ))}
@@ -263,10 +271,10 @@ function SubmenuGrid({ submenu, columns, rows, editCell, saveCell, deleteRow, ad
           these as full siblings of the table instead of nested inside it.
           -mx-3 cancels SubmenuTable's own px-3 wrapper padding. */}
       {wideColumns.length > 0 && (
-        <div className="space-y-2 -mx-3">
+        <div className="space-y-1 -mx-3">
           {rows.map((r, ri) => (
             <div key={r.id} className="bg-white border-y border-gray-200">
-              <div className="px-3 py-1.5 flex items-center justify-between gap-2 bg-gray-50 border-b border-gray-100">
+              <div className="px-1.5 py-1 sm:px-3 sm:py-1.5 flex items-center justify-between gap-2 bg-gray-50 border-b border-gray-100">
                 <p className="text-[12px] font-bold text-gray-400 uppercase tracking-wide truncate">
                   {narrowColumns.length > 0 && r.values[narrowColumns[0].id]
                     ? r.values[narrowColumns[0].id]
@@ -274,11 +282,11 @@ function SubmenuGrid({ submenu, columns, rows, editCell, saveCell, deleteRow, ad
                 </p>
                 <button onClick={() => deleteRow(r.id)} className="text-gray-300 hover:text-red-500 shrink-0 px-1 text-xs" title="Delete row">×</button>
               </div>
-              <div className="px-3 py-2 space-y-2">
+              <div className="space-y-1 px-0 py-1 sm:px-3 sm:py-2">
                 {wideColumns.map(c => (
                   <div key={c.id}>
-                    <p className="text-[12px] font-bold text-gray-400 uppercase tracking-wide mb-0.5">{c.name}</p>
-                    {renderCell(r, c)}
+                    <p className="mb-0 px-1.5 text-[12px] font-bold uppercase tracking-wide text-gray-400 sm:px-0">{c.name}</p>
+                    {renderCell(r, c, false)}
                   </div>
                 ))}
               </div>
