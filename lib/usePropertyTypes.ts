@@ -70,8 +70,8 @@ export async function saveTeamStaffChips(list: string[]): Promise<boolean> {
 }
 
 // What each box in the top photo row shows (Settings > Top row).
-export type TopRow = { sales: boolean; points: boolean; timeBar: boolean; initials: boolean; waiting: boolean }
-let topRow: TopRow = { sales: true, points: true, timeBar: true, initials: false, waiting: false }
+export type TopRow = { sales: boolean; points: boolean; timeBar: boolean; initials: boolean; waiting: boolean; names: boolean }
+let topRow: TopRow = { sales: true, points: true, timeBar: true, initials: false, waiting: false, names: true }
 export function useTopRow(): TopRow {
   const [, bump] = useState(0)
   useEffect(() => { const f = () => bump(n => n + 1); listeners.add(f); if (!cached) void load(); return () => { listeners.delete(f) } }, [])

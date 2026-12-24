@@ -14,7 +14,7 @@ export const DEFAULT_TEAM_STAFF_CHIPS: string[] = []
 
 // What each box in the top photo row shows (Settings > Top row). Default (14 Dec 2026): sales, points (owner and Joe only) and a thin time bar;
 // no initials and no count of waiting tasks.
-export const DEFAULT_TOP_ROW = { sales: true, points: true, timeBar: true, initials: false, waiting: false }
+export const DEFAULT_TOP_ROW = { sales: true, points: true, timeBar: true, initials: false, waiting: false, names: true }
 
 // GET -- the shop-wide display settings everyone's pages follow. PATCH { times: { hidden: [names], hideEmpty } } -- the owner and Joe set them.
 export async function GET() {

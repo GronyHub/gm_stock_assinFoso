@@ -204,6 +204,7 @@ export default function PresentStaffBar({ includeSelf, showPoints = true, roster
                   {top.sales && <span title="Sales this person has recorded today" className="text-[11px] font-extrabold text-green-700 whitespace-nowrap tabular-nums">₵{((salesBy ?? {})[s.staff_name.toLowerCase()] ?? 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>}
                   {top.points && showPoints && pts[s.staff_name.toLowerCase()] !== undefined && <span title={`${s.staff_name}: penalty points so far`} className={`text-[9px] font-extrabold ${pts[s.staff_name.toLowerCase()] >= 20 ? 'text-red-600' : pts[s.staff_name.toLowerCase()] >= 10 ? 'text-amber-600' : 'text-green-600'}`}>⚖{pts[s.staff_name.toLowerCase()]}</span>}
                 </span>
+                {top.names && <span className={`max-w-[88px] truncate text-center text-[7px] font-semibold leading-none text-gray-600 ${s.status === 'absent' ? 'line-through' : ''}`}>{s.staff_name.charAt(0).toUpperCase() + s.staff_name.slice(1)}</span>}
                 {top.timeBar && <TimeBar worked={s.workedMins} present={s.status !== 'absent' ? s.totalMins : null} />}
               </span>
             ) : (<>
@@ -249,7 +250,7 @@ function TimeBar({ worked, present }: { worked: number; present: number | null }
 }
 
 // Settings > Top row: tick what each box in the top photo row shows. Opened by the 'open-top-row-settings' event.
-const TOP_CHOICES: [keyof TopRow, string][] = [['sales', "Today's sales (₵)"], ['points', 'Penalty points (owner and Joe only)'], ['timeBar', 'Time bar: worked against time at the shop'], ['initials', 'Initials'], ['waiting', 'Count of waiting tasks']]
+const TOP_CHOICES: [keyof TopRow, string][] = [['sales', "Today's sales (₵)"], ['points', 'Penalty points (owner and Joe only)'], ['timeBar', 'Time bar: worked against time at the shop'], ['names', 'Name in tiny letters under the picture'], ['initials', 'Initials'], ['waiting', 'Count of waiting tasks']]
 export function TopRowSettings() {
   const cur = useTopRow()
   const [open, setOpen] = useState(false)
