@@ -29,10 +29,10 @@ const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct
 const dayLabel = (iso: string) => { if (!iso) return '—'; const d = new Date(iso.slice(0, 10) + 'T00:00:00Z'); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]} '${String(d.getUTCFullYear()).slice(2)}` }
 const dateLabel = (iso: string, prec?: string | null) => { if (!iso) return 'Unknown'; const d = new Date(iso.slice(0, 10) + 'T00:00:00Z'); return prec === 'year' ? `about ${d.getUTCFullYear()}` : prec === 'month' ? `about ${MON[d.getUTCMonth()]} '${String(d.getUTCFullYear()).slice(2)}` : dayLabel(iso) }
 const owned = (iso: string) => { if (!iso) return ''; const days = Math.floor((Date.now() - new Date(iso.slice(0, 10) + 'T00:00:00Z').getTime()) / 86400000); return days < 60 ? `${days}d` : days < 730 ? `${Math.round(days / 30.4)}mo` : `${(days / 365).toFixed(1)}y` }
-const STATUS: Record<string, string> = { at_shop: 'At shop', not_at_shop: 'Not at shop', spoilt: 'Spoilt' }
+const STATUS: Record<string, string> = { at_shop: 'At shop', not_at_shop: 'Away', spoilt: 'Written off' }
 const LOCATIONS = Array.from({ length: 10 }, (_, i) => `Grony ${i + 1}`)
 const NOT_WORKING_REASONS = ['Faulty - Needs Repair', 'Condemned - Beyond Repairs']
-const NOT_AVAILABLE_REASONS = ['Spoilt and thrown away', 'Stolen', "At Grony's House"]
+const NOT_AVAILABLE_REASONS = ['At the repairer', 'Taken for collection', 'Stolen', "At Grony's House", 'Spoilt and thrown away']
 const flagCell = (on: boolean, tone = 'text-red-600') => (on ? <span className={`font-bold ${tone}`}>⚠</span> : dash)
 const savePropRow = (r: Row, body: Record<string, unknown>) => patchRecord(`/api/properties/${r.raw!.id}`, body, ['/api/properties', '/api/expenses'])
 // The Type picker's choices: the shop's list (Settings first: a shop setting), plus "+ New type…" for the owner and Joe.
@@ -118,8 +118,9 @@ export default function HubPropertiesList() {
   const [picking, setPicking] = useState(false)
   const [typeF, setTypeF] = useState(''), [acctF, setAcctF] = useState(''), [typeSheet, setTypeSheet] = useState(false), [acctSheet, setAcctSheet] = useState(false), [addFor, setAddFor] = useState<{ type: string; account: string } | null>(null)
   const stockCount = all.filter(p => isLeftOut(p, lo)).length
-  const [byAcct, setByAcct] = useState(true)   // grouped by account: each account is a heading with its properties under it (31 Dec 2026)
-  const rowsRaw: Row[] = useMemo(() => all.filter(p => (showStock || !isLeftOut(p, lo)) && (!typeF || p.property_type === typeF) && (!acctF || (p.expense_account ?? '') === acctF)).map((p): Row => ({
+  const [byAcct, setByAcct] = useState(true)
+  const [showWritten, setShowWritten] = useState(false)   // written off (spoilt, never returns): hidden unless chosen   // grouped by account: each account is a heading with its properties under it (31 Dec 2026)
+  const rowsRaw: Row[] = useMemo(() => all.filter(p => (showStock || !isLeftOut(p, lo)) && (showWritten || p.property_status !== 'spoilt') && (!typeF || p.property_type === typeF) && (!acctF || (p.expense_account ?? '') === acctF)).map((p): Row => ({
     key: 'p' + p.id, date: p.acquired_date ? String(p.acquired_date).slice(0, 10) : '', name: p.expense_description?.trim() || p.name, type: p.property_type ?? '', acct: p.expense_account ?? '', cost: p.amount == null ? null : Number(p.amount), via: p.acquired_via, prec: p.date_precision ?? 'exact',
     status: p.property_status ?? 'at_shop', avail: p.availability ?? '', working: p.working ?? '', location: p.location ?? '', reason: p.not_working_reason ?? p.not_available_reason ?? '', stockUse: isLeftOut(p, lo), raw: p,
     availChk: p.avail_checked_at ? String(p.avail_checked_at) : '', workChk: p.working_checked_at ? String(p.working_checked_at) : '',
@@ -128,7 +129,7 @@ export default function HubPropertiesList() {
     availDue: !isOut(p) && !isSpace(p) && isDue(p.avail_checked_at, p.acquired_date), workDue: !isOut(p) && !isSpace(p) && isDue(p.working_checked_at, p.acquired_date),
     chkAt: p.last_check_at ? String(p.last_check_at) : '', chkBy: p.last_check_by ?? '', chkRes: p.last_check_result ?? '',
     kinds: kindState(p, set, notCheckedDays), chkLate: !isOut(p) && kindState(p, set, notCheckedDays).some(x => x.late),
-  })), [all, showStock, notCheckedDays, set, lo, typeF, acctF])
+  })), [all, showStock, notCheckedDays, set, lo, typeF, acctF, showWritten])
   // Grouped by account: rows sorted by account, then newest first, so each account's properties sit together under its heading.
   const rows: Row[] = useMemo(() => (byAcct ? [...rowsRaw].sort((a, b) => (a.acct ?? '').toLowerCase().localeCompare((b.acct ?? '').toLowerCase()) || b.date.localeCompare(a.date)) : rowsRaw), [rowsRaw, byAcct])
   const chips = useMemo(() => {
@@ -157,8 +158,8 @@ export default function HubPropertiesList() {
   const addBtn = <button type="button" onClick={() => setAdding(true)} className="chip-sm shrink-0 rounded-full bg-green-500 px-2.5 py-0.5 text-[11px] font-bold text-white">＋ Property</button>
   return (
     <>
-      <div className="list-compact">{(typeF || acctF) && <div className="flex items-center gap-2 bg-green-50 px-2 py-1 text-[12px]"><span className="min-w-0 flex-1 truncate text-green-900">Showing {typeF ? `type ${typeF}` : ''}{typeF && acctF ? ' and ' : ''}{acctF ? `account ${acctF}` : ''}</span><button type="button" onClick={() => setAddFor({ type: typeF, account: acctF })} className="!min-h-0 shrink-0 rounded bg-green-600 px-2 py-1 font-bold text-white">＋ Add one</button></div>}<div className="flex items-center gap-2 px-2 pb-0.5 text-[9px] leading-none text-gray-500"><span className="font-bold text-gray-600">State:</span><span className="inline-flex items-center gap-0.5"><span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />Working</span><span className="inline-flex items-center gap-0.5"><span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-400" />Faulty</span><span className="inline-flex items-center gap-0.5"><span className="inline-block h-1.5 w-1.5 rounded-full bg-red-600" />Away</span><span className="inline-flex items-center gap-0.5"><span className="inline-block h-1.5 w-1.5 rounded-full bg-gray-300" />Unknown</span></div><ListEngine<Row> lawsArea="properties" searchText={r => `${r.name} ${r.type} ${r.location} ${r.status} ${r.avail} ${r.working} ${r.reason}`} persistKey="properties" fixDays={k => (k === 'notchecked' ? { value: notCheckedDays, def: 30 } : undefined)} rows={rows} rowKey={r => r.key} leftHeader="Date bought" leftWidth={68} frozen={["name"]} leftSort={r => (r.isTotal ? '' : r.date)}
-        leftCell={leftCell} cols={COLS} pages={byAcct ? PAGES.map(pg => ({ ...pg, keys: pg.keys.filter(k => k !== 'acct') })) : PAGES} chips={chips} levelLabels={{ flag: 'FLAGS', state: 'STATE', origin: 'ORIGIN', type: 'TYPE', check: 'CHECKED FOR' }} totalOf={totalOf} titleExtra={<span className="flex shrink-0 items-center gap-1">{addBtn}{pill}{filterBtn(!!typeF, typeF ? `Type: ${typeF}` : 'Type ▾', () => setTypeSheet(true))}{filterBtn(!!acctF, acctF ? `Account: ${acctF}` : 'Accounts ▾', () => setAcctSheet(true))}{filterBtn(byAcct, byAcct ? 'Grouped by account' : 'Group by account', () => setByAcct(v => !v))}{groupsBtn}</span>}
+      <div className="list-compact">{(typeF || acctF) && <div className="flex items-center gap-2 bg-green-50 px-2 py-1 text-[12px]"><span className="min-w-0 flex-1 truncate text-green-900">Showing {typeF ? `type ${typeF}` : ''}{typeF && acctF ? ' and ' : ''}{acctF ? `account ${acctF}` : ''}</span><button type="button" onClick={() => setAddFor({ type: typeF, account: acctF })} className="!min-h-0 shrink-0 rounded bg-green-600 px-2 py-1 font-bold text-white">＋ Add one</button></div>}<div className="flex flex-wrap items-center gap-x-2 gap-y-0 px-2 pb-0.5 text-[9px] leading-none text-gray-500"><span className="font-bold text-gray-600">State:</span><span className="inline-flex items-center gap-0.5"><span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />Working</span><span className="inline-flex items-center gap-0.5"><span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-400" />Faulty</span><span className="inline-flex items-center gap-0.5"><span className="inline-block h-1.5 w-1.5 rounded-full bg-red-600" />Away</span><span className="inline-flex items-center gap-0.5"><span className="inline-block h-1.5 w-1.5 rounded-full bg-orange-500" />Away, faulty</span><span className="inline-flex items-center gap-0.5"><span className="inline-block h-1.5 w-1.5 rounded-full bg-gray-900" />Written off</span></div><ListEngine<Row> lawsArea="properties" searchText={r => `${r.name} ${r.type} ${r.location} ${r.status} ${r.avail} ${r.working} ${r.reason}`} persistKey="properties" fixDays={k => (k === 'notchecked' ? { value: notCheckedDays, def: 30 } : undefined)} rows={rows} rowKey={r => r.key} leftHeader="Date bought" leftWidth={68} frozen={["name"]} leftSort={r => (r.isTotal ? '' : r.date)}
+        leftCell={leftCell} cols={COLS} pages={byAcct ? PAGES.map(pg => ({ ...pg, keys: pg.keys.filter(k => k !== 'acct') })) : PAGES} chips={chips} levelLabels={{ flag: 'FLAGS', state: 'STATE', origin: 'ORIGIN', type: 'TYPE', check: 'CHECKED FOR' }} totalOf={totalOf} titleExtra={<span className="flex shrink-0 items-center gap-1">{addBtn}{pill}{filterBtn(!!typeF, typeF ? `Type: ${typeF}` : 'Type ▾', () => setTypeSheet(true))}{filterBtn(!!acctF, acctF ? `Account: ${acctF}` : 'Accounts ▾', () => setAcctSheet(true))}{filterBtn(byAcct, byAcct ? 'Grouped by account' : 'Group by account', () => setByAcct(v => !v))}{filterBtn(showWritten, `Written off ${all.filter(p => p.property_status === 'spoilt').length}`, () => setShowWritten(v => !v))}{groupsBtn}</span>}
         onRowClick={r => { if (!r.isTotal && r.raw) setSel(r.raw) }}
         groupKey={r => (r.isTotal ? '' : (r.acct || '(no account)'))}
         groupRow={(f, n) => ({ ...f, key: 'g:' + (f.acct || '(no account)'), isTotal: true, n, cost: null, raw: undefined })}
@@ -190,15 +191,14 @@ const NOTE_KINDS = ['note', 'repair_sent', 'repaired', 'moved', 'lost', 'found',
 const when = (iso: string) => { const d = new Date(iso); return `${d.getDate()} ${MON[d.getMonth()]} '${String(d.getFullYear()).slice(2)}, ${d.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }).replace(' ', '')}` }
 // The dots of one property (see the State column's tip).
 function StateDots({ avail, working, status }: { avail: string; working: string; status: string }) {
-  const d = (c: string, k: string) => <span key={k} className={`inline-block h-2.5 w-2.5 rounded-full ${c}`} />
-  if (!avail && !working) return <span className="inline-flex gap-0.5">{d('bg-gray-300', 'g')}</span>
-  const away = avail === 'not_available' || status === 'not_at_shop' || status === 'spoilt'
-  const faulty = working === 'not_working'
-  const dots: ReactNode[] = []
-  if (away) dots.push(d('bg-red-600', 'r'))
-  if (faulty) dots.push(d('bg-amber-400', 'y'))
-  if (!away && !faulty) dots.push(working === 'working' ? d('bg-emerald-500', 'g') : d('bg-gray-300', 'g'))
-  return <span className="inline-flex items-center gap-0.5">{dots}</span>
+  // One dot: green working at the shop; yellow faulty at the shop; red away and working; orange away and faulty (to collect or repair); black written off; grey not recorded.
+  const colour = status === 'spoilt' ? 'bg-gray-900'
+    : !avail && !working && status !== 'not_at_shop' ? 'bg-gray-300'
+    : (avail === 'not_available' || status === 'not_at_shop')
+      ? (working === 'not_working' ? 'bg-orange-500' : 'bg-red-600')
+      : working === 'not_working' ? 'bg-amber-400'
+      : working === 'working' ? 'bg-emerald-500' : 'bg-gray-300'
+  return <span className="inline-flex items-center gap-0.5"><span className={`inline-block h-2.5 w-2.5 rounded-full ${colour}`} /></span>
 }
 const rowIn = 'min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 py-1 text-[14px] text-gray-900 disabled:bg-gray-50 disabled:text-gray-500'
 // One setting per row: its name on the left, its box on the right, so all of them show at once.
@@ -300,9 +300,9 @@ function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: (
             {canEditPropertyTypesNow() && <button type="button" onClick={() => setAcctSheet(true)} aria-label="Open the accounts list" className="!min-h-0 h-7 w-7 shrink-0 rounded border border-gray-300 bg-white text-[12px] text-gray-700">▼</button>}
           </Row>
           {!space && <>
-          <Row label="Status">
+          <Row label="Where it is">
             <select value={status} onChange={e => setStatus(e.target.value)} className={rowIn}>
-              <option value="at_shop">At the shop</option><option value="not_at_shop">Not at the shop</option><option value="spoilt">Spoilt</option>
+              <option value="at_shop">At the shop</option><option value="not_at_shop">Away</option><option value="spoilt">Written off</option>
             </select>
           </Row>
           <Row label="Available">
