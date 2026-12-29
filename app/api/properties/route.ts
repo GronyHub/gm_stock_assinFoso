@@ -62,8 +62,9 @@ export async function GET(req: Request) {
       LEFT JOIN LATERAL (SELECT cf_group FROM items WHERE p.item_id IS NULL AND cf_group IS NOT NULL AND LOWER(TRIM(canonical_name)) = LOWER(TRIM(COALESCE(NULLIF(TRIM(e.description), ''), p.name))) LIMIT 1) gn ON true
       LEFT JOIN LATERAL (SELECT at, by, result, photo_url, note FROM property_events WHERE property_id = p.id AND kind = 'checked' ORDER BY at DESC, id DESC LIMIT 1) lc ON true
       LEFT JOIN (SELECT property_id, jsonb_object_agg(k, jsonb_build_object('at', at, 'by', by, 'result', result)) AS kind_checks
-        FROM (SELECT DISTINCT ON (property_id, COALESCE(check_kind, ${BASE_KIND})) property_id, COALESCE(check_kind, ${BASE_KIND}) AS k, at, by, result FROM property_events WHERE kind = 'checked'
-          ORDER BY property_id, COALESCE(check_kind, ${BASE_KIND}), at DESC, id DESC) z GROUP BY property_id) kc ON kc.property_id = p.id
+        FROM (SELECT DISTINCT ON (property_id, k) property_id, k, at, by, result
+          FROM (SELECT id, property_id, at, by, result, COALESCE(check_kind, ${BASE_KIND}) AS k FROM property_events WHERE kind = 'checked') y   -- the kind is worked out once: a value sent twice is two different expressions to Postgres
+          ORDER BY property_id, k, at DESC, id DESC) z GROUP BY property_id) kc ON kc.property_id = p.id
       LEFT JOIN (SELECT property_id, COUNT(*)::int AS n, bool_or(after_done = 'back') AS coming_back,
           MIN(substr(due_date::text, 1, 10) || ' ' || COALESCE(due_time, '')) AS next_due, (array_agg(title ORDER BY due_date NULLS LAST, due_time NULLS LAST, id))[1] AS next_task
         FROM custom_tasks WHERE property_id IS NOT NULL AND NOT COALESCE(done, false) GROUP BY property_id) ot ON ot.property_id = p.id

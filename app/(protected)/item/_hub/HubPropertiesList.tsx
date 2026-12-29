@@ -100,7 +100,7 @@ const BASE_CHIPS: EngineChip<Row>[] = [
 
 export default function HubPropertiesList() {
   usePropertyTypes()   // re-draws when the shop's list of types changes
-  const { data, loading, reload } = useJson<Prop[]>('/api/properties', [])
+  const { data, loading, failed, reload } = useJson<Prop[]>('/api/properties', [])
   const { data: fdRaw } = useJson<{ fixDays?: Record<string, number>; data?: { fixDays?: Record<string, number> } }>('/api/fix-howto', {})
   const notCheckedDays = (fdRaw?.fixDays ?? fdRaw?.data?.fixDays ?? {})['properties|notchecked'] ?? 30   // a setting, changed in the To do table's Days column
   const [showStock, setShowStock] = useState(false)
@@ -150,7 +150,7 @@ export default function HubPropertiesList() {
         onRowClick={r => { if (!r.isTotal && r.raw) setSel(r.raw) }}
         rowFill={r => (r.isTotal ? 'bg-amber-50 font-bold' : r.stockUse ? 'bg-gray-50' : undefined)}
         edgeClass={r => (r.isTotal ? 'border-l-transparent' : !r.type || noReason(r) || r.availDue || r.workDue ? 'border-l-orange-400' : r.status !== 'at_shop' || r.avail === 'not_available' || r.working === 'not_working' ? 'border-l-red-400' : 'border-l-transparent')}
-        emptyText={loading ? 'Loading…' : 'No properties match.'} />
+        emptyText={loading ? 'Loading…' : failed ? 'The list could not be loaded. Close the page and open it again; if it stays, tell Grony.' : 'No properties match.'} />
       {picking && <PropertyLeaveOutSheet all={all} value={lo} onClose={() => { dropJson('/api/properties?left_out_expenses=1'); setPicking(false) }} />}
       {adding && <NewPropertySheet onClose={() => setAdding(false)} onSaved={() => { dropJson('/api/properties'); dropJson('/api/expenses'); setAdding(false); reload() }} />}
       {chk && <PropertyCheckSheet kinds={kindsFor(set, chk.property_type, chk.check_kinds)} kindChecks={chk.kind_checks ?? {}} p={{ ...chk, name: chk.expense_description?.trim() || chk.name }} onClose={() => setChk(null)} onSaved={() => { dropJson('/api/properties'); setChk(null); reload() }} />}

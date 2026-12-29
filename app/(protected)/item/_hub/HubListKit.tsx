@@ -7,22 +7,23 @@ import type { HubCtx } from './useHubState'
 // Fetch a JSON list once, share it for five minutes, and refetch after a save.
 const cache = new Map<string, { at: number; data: unknown }>()
 export const dropJson = (url: string) => { cache.delete(url) }   // forget a cached list, so the next open refetches it (after a save somewhere else)
-export function useJson<T>(url: string, fallback: T): { data: T; loading: boolean; reload: () => void } {
+export function useJson<T>(url: string, fallback: T): { data: T; loading: boolean; failed: boolean; reload: () => void } {
   const [data, setData] = useState<T>(() => { const c = cache.get(url); return c && Date.now() - c.at < 5 * 60 * 1000 ? (c.data as T) : fallback })
   const [loading, setLoading] = useState(!cache.has(url))
+  const [failed, setFailed] = useState(false)   // the last read was refused or did not arrive: it is not remembered, and a list can say so instead of looking empty
   const [tick, setTick] = useState(0)
   useEffect(() => {
     let live = true
     const c = cache.get(url)
     if (tick === 0 && c && Date.now() - c.at < 5 * 60 * 1000) { setData(c.data as T); setLoading(false); return }
     setLoading(true)
-    fetch(url, { cache: 'no-store' }).then(r => (r.ok ? r.json() : fallback)).then(d => { cache.set(url, { at: Date.now(), data: d }); if (live) { setData(d as T); setLoading(false) } }).catch(() => { if (live) setLoading(false) })
+    fetch(url, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() }).then(d => { cache.set(url, { at: Date.now(), data: d }); if (live) { setData(d as T); setFailed(false); setLoading(false) } }).catch(() => { if (live) { setFailed(true); setLoading(false) } })
     return () => { live = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url, tick])
   // A box in a row that saved something asks the list to read itself again (see reloadJson).
   useEffect(() => { const f = (e: Event) => { if ((e as CustomEvent<string>).detail === url) { cache.delete(url); setTick(t => t + 1) } }; window.addEventListener('json-reload', f); return () => window.removeEventListener('json-reload', f) }, [url])
-  return { data, loading, reload: () => { cache.delete(url); setTick(t => t + 1) } }
+  return { data, loading, failed, reload: () => { cache.delete(url); setTick(t => t + 1) } }
 }
 
 // The list (default) or the classic page it replaced: a small bar to switch, remembered per device. The classic page is where records are created and edited.
