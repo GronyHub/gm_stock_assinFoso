@@ -146,7 +146,7 @@ export default function HubPropertiesList() {
   const addBtn = <button type="button" onClick={() => setAdding(true)} className="chip-sm shrink-0 rounded-full bg-green-500 px-2.5 py-0.5 text-[11px] font-bold text-white">＋ Property</button>
   return (
     <>
-      <div className="list-compact"><ListEngine<Row> lawsArea="properties" searchText={r => `${r.name} ${r.type} ${r.location} ${r.status} ${r.avail} ${r.working} ${r.reason}`} persistKey="properties" fixDays={k => (k === 'notchecked' ? { value: notCheckedDays, def: 30 } : undefined)} rows={rows} rowKey={r => r.key} leftHeader="Date bought" leftWidth={84} frozen={["name"]} leftSort={r => (r.isTotal ? '' : r.date)}
+      <div className="list-compact"><ListEngine<Row> lawsArea="properties" searchText={r => `${r.name} ${r.type} ${r.location} ${r.status} ${r.avail} ${r.working} ${r.reason}`} persistKey="properties" fixDays={k => (k === 'notchecked' ? { value: notCheckedDays, def: 30 } : undefined)} rows={rows} rowKey={r => r.key} leftHeader="Date bought" leftWidth={68} frozen={["name"]} leftSort={r => (r.isTotal ? '' : r.date)}
         leftCell={leftCell} cols={COLS} pages={PAGES} chips={chips} levelLabels={{ flag: 'FLAGS', state: 'STATE', origin: 'ORIGIN', type: 'TYPE', check: 'CHECKED FOR' }} totalOf={totalOf} titleExtra={<span className="flex shrink-0 items-center gap-1">{addBtn}{pill}{groupsBtn}</span>}
         onRowClick={r => { if (!r.isTotal && r.raw) setSel(r.raw) }}
         rowFill={r => (r.isTotal ? 'bg-amber-50 font-bold' : r.stockUse ? 'bg-gray-50' : undefined)}
