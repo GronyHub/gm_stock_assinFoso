@@ -193,3 +193,10 @@ html.framed .no-frame { display: none !important; }
 
 /* Laws open on a list page: hide the page's own toolbar (see ListEngine). */
 html[data-laws-open] [data-page-toolbar] { display: none !important; }
+
+/* The Properties list (30 Dec 2026): smaller text and tighter rows, so more rows fit on a phone. Scoped to .list-compact only. */
+.list-compact .text-\[12px\] { font-size: 10.5px; line-height: 14px; }
+.list-compact .text-\[11px\] { font-size: 10px; line-height: 13px; }
+.list-compact .text-\[10px\] { font-size: 9px; line-height: 12px; }
+.list-compact .h-6 { height: 20px; }
+.list-compact .h-8 { height: 26px; }
