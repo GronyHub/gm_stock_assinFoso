@@ -46,6 +46,18 @@ export async function POST(req: NextRequest) {
       await sql`INSERT INTO accounts (name) VALUES (${to}) ON CONFLICT (name) DO NOTHING`
       return success({ moved: moved.length, into: to })
     }
+    if (b.action === 'rename') {
+      const from = clean(b.from), to = clean(b.to)
+      if (!from || to.length < 2) return badRequest('Write the new name.')
+      if (from === to) return badRequest('It already has that name.')
+      const [same] = await sql`SELECT 1 FROM (SELECT DISTINCT expense_account AS n FROM expenses UNION SELECT name AS n FROM accounts) x WHERE LOWER(n) = LOWER(${to}) AND n <> ${from} LIMIT 1`
+      if (same) return badRequest(`${to} already exists. Use Merge to put ${from} into it.`)
+      const moved = await sql`UPDATE expenses SET expense_account = ${to} WHERE expense_account = ${from} RETURNING id`
+      await sql`UPDATE properties SET account_name = ${to} WHERE account_name = ${from}`.catch(() => {})
+      await sql`UPDATE accounts SET name = ${to}, updated_at = now() WHERE name = ${from}`.catch(() => {})
+      await sql`INSERT INTO accounts (name) VALUES (${to}) ON CONFLICT (name) DO NOTHING`
+      return success({ renamed: moved.length, to })
+    }
     if (b.action === 'delete') {
       const name = clean(b.name)
       const [u] = await sql`SELECT (SELECT COUNT(*) FROM expenses WHERE expense_account = ${name}) + (SELECT COUNT(*) FROM properties WHERE account_name = ${name}) AS n`
