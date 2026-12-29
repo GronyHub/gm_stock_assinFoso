@@ -11,14 +11,21 @@ export async function GET() {
   const { error } = await requireAuth()
   if (error) return error
   try {
-    const rows = await sql`
-      SELECT e.expense_account AS name, COUNT(DISTINCT p.id)::int AS properties, COUNT(DISTINCT e.id)::int AS expenses
-      FROM expenses e JOIN properties p ON p.expense_id = e.id
+    // properties: bought with an expense of this account, or kept under it with no expense.
+    // expenses: the expenses that bought a property. ordinary: the expenses on Non Prop. Exp. (not a property). total: all of them.
+    const byExp = await sql`
+      SELECT e.expense_account AS name, COUNT(DISTINCT p.id)::int AS properties,
+             COUNT(DISTINCT e.id) FILTER (WHERE p.id IS NOT NULL)::int AS expenses,
+             COUNT(DISTINCT e.id) FILTER (WHERE NOT COALESCE(e.is_property, false))::int AS ordinary,
+             COUNT(DISTINCT e.id)::int AS total
+      FROM expenses e LEFT JOIN properties p ON p.expense_id = e.id
       WHERE e.expense_account IS NOT NULL AND TRIM(e.expense_account) <> ''
-      GROUP BY e.expense_account
-      UNION ALL
-      SELECT p.account_name AS name, COUNT(*)::int AS properties, 0 AS expenses FROM properties p WHERE p.expense_id IS NULL AND p.account_name IS NOT NULL GROUP BY p.account_name
-      ORDER BY 1`
+      GROUP BY e.expense_account`
+    const byProp = await sql`SELECT p.account_name AS name, COUNT(*)::int AS properties FROM properties p WHERE p.expense_id IS NULL AND p.account_name IS NOT NULL GROUP BY p.account_name`
+    const merged = new Map<string, { name: string; properties: number; expenses: number; ordinary: number; total: number }>()
+    for (const r of byExp) merged.set(String(r.name), { name: String(r.name), properties: Number(r.properties), expenses: Number(r.expenses), ordinary: Number(r.ordinary), total: Number(r.total) })
+    for (const r of byProp) { const m = merged.get(String(r.name)) ?? { name: String(r.name), properties: 0, expenses: 0, ordinary: 0, total: 0 }; m.properties += Number(r.properties); merged.set(m.name, m) }
+    const rows = Array.from(merged.values()).sort((a, b) => a.name.localeCompare(b.name))
     const listed = (await sql`SELECT name FROM accounts ORDER BY LOWER(name)`).map(r => String(r.name))
     return success({ accounts: rows, listed })
   } catch (e) { return handleError('property-accounts GET', e) }
