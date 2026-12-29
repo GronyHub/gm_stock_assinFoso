@@ -200,20 +200,41 @@ function StateDots({ avail, working, status }: { avail: string; working: string;
       : working === 'working' ? 'bg-emerald-500' : 'bg-gray-300'
   return <span className="inline-flex items-center gap-0.5"><span className={`inline-block h-2.5 w-2.5 rounded-full ${colour}`} /></span>
 }
-const rowIn = 'min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 py-1 text-[14px] text-gray-900 disabled:bg-gray-50 disabled:text-gray-500'
+const rowIn = 'min-w-0 flex-1 rounded border border-gray-300 bg-white px-1.5 py-0.5 text-[12px] text-gray-900 disabled:bg-gray-50 disabled:text-gray-500'
 // One setting per row: its name on the left, its box on the right, so all of them show at once.
 function Row({ label, children }: { label: string; children: ReactNode }) {
-  return <div className="flex items-center gap-2 px-2.5 py-1.5"><span className="w-[84px] shrink-0 text-[13px] font-semibold text-gray-700">{label}</span><div className="flex min-w-0 flex-1 items-center gap-1.5">{children}</div></div>
+  return <div className="flex items-center gap-2 px-2 py-1"><span className="w-[84px] shrink-0 text-[12px] font-semibold text-gray-700">{label}</span><div className="flex min-w-0 flex-1 items-center gap-1.5">{children}</div></div>
 }
+// The one state of a property (the same choices as the legend): where it is, and whether it works. Written off is a place of its own.
+type StateKey = 'shop_working' | 'shop_faulty' | 'away_working' | 'away_faulty' | 'written' | 'none'
+const STATE_LABEL: Record<StateKey, string> = { shop_working: 'Shop / Working', shop_faulty: 'Shop / Faulty', away_working: 'Away / Working', away_faulty: 'Away / Faulty', written: 'Written off', none: 'Not recorded' }
+function stateOf(p: Prop): StateKey {
+  if (p.property_status === 'spoilt') return 'written'
+  if (!p.availability && !p.working && (p.property_status ?? 'at_shop') === 'at_shop') return 'none'
+  const away = p.availability === 'not_available' || p.property_status === 'not_at_shop'
+  if (away) return p.working === 'not_working' ? 'away_faulty' : 'away_working'
+  return p.working === 'not_working' ? 'shop_faulty' : 'shop_working'
+}
+// The fields one state sets (the server's own names). "none" is only what a property starts as: it cannot be chosen again.
+function stateBody(st: StateKey, f: { place: string; fault: string; loc: string }): Record<string, unknown> {
+  const place = f.place.trim() || null, fault = f.fault.trim() || null, loc = f.loc.trim() || null
+  switch (st) {
+    case 'shop_working': return { property_status: 'at_shop', availability: 'available', working: 'working', location: loc, notWorkingReason: null, notAvailableReason: null }
+    case 'shop_faulty': return { property_status: 'at_shop', availability: 'available', working: 'not_working', location: loc, notWorkingReason: fault, notAvailableReason: null }
+    case 'away_working': return { property_status: 'not_at_shop', availability: 'not_available', working: 'working', location: null, notWorkingReason: null, notAvailableReason: place }
+    case 'away_faulty': return { property_status: 'not_at_shop', availability: 'not_available', working: 'not_working', location: null, notWorkingReason: fault, notAvailableReason: place }
+    case 'written': return { property_status: 'spoilt', availability: 'not_available', working: null, location: null, notWorkingReason: null, notAvailableReason: place ?? 'Spoilt and thrown away' }
+    default: return {}
+  }
+}
+// One row of the settings table: the name small on the left, the box on the right.
 function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: () => void; onSaved: () => void; onChanged: () => void }) {
   usePropertyTypes()   // re-draws when the shop's list of types changes
   const [type, setType] = useState(p.property_type ?? '')
-  const [status, setStatus] = useState(p.property_status ?? 'at_shop')
-  const [avail, setAvail] = useState(p.availability ?? '')
-  const [working, setWorking] = useState(p.working ?? '')
+  const [st, setSt] = useState<StateKey>(stateOf(p))
+  const [place, setPlace] = useState(p.not_available_reason ?? '')
+  const [fault, setFault] = useState(p.not_working_reason ?? '')
   const [loc, setLoc] = useState(p.location ?? '')
-  const [whyNW, setWhyNW] = useState(p.not_working_reason ?? '')
-  const [whyAway, setWhyAway] = useState(p.not_available_reason ?? '')
   const [stock, setStock] = useState(!!p.stock_use)
   const [keep, setKeep] = useState(!!p.keep_in_list)
   const [acct, setAcct] = useState(p.expense_account ?? '')
@@ -238,21 +259,13 @@ function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: (
     if (!r.ok) { setErr(d.error || 'Could not save.'); return }
     after()
   }
-  // The Thursday check in one tap: it is here and it works, as shown.
-  const allGood = () => patch({ availability: 'available', working: 'working', notWorkingReason: null, confirm: 'both' }, onSaved)
-  function save() {
-    const body: Record<string, unknown> = { property_type: type || null, property_status: status, stock_use: stock, keep_in_list: keep }
-    if (p.expense_id == null && p.acquired_via !== 'gmc_stock') { body.date_precision = dPrec; body.acquired_date = dVal }
-    if (avail) {
-      body.availability = avail
-      body.working = avail === 'available' ? working || null : null
-      body.location = avail === 'available' ? loc.trim() || null : null
-      body.notWorkingReason = avail === 'available' && working === 'not_working' ? whyNW.trim() || null : null
-      body.notAvailableReason = avail === 'not_available' ? whyAway.trim() || null : null
-      body.confirm = working || avail === 'not_available' ? 'both' : 'availability'   // saving the state counts as confirming what was set
-    }
-    void patch(body, onSaved)
-  }
+  const f = { place, fault, loc }
+  // Save writes the state, the type, the shop stock and the keep tick together. Saving counts as the Thursday check.
+  function save() { void patch({ property_type: type || null, stock_use: stock, keep_in_list: keep, confirm: 'both', ...stateBody(st, f) }, onSaved) }
+  const space = type === SPACE
+  const away = st === 'away_working' || st === 'away_faulty' || st === 'written'
+  const faulty = st === 'shop_faulty' || st === 'away_faulty'
+  const due = isDue(p.avail_checked_at, p.acquired_date) || isDue(p.working_checked_at, p.acquired_date)
   async function addNote() {
     setBusy(true); setErr('')
     const r = await fetch(`/api/properties/${p.id}/events`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: noteKind, note }) })
@@ -261,32 +274,24 @@ function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: (
     if (!r.ok) { setErr(d.error || 'Could not add the note.'); return }
     setNote(''); setNoteKind('note'); loadEvents()
   }
-  const space = type === SPACE
-  const due = isDue(p.avail_checked_at, p.acquired_date) || isDue(p.working_checked_at, p.acquired_date)
   return (
     <div className="fixed inset-0 z-[85] flex items-end bg-black/40" onClick={onClose}>
       {acctSheet && <AccountsSheet value={acct} onPick={a => { setAcctSheet(false); if (a) { setAcct(a); void patch({ account: a }, onSaved) } }} onChanged={() => { dropJson('/api/properties'); onChanged() }} onClose={() => setAcctSheet(false)} />}
-      <div className="max-h-[92vh] w-full space-y-4 overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}>
+      <div className="max-h-[92vh] w-full space-y-2 overflow-y-auto rounded-t-2xl bg-white p-3 text-[13px] shadow-xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="truncate text-[17px] font-bold text-gray-900">{p.expense_description?.trim() || p.name}</p>
-            <p className="text-[13px] text-gray-600">{space ? 'A part of the shop' : p.acquired_via === 'gmc_stock' ? 'Taken from GMC stock' : p.acquired_via === 'owned_before' ? 'Owned before the app' : 'Bought'}{p.acquired_date ? ` on ${dayLabel(String(p.acquired_date))}` : ''}{p.amount != null ? ` · ${c2(Number(p.amount))}` : ''}</p>
-            {p.expense_id != null && <p className="text-[12px] text-gray-500">Paid by an expense in the {p.expense_account || p.name} account. Change the money side in Expenses.</p>}
+            <p className="truncate text-[15px] font-bold text-gray-900">{p.expense_description?.trim() || p.name}</p>
+            <p className="text-[12px] text-gray-600">{space ? 'A part of the shop' : p.acquired_via === 'gmc_stock' ? 'Taken from GMC stock' : p.acquired_via === 'owned_before' ? 'Owned before the app' : 'Bought'}{p.acquired_date ? ` on ${dayLabel(String(p.acquired_date))}` : ''}{p.amount != null ? ` · ${c2(Number(p.amount))}` : ''}</p>
+            {p.expense_id != null && <p className="text-[11px] text-gray-500">Paid from the {p.expense_account || p.name} account. The money side is in Expenses.</p>}
           </div>
-          <button type="button" onClick={onClose} className="shrink-0 rounded-lg bg-gray-100 px-3 py-1.5 text-sm font-semibold text-gray-700">Close</button>
+          <button type="button" onClick={onClose} className="shrink-0 rounded-lg bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button>
         </div>
-        {!space && <div className={`space-y-2 rounded-xl p-3 ${due ? 'bg-orange-50' : 'bg-emerald-50'}`}>
-          <p className="text-sm font-bold text-gray-900">Thursday check {due ? <span className="font-semibold text-orange-700">· due</span> : <span className="font-semibold text-emerald-700">· done this week</span>}</p>
-          <p className="text-[12px] text-gray-600">Available: {p.avail_checked_at ? when(p.avail_checked_at) : 'never confirmed'} · Working: {p.working_checked_at ? when(p.working_checked_at) : 'never confirmed'}</p>
-          <button type="button" disabled={busy} onClick={() => void allGood()} className="w-full rounded-xl bg-emerald-600 py-3 text-base font-bold text-white disabled:opacity-40">✓ It is here and it works</button>
-          <p className="text-[12px] text-gray-500">Something different? Change it below and press Save: that counts as confirming it.</p>
+        {!space && p.expense_id == null && p.acquired_via === 'owned_before' && <div className="flex items-center gap-2 px-1 text-[12px]">
+          <span className="w-[84px] shrink-0 font-semibold text-gray-700">Date bought</span>
+          <select value={dPrec} onChange={e => { setDPrec(e.target.value as 'exact'); setDVal('') }} className={rowIn}><option value="exact">Date</option><option value="month">Month</option><option value="year">Year</option><option value="unknown">Not known</option></select>
+          {dPrec !== 'unknown' && <input type={dPrec === 'exact' ? 'date' : dPrec === 'month' ? 'month' : 'number'} value={dVal} onChange={e => setDVal(e.target.value)} className={rowIn} />}
         </div>}
-        {!space && p.expense_id == null && p.acquired_via === 'owned_before' && <div>
-          <label className={lab}>When did we get it?</label>
-          <div className="mb-1.5 flex flex-wrap gap-1.5">{([['exact', 'Exact date'], ['month', 'About a month'], ['year', 'About a year'], ['unknown', "Don't know"]] as ['exact' | 'month' | 'year' | 'unknown', string][]).map(([k, l]) => <button key={k} type="button" onClick={() => { setDPrec(k); setDVal('') }} aria-pressed={dPrec === k} className={`rounded-full px-3 py-1 text-[13px] font-semibold ${dPrec === k ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'}`}>{l}</button>)}</div>
-          {dPrec !== 'unknown' && <input type={dPrec === 'exact' ? 'date' : dPrec === 'month' ? 'month' : 'number'} value={dVal} onChange={e => setDVal(e.target.value)} className={box} />}
-        </div>}
-        <div className="divide-y divide-gray-200 overflow-hidden rounded-xl border border-gray-200 bg-white">
+        <div className="divide-y divide-gray-200 overflow-hidden rounded-lg border border-gray-200 bg-white">
           <Row label="Type">
             <select value={type} onChange={e => { const v = e.target.value; if (v === NEW_TYPE) void addPropertyType().then(t => { if (t) setType(t) }); else setType(v) }} className={rowIn}>
               <option value="">What kind?</option>
@@ -297,50 +302,44 @@ function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: (
           <Row label="Account">
             <input value={acct} disabled={!canEditPropertyTypesNow()} onChange={e => setAcct(e.target.value)} onBlur={() => { if (acct.trim() && acct.trim() !== (p.expense_account ?? '')) void patch({ account: acct.trim() }, onSaved) }} list="pp-accts" placeholder="What it was bought under" className={rowIn} />
             <datalist id="pp-accts">{accountNames.map(x => <option key={x} value={x} />)}</datalist>
-            {canEditPropertyTypesNow() && <button type="button" onClick={() => setAcctSheet(true)} aria-label="Open the accounts list" className="!min-h-0 h-7 w-7 shrink-0 rounded border border-gray-300 bg-white text-[12px] text-gray-700">▼</button>}
+            {canEditPropertyTypesNow() && <button type="button" onClick={() => setAcctSheet(true)} aria-label="Open the accounts list" className="!min-h-0 !min-w-0 h-6 w-7 shrink-0 rounded border border-gray-300 bg-white text-[11px] text-gray-700">▼</button>}
           </Row>
           {!space && <>
-          <Row label="Where it is">
-            <select value={status} onChange={e => setStatus(e.target.value)} className={rowIn}>
-              <option value="at_shop">At the shop</option><option value="not_at_shop">Away</option><option value="spoilt">Written off</option>
+          <Row label="State">
+            <select value={st} onChange={e => setSt(e.target.value as StateKey)} className={rowIn}>
+              {st === 'none' && <option value="none">Not recorded</option>}
+              <option value="shop_working">Shop / Working</option>
+              <option value="shop_faulty">Shop / Faulty</option>
+              <option value="away_working">Away / Working</option>
+              <option value="away_faulty">Away / Faulty</option>
+              <option value="written">Written off</option>
             </select>
           </Row>
-          <Row label="Available">
-            <select value={avail} onChange={e => setAvail(e.target.value)} className={rowIn}>
-              <option value="">Not recorded</option><option value="available">Available</option><option value="not_available">Not available</option>
-            </select>
-          </Row>
-          {avail === 'available' && <>
-            <Row label="Works">
-              <select value={working} onChange={e => setWorking(e.target.value)} className={rowIn}>
-                <option value="">Not recorded</option><option value="working">Working</option><option value="not_working">Needs repair</option>
-              </select>
-            </Row>
-            {working === 'not_working' && <Row label="Wrong with it">
-              <input list="pp-nw" value={whyNW} onChange={e => setWhyNW(e.target.value)} className={rowIn} />
-              <datalist id="pp-nw">{NOT_WORKING_REASONS.map(x => <option key={x} value={x} />)}</datalist>
-            </Row>}
-            <Row label="Kept at">
-              <input list="pp-loc" value={loc} onChange={e => setLoc(e.target.value)} className={rowIn} />
-              <datalist id="pp-loc">{LOCATIONS.map(x => <option key={x} value={x} />)}</datalist>
-            </Row>
-          </>}
-          {avail === 'not_available' && <Row label="Why away">
-            <input list="pp-away" value={whyAway} onChange={e => setWhyAway(e.target.value)} className={rowIn} />
+          <Row label={away ? 'Away at' : 'Kept at'}>
+            {away
+              ? <input value={place} onChange={e => setPlace(e.target.value)} list="pp-away" placeholder="Repairer, collection, Grony's house…" className={rowIn} />
+              : <input value={loc} onChange={e => setLoc(e.target.value)} list="pp-loc" placeholder="Grony 1…" className={rowIn} />}
             <datalist id="pp-away">{NOT_AVAILABLE_REASONS.map(x => <option key={x} value={x} />)}</datalist>
-          </Row>}
-          <Row label="Shop stock">
-            <label className="flex items-center gap-2 text-[14px] text-gray-800"><input type="checkbox" checked={stock} onChange={e => { setStock(e.target.checked); if (e.target.checked) setKeep(false) }} className="h-4 w-4" />Used up in the shop, not equipment</label>
+            <datalist id="pp-loc">{LOCATIONS.map(x => <option key={x} value={x} />)}</datalist>
           </Row>
+          {faulty && <Row label="Wrong with it">
+            <input value={fault} onChange={e => setFault(e.target.value)} list="pp-nw" className={rowIn} />
+            <datalist id="pp-nw">{NOT_WORKING_REASONS.map(x => <option key={x} value={x} />)}</datalist>
+          </Row>}
           </>}
+          <Row label="Shop stock">
+            <label className="flex items-center gap-2 text-[12px] text-gray-800"><input type="checkbox" checked={stock} onChange={e => { setStock(e.target.checked); if (e.target.checked) setKeep(false) }} className="h-4 w-4" />Used up in the shop, not equipment</label>
+          </Row>
+          {groupOut && <Row label="Keep in list">
+            <label className="flex items-center gap-2 text-[12px] text-gray-800"><input type="checkbox" checked={keep} onChange={e => { setKeep(e.target.checked); if (e.target.checked) setStock(false) }} className="h-4 w-4" />Show it even though its group or name is left out</label>
+          </Row>}
         </div>
-        {!space && <div className="text-[12px] text-gray-500">Set the rows above, then Save. Nothing is saved until you press Save, except the account, which saves when you leave its box.</div>}
-        {!space && groupOut && <label className="flex items-center gap-3 rounded-xl bg-amber-50 p-3 text-base font-semibold text-gray-800">
-          <input type="checkbox" checked={keep} onChange={e => { setKeep(e.target.checked); if (e.target.checked) setStock(false) }} className="h-5 w-5" />
-          <span>Keep it in the list<span className="block text-[12px] font-normal text-gray-600">{p.item_group && propertyLeaveOutNow().groups.includes(p.item_group) ? `The group ${p.item_group}` : 'Its name'} is left out of Properties. Tick this to show only this one.</span></span>
-        </label>}
-        {err && <p className="text-center text-sm font-medium text-red-600">{err}</p>}
-        <button type="button" disabled={busy} onClick={save} className="w-full rounded-xl bg-purple-600 py-4 text-base font-semibold text-white disabled:opacity-40">{busy ? 'Saving…' : 'Save'}</button>
+        {!space && <div className="flex items-center justify-between gap-2 px-1 text-[11px] text-gray-600">
+          <span>Thursday: <b className={due ? 'text-orange-700' : 'text-emerald-700'}>{due ? 'due' : 'done'}</b> · available {p.avail_checked_at ? when(p.avail_checked_at) : 'never'} · works {p.working_checked_at ? when(p.working_checked_at) : 'never'}</span>
+          <button type="button" disabled={busy || st === 'none'} onClick={() => patch({ confirm: 'both', ...stateBody(st, f) }, onSaved)} className="!min-h-0 shrink-0 rounded border border-emerald-600 px-2 py-0.5 text-[11px] font-bold text-emerald-700 disabled:opacity-40">Confirm now</button>
+        </div>}
+        {err && <p className="text-center text-[12px] font-medium text-red-600">{err}</p>}
+        <button type="button" disabled={busy} onClick={save} className="w-full rounded-lg bg-purple-600 py-2.5 text-[14px] font-semibold text-white disabled:opacity-40">{busy ? 'Saving…' : 'Save'}</button>
         <PropertyKinds p={p} type={type} onChanged={() => { loadEvents(); onChanged() }} />
         <PropertyTasks id={p.id} name={p.expense_description?.trim() || p.name} onChanged={() => { loadEvents(); onChanged() }} onStateChanged={onSaved} />
         <div className="space-y-2 border-t border-gray-200 pt-3">
@@ -372,8 +371,6 @@ function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: (
   )
 }
 
-// The one place a property is entered. Bought: the money going out is recorded for it (an expense, kept out of the Expenses list). Owned before the app: no money entry, so no account balance moves.
-// The date can be exact, a month, a year or unknown (unknown only for a property owned before the app).
 // What is checked on this property: its type's kinds, or its own. The owner and Joe tap to change them; staff read them.
 function PropertyKinds({ p, type, onChanged }: { p: Prop; type: string; onChanged: () => void }) {
   usePropertyTypes()
