@@ -2,6 +2,8 @@
 import PageAnalytics from '@/components/PageAnalytics'
 import { useMemo, useState, type ReactNode } from 'react'
 import AccountsManager from '../_components/AccountsManager'
+import { AccountsSheet } from './PropertyFilterSheets'
+import { dropJson } from './HubListKit'
 import ExpenseForm from '../../expenses/ExpenseForm'
 import { PartyLink } from './HubPartyLink'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
@@ -24,7 +26,7 @@ const flagCell = (on: boolean | undefined, tone = 'text-red-600') => (on ? <span
 const COLS: Record<string, EngineCol<Row>> = {
   expense: { align: 'left', label: 'Expense', w: 130, tip: 'What it was for', render: r => (r.isTotal ? null : <span className="block truncate text-gray-900">{r.desc || r.account}</span>), sort: r => (r.isTotal ? null : (r.desc || r.account).toLowerCase()) },
   account: { align: 'left', label: 'Account', w: 100, tip: 'The account it was charged to', render: r => (r.isTotal ? null : <span className="block truncate text-gray-700">{r.account}</span>), sort: r => (r.isTotal ? null : r.account.toLowerCase()) },
-  amount: { label: 'Amount', w: 72, tip: 'What was spent', render: r => (r.amount == null ? <span className="text-gray-300">hidden</span> : <span className={r.isTotal ? 'font-semibold text-blue-700' : 'text-gray-800'}>{r.isTotal ? c0(r.amount) : c2(r.amount)}</span>), sort: r => r.amount },
+  amount: { label: 'Amount', w: 72, tip: 'What was spent', render: r => (r.amount == null ? (r.key.startsWith('g:') ? null : <span className="text-gray-300">hidden</span>) : <span className={r.isTotal ? 'font-semibold text-blue-700' : 'text-gray-800'}>{r.isTotal ? c0(r.amount) : c2(r.amount)}</span>), sort: r => r.amount },
   vendor: { align: 'left', label: 'Vendor', w: 150, tip: 'Who was paid', render: r => (r.isTotal ? null : r.vendor ? <PartyLink kind="vendor" name={r.vendor} className="block text-gray-800" /> : r.raw ? <InlineField placeholder="who was paid?" save={v => patchRecord(`/api/expenses/${r.raw!.id}`, { vendor_name: v }, ['/api/expenses'])} /> : <span className="font-bold text-red-600">none</span>), sort: r => (r.isTotal ? null : r.vendor.toLowerCase()) },
   by: { label: 'Entered by', w: 70, tip: 'Who entered it', render: r => (r.isTotal ? null : <span className="text-gray-600">{r.by || '—'}</span>) },
   property: { label: 'Property', w: 60, tip: 'Yes when the expense bought a property (equipment the shop keeps)', render: r => (r.isTotal ? null : r.property ? <span className="font-semibold text-emerald-700">Yes</span> : <span className="text-gray-400">No</span>), sort: r => (r.isTotal ? null : r.property ? 1 : 0) },
@@ -102,7 +104,9 @@ export default function HubExpensesList({ search = '', accountsOpen = false, onA
   }, [list])
   // Grouped by account (the same as Properties): one heading per account, with a + to add an expense under it.
   const [byAcct, setByAcct] = useState(true)
-  const groupedRows = useMemo(() => (byAcct ? [...rows].sort((a, b) => (a.account || '').toLowerCase().localeCompare((b.account || '').toLowerCase()) || b.date.localeCompare(a.date)) : rows), [rows, byAcct])
+  const [acctF, setAcctF] = useState(''), [accSheet, setAccSheet] = useState(false)   // the Accounts ▾ filter, as on Properties
+  const shownRows = useMemo(() => (acctF ? rows.filter(r => r.account === acctF) : rows), [rows, acctF])
+  const groupedRows = useMemo(() => (byAcct ? [...shownRows].sort((a, b) => (a.account || '').toLowerCase().localeCompare((b.account || '').toLowerCase()) || b.date.localeCompare(a.date)) : shownRows), [shownRows, byAcct])
   const totalOf = (shown: Row[]): Row => {
     const known = shown.filter(t => t.amount != null)
     return { key: '__total', account: '', date: '', desc: '', vendor: '', by: '', location: '', isTotal: true, n: shown.length, amount: known.length ? known.reduce((s, t) => s + (t.amount ?? 0), 0) : null }
@@ -128,7 +132,7 @@ export default function HubExpensesList({ search = '', accountsOpen = false, onA
   }
   return (
     <>
-      <div className="list-compact"><ListEngine<Row> titleExtra={<>{separate && propBought > 0 ? <button type="button" onClick={() => window.postMessage({ type: 'open-properties' }, window.location.origin)} className="chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">🏠 {propBought} property ›</button> : undefined}<button type="button" onClick={() => setByAcct(v => !v)} aria-pressed={byAcct} className={`chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold ${byAcct ? 'bg-white text-slate-800' : 'text-white'}`}>{byAcct ? 'Grouped by account' : 'Group by account'}</button></>} sidePage={{ label: 'Analytics', render: () => <PageAnalytics page="expenses" /> }} lawsArea="expenses" slots persistKey="expenses" rows={groupedRows} rowKey={r => r.key} leftHeader="Date" leftWidth={68} frozen={["expense"]} leftSort={r => (r.isTotal ? '' : r.date)}
+      <div className="list-compact"><ListEngine<Row> titleExtra={<>{accSheet && <AccountsSheet value={acctF} onPick={a => { setAcctF(a); setAccSheet(false) }} onChanged={() => { dropJson('/api/expenses'); reload() }} onClose={() => setAccSheet(false)} />}<button type="button" onClick={() => (acctF ? setAcctF('') : setAccSheet(true))} title={acctF ? 'Show all accounts' : 'Filter by account'} className={`chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold ${acctF ? 'bg-white text-slate-800' : 'text-white'}`}>{acctF ? `Account: ${acctF.length > 14 ? acctF.slice(0, 13) + '…' : acctF} ✕` : 'Accounts ▾'}</button>{separate && propBought > 0 ? <button type="button" onClick={() => window.postMessage({ type: 'open-properties' }, window.location.origin)} className="chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">🏠 {propBought} property ›</button> : undefined}<button type="button" onClick={() => setByAcct(v => !v)} aria-pressed={byAcct} className={`chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold ${byAcct ? 'bg-white text-slate-800' : 'text-white'}`}>{byAcct ? 'Grouped by account' : 'Group by account'}</button></>} sidePage={{ label: 'Analytics', render: () => <PageAnalytics page="expenses" /> }} lawsArea="expenses" slots persistKey="expenses" rows={groupedRows} rowKey={r => r.key} leftHeader="Date" leftWidth={68} frozen={["expense"]} leftSort={r => (r.isTotal ? '' : r.date)}
         leftCell={leftCell} cols={COLS} pages={PAGES} chips={chips} levelLabels={{ exp: 'EXPENSES', prop: 'PROPERTY', rel: 'RELATED', acct: 'ACCOUNTS' }} totalOf={totalOf} belowChips={accountBar}
         groupKey={r => (r.isTotal ? '' : (r.account || '(no account)'))} groupRow={(f, n) => ({ ...f, key: 'g:' + (f.account || '(no account)'), isTotal: true, n, amount: null, raw: undefined })}
         onRowClick={r => { if (!r.isTotal && r.raw) setEditing(r.raw) }}
