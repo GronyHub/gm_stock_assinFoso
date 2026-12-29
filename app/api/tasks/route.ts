@@ -4,6 +4,7 @@ import { ensureDbInitialized } from '@/lib/api/dbInitCache'
 import { once } from '@/lib/once'
 import { getCached, invalidateCache } from '@/lib/cacheStore'
 import { NextRequest } from 'next/server'
+import { recordTaskSet, recordTaskDone } from '@/lib/propertyTasks'
 
 // Ten DDL statements, previously re-run on every request to this route --
 // one CREATE plus nine ALTER ... IF NOT EXISTS, each its own round trip to
@@ -32,6 +33,8 @@ const ensureCustomTasksTable = once(async () => {
   await sql`ALTER TABLE custom_tasks ADD COLUMN IF NOT EXISTS task_type TEXT DEFAULT 'General task'`.catch(() => {})
   await sql`ALTER TABLE custom_tasks ADD COLUMN IF NOT EXISTS recurrence_type TEXT`.catch(() => {})
   await sql`ALTER TABLE custom_tasks ADD COLUMN IF NOT EXISTS recurrence_days JSONB`.catch(() => {})
+  await sql`ALTER TABLE custom_tasks ADD COLUMN IF NOT EXISTS property_id INTEGER`.catch(() => {})
+  await sql`ALTER TABLE custom_tasks ADD COLUMN IF NOT EXISTS due_time TEXT`.catch(() => {})
 })
 
 export async function GET(req: NextRequest) {
@@ -120,7 +123,7 @@ export async function POST(req: NextRequest) {
   await ensureDbInitialized()
   await ensureCustomTasksTable()
 
-  const { title, notes, due_date, submenu, view, law_id, flag_key, assigned_to, task_type, recurrence_type, recurrence_days } = await req.json()
+  const { title, notes, due_date, submenu, view, law_id, flag_key, assigned_to, task_type, recurrence_type, recurrence_days, property_id, due_time } = await req.json()
   const text = typeof title === 'string' ? title.trim() : ''
   const submenuText = typeof submenu === 'string' ? submenu.trim() : ''
   const viewText = typeof view === 'string' ? view.trim() : ''
@@ -132,10 +135,11 @@ export async function POST(req: NextRequest) {
 
   try {
     const [row] = await sql`
-      INSERT INTO custom_tasks (title, notes, due_date, submenu, view, law_id, flag_key, assigned_to, task_type, recurrence_type, recurrence_days, created_by)
-      VALUES (${text}, ${typeof notes === 'string' && notes.trim() ? notes.trim() : null}, ${due_date || null}, ${submenuText}, ${viewText || null}, ${law_id || null}, ${flag_key || null}, ${assignedToText}, ${task_type || 'General +'}, ${recurrence_type || null}, ${recurrence_days ? JSON.stringify(recurrence_days) : null}, ${actor})
+      INSERT INTO custom_tasks (title, notes, due_date, submenu, view, law_id, flag_key, assigned_to, task_type, recurrence_type, recurrence_days, created_by, property_id, due_time)
+      VALUES (${text}, ${typeof notes === 'string' && notes.trim() ? notes.trim() : null}, ${due_date || null}, ${submenuText}, ${viewText || null}, ${law_id || null}, ${flag_key || null}, ${assignedToText}, ${task_type || 'General +'}, ${recurrence_type || null}, ${recurrence_days ? JSON.stringify(recurrence_days) : null}, ${actor}, ${Number(property_id) || null}, ${typeof due_time === 'string' && /^\d{2}:\d{2}$/.test(due_time) ? due_time : null})
       RETURNING id, title, notes, due_date, submenu, view, law_id, flag_key, task_type, recurrence_type, recurrence_days, assigned_to, done, created_by, created_at, completed_at, completed_by
     `
+    if (Number(property_id)) await recordTaskSet(Number(property_id), text, assignedToText, due_date || null, typeof due_time === 'string' ? due_time : null, actor)
     invalidateCache('tasks:all')
     return success(row)
   } catch (e) {
@@ -161,6 +165,7 @@ export async function PATCH(req: NextRequest) {
       WHERE id = ${id}
       RETURNING id, title, notes, due_date, submenu, view, law_id, flag_key, task_type, recurrence_type, recurrence_days, assigned_to, done, created_by, created_at, completed_at, completed_by
     `
+    if (done) await recordTaskDone(Number(id), actor)
     invalidateCache('tasks:all')
     return success(row)
   } catch (e) {

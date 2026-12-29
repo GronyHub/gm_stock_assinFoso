@@ -3,9 +3,10 @@ import { getIdParam } from '@/lib/api/params'
 import sql from '@/lib/db'
 import { invalidateCache } from '@/lib/cacheStore'
 import { NextRequest } from 'next/server'
+import { recordTaskDone } from '@/lib/propertyTasks'
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { error } = await requireAuth()
+  const { session, error } = await requireAuth()
   if (error) return error
 
   const taskId = await getIdParam(params)
@@ -35,6 +36,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     WHERE id = ${taskId}
     RETURNING id, title, notes, due_date, submenu, view, done, created_by, created_at, completed_at, law_id, flag_key, task_type, recurrence_type, recurrence_days, assigned_to, completed_by
   `
+  if (done && !current.done) await recordTaskDone(taskId, String((session?.user as { username?: string } | undefined)?.username ?? session?.user?.name ?? 'Unknown'))
   invalidateCache('tasks:all')
   return success(row)
 }

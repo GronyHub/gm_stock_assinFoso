@@ -6,6 +6,8 @@ import { c0, c2, dash, dropJson, how, useJson, InlineField, patchRecord } from '
 import { useSession } from 'next-auth/react'
 import { isOwnerLevel } from '@/lib/roles'
 import PropertyCheckSheet from './PropertyCheckSheet'
+import { FormSheet } from './ListEngine'
+import { ACTIVE_STAFF, staffLabel } from '@/lib/staffList'
 
 // Properties: the equipment the shop owns, on the shared list engine. Date bought first, then the property's name. Everyone can see it and keep its state up to date
 // (status, available, working, where, why); what it cost is shown. The money side (the expense that bought it) lives in Expenses, so nothing is repeated here.
@@ -140,6 +142,7 @@ type Ev = { id: number; at: string; kind: string; note: string | null; by: strin
 const KIND: Record<string, { label: string; tone: string }> = {
   change: { label: 'Changed', tone: 'bg-sky-100 text-sky-900' }, check: { label: 'Confirmed', tone: 'bg-emerald-100 text-emerald-900' }, checked: { label: 'Checked', tone: 'bg-indigo-100 text-indigo-900' }, note: { label: 'Note', tone: 'bg-gray-100 text-gray-800' },
   repair_sent: { label: 'Sent for repair', tone: 'bg-orange-100 text-orange-900' }, repaired: { label: 'Repaired', tone: 'bg-emerald-100 text-emerald-900' }, moved: { label: 'Moved', tone: 'bg-sky-100 text-sky-900' },
+  task: { label: 'Task set', tone: 'bg-violet-100 text-violet-900' }, task_done: { label: 'Task done', tone: 'bg-emerald-100 text-emerald-900' },
   lost: { label: 'Lost', tone: 'bg-red-100 text-red-900' }, found: { label: 'Found', tone: 'bg-emerald-100 text-emerald-900' }, sold: { label: 'Sold or given away', tone: 'bg-gray-200 text-gray-800' }, other: { label: 'Other', tone: 'bg-gray-100 text-gray-800' },
 }
 const NOTE_KINDS = ['note', 'repair_sent', 'repaired', 'moved', 'lost', 'found', 'sold']
@@ -161,6 +164,7 @@ function PropertySheet({ p, onClose, onSaved }: { p: Prop; onClose: () => void; 
   const [events, setEvents] = useState<Ev[] | null>(null)
   const [noteKind, setNoteKind] = useState('note')
   const [note, setNote] = useState('')
+  const [taskOpen, setTaskOpen] = useState(false)
   const loadEvents = () => { fetch(`/api/properties/${p.id}/events`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : [])).then(d => setEvents(Array.isArray(d) ? d : [])).catch(() => setEvents([])) }
   useEffect(loadEvents, [p.id]) // eslint-disable-line react-hooks/exhaustive-deps
   async function patch(body: Record<string, unknown>, after: () => void) {
@@ -270,6 +274,21 @@ function PropertySheet({ p, onClose, onSaved }: { p: Prop; onClose: () => void; 
         </label>
         {err && <p className="text-center text-sm font-medium text-red-600">{err}</p>}
         <button type="button" disabled={busy} onClick={save} className="w-full rounded-xl bg-purple-600 py-4 text-base font-semibold text-white disabled:opacity-40">{busy ? 'Saving…' : 'Save'}</button>
+        {taskOpen && <FormSheet title={`Task for ${p.name}`} onClose={() => setTaskOpen(false)}
+          fields={[
+            { key: 'title', label: 'What to do', kind: 'text', hint: 'For example: Call Dela to come and fix it' },
+            { key: 'who', label: 'Who does it', kind: 'select', value: ACTIVE_STAFF[0], options: ACTIVE_STAFF.map(n => [n, staffLabel(n)] as [string, string]) },
+            { key: 'day', label: 'Day', kind: 'date', value: new Date().toISOString().slice(0, 10) },
+            { key: 'time', label: 'Time (optional)', kind: 'time' },
+            { key: 'notes', label: 'Notes (optional)', kind: 'area' },
+          ]}
+          onSave={async v => {
+            const title = String(v.title ?? '').trim()
+            if (title.length < 3) return 'Write what to do.'
+            const r = await fetch('/api/tasks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, notes: String(v.notes ?? ''), due_date: String(v.day ?? '') || null, due_time: String(v.time ?? '') || null, assigned_to: String(v.who ?? ''), submenu: 'Properties', task_type: 'Property task', property_id: p.id }) }).catch(() => null)
+            if (!r || !r.ok) return 'Could not save the task.'
+            setTaskOpen(false); loadEvents(); return null
+          }} />}
         <div className="space-y-2 border-t border-gray-200 pt-3">
           <p className="text-sm font-bold text-gray-900">History</p>
           <div className="space-y-2 rounded-xl bg-gray-50 p-3">
@@ -278,6 +297,7 @@ function PropertySheet({ p, onClose, onSaved }: { p: Prop; onClose: () => void; 
             </div>
             <textarea value={note} onChange={e => setNote(e.target.value)} rows={2} placeholder="What happened to it? For example: sent to the repair shop, ink tank replaced…" className={box} />
             <button type="button" disabled={busy || note.trim().length < 3} onClick={() => void addNote()} className="w-full rounded-xl bg-slate-800 py-2.5 text-[15px] font-bold text-white disabled:opacity-40">Add to its history</button>
+            <button type="button" onClick={() => setTaskOpen(true)} className="w-full rounded-xl border border-violet-600 bg-violet-50 py-2.5 text-[15px] font-bold text-violet-900">＋ Task for this property</button>
           </div>
           <ul className="space-y-1.5">
             {events === null && <li className="text-sm text-gray-400">Loading…</li>}
