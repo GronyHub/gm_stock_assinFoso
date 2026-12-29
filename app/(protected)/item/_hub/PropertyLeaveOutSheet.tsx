@@ -36,7 +36,7 @@ export default function PropertyLeaveOutSheet({ all, value, onClose }: { all: P[
           {shown.length === 0 && <p className="p-4 text-center text-[13px] text-gray-500">Nothing matches.</p>}
         </div>
         <div className="flex gap-2 border-t border-gray-200 p-3">
-          <button type="button" disabled={busy} onClick={async () => { setBusy(true); const ok = await savePropertyLeaveOut({ groups, names }); if (ok) await fetch('/api/property-leave-out/apply', { method: 'POST' }).catch(() => null); setBusy(false); if (ok) { dropJson('/api/expenses'); dropJson('/api/properties'); onClose() } }} className="flex-1 rounded-xl bg-[#14213D] py-2.5 text-sm font-bold text-white disabled:opacity-40">{busy ? 'Saving…' : 'Save'}</button>
+          <button type="button" disabled={busy} onClick={async () => { setBusy(true); const ok = await savePropertyLeaveOut({ ...value, groups, names }); if (ok) await fetch('/api/property-leave-out/apply', { method: 'POST' }).catch(() => null); setBusy(false); if (ok) { dropJson('/api/expenses'); dropJson('/api/properties'); onClose() } }} className="flex-1 rounded-xl bg-[#14213D] py-2.5 text-sm font-bold text-white disabled:opacity-40">{busy ? 'Saving…' : 'Save'}</button>
           <button type="button" onClick={onClose} className="rounded-xl bg-gray-100 px-4 py-2.5 text-sm font-bold text-gray-700">Cancel</button>
         </div>
       </div>

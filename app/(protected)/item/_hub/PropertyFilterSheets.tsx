@@ -1,6 +1,8 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
-import { canEditPropertyTypesNow } from '@/lib/usePropertyTypes'
+import { dropJson } from './HubListKit'
+import { canEditPropertyTypesNow, propertyLeaveOutNow, savePropertyLeaveOut } from '@/lib/usePropertyTypes'
+import { nameKey } from '@/lib/propertyLeaveOut'
 
 // Two sheets for the Properties list (30 Dec 2026): a standalone Type filter, and the Account manager (owner and Joe: merge, delete, create).
 export function TypeFilterSheet({ counts, value, onPick, onClose }: { counts: [string, number][]; value: string; onPick: (t: string) => void; onClose: () => void }) {
@@ -36,6 +38,9 @@ export function AccountsSheet({ value, onPick, onChanged, onClose }: { value: st
     if (!r || !r.ok) { setErr(j.error ?? 'Could not save.'); return false }
     load(); onChanged(); return true
   }
+  // Not a property (31 Dec 2026): every expense of this account moves to Non Prop. Exp. at once, and back when untick.
+  const notProp = (name: string) => (propertyLeaveOutNow().accounts ?? []).includes(nameKey(name))
+  const toggleNotProp = async (name: string) => { const cur = propertyLeaveOutNow(), k = nameKey(name); const accounts = notProp(name) ? (cur.accounts ?? []).filter(x => x !== k) : [...(cur.accounts ?? []), k]; setBusy(true); const ok = await savePropertyLeaveOut({ ...cur, accounts }); if (ok) await fetch('/api/property-leave-out/apply', { method: 'POST' }).catch(() => null); setBusy(false); if (ok) { dropJson('/api/expenses'); dropJson('/api/properties'); onChanged() } }
   const shown = rows.filter(r => r.name.toLowerCase().includes(q.trim().toLowerCase()))
   // Every account, used or only in the pick-list: a new one can be a merge target too. Type to search it.
   const everyName = Array.from(new Set([...rows.map(r => r.name), ...listed])).sort((x, y) => x.localeCompare(y))
@@ -56,6 +61,7 @@ export function AccountsSheet({ value, onPick, onChanged, onClose }: { value: st
               {owner && (<>
                 <input value={mergeInto[a.name] ?? ''} onChange={e => setMergeInto(m => ({ ...m, [a.name]: e.target.value }))} list="acct-all" placeholder="Merge into…" aria-label={`Merge ${a.name} into`} className="!min-h-0 h-6 w-28 shrink-0 rounded border border-gray-300 px-1 text-[11px]" />
                 <button type="button" disabled={busy || !mergeInto[a.name]} onClick={async () => { const to = mergeInto[a.name]; if (!window.confirm(`Merge "${a.name}" into "${to}"? Its ${a.expenses} expense${a.expenses === 1 ? '' : 's'} will move to "${to}". This cannot be undone easily.`)) return; if (await send({ action: 'merge', from: a.name, to })) setMergeInto(m => ({ ...m, [a.name]: '' })) }} className="!min-h-0 h-6 shrink-0 rounded bg-[#14213D] px-1.5 text-[11px] font-bold text-white disabled:opacity-30">Merge</button>
+                <button type="button" disabled={busy} aria-pressed={notProp(a.name)} onClick={() => void toggleNotProp(a.name)} className={`!min-h-0 h-6 shrink-0 rounded px-1.5 text-[11px] font-bold ${notProp(a.name) ? 'bg-amber-500 text-white' : 'border border-amber-500 text-amber-800'}`}>{notProp(a.name) ? 'Not prop ✓' : 'Not prop'}</button>
                 <button type="button" disabled={busy} onClick={async () => { const to = window.prompt(`Rename "${a.name}" to:`, a.name)?.trim(); if (!to || to === a.name) return; if (!window.confirm(`Rename "${a.name}" to "${to}" on its ${a.expenses} expense${a.expenses === 1 ? '' : 's'} and ${a.properties} propert${a.properties === 1 ? 'y' : 'ies'}?`)) return; await send({ action: 'rename', from: a.name, to }) }} className="!min-h-0 h-6 shrink-0 rounded border border-gray-400 px-1.5 text-[11px] font-bold text-gray-800 disabled:opacity-40">Rename</button>
                 {a.expenses === 0 && <button type="button" disabled={busy} onClick={() => void send({ action: 'delete', name: a.name })} className="!min-h-0 h-6 shrink-0 rounded bg-red-600 px-1.5 text-[11px] font-bold text-white disabled:opacity-40">Del</button>}
               </>)}
