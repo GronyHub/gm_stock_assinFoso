@@ -144,7 +144,7 @@ export default function HubPropertiesList() {
     return { key: '__total', date: '', name: '', type: '', acct: '', status: '', avail: '', working: '', location: '', reason: '', via: 'external_expense', prec: 'exact', stockUse: false, availDue: false, workDue: false, availChk: '', workChk: '', isTotal: true, n: shown.length, cost: known.length ? known.reduce((s, r) => s + (r.cost ?? 0), 0) : null }
   }
   const leftCell = (r: Row): ReactNode => r.isTotal && r.key.startsWith('g:')
-    ? <span className="min-w-0 truncate pl-1 pr-0.5 text-[12px] font-bold text-red-600">{r.acct || '(no account)'} · {r.n}</span>
+    ? <span className="relative z-10 whitespace-nowrap pl-1 pr-2 text-[12px] font-bold text-red-600">{r.acct || '(no account)'} · {r.n}</span>   // a heading may run past its narrow column: the cells beside it are empty on a heading row
     : r.isTotal
     ? <span className="min-w-0 truncate pl-1 pr-0.5 text-[12px] font-bold text-gray-900">Total · {r.n}</span>
     : <span className={`min-w-0 truncate pl-1 pr-0.5 text-[12px] font-semibold ${r.stockUse ? 'text-gray-400' : 'text-blue-700'}`}>{dateLabel(r.date, r.prec)}</span>
