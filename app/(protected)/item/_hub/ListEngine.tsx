@@ -114,6 +114,7 @@ export type EngineProps<T> = {
   rowProps?: (r: T) => Record<string, unknown>   // spread on both halves of a row (e.g. hold-to-select handlers)
   rowFill?: (r: T, idx: number) => string | undefined   // overrides the alternating fill (e.g. green when selected)
   titleExtra?: ReactNode                         // extra buttons on the title strip
+  stickyBelow?: ReactNode                        // kept in view under the bars, above the column headings (e.g. a legend)
   searchToggle?: boolean                         // the search box stays hidden until the 🔍 on the title strip is tapped (saves a line)
   menuItems?: { label: string; icon?: string; onClick: () => void; on?: boolean }[]   // extra small icon buttons on the title strip (for example Pictures on/off)
   controlRef?: MutableRefObject<((chipKey: string) => void) | null>   // lets the list set the active chip from outside (the Today strip)
@@ -736,6 +737,7 @@ export default function ListEngine<T>(props00: EngineProps<T>) {
           <span className="flex shrink-0 items-center gap-0.5" aria-label={`Page ${pageIdx + 1} of ${pages.length}`}>{p.lawsArea && !p.noLawsPage && <span aria-hidden="true" className={`h-1 rounded-full ${lawsPage ? 'w-3 bg-amber-300' : 'w-1 bg-amber-300/60'}`} />}{pages.map((_, i) => <span key={i} aria-hidden="true" className={`h-1 rounded-full ${!lawsPage && i === pageIdx ? 'w-3 bg-white' : 'w-1 bg-white/40'}`} />)}{p.sidePage && <span aria-hidden="true" className="h-1 w-1 rounded-full bg-sky-300/70" />}</span>
         </div>}
         {p.searchText && !lawsPage && (!p.searchToggle || searchOpen || q) && <div className="relative border-b border-gray-200 bg-white px-2 py-0.5"><input value={q} onChange={ev => setQ(ev.target.value)} placeholder="Search this list…" aria-label="Search this list" className="!min-h-0 h-6 w-full rounded-md border border-gray-300 bg-gray-50 px-2 pr-6 text-[12px] focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-400" />{q && <button type="button" onClick={() => setQ('')} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 text-[12px] text-gray-400">✕</button>}</div>}
+        {p.stickyBelow}
         {!lawsPage && <div className="flex border-b border-gray-200 bg-gray-50">
           <div className="flex shrink-0" style={{ width: W_ALL }}>
           <div className={`flex shrink-0 text-[11px] font-bold uppercase text-gray-500 ${p.leftNames ? 'flex-col' : `${hh} items-center pl-2`}`} style={{ width: W_LEFT }}>
