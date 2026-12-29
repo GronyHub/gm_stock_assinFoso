@@ -2,6 +2,7 @@ import { requireAuth, getActorName, badRequest, notFound, success, handleError }
 import sql from '@/lib/db'
 import { logActivity } from '@/lib/logger'
 import { isOwnerLevel } from '@/lib/roles'
+import { applyLeaveOut } from '@/lib/propertyApply'
 import { ensurePropertyChecks } from '@/lib/propertyChecks'
 import { NextRequest } from 'next/server'
 
@@ -93,6 +94,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
       RETURNING id, name, acquired_date, property_status, property_type, availability, working, location, not_working_reason, not_available_reason
     `
     if (!row) return notFound()
+    if (body.keep_in_list !== undefined || body.stock_use !== undefined) await applyLeaveOut()   // this one's expense follows its new place at once
     if (body.date_precision !== undefined || body.acquired_date !== undefined) {
       const prec = ['exact', 'month', 'year', 'unknown'].includes(String(body.date_precision)) ? String(body.date_precision) : 'exact'
       const raw = String(body.acquired_date ?? '')
