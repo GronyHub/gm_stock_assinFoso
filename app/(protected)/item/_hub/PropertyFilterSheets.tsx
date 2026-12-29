@@ -48,21 +48,17 @@ export function AccountsSheet({ value, onPick, onChanged, onClose }: { value: st
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
           {shown.map(a => (
-            <div key={a.name} className={`space-y-1 border-b border-gray-100 px-3 py-2 ${value === a.name ? 'bg-blue-50' : ''}`}>
-              <button type="button" onClick={() => onPick(a.name)} className="flex w-full items-center justify-between gap-2 text-left">
-                <span className="min-w-0 truncate text-[15px] font-semibold">{a.name}</span>
-                <span className="shrink-0 text-[12px] text-gray-500">{a.properties} {a.properties === 1 ? 'property' : 'properties'} · {a.expenses} exp.</span>
-              </button>
-              {owner && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <select value={mergeInto[a.name] ?? ''} onChange={e => setMergeInto(m => ({ ...m, [a.name]: e.target.value }))} className="min-w-0 flex-1 rounded border border-gray-300 px-1 py-1 text-[13px]">
-                    <option value="">Merge into…</option>
-                    {rows.filter(r => r.name !== a.name).map(r => <option key={r.name} value={r.name}>{r.name}</option>)}
-                  </select>
-                  <button type="button" disabled={busy || !mergeInto[a.name]} onClick={async () => { const to = mergeInto[a.name]; if (!window.confirm(`Merge "${a.name}" into "${to}"? Its ${a.expenses} expense${a.expenses === 1 ? '' : 's'} will move to "${to}". This cannot be undone easily.`)) return; if (await send({ action: 'merge', from: a.name, to })) setMergeInto(m => ({ ...m, [a.name]: '' })) }} className="rounded bg-[#14213D] px-2 py-1 text-[12px] font-bold text-white disabled:opacity-40">Merge</button>
-                  {a.expenses === 0 && <button type="button" disabled={busy} onClick={() => void send({ action: 'delete', name: a.name })} className="rounded bg-red-600 px-2 py-1 text-[12px] font-bold text-white disabled:opacity-40">Delete</button>}
-                </div>
-              )}
+            <div key={a.name} className={`flex items-center gap-1 border-b border-gray-100 px-2 py-1 text-[12px] ${value === a.name ? 'bg-blue-50' : ''}`}>
+              <button type="button" onClick={() => onPick(a.name)} className="!min-h-0 min-w-0 flex-1 truncate text-left font-semibold text-gray-900">{a.name}</button>
+              <span className="shrink-0 text-right text-[11px] leading-tight text-gray-500">{a.properties}p · {a.expenses}e</span>
+              {owner && (<>
+                <select value={mergeInto[a.name] ?? ''} onChange={e => setMergeInto(m => ({ ...m, [a.name]: e.target.value }))} aria-label={`Merge ${a.name} into`} className="!min-h-0 h-6 w-24 shrink-0 rounded border border-gray-300 px-0.5 text-[11px]">
+                  <option value="">Merge…</option>
+                  {rows.filter(r => r.name !== a.name).map(r => <option key={r.name} value={r.name}>{r.name}</option>)}
+                </select>
+                <button type="button" disabled={busy || !mergeInto[a.name]} onClick={async () => { const to = mergeInto[a.name]; if (!window.confirm(`Merge "${a.name}" into "${to}"? Its ${a.expenses} expense${a.expenses === 1 ? '' : 's'} will move to "${to}". This cannot be undone easily.`)) return; if (await send({ action: 'merge', from: a.name, to })) setMergeInto(m => ({ ...m, [a.name]: '' })) }} className="!min-h-0 h-6 shrink-0 rounded bg-[#14213D] px-1.5 text-[11px] font-bold text-white disabled:opacity-30">Merge</button>
+                {a.expenses === 0 && <button type="button" disabled={busy} onClick={() => void send({ action: 'delete', name: a.name })} className="!min-h-0 h-6 shrink-0 rounded bg-red-600 px-1.5 text-[11px] font-bold text-white disabled:opacity-40">Del</button>}
+              </>)}
             </div>
           ))}
           {shown.length === 0 && <p className="p-4 text-center text-[13px] text-gray-500">No account matches.</p>}
