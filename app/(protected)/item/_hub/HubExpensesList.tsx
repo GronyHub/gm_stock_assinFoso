@@ -100,11 +100,16 @@ export default function HubExpensesList({ search = '', accountsOpen = false, onA
     }))
     return [...BASE_CHIPS, ...acct]
   }, [list])
+  // Grouped by account (the same as Properties): one heading per account, with a + to add an expense under it.
+  const [byAcct, setByAcct] = useState(true)
+  const groupedRows = useMemo(() => (byAcct ? [...rows].sort((a, b) => (a.account || '').toLowerCase().localeCompare((b.account || '').toLowerCase()) || b.date.localeCompare(a.date)) : rows), [rows, byAcct])
   const totalOf = (shown: Row[]): Row => {
     const known = shown.filter(t => t.amount != null)
     return { key: '__total', account: '', date: '', desc: '', vendor: '', by: '', location: '', isTotal: true, n: shown.length, amount: known.length ? known.reduce((s, t) => s + (t.amount ?? 0), 0) : null }
   }
-  const leftCell = (r: Row): ReactNode => r.isTotal
+  const leftCell = (r: Row): ReactNode => r.isTotal && r.key.startsWith('g:')
+    ? <span className="relative z-10 flex items-center gap-1 whitespace-nowrap pl-1 pr-2 text-[12px] font-bold text-red-600">{r.account || '(no account)'} · {r.n}<button type="button" onClick={e => { e.stopPropagation(); setCreating({ expense_account: r.account, description: '', vendor_name: '', amount: null }) }} aria-label={`Add an expense to ${r.account || 'no account'}`} className="!min-h-0 !min-w-0 !h-4 !w-4 shrink-0 rounded-full bg-green-600 text-[11px] font-bold leading-none text-white">＋</button></span>
+    : r.isTotal
     ? <span className="min-w-0 truncate pl-2 pr-1 text-[12px] font-bold text-gray-900">Total · {r.n} expense{r.n === 1 ? '' : 's'}</span>
     : <span className="min-w-0 truncate pl-2 pr-1 text-[12px] font-semibold text-blue-700">{dayLabel(r.date)}</span>
   // With an account chip on: a bar to add another expense in that account (the amount, description and vendor start from its latest one).
@@ -123,10 +128,11 @@ export default function HubExpensesList({ search = '', accountsOpen = false, onA
   }
   return (
     <>
-      <ListEngine<Row> titleExtra={separate && propBought > 0 ? <button type="button" onClick={() => window.postMessage({ type: 'open-properties' }, window.location.origin)} className="chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">🏠 {propBought} property ›</button> : undefined} sidePage={{ label: 'Analytics', render: () => <PageAnalytics page="expenses" /> }} lawsArea="expenses" slots persistKey="expenses" rows={rows} rowKey={r => r.key} leftHeader="Date" leftWidth={104} leftSort={r => (r.isTotal ? '' : r.date)}
+      <ListEngine<Row> titleExtra={<>{separate && propBought > 0 ? <button type="button" onClick={() => window.postMessage({ type: 'open-properties' }, window.location.origin)} className="chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">🏠 {propBought} property ›</button> : undefined}<button type="button" onClick={() => setByAcct(v => !v)} aria-pressed={byAcct} className={`chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold ${byAcct ? 'bg-white text-slate-800' : 'text-white'}`}>{byAcct ? 'Grouped by account' : 'Group by account'}</button></>} sidePage={{ label: 'Analytics', render: () => <PageAnalytics page="expenses" /> }} lawsArea="expenses" slots persistKey="expenses" rows={groupedRows} rowKey={r => r.key} leftHeader="Date" leftWidth={104} leftSort={r => (r.isTotal ? '' : r.date)}
         leftCell={leftCell} cols={COLS} pages={PAGES} chips={chips} levelLabels={{ exp: 'EXPENSES', prop: 'PROPERTY', rel: 'RELATED', acct: 'ACCOUNTS' }} totalOf={totalOf} belowChips={accountBar}
+        groupKey={r => (r.isTotal ? '' : (r.account || '(no account)'))} groupRow={(f, n) => ({ ...f, key: 'g:' + (f.account || '(no account)'), isTotal: true, n, amount: null, raw: undefined })}
         onRowClick={r => { if (!r.isTotal && r.raw) setEditing(r.raw) }}
-        rowFill={r => (r.isTotal ? 'bg-amber-50 font-bold' : undefined)}
+        rowFill={r => (r.isTotal && !r.key.startsWith('g:') ? 'bg-amber-50 font-bold' : undefined)}
         edgeClass={r => (r.isTotal ? 'border-l-transparent' : r.noVendor ? 'border-l-red-400' : r.bundled || r.noLoc || r.delivery ? 'border-l-orange-400' : 'border-l-transparent')}
         emptyText={loading ? 'Loading…' : 'No expenses match.'} />
       {accountsOpen && <AccountsManager onClose={() => { onAccountsClose?.(); reload() }} onAccountCreated={reload} />}
