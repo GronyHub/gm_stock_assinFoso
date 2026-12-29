@@ -234,6 +234,7 @@ function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: (
   const [stock, setStock] = useState(!!p.stock_use)
   const [keep, setKeep] = useState(!!p.keep_in_list)
   const [acct, setAcct] = useState(p.expense_account ?? '')
+  const [nameVal, setNameVal] = useState(p.expense_description?.trim() || p.name)
   const [accountNames, setAccountNames] = useState<string[]>([])
   const [acctSheet, setAcctSheet] = useState(false)
   useEffect(() => { fetch('/api/property-accounts', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { if (j) setAccountNames(Array.from(new Set([...(j.accounts ?? []).map((x: { name: string }) => x.name), ...(j.listed ?? [])])).sort()) }).catch(() => {}) }, [])
@@ -288,6 +289,9 @@ function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: (
           {dPrec !== 'unknown' && <input type={dPrec === 'exact' ? 'date' : dPrec === 'month' ? 'month' : 'number'} value={dVal} onChange={e => setDVal(e.target.value)} className={rowIn} />}
         </div>}
         <div className="divide-y divide-gray-200 overflow-hidden rounded-lg border border-gray-200 bg-white">
+          <Row label="Name">
+            <input value={nameVal} disabled={!canEditPropertyTypesNow()} onChange={e => setNameVal(e.target.value)} onBlur={() => { const v = nameVal.trim(); if (v.length >= 2 && v !== (p.expense_description?.trim() || p.name)) void patch({ name: v }, onSaved) }} className={rowIn} />
+          </Row>
           <Row label="Type">
             <select value={type} onChange={e => { const v = e.target.value; if (v === NEW_TYPE) void addPropertyType().then(t => { if (t) setType(t) }); else setType(v) }} className={rowIn}>
               <option value="">What kind?</option>
