@@ -116,7 +116,8 @@ export default function HubPropertiesList() {
   const [picking, setPicking] = useState(false)
   const [typeF, setTypeF] = useState(''), [acctF, setAcctF] = useState(''), [typeSheet, setTypeSheet] = useState(false), [acctSheet, setAcctSheet] = useState(false), [addFiltered, setAddFiltered] = useState(false)
   const stockCount = all.filter(p => isLeftOut(p, lo)).length
-  const rows: Row[] = useMemo(() => all.filter(p => (showStock || !isLeftOut(p, lo)) && (!typeF || p.property_type === typeF) && (!acctF || (p.expense_account ?? '') === acctF)).map((p): Row => ({
+  const [byAcct, setByAcct] = useState(true)   // grouped by account: each account is a heading with its properties under it (31 Dec 2026)
+  const rowsRaw: Row[] = useMemo(() => all.filter(p => (showStock || !isLeftOut(p, lo)) && (!typeF || p.property_type === typeF) && (!acctF || (p.expense_account ?? '') === acctF)).map((p): Row => ({
     key: 'p' + p.id, date: p.acquired_date ? String(p.acquired_date).slice(0, 10) : '', name: p.expense_description?.trim() || p.name, type: p.property_type ?? '', acct: p.expense_account ?? '', cost: p.amount == null ? null : Number(p.amount), via: p.acquired_via, prec: p.date_precision ?? 'exact',
     status: p.property_status ?? 'at_shop', avail: p.availability ?? '', working: p.working ?? '', location: p.location ?? '', reason: p.not_working_reason ?? p.not_available_reason ?? '', stockUse: isLeftOut(p, lo), raw: p,
     availChk: p.avail_checked_at ? String(p.avail_checked_at) : '', workChk: p.working_checked_at ? String(p.working_checked_at) : '',
@@ -126,6 +127,8 @@ export default function HubPropertiesList() {
     chkAt: p.last_check_at ? String(p.last_check_at) : '', chkBy: p.last_check_by ?? '', chkRes: p.last_check_result ?? '',
     kinds: kindState(p, set, notCheckedDays), chkLate: !isOut(p) && kindState(p, set, notCheckedDays).some(x => x.late),
   })), [all, showStock, notCheckedDays, set, lo, typeF, acctF])
+  // Grouped by account: rows sorted by account, then newest first, so each account's properties sit together under its heading.
+  const rows: Row[] = useMemo(() => (byAcct ? [...rowsRaw].sort((a, b) => (a.acct ?? '').toLowerCase().localeCompare((b.acct ?? '').toLowerCase()) || b.date.localeCompare(a.date)) : rowsRaw), [rowsRaw, byAcct])
   const chips = useMemo(() => {
     const kinds = new Map<string, number>()
     for (const p of all) if (p.property_type && (showStock || !isLeftOut(p, lo))) kinds.set(p.property_type, (kinds.get(p.property_type) ?? 0) + 1)
@@ -138,7 +141,9 @@ export default function HubPropertiesList() {
     const known = shown.filter(r => r.cost != null)
     return { key: '__total', date: '', name: '', type: '', acct: '', status: '', avail: '', working: '', location: '', reason: '', via: 'external_expense', prec: 'exact', stockUse: false, availDue: false, workDue: false, availChk: '', workChk: '', isTotal: true, n: shown.length, cost: known.length ? known.reduce((s, r) => s + (r.cost ?? 0), 0) : null }
   }
-  const leftCell = (r: Row): ReactNode => r.isTotal
+  const leftCell = (r: Row): ReactNode => r.isTotal && r.key.startsWith('g:')
+    ? <span className="min-w-0 truncate pl-1 pr-0.5 text-[12px] font-bold text-red-600">{r.acct || '(no account)'} · {r.n}</span>
+    : r.isTotal
     ? <span className="min-w-0 truncate pl-1 pr-0.5 text-[12px] font-bold text-gray-900">Total · {r.n}</span>
     : <span className={`min-w-0 truncate pl-1 pr-0.5 text-[12px] font-semibold ${r.stockUse ? 'text-gray-400' : 'text-blue-700'}`}>{dateLabel(r.date, r.prec)}</span>
   const pill = (
@@ -151,9 +156,11 @@ export default function HubPropertiesList() {
   return (
     <>
       <div className="list-compact">{(typeF || acctF) && <div className="flex items-center gap-2 bg-green-50 px-2 py-1 text-[12px]"><span className="min-w-0 flex-1 truncate text-green-900">Showing {typeF ? `type ${typeF}` : ''}{typeF && acctF ? ' and ' : ''}{acctF ? `account ${acctF}` : ''}</span><button type="button" onClick={() => setAddFiltered(true)} className="!min-h-0 shrink-0 rounded bg-green-600 px-2 py-1 font-bold text-white">＋ Add one</button></div>}<ListEngine<Row> lawsArea="properties" searchText={r => `${r.name} ${r.type} ${r.location} ${r.status} ${r.avail} ${r.working} ${r.reason}`} persistKey="properties" fixDays={k => (k === 'notchecked' ? { value: notCheckedDays, def: 30 } : undefined)} rows={rows} rowKey={r => r.key} leftHeader="Date bought" leftWidth={68} frozen={["name"]} leftSort={r => (r.isTotal ? '' : r.date)}
-        leftCell={leftCell} cols={COLS} pages={PAGES} chips={chips} levelLabels={{ flag: 'FLAGS', state: 'STATE', origin: 'ORIGIN', type: 'TYPE', check: 'CHECKED FOR' }} totalOf={totalOf} titleExtra={<span className="flex shrink-0 items-center gap-1">{addBtn}{pill}{filterBtn(!!typeF, typeF ? `Type: ${typeF}` : 'Type ▾', () => setTypeSheet(true))}{filterBtn(!!acctF, acctF ? `Account: ${acctF}` : 'Accounts ▾', () => setAcctSheet(true))}{groupsBtn}</span>}
+        leftCell={leftCell} cols={COLS} pages={PAGES} chips={chips} levelLabels={{ flag: 'FLAGS', state: 'STATE', origin: 'ORIGIN', type: 'TYPE', check: 'CHECKED FOR' }} totalOf={totalOf} titleExtra={<span className="flex shrink-0 items-center gap-1">{addBtn}{pill}{filterBtn(!!typeF, typeF ? `Type: ${typeF}` : 'Type ▾', () => setTypeSheet(true))}{filterBtn(!!acctF, acctF ? `Account: ${acctF}` : 'Accounts ▾', () => setAcctSheet(true))}{filterBtn(byAcct, byAcct ? 'Grouped by account' : 'Group by account', () => setByAcct(v => !v))}{groupsBtn}</span>}
         onRowClick={r => { if (!r.isTotal && r.raw) setSel(r.raw) }}
-        rowFill={r => (r.isTotal ? 'bg-amber-50 font-bold' : r.stockUse ? 'bg-gray-50' : undefined)}
+        groupKey={r => (r.isTotal ? '' : (r.acct || '(no account)'))}
+        groupRow={(f, n) => ({ ...f, key: 'g:' + (f.acct || '(no account)'), isTotal: true, n, cost: null, raw: undefined })}
+        rowFill={r => (r.isTotal && !r.key.startsWith('g:') ? 'bg-amber-50 font-bold' : r.stockUse ? 'bg-gray-50' : undefined)}
         edgeClass={r => (r.isTotal ? 'border-l-transparent' : !r.type || noReason(r) || r.availDue || r.workDue ? 'border-l-orange-400' : r.status !== 'at_shop' || r.avail === 'not_available' || r.working === 'not_working' ? 'border-l-red-400' : 'border-l-transparent')}
         emptyText={loading ? 'Loading…' : failed ? 'The list could not be loaded. Close the page and open it again; if it stays, tell Grony.' : 'No properties match.'} />
       </div>
