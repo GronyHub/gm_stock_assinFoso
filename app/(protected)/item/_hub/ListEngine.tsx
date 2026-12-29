@@ -1009,7 +1009,7 @@ function ReminderSheet({ row, onSave, onClose }: { row: TodoRow; onSave: (type: 
 
 // A list of choices in a sheet (several can be picked), for the To do table's settings cells.
 // One sheet for several similar settings (18 Dec 2026): the owner changes the fields and taps Save; only the fields that changed are passed on. A staff member never gets one.
-export type FField = { key: string; label: string; kind: 'text' | 'area' | 'number' | 'select' | 'tick' | 'date' | 'time' | 'days' | 'multi' | 'button' | 'note'; value?: string | boolean | string[]; options?: [string, string][]; hint?: string; onClick?: () => void; hide?: boolean }
+export type FField = { key: string; label: string; kind: 'text' | 'area' | 'number' | 'select' | 'tick' | 'date' | 'time' | 'days' | 'multi' | 'button' | 'note'; value?: string | boolean | string[]; options?: [string, string][]; list?: string[]; hint?: string; onClick?: () => void; hide?: boolean }
 type FVal = string | boolean | string[]
 export function FormSheet({ title, fields, onSave, onClose }: { title: string; fields: FField[]; onSave: (v: Record<string, FVal>, changed: string[]) => Promise<string | null>; onClose: () => void }) {
   const init = () => Object.fromEntries(fields.filter(f => f.kind !== 'button').map(f => [f.key, f.value ?? (f.kind === 'tick' ? false : f.kind === 'days' || f.kind === 'multi' ? [] : '')])) as Record<string, FVal>
@@ -1037,7 +1037,8 @@ export function FormSheet({ title, fields, onSave, onClose }: { title: string; f
                     {f.kind === 'area' ? <textarea value={String(v[f.key] ?? '')} onChange={e => setV(x => ({ ...x, [f.key]: e.target.value }))} rows={3} className={inp} />
                       : f.kind === 'select' ? <select value={String(v[f.key] ?? '')} onChange={e => setV(x => ({ ...x, [f.key]: e.target.value }))} className={inp}>{(f.options ?? []).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
                       : f.kind === 'days' || f.kind === 'multi' ? <div className="mt-0.5 flex flex-wrap gap-1">{(f.options ?? []).map(([k, l]) => { const on = ((v[f.key] as string[]) ?? []).includes(k); return <button key={k} type="button" aria-pressed={on} onClick={() => flip(f.key, k)} className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${on ? 'border-blue-500 bg-blue-50 text-blue-900' : 'border-gray-300 text-gray-600'}`}>{l}</button> })}</div>
-                      : <input type={f.kind === 'text' ? 'text' : f.kind} inputMode={f.kind === 'number' ? 'decimal' : undefined} value={String(v[f.key] ?? '')} onChange={e => setV(x => ({ ...x, [f.key]: e.target.value }))} className={inp} />}
+                      : <input type={f.kind === 'text' ? 'text' : f.kind} inputMode={f.kind === 'number' ? 'decimal' : undefined} list={f.list ? `fs-${f.key}` : undefined} value={String(v[f.key] ?? '')} onChange={e => setV(x => ({ ...x, [f.key]: e.target.value }))} className={inp} />}
+                    {f.list ? <datalist id={`fs-${f.key}`}>{f.list.map(o => <option key={o} value={o} />)}</datalist> : null}
                     {f.hint ? <span className="block text-[11px] text-gray-500">{f.hint}</span> : null}
                   </>}
             </div>))}

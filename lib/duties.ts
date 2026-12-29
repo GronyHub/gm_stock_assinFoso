@@ -102,7 +102,7 @@ export async function personalDuties(): Promise<Duty[]> {
     // Each assigned to-do is its own row (15 Dec 2026; it used to be one "Tasks assigned" row with a count), so it reads like every other task.
     // A one-off to-do due today has its own tile (otherDuties), so it is not listed here too. App tasks (the app's own build list for the owner)
     // are not shop work: they are on Guide > App tasks.
-    const r = await sql`SELECT id, LOWER(assigned_to) AS p, title, notes, substr(due_date::text, 1, 10) AS due, due_time, (SELECT name FROM properties WHERE id = custom_tasks.property_id) AS prop FROM custom_tasks WHERE assigned_to IS NOT NULL AND NOT COALESCE(done, false)
+    const r = await sql`SELECT id, LOWER(assigned_to) AS p, title, notes, substr(due_date::text, 1, 10) AS due, due_time, vendor, (SELECT COALESCE(NULLIF(TRIM(e.description), ''), p.name) FROM properties p LEFT JOIN expenses e ON e.id = p.expense_id WHERE p.id = custom_tasks.property_id) AS prop FROM custom_tasks WHERE assigned_to IS NOT NULL AND NOT COALESCE(done, false)
       AND COALESCE(task_type, '') <> 'App task' AND (due_date IS NULL OR substr(due_date::text, 1, 10) <= ${todayKey})
       AND NOT (COALESCE(submenu, '') = 'To do' AND substr(due_date::text, 1, 10) = ${todayKey}) ORDER BY due_date NULLS LAST, id LIMIT 300`
     for (const x of r) {
@@ -110,7 +110,7 @@ export async function personalDuties(): Promise<Duty[]> {
       // A task with a time (for example a property task for Friday 2pm) is late once that time has passed; one for a later day waits.
       const late = (!!x.due && String(x.due) < todayKey) || (!!x.due && String(x.due) === todayKey && !!hm && hm <= nowHm)
       out.push({ ...mk('mytasks', String(x.p), 1, late, ''), key: `s:mytask:${String(x.p)}:${x.id}`, title: `${x.prop ? `${String(x.prop)}: ` : ''}${String(x.title)}`, typeLabel: x.prop ? 'Property task' : 'To-do', mgr: false, time: hm,
-        detail: `${x.notes ? String(x.notes).slice(0, 300) : 'A to-do given to them.'}${x.due ? ` Due ${x.due}${hm ? ` at ${hm}` : ''}.` : ''}` })
+        detail: `${x.notes ? String(x.notes).slice(0, 300) : 'A to-do given to them.'}${x.vendor ? ` With: ${x.vendor}.` : ''}${x.due ? ` Due ${x.due}${hm ? ` at ${hm}` : ''}.` : ''}` })
     }
   } catch { /* leave out */ }
   try { const r = await sql`SELECT staff AS p, COUNT(*)::int AS n FROM staff_queries WHERE status = 'open' GROUP BY 1`; for (const x of r) if (num(x.n) > 0) out.push(mk('queries', String(x.p), num(x.n), true)) } catch { /* leave out */ }

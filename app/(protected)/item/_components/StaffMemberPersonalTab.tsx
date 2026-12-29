@@ -81,9 +81,9 @@ export default function StaffMemberPersonalTab({
           <div className="space-y-2">
             {tasksData.map((task: any) => (
               <div key={task.id} className="border border-gray-200 rounded-lg p-3 bg-gray-50">
-                <div className="font-medium text-gray-900">{task.title}</div>
+                <div className="font-medium text-gray-900">{task.property_name ? `${task.property_name}: ` : ''}{task.title}{task.vendor ? ` (${task.vendor})` : ''}</div>
                 {task.notes && <div className="text-sm text-gray-600 mt-1">{task.notes}</div>}
-                {task.due_date && <div className="text-xs text-gray-500 mt-1">Due: {task.due_date}</div>}
+                {task.due_date && <div className="text-xs text-gray-500 mt-1">Due: {String(task.due_date).slice(0, 10)}{task.due_time ? ` at ${task.due_time}` : ''}</div>}
                 <div className="flex items-center gap-2 mt-2">
                   <input type="checkbox" checked={!!task.done} disabled={!isSelf && !canManage} className="w-5 h-5" onChange={() => {
                     setTasksData(prev => prev.map((x: any) => x.id === task.id ? { ...x, done: !x.done } : x))

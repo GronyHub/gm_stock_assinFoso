@@ -38,14 +38,17 @@ export default function DuePrompt() {
   const next = () => { setList(l => l.slice(1)); setWhy(''); setNotReq(false); setErr('') }
   async function record(value: 'Done' | 'Not done', note?: string) {
     setBusy(true); setErr('')
-    const r = await fetch('/api/daily-checks/tap', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tile_id: cur.id, value, note }) })
+    const r = cur.kind === 'property'
+      ? await fetch('/api/property-tasks', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: -cur.id, done: true }) })   // a task of one property
+      : await fetch('/api/daily-checks/tap', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tile_id: cur.id, value, note }) })
     const d = await r.json().catch(() => ({}))
     setBusy(false)
     if (!r.ok) { setErr(d.error ?? 'Could not save.'); return }
+    if (cur.kind === 'property') window.dispatchEvent(new Event('my-day-changed'))
     mark('done'); next()
   }
   const open = () => { mark(`snooze:${Date.now() + SNOOZE_MIN * 60000}`); const p = `/todo?tile=${cur.id}`; if (window.parent !== window) window.parent.postMessage({ type: 'open-path', path: p }, window.location.origin); else window.location.href = p; next() }
-  const simple = cur.kind === 'tap'
+  const simple = cur.kind === 'tap' || cur.kind === 'property'
   return (
     <div className="fixed inset-x-2 top-2 z-[88] mx-auto max-w-md space-y-2 rounded-2xl border-2 border-amber-400 bg-white p-3 shadow-xl print:hidden" role="alertdialog">
       <p className="text-[12px] font-extrabold uppercase tracking-wide text-amber-700">It&apos;s time{cur.time ? ` · ${cur.time}` : ''}{list.length > 1 ? ` · ${list.length - 1} more after this` : ''}</p>
@@ -55,7 +58,7 @@ export default function DuePrompt() {
           {simple
             ? <label className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-green-600 py-2 text-sm font-bold text-white"><input type="checkbox" disabled={busy} onChange={() => void record('Done')} className="h-5 w-5" />Done</label>
             : <button type="button" onClick={open} className="flex-1 rounded-xl bg-green-600 py-2 text-sm font-bold text-white">Open it</button>}
-          <button type="button" onClick={() => setNotReq(true)} className="rounded-xl bg-gray-200 px-3 py-2 text-sm font-bold text-gray-800">Not required</button>
+          {cur.kind !== 'property' && <button type="button" onClick={() => setNotReq(true)} className="rounded-xl bg-gray-200 px-3 py-2 text-sm font-bold text-gray-800">Not required</button>}
           <button type="button" onClick={() => { mark(`snooze:${Date.now() + SNOOZE_MIN * 60000}`); next() }} className="rounded-xl bg-white px-3 py-2 text-sm font-bold text-gray-600 ring-1 ring-gray-300">In {SNOOZE_MIN} min</button>
         </div>
       ) : (

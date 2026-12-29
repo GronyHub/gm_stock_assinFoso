@@ -6,8 +6,7 @@ import { c0, c2, dash, dropJson, how, useJson, InlineField, patchRecord } from '
 import { useSession } from 'next-auth/react'
 import { isOwnerLevel } from '@/lib/roles'
 import PropertyCheckSheet from './PropertyCheckSheet'
-import { FormSheet } from './ListEngine'
-import { ACTIVE_STAFF, staffLabel } from '@/lib/staffList'
+import PropertyTasks from './PropertyTasks'
 
 // Properties: the equipment the shop owns, on the shared list engine. Date bought first, then the property's name. Everyone can see it and keep its state up to date
 // (status, available, working, where, why); what it cost is shown. The money side (the expense that bought it) lives in Expenses, so nothing is repeated here.
@@ -17,8 +16,9 @@ type Prop = {
   property_status: string | null; property_type: string | null; availability: string | null; working: string | null; location: string | null
   not_working_reason: string | null; not_available_reason: string | null; stock_use?: boolean; avail_checked_at?: string | null; working_checked_at?: string | null; expense_account?: string | null; expense_description?: string | null
   last_check_at?: string | null; last_check_by?: string | null; last_check_result?: string | null; last_check_photo?: string | null; last_check_note?: string | null
+  open_tasks?: number; next_due?: string | null; next_task?: string | null; coming_back?: boolean
 }
-type Row = { key: string; date: string; name: string; type: string; cost: number | null; via: Prop['acquired_via']; prec: string; status: string; avail: string; working: string; location: string; reason: string; stockUse: boolean; availDue: boolean; workDue: boolean; availChk: string; workChk: string; isTotal?: boolean; n?: number; raw?: Prop; chkAt?: string; chkBy?: string; chkRes?: string; chkLate?: boolean }
+type Row = { key: string; date: string; name: string; type: string; cost: number | null; via: Prop['acquired_via']; prec: string; status: string; avail: string; working: string; location: string; reason: string; stockUse: boolean; availDue: boolean; workDue: boolean; availChk: string; workChk: string; isTotal?: boolean; n?: number; raw?: Prop; chkAt?: string; chkBy?: string; chkRes?: string; chkLate?: boolean; out?: boolean; tasks?: number; nextDue?: string; nextTask?: string }
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const dayLabel = (iso: string) => { if (!iso) return '—'; const d = new Date(iso.slice(0, 10) + 'T00:00:00Z'); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]} '${String(d.getUTCFullYear()).slice(2)}` }
 const dateLabel = (iso: string, prec?: string | null) => { if (!iso) return 'Unknown'; const d = new Date(iso.slice(0, 10) + 'T00:00:00Z'); return prec === 'year' ? `about ${d.getUTCFullYear()}` : prec === 'month' ? `about ${MON[d.getUTCMonth()]} '${String(d.getUTCFullYear()).slice(2)}` : dayLabel(iso) }
@@ -47,6 +47,9 @@ const COLS: Record<string, EngineCol<Row>> = {
   workchk: { label: 'Working confirmed', w: 98, tip: 'When someone last confirmed whether it works (every Thursday)', render: r => (r.isTotal ? null : r.raw && r.workDue ? <InlineField kind="button" label="✓ Works" save={() => savePropRow(r, { confirm: 'working' })} /> : chkLabel(r.workChk, r.workDue)), sort: r => (r.isTotal ? null : r.workChk) },
   check: { label: 'Last check', w: 96, align: 'left', tip: 'The last check of this property: OK or Faulty, when and by whom. Tap to check it now, with a note and a photo.', render: r => (r.isTotal || !r.raw ? null : <button type="button" onClick={e => { e.stopPropagation(); r.raw && setChkFor(r.raw) }} className="!min-h-0 !min-w-0 block w-full truncate rounded px-0.5 text-left text-[11px] font-semibold">{r.chkAt ? <span className={r.chkRes === 'faulty' ? 'text-red-700' : 'text-emerald-700'}>{r.chkRes === 'faulty' ? '⚠ Faulty' : '✓ OK'} · {dayLabel(r.chkAt)}</span> : <span className="text-blue-700 underline">Check it</span>}</button>), sort: r => (r.isTotal ? null : r.chkAt ?? '') },
   chkby: { align: 'left', label: 'Checked by', w: 70, tip: 'Who made the last check', render: r => (r.isTotal ? null : r.chkBy ? <span className="block truncate text-gray-700">{r.chkBy}</span> : dash), sort: r => (r.isTotal ? null : r.chkBy ?? '') },
+  tasks: { label: 'Tasks', w: 50, tip: 'How many one-off tasks are open for this property. Tap the property to see them.', render: r => (r.isTotal ? null : r.tasks ? <span className={`font-bold ${taskLate(r.nextDue ?? '') ? 'text-red-600' : 'text-blue-700'}`}>{r.tasks}</span> : dash), sort: r => (r.isTotal ? null : r.tasks ?? 0) },
+  nexttask: { align: 'left', label: 'Next task', w: 130, tip: 'The open task that is due first', render: r => (r.isTotal ? null : r.nextTask ? <span className="block truncate text-gray-800">{r.nextTask}</span> : dash), sort: r => (r.isTotal ? null : (r.nextTask ?? '').toLowerCase()) },
+  taskdue: { label: 'Task due', w: 86, tip: 'When the next task is due. Red: late.', render: r => (r.isTotal ? null : r.nextDue ? <span className={taskLate(r.nextDue) ? 'font-bold text-red-600' : 'text-gray-700'}>{dayLabel(r.nextDue.slice(0, 10))}{r.nextDue.length > 10 ? ` ${r.nextDue.slice(11)}` : ''}</span> : dash), sort: r => (r.isTotal ? null : r.nextDue ?? '') },
   availdue: { label: 'Avail. due', w: 62, tip: 'Fix task: availability not confirmed since Thursday', render: r => (r.isTotal ? null : flagCell(r.availDue, 'text-orange-600')) },
   workdue: { label: 'Working due', w: 68, tip: 'Fix task: working / repair not confirmed since Thursday', render: r => (r.isTotal ? null : flagCell(r.workDue, 'text-orange-600')) },
   notype: { label: 'Type', w: 52, tip: 'Fix task: no type', render: r => (r.isTotal ? null : flagCell(!r.type)) },
@@ -57,6 +60,8 @@ const COLS: Record<string, EngineCol<Row>> = {
 // Every Thursday staff confirm whether each property is available, and whether it works or needs repair. The week starts on Thursday: a property is due until someone confirms it.
 const thursdayStart = () => { const d = new Date(); d.setUTCHours(0, 0, 0, 0); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() - 4 + 7) % 7)); return d.getTime() }
 const isDue = (chk: string | null | undefined, acquired: string | null) => { const t = thursdayStart(); if (acquired && new Date(String(acquired).slice(0, 10) + 'T00:00:00Z').getTime() >= t) return false; return !chk || new Date(chk).getTime() < t }
+const isOut = (p: Prop) => p.availability === 'not_available' && !!p.coming_back
+const taskLate = (d: string) => { const n = new Date().toISOString(); return !!d && (d.slice(0, 10) < n.slice(0, 10) || (d.slice(0, 10) === n.slice(0, 10) && d.length > 10 && d.slice(11) <= n.slice(11, 16))) }
 const chkLabel = (chk: string, due: boolean) => (!chk ? <span className="font-bold text-red-600">never</span> : <span className={due ? 'font-semibold text-orange-600' : 'text-emerald-700'}>{dayLabel(chk)}</span>)
 const noReason = (r: Row) => (r.avail === 'not_available' || r.working === 'not_working') && !r.reason
 const PAGES: EnginePage[] = [
@@ -65,6 +70,7 @@ const PAGES: EnginePage[] = [
   { title: 'Where did it come from?', line: 'How we got it and how long ago.', keys: ['origin', 'owned'], how: [how('Origin', 'Bought: paid for with an expense (see it in Expenses). GMC stock: taken from the shop stock.'), how('Owned', 'How long we have had it.')] },
   { title: 'Confirmed this week?', line: 'Every Thursday: still here? working?', keys: ['availchk', 'workchk'], how: [how('Avail. confirmed', 'The last time someone confirmed it is available. Orange: not yet this Thursday-week. Red: never.'), how('Working confirmed', 'The last time someone confirmed it works or needs repair.')] },
   { title: 'Checked?', line: 'Tap Check it: OK or Faulty, with a note and a photo. Every check is in the property history.', keys: ['check', 'chkby'], how: [how('Last check', 'OK or Faulty, and when. Red: faulty. Blue Check it: never checked.'), how('Checked by', 'Who made the last check.')] },
+  { title: 'Any tasks?', line: 'One-off tasks for a property. Tap it to add, tick or change one.', keys: ['tasks', 'nexttask', 'taskdue'], how: [how('Tasks', 'How many are open. Red: one is late.'), how('Next task', 'The one due first.'), how('Task due', 'When it is due.')] },
   { title: "What's wrong?", line: 'Tap a property with a ⚠ to fix it.', keys: ['availdue', 'workdue', 'notype', 'noavail', 'noloc', 'noreason'], how: [how('Avail. due', 'Nobody has confirmed it is available since Thursday.'), how('Working due', 'Nobody has confirmed whether it works since Thursday.'), how('Type', 'No type was set.'), how('State', 'Whether it is available was never recorded.'), how('Location', 'Available, but no place is recorded.'), how('Reason', 'Away or not working, with no reason.')] },
 ]
 const fix = (title: string, line: string, keys: string[]): EnginePage => ({ title, line, keys, how: [] })
@@ -76,9 +82,11 @@ const BASE_CHIPS: EngineChip<Row>[] = [
   { key: 'noloc', level: 'flag', kind: 'flag', label: 'No location', test: r => !r.isTotal && r.avail === 'available' && !r.location, fix: fix('Available, with no location', 'Tap and record where it is kept.', ['name', 'avail', 'location']) },
   { key: 'noreason', level: 'flag', kind: 'flag', label: 'No reason', test: r => !r.isTotal && noReason(r), fix: fix('Away or not working, with no reason', 'Tap and record why.', ['name', 'avail', 'working', 'reason']) },
   { key: 'available', level: 'state', kind: 'info', label: 'Available', test: r => !r.isTotal && r.avail === 'available', fix: fix('Available', 'At the shop and ready.', ['name', 'type', 'working', 'location']) },
-  { key: 'away', level: 'state', kind: 'flag', label: 'Away', test: r => !r.isTotal && r.avail === 'not_available', fix: fix('Away', 'Not available.', ['name', 'type', 'status', 'reason']) },
+  { key: 'away', level: 'state', kind: 'flag', label: 'Away', test: r => !r.isTotal && r.avail === 'not_available' && !r.out, fix: fix('Away', 'Not available.', ['name', 'type', 'status', 'reason']) },
+  { key: 'out', level: 'state', kind: 'info', label: 'Out, coming back', test: r => !r.isTotal && !!r.out, fix: fix('Out, coming back', 'Away, with a task to bring it back.', ['name', 'reason', 'tasks', 'nexttask']) },
+  { key: 'hastask', level: 'state', kind: 'info', label: 'Open tasks', test: r => !r.isTotal && !!r.tasks, fix: fix('Properties with open tasks', 'Tap one to see, tick or change its tasks.', ['name', 'tasks', 'nexttask', 'taskdue']) },
   { key: 'notworking', level: 'state', kind: 'flag', label: 'Not working', test: r => !r.isTotal && r.working === 'not_working', fix: fix('Not working', 'Equipment that does not work.', ['name', 'type', 'location', 'reason']) },
-  { key: 'notshop', level: 'state', kind: 'flag', label: 'Not at shop', test: r => !r.isTotal && r.status !== 'at_shop', fix: fix('Not at the shop', 'Away from the shop or spoilt.', ['name', 'type', 'status', 'reason']) },
+  { key: 'notshop', level: 'state', kind: 'flag', label: 'Not at shop', test: r => !r.isTotal && r.status !== 'at_shop' && !r.out, fix: fix('Not at the shop', 'Away from the shop or spoilt.', ['name', 'type', 'status', 'reason']) },
   { key: 'bought', level: 'origin', kind: 'info', label: 'Bought', test: r => !r.isTotal && r.via === 'external_expense', fix: fix('Bought with an expense', 'Paid for with an expense.', ['name', 'type', 'cost', 'owned']) },
   { key: 'gmc', level: 'origin', kind: 'info', label: 'GMC stock', test: r => !r.isTotal && r.via === 'gmc_stock', fix: fix('Taken from GMC stock', 'Shop stock kept as equipment.', ['name', 'type', 'cost', 'owned']) },
 ]
@@ -99,9 +107,11 @@ export default function HubPropertiesList() {
     key: 'p' + p.id, date: p.acquired_date ? String(p.acquired_date).slice(0, 10) : '', name: p.expense_description?.trim() || p.name, type: p.property_type ?? '', cost: p.amount == null ? null : Number(p.amount), via: p.acquired_via, prec: p.date_precision ?? 'exact',
     status: p.property_status ?? 'at_shop', avail: p.availability ?? '', working: p.working ?? '', location: p.location ?? '', reason: p.not_working_reason ?? p.not_available_reason ?? '', stockUse: !!p.stock_use, raw: p,
     availChk: p.avail_checked_at ? String(p.avail_checked_at) : '', workChk: p.working_checked_at ? String(p.working_checked_at) : '',
-    availDue: isDue(p.avail_checked_at, p.acquired_date), workDue: isDue(p.working_checked_at, p.acquired_date),
+    // Out of the shop with a task to bring it back: that task chases it, so the Thursday checks, Not checked and Away do not.
+    out: isOut(p), tasks: p.open_tasks ?? 0, nextDue: p.next_due?.trim() ?? '', nextTask: p.next_task ?? '',
+    availDue: !isOut(p) && isDue(p.avail_checked_at, p.acquired_date), workDue: !isOut(p) && isDue(p.working_checked_at, p.acquired_date),
     chkAt: p.last_check_at ? String(p.last_check_at) : '', chkBy: p.last_check_by ?? '', chkRes: p.last_check_result ?? '',
-    chkLate: (() => { const t = p.last_check_at ? new Date(String(p.last_check_at)).getTime() : p.acquired_date ? new Date(String(p.acquired_date).slice(0, 10) + 'T00:00:00Z').getTime() : 0; return Date.now() - t > notCheckedDays * 86400000 })(),
+    chkLate: !isOut(p) && (() => { const t = p.last_check_at ? new Date(String(p.last_check_at)).getTime() : p.acquired_date ? new Date(String(p.acquired_date).slice(0, 10) + 'T00:00:00Z').getTime() : 0; return Date.now() - t > notCheckedDays * 86400000 })(),
   })), [all, showStock, notCheckedDays])
   const chips = useMemo(() => {
     const kinds = new Map<string, number>()
@@ -131,7 +141,7 @@ export default function HubPropertiesList() {
         emptyText={loading ? 'Loading…' : 'No properties match.'} />
       {adding && <NewPropertySheet onClose={() => setAdding(false)} onSaved={() => { dropJson('/api/properties'); dropJson('/api/expenses'); setAdding(false); reload() }} />}
       {chk && <PropertyCheckSheet p={{ ...chk, name: chk.expense_description?.trim() || chk.name }} onClose={() => setChk(null)} onSaved={() => { dropJson('/api/properties'); setChk(null); reload() }} />}
-      {sel && <PropertySheet p={sel} onClose={() => setSel(null)} onSaved={() => { dropJson('/api/properties'); dropJson('/api/expenses'); setSel(null); reload() }} />}
+      {sel && <PropertySheet key={sel.id} p={sel} onChanged={() => { dropJson('/api/properties'); reload() }} onClose={() => setSel(null)} onSaved={() => { dropJson('/api/properties'); dropJson('/api/expenses'); setSel(null); reload() }} />}
     </>
   )
 }
@@ -147,7 +157,7 @@ const KIND: Record<string, { label: string; tone: string }> = {
 }
 const NOTE_KINDS = ['note', 'repair_sent', 'repaired', 'moved', 'lost', 'found', 'sold']
 const when = (iso: string) => { const d = new Date(iso); return `${d.getDate()} ${MON[d.getMonth()]} '${String(d.getFullYear()).slice(2)}, ${d.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }).replace(' ', '')}` }
-function PropertySheet({ p, onClose, onSaved }: { p: Prop; onClose: () => void; onSaved: () => void }) {
+function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: () => void; onSaved: () => void; onChanged: () => void }) {
   usePropertyTypes()   // re-draws when the shop's list of types changes
   const [type, setType] = useState(p.property_type ?? '')
   const [status, setStatus] = useState(p.property_status ?? 'at_shop')
@@ -164,7 +174,6 @@ function PropertySheet({ p, onClose, onSaved }: { p: Prop; onClose: () => void; 
   const [events, setEvents] = useState<Ev[] | null>(null)
   const [noteKind, setNoteKind] = useState('note')
   const [note, setNote] = useState('')
-  const [taskOpen, setTaskOpen] = useState(false)
   const loadEvents = () => { fetch(`/api/properties/${p.id}/events`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : [])).then(d => setEvents(Array.isArray(d) ? d : [])).catch(() => setEvents([])) }
   useEffect(loadEvents, [p.id]) // eslint-disable-line react-hooks/exhaustive-deps
   async function patch(body: Record<string, unknown>, after: () => void) {
@@ -274,21 +283,7 @@ function PropertySheet({ p, onClose, onSaved }: { p: Prop; onClose: () => void; 
         </label>
         {err && <p className="text-center text-sm font-medium text-red-600">{err}</p>}
         <button type="button" disabled={busy} onClick={save} className="w-full rounded-xl bg-purple-600 py-4 text-base font-semibold text-white disabled:opacity-40">{busy ? 'Saving…' : 'Save'}</button>
-        {taskOpen && <FormSheet title={`Task for ${p.name}`} onClose={() => setTaskOpen(false)}
-          fields={[
-            { key: 'title', label: 'What to do', kind: 'text', hint: 'For example: Call Dela to come and fix it' },
-            { key: 'who', label: 'Who does it', kind: 'select', value: ACTIVE_STAFF[0], options: ACTIVE_STAFF.map(n => [n, staffLabel(n)] as [string, string]) },
-            { key: 'day', label: 'Day', kind: 'date', value: new Date().toISOString().slice(0, 10) },
-            { key: 'time', label: 'Time (optional)', kind: 'time' },
-            { key: 'notes', label: 'Notes (optional)', kind: 'area' },
-          ]}
-          onSave={async v => {
-            const title = String(v.title ?? '').trim()
-            if (title.length < 3) return 'Write what to do.'
-            const r = await fetch('/api/tasks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, notes: String(v.notes ?? ''), due_date: String(v.day ?? '') || null, due_time: String(v.time ?? '') || null, assigned_to: String(v.who ?? ''), submenu: 'Properties', task_type: 'Property task', property_id: p.id }) }).catch(() => null)
-            if (!r || !r.ok) return 'Could not save the task.'
-            setTaskOpen(false); loadEvents(); return null
-          }} />}
+        <PropertyTasks id={p.id} name={p.expense_description?.trim() || p.name} onChanged={() => { loadEvents(); onChanged() }} onStateChanged={onSaved} />
         <div className="space-y-2 border-t border-gray-200 pt-3">
           <p className="text-sm font-bold text-gray-900">History</p>
           <div className="space-y-2 rounded-xl bg-gray-50 p-3">
@@ -297,7 +292,6 @@ function PropertySheet({ p, onClose, onSaved }: { p: Prop; onClose: () => void; 
             </div>
             <textarea value={note} onChange={e => setNote(e.target.value)} rows={2} placeholder="What happened to it? For example: sent to the repair shop, ink tank replaced…" className={box} />
             <button type="button" disabled={busy || note.trim().length < 3} onClick={() => void addNote()} className="w-full rounded-xl bg-slate-800 py-2.5 text-[15px] font-bold text-white disabled:opacity-40">Add to its history</button>
-            <button type="button" onClick={() => setTaskOpen(true)} className="w-full rounded-xl border border-violet-600 bg-violet-50 py-2.5 text-[15px] font-bold text-violet-900">＋ Task for this property</button>
           </div>
           <ul className="space-y-1.5">
             {events === null && <li className="text-sm text-gray-400">Loading…</li>}
