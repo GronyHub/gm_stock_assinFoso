@@ -8,6 +8,7 @@ import { useSession } from 'next-auth/react'
 import { isOwnerLevel } from '@/lib/roles'
 import PropertyCheckSheet from './PropertyCheckSheet'
 import PropertyLeaveOutSheet from './PropertyLeaveOutSheet'
+import { TypeFilterSheet, AccountsSheet } from './PropertyFilterSheets'
 import { byGroupOrName, isLeftOut } from '@/lib/propertyLeaveOut'
 import PropertyTasks from './PropertyTasks'
 
@@ -113,8 +114,9 @@ export default function HubPropertiesList() {
   const all = useMemo(() => (Array.isArray(data) ? data : []), [data])
   const lo = propertyLeaveOutNow()
   const [picking, setPicking] = useState(false)
+  const [typeF, setTypeF] = useState(''), [acctF, setAcctF] = useState(''), [typeSheet, setTypeSheet] = useState(false), [acctSheet, setAcctSheet] = useState(false)
   const stockCount = all.filter(p => isLeftOut(p, lo)).length
-  const rows: Row[] = useMemo(() => all.filter(p => showStock || !isLeftOut(p, lo)).map((p): Row => ({
+  const rows: Row[] = useMemo(() => all.filter(p => (showStock || !isLeftOut(p, lo)) && (!typeF || p.property_type === typeF) && (!acctF || (p.expense_account ?? '') === acctF)).map((p): Row => ({
     key: 'p' + p.id, date: p.acquired_date ? String(p.acquired_date).slice(0, 10) : '', name: p.expense_description?.trim() || p.name, type: p.property_type ?? '', acct: p.expense_account ?? '', cost: p.amount == null ? null : Number(p.amount), via: p.acquired_via, prec: p.date_precision ?? 'exact',
     status: p.property_status ?? 'at_shop', avail: p.availability ?? '', working: p.working ?? '', location: p.location ?? '', reason: p.not_working_reason ?? p.not_available_reason ?? '', stockUse: isLeftOut(p, lo), raw: p,
     availChk: p.avail_checked_at ? String(p.avail_checked_at) : '', workChk: p.working_checked_at ? String(p.working_checked_at) : '',
@@ -123,7 +125,7 @@ export default function HubPropertiesList() {
     availDue: !isOut(p) && !isSpace(p) && isDue(p.avail_checked_at, p.acquired_date), workDue: !isOut(p) && !isSpace(p) && isDue(p.working_checked_at, p.acquired_date),
     chkAt: p.last_check_at ? String(p.last_check_at) : '', chkBy: p.last_check_by ?? '', chkRes: p.last_check_result ?? '',
     kinds: kindState(p, set, notCheckedDays), chkLate: !isOut(p) && kindState(p, set, notCheckedDays).some(x => x.late),
-  })), [all, showStock, notCheckedDays, set, lo])
+  })), [all, showStock, notCheckedDays, set, lo, typeF, acctF])
   const chips = useMemo(() => {
     const kinds = new Map<string, number>()
     for (const p of all) if (p.property_type && (showStock || !isLeftOut(p, lo))) kinds.set(p.property_type, (kinds.get(p.property_type) ?? 0) + 1)
@@ -143,16 +145,20 @@ export default function HubPropertiesList() {
     <button type="button" onClick={() => setShowStock(v => !v)} aria-pressed={showStock} className={`chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold ${showStock ? 'bg-white text-slate-800' : 'text-white'}`}>Left out {stockCount}</button>
   )
   const groupsBtn = canEditPropertyTypesNow() ? <button type="button" onClick={() => setPicking(true)} aria-label="Choose what is not a property" title="Choose the item groups and names that are not properties" className="chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">⚙</button> : null
+  const typeCounts = useMemo(() => { const m = new Map<string, number>(); for (const p of all) if (p.property_type && (showStock || !isLeftOut(p, lo))) m.set(p.property_type, (m.get(p.property_type) ?? 0) + 1); return Array.from(m.entries()).sort((a, b) => a[0].localeCompare(b[0])) }, [all, showStock, lo])
+  const filterBtn = (on: boolean, label: string, onClick: () => void) => <button type="button" onClick={onClick} aria-pressed={on} className={`chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold ${on ? 'bg-white text-slate-800' : 'text-white'}`}>{label}</button>
   const addBtn = <button type="button" onClick={() => setAdding(true)} className="chip-sm shrink-0 rounded-full bg-green-500 px-2.5 py-0.5 text-[11px] font-bold text-white">＋ Property</button>
   return (
     <>
       <div className="list-compact"><ListEngine<Row> lawsArea="properties" searchText={r => `${r.name} ${r.type} ${r.location} ${r.status} ${r.avail} ${r.working} ${r.reason}`} persistKey="properties" fixDays={k => (k === 'notchecked' ? { value: notCheckedDays, def: 30 } : undefined)} rows={rows} rowKey={r => r.key} leftHeader="Date bought" leftWidth={68} frozen={["name"]} leftSort={r => (r.isTotal ? '' : r.date)}
-        leftCell={leftCell} cols={COLS} pages={PAGES} chips={chips} levelLabels={{ flag: 'FLAGS', state: 'STATE', origin: 'ORIGIN', type: 'TYPE', check: 'CHECKED FOR' }} totalOf={totalOf} titleExtra={<span className="flex shrink-0 items-center gap-1">{addBtn}{pill}{groupsBtn}</span>}
+        leftCell={leftCell} cols={COLS} pages={PAGES} chips={chips} levelLabels={{ flag: 'FLAGS', state: 'STATE', origin: 'ORIGIN', type: 'TYPE', check: 'CHECKED FOR' }} totalOf={totalOf} titleExtra={<span className="flex shrink-0 items-center gap-1">{addBtn}{pill}{filterBtn(!!typeF, typeF ? `Type: ${typeF}` : 'Type ▾', () => setTypeSheet(true))}{filterBtn(!!acctF, acctF ? `Account: ${acctF}` : 'Accounts ▾', () => setAcctSheet(true))}{groupsBtn}</span>}
         onRowClick={r => { if (!r.isTotal && r.raw) setSel(r.raw) }}
         rowFill={r => (r.isTotal ? 'bg-amber-50 font-bold' : r.stockUse ? 'bg-gray-50' : undefined)}
         edgeClass={r => (r.isTotal ? 'border-l-transparent' : !r.type || noReason(r) || r.availDue || r.workDue ? 'border-l-orange-400' : r.status !== 'at_shop' || r.avail === 'not_available' || r.working === 'not_working' ? 'border-l-red-400' : 'border-l-transparent')}
         emptyText={loading ? 'Loading…' : failed ? 'The list could not be loaded. Close the page and open it again; if it stays, tell Grony.' : 'No properties match.'} />
       </div>
+      {typeSheet && <TypeFilterSheet counts={typeCounts} value={typeF} onPick={t => { setTypeF(t); setTypeSheet(false) }} onClose={() => setTypeSheet(false)} />}
+      {acctSheet && <AccountsSheet value={acctF} onPick={a => { setAcctF(a); setAcctSheet(false) }} onChanged={() => { dropJson('/api/properties'); reload() }} onClose={() => setAcctSheet(false)} />}
       {picking && <PropertyLeaveOutSheet all={all} value={lo} onClose={() => { dropJson('/api/properties?left_out_expenses=1'); setPicking(false) }} />}
       {adding && <NewPropertySheet onClose={() => setAdding(false)} onSaved={() => { dropJson('/api/properties'); dropJson('/api/expenses'); setAdding(false); reload() }} />}
       {chk && <PropertyCheckSheet kinds={kindsFor(set, chk.property_type, chk.check_kinds)} kindChecks={chk.kind_checks ?? {}} p={{ ...chk, name: chk.expense_description?.trim() || chk.name }} onClose={() => setChk(null)} onSaved={() => { dropJson('/api/properties'); setChk(null); reload() }} />}
