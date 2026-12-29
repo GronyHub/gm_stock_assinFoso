@@ -1,6 +1,7 @@
 'use client'
 import { useMemo, useState } from 'react'
 import { dropJson, useJson } from '../item/_hub/HubListKit'
+import ExpenseHistory from '../item/_hub/ExpenseHistory'
 
 // One short form for adding an expense or changing one: amount, account (an existing one, or a new one), what it was for, who was paid, the date,
 // and (only for equipment) its kind, whether it is available, and where it is kept.
@@ -150,6 +151,7 @@ export default function ExpenseForm({ expense, template, onSaved, onCancel, onRe
           <input value={relWhy} onChange={e => setRelWhy(e.target.value)} placeholder="Why is it related?" className={box} />
         </>)}
       </div>
+      {editing && expense && <ExpenseHistory expenseId={expense.id} />}
       {editing && expense && (expense.entered_by || expense.source_sheet || expense.source) && (
         <p className="text-center text-xs text-gray-500">Entered by {expense.entered_by || 'unknown'} · source {expense.source_sheet ?? expense.source ?? 'app'}</p>
       )}

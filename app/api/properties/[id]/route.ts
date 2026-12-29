@@ -34,6 +34,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     notAvailableReason?: string | null
     stock_use?: boolean
     keep_in_list?: boolean            // show it whatever its item group or name says
+    photo_url?: string | null         // a photo of the property (anyone who can see it)
     name?: string                     // the property's name (owner and Joe): on its expense when it has one
     account?: string | null           // the account: the expense's account, or the property's own when it has no expense (owner and Joe)
     check_kinds?: string[] | null     // the kinds of check of this one property; null = the ones of its type (owner and Joe)
@@ -56,6 +57,13 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   if (body.check_kinds !== undefined && !isOwnerLevel(session.user as never)) return badRequest('Only the owner or Joe chooses what is checked.')
 
   try {
+    if (body.photo_url !== undefined) {
+      await sql`ALTER TABLE properties ADD COLUMN IF NOT EXISTS photo_url TEXT`.catch(() => {})
+      const u = typeof body.photo_url === 'string' && body.photo_url ? body.photo_url.slice(0, 500) : null
+      await sql`UPDATE properties SET photo_url = ${u}, updated_at = NOW() WHERE id = ${Number(id)}`
+      await sql`INSERT INTO property_events (property_id, kind, note, by) VALUES (${Number(id)}, 'note', ${u ? 'Photo added' : 'Photo removed'}, ${getActorName(session)})`
+      return success({ ok: true })
+    }
     if (body.name !== undefined) {
       const nm = String(body.name ?? '').trim().replace(/\s+/g, ' ').slice(0, 200)
       if (nm.length < 2) return badRequest('Write the name.')
