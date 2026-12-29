@@ -179,6 +179,11 @@ const KIND: Record<string, { label: string; tone: string }> = {
 }
 const NOTE_KINDS = ['note', 'repair_sent', 'repaired', 'moved', 'lost', 'found', 'sold']
 const when = (iso: string) => { const d = new Date(iso); return `${d.getDate()} ${MON[d.getMonth()]} '${String(d.getFullYear()).slice(2)}, ${d.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }).replace(' ', '')}` }
+const rowIn = 'min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 py-1 text-[14px] text-gray-900 disabled:bg-gray-50 disabled:text-gray-500'
+// One setting per row: its name on the left, its box on the right, so all of them show at once.
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return <div className="flex items-center gap-2 px-2.5 py-1.5"><span className="w-[84px] shrink-0 text-[13px] font-semibold text-gray-700">{label}</span><div className="flex min-w-0 flex-1 items-center gap-1.5">{children}</div></div>
+}
 function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: () => void; onSaved: () => void; onChanged: () => void }) {
   usePropertyTypes()   // re-draws when the shop's list of types changes
   const [type, setType] = useState(p.property_type ?? '')
@@ -190,6 +195,9 @@ function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: (
   const [whyAway, setWhyAway] = useState(p.not_available_reason ?? '')
   const [stock, setStock] = useState(!!p.stock_use)
   const [keep, setKeep] = useState(!!p.keep_in_list)
+  const [acct, setAcct] = useState(p.expense_account ?? '')
+  const [accountNames, setAccountNames] = useState<string[]>([])
+  useEffect(() => { fetch('/api/property-accounts', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { if (j) setAccountNames(Array.from(new Set([...(j.accounts ?? []).map((x: { name: string }) => x.name), ...(j.listed ?? [])])).sort()) }).catch(() => {}) }, [])
   const groupOut = byGroupOrName(p, propertyLeaveOutNow())   // its group or name is left out of the list
   const [dPrec, setDPrec] = useState<'exact' | 'month' | 'year' | 'unknown'>((p.date_precision as 'exact') || 'exact')
   const [dVal, setDVal] = useState(p.acquired_date ? String(p.acquired_date).slice(0, p.date_precision === 'month' ? 7 : p.date_precision === 'year' ? 4 : 10) : '')
@@ -255,63 +263,58 @@ function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: (
           <div className="mb-1.5 flex flex-wrap gap-1.5">{([['exact', 'Exact date'], ['month', 'About a month'], ['year', 'About a year'], ['unknown', "Don't know"]] as ['exact' | 'month' | 'year' | 'unknown', string][]).map(([k, l]) => <button key={k} type="button" onClick={() => { setDPrec(k); setDVal('') }} aria-pressed={dPrec === k} className={`rounded-full px-3 py-1 text-[13px] font-semibold ${dPrec === k ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'}`}>{l}</button>)}</div>
           {dPrec !== 'unknown' && <input type={dPrec === 'exact' ? 'date' : dPrec === 'month' ? 'month' : 'number'} value={dVal} onChange={e => setDVal(e.target.value)} className={box} />}
         </div>}
-        <div>
-          <label className={lab}>Type</label>
-          <select value={type} onChange={e => { const v = e.target.value; if (v === NEW_TYPE) void addPropertyType().then(t => { if (t) setType(t) }); else setType(v) }} className={box}>
-            <option value="">What kind?</option>
-            {(type && !propertyTypesNow().includes(type) ? [type, ...propertyTypesNow()] : propertyTypesNow()).map(t => <option key={t} value={t}>{t}</option>)}
-            {canEditPropertyTypesNow() && <option value={NEW_TYPE}>+ New type…</option>}
-          </select>
-        </div>
-        {!space && <>
-        <div>
-          <label className={lab}>Status</label>
-          <select value={status} onChange={e => setStatus(e.target.value)} className={box}>
-            <option value="at_shop">At the shop</option><option value="not_at_shop">Not at the shop</option><option value="spoilt">Spoilt</option>
-          </select>
-        </div>
-        <div>
-          <label className={lab}>Available?</label>
-          <select value={avail} onChange={e => setAvail(e.target.value)} className={box}>
-            <option value="">Not recorded</option><option value="available">Available</option><option value="not_available">Not available</option>
-          </select>
-        </div>
-        {avail === 'available' && (<>
-          <div>
-            <label className={lab}>Working, or needs repair?</label>
-            <select value={working} onChange={e => setWorking(e.target.value)} className={box}>
-              <option value="">Not recorded</option><option value="working">Working</option><option value="not_working">Needs repair</option>
+        <div className="divide-y divide-gray-200 overflow-hidden rounded-xl border border-gray-200 bg-white">
+          <Row label="Type">
+            <select value={type} onChange={e => { const v = e.target.value; if (v === NEW_TYPE) void addPropertyType().then(t => { if (t) setType(t) }); else setType(v) }} className={rowIn}>
+              <option value="">What kind?</option>
+              {(type && !propertyTypesNow().includes(type) ? [type, ...propertyTypesNow()] : propertyTypesNow()).map(t => <option key={t} value={t}>{t}</option>)}
+              {canEditPropertyTypesNow() && <option value={NEW_TYPE}>+ New type…</option>}
             </select>
-          </div>
-          {working === 'not_working' && (
-            <div>
-              <label className={lab}>What is wrong with it?</label>
-              <input list="pp-nw" value={whyNW} onChange={e => setWhyNW(e.target.value)} className={box} />
+          </Row>
+          <Row label="Account">
+            <input value={acct} disabled={!canEditPropertyTypesNow()} onChange={e => setAcct(e.target.value)} onBlur={() => { if (acct.trim() && acct.trim() !== (p.expense_account ?? '')) void patch({ account: acct.trim() }, onSaved) }} list="pp-accts" placeholder="What it was bought under" className={rowIn} />
+            <datalist id="pp-accts">{accountNames.map(x => <option key={x} value={x} />)}</datalist>
+          </Row>
+          {!space && <>
+          <Row label="Status">
+            <select value={status} onChange={e => setStatus(e.target.value)} className={rowIn}>
+              <option value="at_shop">At the shop</option><option value="not_at_shop">Not at the shop</option><option value="spoilt">Spoilt</option>
+            </select>
+          </Row>
+          <Row label="Available">
+            <select value={avail} onChange={e => setAvail(e.target.value)} className={rowIn}>
+              <option value="">Not recorded</option><option value="available">Available</option><option value="not_available">Not available</option>
+            </select>
+          </Row>
+          {avail === 'available' && <>
+            <Row label="Works">
+              <select value={working} onChange={e => setWorking(e.target.value)} className={rowIn}>
+                <option value="">Not recorded</option><option value="working">Working</option><option value="not_working">Needs repair</option>
+              </select>
+            </Row>
+            {working === 'not_working' && <Row label="Wrong with it">
+              <input list="pp-nw" value={whyNW} onChange={e => setWhyNW(e.target.value)} className={rowIn} />
               <datalist id="pp-nw">{NOT_WORKING_REASONS.map(x => <option key={x} value={x} />)}</datalist>
-            </div>
-          )}
-          <div>
-            <label className={lab}>Where is it kept?</label>
-            <input list="pp-loc" value={loc} onChange={e => setLoc(e.target.value)} className={box} />
-            <datalist id="pp-loc">{LOCATIONS.map(x => <option key={x} value={x} />)}</datalist>
-          </div>
-        </>)}
-        {avail === 'not_available' && (
-          <div>
-            <label className={lab}>Why is it not available?</label>
-            <input list="pp-away" value={whyAway} onChange={e => setWhyAway(e.target.value)} className={box} />
+            </Row>}
+            <Row label="Kept at">
+              <input list="pp-loc" value={loc} onChange={e => setLoc(e.target.value)} className={rowIn} />
+              <datalist id="pp-loc">{LOCATIONS.map(x => <option key={x} value={x} />)}</datalist>
+            </Row>
+          </>}
+          {avail === 'not_available' && <Row label="Why away">
+            <input list="pp-away" value={whyAway} onChange={e => setWhyAway(e.target.value)} className={rowIn} />
             <datalist id="pp-away">{NOT_AVAILABLE_REASONS.map(x => <option key={x} value={x} />)}</datalist>
-          </div>
-        )}
-        {groupOut && <label className="flex items-center gap-3 rounded-xl bg-amber-50 p-3 text-base font-semibold text-gray-800">
+          </Row>}
+          <Row label="Shop stock">
+            <label className="flex items-center gap-2 text-[14px] text-gray-800"><input type="checkbox" checked={stock} onChange={e => { setStock(e.target.checked); if (e.target.checked) setKeep(false) }} className="h-4 w-4" />Used up in the shop, not equipment</label>
+          </Row>
+          </>}
+        </div>
+        {!space && <div className="text-[12px] text-gray-500">Set the rows above, then Save. Nothing is saved until you press Save, except the account, which saves when you leave its box.</div>}
+        {!space && groupOut && <label className="flex items-center gap-3 rounded-xl bg-amber-50 p-3 text-base font-semibold text-gray-800">
           <input type="checkbox" checked={keep} onChange={e => { setKeep(e.target.checked); if (e.target.checked) setStock(false) }} className="h-5 w-5" />
           <span>Keep it in the list<span className="block text-[12px] font-normal text-gray-600">{p.item_group && propertyLeaveOutNow().groups.includes(p.item_group) ? `The group ${p.item_group}` : 'Its name'} is left out of Properties. Tick this to show only this one.</span></span>
         </label>}
-        <label className="flex items-center gap-3 rounded-xl bg-gray-50 p-3 text-base font-semibold text-gray-800">
-          <input type="checkbox" checked={stock} onChange={e => { setStock(e.target.checked); if (e.target.checked) setKeep(false) }} className="h-5 w-5" />
-          This is stock used in the shop, not equipment (keep it out of the list)
-        </label>
-        </>}
         {err && <p className="text-center text-sm font-medium text-red-600">{err}</p>}
         <button type="button" disabled={busy} onClick={save} className="w-full rounded-xl bg-purple-600 py-4 text-base font-semibold text-white disabled:opacity-40">{busy ? 'Saving…' : 'Save'}</button>
         <PropertyKinds p={p} type={type} onChanged={() => { loadEvents(); onChanged() }} />

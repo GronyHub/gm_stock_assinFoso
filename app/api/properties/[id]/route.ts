@@ -33,6 +33,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     notAvailableReason?: string | null
     stock_use?: boolean
     keep_in_list?: boolean            // show it whatever its item group or name says
+    account?: string | null           // the account: the expense's account, or the property's own when it has no expense (owner and Joe)
     check_kinds?: string[] | null     // the kinds of check of this one property; null = the ones of its type (owner and Joe)
     acquired_date?: string | null     // only for a property with no expense (owned before the app): its date can be corrected
     date_precision?: 'exact' | 'month' | 'year' | 'unknown'
@@ -49,9 +50,22 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     return badRequest('Invalid working status')
   }
 
+  if (body.account !== undefined && !isOwnerLevel(session.user as never)) return badRequest('Only the owner or Joe changes the account.')
   if (body.check_kinds !== undefined && !isOwnerLevel(session.user as never)) return badRequest('Only the owner or Joe chooses what is checked.')
 
   try {
+    if (body.account !== undefined) {
+      const acct = String(body.account ?? '').trim().replace(/\s+/g, ' ').slice(0, 120)
+      if (acct.length < 2) return badRequest('Write the account name.')
+      await sql`ALTER TABLE properties ADD COLUMN IF NOT EXISTS account_name TEXT`.catch(() => {})
+      const [cur] = await sql`SELECT expense_id FROM properties WHERE id = ${Number(id)}`
+      if (!cur) return notFound()
+      if (cur.expense_id != null) await sql`UPDATE expenses SET expense_account = ${acct} WHERE id = ${cur.expense_id}`
+      else await sql`UPDATE properties SET account_name = ${acct}, updated_at = NOW() WHERE id = ${Number(id)}`
+      await sql`INSERT INTO accounts (name) VALUES (${acct}) ON CONFLICT (name) DO NOTHING`.catch(() => {})
+      await sql`INSERT INTO property_events (property_id, kind, note, by) VALUES (${Number(id)}, 'change', ${`Account: ${acct}`}, ${getActorName(session)})`
+      return success({ ok: true })
+    }
     if (body.check_kinds !== undefined) {
       await ensurePropertyChecks()
       const ks = Array.isArray(body.check_kinds) ? body.check_kinds.map(k => String(k).trim().slice(0, 40)).filter(Boolean).slice(0, 30) : null
