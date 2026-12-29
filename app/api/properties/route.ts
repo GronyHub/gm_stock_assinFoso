@@ -48,6 +48,7 @@ export async function GET(req: Request) {
     await ensureOwned()
     await ensurePropertyChecks()
     await ensurePropertyTaskCols()
+    await sql`ALTER TABLE properties ADD COLUMN IF NOT EXISTS account_name TEXT`.catch(() => {})   // read by the list below, so it must exist before the first read
     const rows = await sql`
       SELECT p.id, p.item_id, p.name, p.acquired_date, p.date_precision, p.acquired_via, p.expense_id, p.amount,
              COALESCE(p.vendor_name, e.vendor_name) AS vendor_name,
