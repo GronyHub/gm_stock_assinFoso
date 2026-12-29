@@ -133,22 +133,6 @@ export default function ExpenseForm({ expense, template, onSaved, onCancel, onRe
         <label className={lab} htmlFor="ef-date">Date</label>
         <input id="ef-date" type="date" value={date} onChange={e => setDate(e.target.value)} className={box} />
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className={lab} htmlFor="ef-group">Group</label>
-          <select id="ef-group" value={group} onChange={e => setGroup(e.target.value)} className={box}>
-            <option value="">None</option>
-            {(group && group !== NEW && !groups.includes(group) ? [group, ...groups] : groups).map(g => <option key={g} value={g}>{g}</option>)}
-            <option value={NEW}>+ A new group…</option>
-          </select>
-          {group === NEW && <input value={newGroup} onChange={e => setNewGroup(e.target.value)} placeholder="Group name" className={`${box} mt-2`} />}
-        </div>
-        <div>
-          <label className={lab} htmlFor="ef-type">Expense type</label>
-          <input id="ef-type" list="ef-types" value={expType} onChange={e => setExpType(e.target.value)} placeholder="Optional" className={box} />
-          <datalist id="ef-types">{types.slice(0, 40).map(t => <option key={t} value={t} />)}</datalist>
-        </div>
-      </div>
       <label className="flex items-center gap-3 rounded-xl bg-gray-50 p-3 text-base font-semibold text-gray-800">
         <input type="checkbox" checked={isProp} onChange={e => setIsProp(e.target.checked)} className="h-5 w-5" />
         <span>Property: this bought equipment the shop keeps<span className="block text-[12px] font-normal text-gray-500">Tick it to move this expense to Properties. Its kind, state and place are set there.</span></span>
