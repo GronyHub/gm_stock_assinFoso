@@ -1,9 +1,10 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { setTeamName, teamName } from './taskPage'
+import { DEFAULT_PROPERTY_CHECKS, type PropertyChecks } from './propertyKinds'
 
 // The shop's property types (Printer, Computer...): a shop setting the owner and Joe can add to from any Type picker. Loaded once and shared.
-const DEFAULT = ['Printer', 'Computer', 'Banners', 'Seating', 'Tables', 'Lamination']
+const DEFAULT = ['Printer', 'Computer', 'Banners', 'Seating', 'Tables', 'Lamination', 'Space']
 let cached: { types: string[]; canEdit: boolean } | null = null
 let loading: Promise<void> | null = null
 const listeners = new Set<() => void>()
@@ -11,6 +12,7 @@ function load() {
   if (!loading) loading = fetch('/api/shop-settings', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => {
     const d = j?.data ?? j
     setTeamName(d?.teamName)
+    if (d?.propertyChecks?.kinds) checks = d.propertyChecks
     if (d?.topRow) topRow = { ...topRow, ...d.topRow }
     if (d?.bottomBar) bottomBar = d.bottomBar
     staffChips = Array.isArray(d?.teamStaffChips) ? d.teamStaffChips : staffChips
@@ -18,6 +20,15 @@ function load() {
     listeners.forEach(f => f())
   }).catch(() => { cached = { types: DEFAULT, canEdit: false } })
   return loading
+}
+// The kinds of check and which each type gets (a shop setting, changed on a property by the owner and Joe). usePropertyTypes() re-draws when it changes.
+let checks: PropertyChecks = DEFAULT_PROPERTY_CHECKS
+export const propertyChecksNow = () => checks
+export async function savePropertyChecks(v: PropertyChecks): Promise<boolean> {
+  const r = await fetch('/api/shop-settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ propertyChecks: v }) }).catch(() => null)
+  const j = await r?.json().catch(() => null)
+  if (!r || !r.ok) { window.alert(j?.error ?? 'Could not save.'); return false }
+  checks = (j?.data ?? j).propertyChecks; listeners.forEach(f => f()); return true
 }
 export const NEW_TYPE = '__new_type'
 // Asks for the new type's name, saves it to the shop list and returns it (null when cancelled or refused).

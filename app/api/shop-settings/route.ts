@@ -6,7 +6,8 @@ import { EVER_STAFF } from '@/lib/staffList'
 import { NextRequest } from 'next/server'
 
 // The kinds of property (equipment) the shop has: owner-editable, with the original six as the default.
-export const DEFAULT_PROPERTY_TYPES = ['Printer', 'Computer', 'Banners', 'Seating', 'Tables', 'Lamination']
+import { DEFAULT_PROPERTY_CHECKS, cleanPropertyChecks } from '@/lib/propertyKinds'
+export const DEFAULT_PROPERTY_TYPES = ['Printer', 'Computer', 'Banners', 'Seating', 'Tables', 'Lamination', 'Space']
 
 // The Team page chips staff may open (the owner and Joe see them all). Pay, Profile and Logs are never offered to staff.
 export const TEAM_STAFF_CHOICES = ['tasks', 'summary', 'dress', 'meeting', 'guide']   // Done, Points, Tasks and rules, Training, Rota and Time are bottom-bar pages for everyone
@@ -20,7 +21,7 @@ export const DEFAULT_TOP_ROW = { sales: true, points: true, timeBar: true, initi
 export async function GET() {
   const { session, error } = await requireAuth()
   if (error) return error
-  try { return success({ liveTodayStrip: await getSetting<boolean>('live_today_strip', false), times: await timesDisplay(), propertiesSeparate: await getSetting<boolean>('properties_separate', true), teamName: await getSetting<string>('team_name', 'Team'), bottomBar: await getSetting<{ order: string[]; hidden: string[]; ownerOnly: string[] } | null>('bottom_bar', null), topRow: { ...DEFAULT_TOP_ROW, ...(await getSetting<Partial<typeof DEFAULT_TOP_ROW>>('top_row', {})) }, teamStaffChips: (await getSetting<string[]>('team_staff_chips', DEFAULT_TEAM_STAFF_CHIPS)).filter(k => TEAM_STAFF_CHOICES.includes(k)), propertyTypes: await getSetting<string[]>('property_types', DEFAULT_PROPERTY_TYPES), timesMissingFrom: await getSetting<string>('times_missing_from', '2025-05-14'), canEditTypes: isOwnerLevel(session.user as never) }) } catch (e) { return handleError('shop-settings GET', e) }
+  try { return success({ liveTodayStrip: await getSetting<boolean>('live_today_strip', false), times: await timesDisplay(), propertiesSeparate: await getSetting<boolean>('properties_separate', true), teamName: await getSetting<string>('team_name', 'Team'), bottomBar: await getSetting<{ order: string[]; hidden: string[]; ownerOnly: string[] } | null>('bottom_bar', null), topRow: { ...DEFAULT_TOP_ROW, ...(await getSetting<Partial<typeof DEFAULT_TOP_ROW>>('top_row', {})) }, teamStaffChips: (await getSetting<string[]>('team_staff_chips', DEFAULT_TEAM_STAFF_CHIPS)).filter(k => TEAM_STAFF_CHOICES.includes(k)), propertyTypes: await getSetting<string[]>('property_types', DEFAULT_PROPERTY_TYPES), propertyChecks: await getSetting('property_checks', DEFAULT_PROPERTY_CHECKS), timesMissingFrom: await getSetting<string>('times_missing_from', '2025-05-14'), canEditTypes: isOwnerLevel(session.user as never) }) } catch (e) { return handleError('shop-settings GET', e) }
 }
 export async function PATCH(req: NextRequest) {
   const { session, error } = await requireAuth()
@@ -67,6 +68,13 @@ export async function PATCH(req: NextRequest) {
       if (!list.length) return badRequest('Keep at least one type.')
       await setSetting('property_types', list, actorKey(session.user as never))
       return success({ propertyTypes: list })
+    }
+    // The kinds of check, and which each type of property gets.
+    if (b.propertyChecks !== undefined) {
+      const v = cleanPropertyChecks(b.propertyChecks)
+      if (!v) return badRequest('Could not read the kinds of check.')
+      await setSetting('property_checks', v, actorKey(session.user as never))
+      return success({ propertyChecks: v })
     }
     // Properties are entered on the Properties page and kept out of the Expenses list (default on). Off: one combined list, as before.
     if (typeof b.propertiesSeparate === 'boolean') {

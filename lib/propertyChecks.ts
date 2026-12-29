@@ -6,4 +6,7 @@ import { once } from '@/lib/once'
 export const ensurePropertyChecks = once(async () => {
   await sql`ALTER TABLE property_events ADD COLUMN IF NOT EXISTS photo_url TEXT`.catch(() => {})
   await sql`ALTER TABLE property_events ADD COLUMN IF NOT EXISTS result TEXT`.catch(() => {})
+  // 29 Dec 2026: which kind of check it was (lib/propertyKinds.ts; none = Equipment), and a property's own choice of kinds (none = its type's).
+  await sql`ALTER TABLE property_events ADD COLUMN IF NOT EXISTS check_kind TEXT`.catch(() => {})
+  await sql`ALTER TABLE properties ADD COLUMN IF NOT EXISTS check_kinds TEXT[]`.catch(() => {})
 })

@@ -8,25 +8,25 @@ import { invalidateCache } from '@/lib/cacheStore'
 import { clearMyDayCache } from '@/lib/myDay'
 import { ensurePropertyTaskCols, finishPropertyTask, propertyEvent } from '@/lib/propertyTasks'
 
-type T = { id: number; title: string; property_id: number; assigned_to: string | null; created_by: string | null; done: boolean; due: string | null; due_time: string | null }
+type T = { id: number; title: string; property_id: number; assigned_to: string | null; created_by: string | null; done: boolean; due: string | null; due_time: string | null; notes: string | null; remind_min: number | null; vendor: string | null; after_done: string | null; back_on: string | null }
 const cap = (n: string) => n.charAt(0).toUpperCase() + n.slice(1)
 const dayOk = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null)
 const timeOk = (v: unknown) => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : null)
 const people = async () => (await sql`SELECT LOWER(username) AS u FROM app_users WHERE active IS NOT FALSE AND role <> 'children_manager' ORDER BY 1`).map(r => String(r.u))
 const saved = () => { invalidateCache('tasks:all'); clearMyDayCache() }
 
-// GET ?property=ID: its open tasks, and the choices for the form (the active logins, and the vendors' names).
+// GET ?property=ID: its open tasks (without an id: every property's, for the To do table), and the choices for the form (the active logins, and the vendors' names).
 export async function GET(req: NextRequest) {
   const { session, error } = await requireAuth()
   if (error) return error
   try {
     await ensurePropertyTaskCols()
-    const id = Number(req.nextUrl.searchParams.get('property')), me = actorKey(session.user as never), mgr = isOwnerLevel(session.user as never) || isManagerName(me)
-    if (!id) return badRequest('Which property?')
-    const rows = await sql`SELECT id, title, notes, LOWER(assigned_to) AS assigned_to, LOWER(created_by) AS created_by, substr(due_date::text, 1, 10) AS due, due_time, remind_min, vendor, after_done, substr(back_on::text, 1, 10) AS back_on
-      FROM custom_tasks WHERE property_id = ${id} AND NOT COALESCE(done, false) ORDER BY due_date NULLS LAST, due_time NULLS LAST, id`
+    const id = Number(req.nextUrl.searchParams.get('property')) || 0, me = actorKey(session.user as never), mgr = isOwnerLevel(session.user as never) || isManagerName(me)
+    const rows = await sql`SELECT c.id, c.property_id, COALESCE(NULLIF(TRIM(e.description), ''), p.name) AS prop, c.title, c.notes, LOWER(c.assigned_to) AS assigned_to, LOWER(c.created_by) AS created_by, substr(c.due_date::text, 1, 10) AS due, c.due_time, c.remind_min, c.vendor, c.after_done, substr(c.back_on::text, 1, 10) AS back_on
+      FROM custom_tasks c JOIN properties p ON p.id = c.property_id LEFT JOIN expenses e ON e.id = p.expense_id WHERE (${id} = 0 OR c.property_id = ${id}) AND NOT COALESCE(c.done, false) ORDER BY c.due_date NULLS LAST, c.due_time NULLS LAST, c.id`
     const vendors = (await sql`SELECT DISTINCT display_name AS n FROM vendors WHERE display_name IS NOT NULL ORDER BY 1`).map(r => String(r.n))
-    return success({ tasks: rows.map(r => ({ ...r, canEdit: mgr || r.created_by === me, canTick: mgr || r.assigned_to === me })), staff: await people(), vendors })
+    return success({ tasks: rows.map(r => ({ ...r, canEdit: mgr || r.created_by === me, canTick: mgr || r.assigned_to === me })), staff: await people(), vendors,
+      ...(id ? {} : { properties: await sql`SELECT p.id, COALESCE(NULLIF(TRIM(e.description), ''), p.name) AS name FROM properties p LEFT JOIN expenses e ON e.id = p.expense_id WHERE p.stock_use IS NOT TRUE ORDER BY 2` }) })
   } catch (e) { return handleError('property-tasks GET', e) }
 }
 
@@ -67,9 +67,9 @@ export async function POST(req: NextRequest) {
   } catch (e) { return handleError('property-tasks POST', e) }
 }
 
-const find = async (id: number) => (await sql`SELECT id, title, property_id, LOWER(assigned_to) AS assigned_to, LOWER(created_by) AS created_by, COALESCE(done, false) AS done, substr(due_date::text, 1, 10) AS due, due_time FROM custom_tasks WHERE id = ${id} AND property_id IS NOT NULL` as unknown as T[])[0]
+const find = async (id: number) => (await sql`SELECT id, title, property_id, LOWER(assigned_to) AS assigned_to, LOWER(created_by) AS created_by, COALESCE(done, false) AS done, substr(due_date::text, 1, 10) AS due, due_time, notes, remind_min, vendor, after_done, substr(back_on::text, 1, 10) AS back_on FROM custom_tasks WHERE id = ${id} AND property_id IS NOT NULL` as unknown as T[])[0]
 
-// PATCH { id, done: true } ticks it (the person it is for, or a manager). PATCH { id, ...form } changes it (whoever made it, or a manager).
+// PATCH { id, done: true } ticks it (the person it is for, or a manager). PATCH { id, ...the fields to change } changes it (whoever made it, or a manager).
 export async function PATCH(req: NextRequest) {
   const { session, error } = await requireAuth()
   if (error) return error
@@ -84,7 +84,8 @@ export async function PATCH(req: NextRequest) {
       if (r.length) await finishPropertyTask(t.id, me)
     } else {
       if (!mgr && t.created_by !== me) return badRequest('Only the person who made it, or a manager, can change it.')
-      const c = await clean(b)
+      // Only what was sent changes: a cell of the To do table sends one field.
+      const c = await clean({ title: t.title, who: t.assigned_to, day: t.due, time: t.due_time, remind: t.remind_min ?? 0, vendor: t.vendor, after: t.after_done, back: t.back_on, notes: t.notes, ...b })
       if (typeof c === 'string') return badRequest(c)
       await sql`UPDATE custom_tasks SET title = ${c.title}, notes = ${c.notes}, due_date = ${c.day}, due_time = ${c.time}, remind_min = ${c.remind}, assigned_to = ${c.who}, vendor = ${c.vendor}, after_done = ${c.after}, back_on = ${c.back} WHERE id = ${t.id}`
       await propertyEvent(t.property_id, 'task', `Changed: ${words(c)}`, me)

@@ -2,6 +2,7 @@ import { requireAuth, getActorName, badRequest, success, handleError } from '@/l
 import sql from '@/lib/db'
 import { logActivity } from '@/lib/logger'
 import { ensurePropertyChecks } from '@/lib/propertyChecks'
+import { BASE_KIND, SPACE } from '@/lib/propertyKinds'
 import { ensurePropertyTaskCols } from '@/lib/propertyTasks'
 
 // Properties are their own table now (see migration in
@@ -49,13 +50,16 @@ export async function GET(req: Request) {
       SELECT p.id, p.item_id, p.name, p.acquired_date, p.date_precision, p.acquired_via, p.expense_id, p.amount,
              COALESCE(p.vendor_name, e.vendor_name) AS vendor_name,
              p.property_status, p.property_type, p.availability, p.working, p.location,
-             p.not_working_reason, p.not_available_reason, p.source, p.entered_by, p.stock_use, p.avail_checked_at, p.working_checked_at,
+             p.not_working_reason, p.not_available_reason, p.source, p.entered_by, p.stock_use, p.check_kinds, kc.kind_checks, p.avail_checked_at, p.working_checked_at,
              e.expense_account, e.description AS expense_description,
              lc.at AS last_check_at, lc.by AS last_check_by, lc.result AS last_check_result, lc.photo_url AS last_check_photo, lc.note AS last_check_note,
              COALESCE(ot.n, 0) AS open_tasks, ot.next_due, ot.next_task, COALESCE(ot.coming_back, false) AS coming_back
       FROM properties p
       LEFT JOIN expenses e ON e.id = p.expense_id
       LEFT JOIN LATERAL (SELECT at, by, result, photo_url, note FROM property_events WHERE property_id = p.id AND kind = 'checked' ORDER BY at DESC, id DESC LIMIT 1) lc ON true
+      LEFT JOIN (SELECT property_id, jsonb_object_agg(k, jsonb_build_object('at', at, 'by', by, 'result', result)) AS kind_checks
+        FROM (SELECT DISTINCT ON (property_id, COALESCE(check_kind, ${BASE_KIND})) property_id, COALESCE(check_kind, ${BASE_KIND}) AS k, at, by, result FROM property_events WHERE kind = 'checked'
+          ORDER BY property_id, COALESCE(check_kind, ${BASE_KIND}), at DESC, id DESC) z GROUP BY property_id) kc ON kc.property_id = p.id
       LEFT JOIN (SELECT property_id, COUNT(*)::int AS n, bool_or(after_done = 'back') AS coming_back,
           MIN(substr(due_date::text, 1, 10) || ' ' || COALESCE(due_time, '')) AS next_due, (array_agg(title ORDER BY due_date NULLS LAST, due_time NULLS LAST, id))[1] AS next_task
         FROM custom_tasks WHERE property_id IS NOT NULL AND NOT COALESCE(done, false) GROUP BY property_id) ot ON ot.property_id = p.id
@@ -104,6 +108,8 @@ export async function POST(req: Request) {
 async function createProperty(b: { name?: string; property_type?: string | null; acquired_date?: string; date_precision?: string; amount?: number | string | null; vendor_name?: string | null; owned_before?: boolean }, session: { user?: { name?: string | null; username?: string | null } | null }) {
   const name = String(b.name ?? '').trim()
   if (!name) return badRequest('What is it? Give the property a name.')
+  // A space (Front counter, Shop floor) was never bought: no date, no cost, no expense.
+  if (b.property_type === SPACE) b = { ...b, owned_before: true, date_precision: 'unknown', acquired_date: '', amount: null, vendor_name: null }
   const prec = ['exact', 'month', 'year', 'unknown'].includes(String(b.date_precision)) ? String(b.date_precision) : 'exact'
   const owned = !!b.owned_before
   let date: string | null = null

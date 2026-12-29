@@ -1,6 +1,8 @@
 import { requireAuth, getActorName, badRequest, notFound, success, handleError } from '@/lib/api'
 import sql from '@/lib/db'
 import { logActivity } from '@/lib/logger'
+import { isOwnerLevel } from '@/lib/roles'
+import { ensurePropertyChecks } from '@/lib/propertyChecks'
 import { NextRequest } from 'next/server'
 
 type Ctx = { params: Promise<{ id: string }> }
@@ -30,6 +32,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     notWorkingReason?: string | null
     notAvailableReason?: string | null
     stock_use?: boolean
+    check_kinds?: string[] | null     // the kinds of check of this one property; null = the ones of its type (owner and Joe)
     acquired_date?: string | null     // only for a property with no expense (owned before the app): its date can be corrected
     date_precision?: 'exact' | 'month' | 'year' | 'unknown'
     confirm?: 'availability' | 'working' | 'both'   // the Thursday check: stamps when someone confirmed it
@@ -45,7 +48,17 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     return badRequest('Invalid working status')
   }
 
+  if (body.check_kinds !== undefined && !isOwnerLevel(session.user as never)) return badRequest('Only the owner or Joe chooses what is checked.')
+
   try {
+    if (body.check_kinds !== undefined) {
+      await ensurePropertyChecks()
+      const ks = Array.isArray(body.check_kinds) ? body.check_kinds.map(k => String(k).trim().slice(0, 40)).filter(Boolean).slice(0, 30) : null
+      if (ks) await sql`UPDATE properties SET check_kinds = ${ks}::text[], updated_at = NOW() WHERE id = ${Number(id)}`
+      else await sql`UPDATE properties SET check_kinds = NULL, updated_at = NOW() WHERE id = ${Number(id)}`
+      await sql`INSERT INTO property_events (property_id, kind, note, by) VALUES (${Number(id)}, 'change', ${`Checked for: ${ks ? ks.join(', ') || 'nothing' : 'the same as its type'}`}, ${getActorName(session)})`
+      return success({ ok: true })
+    }
     const [before] = await sql`SELECT property_status, property_type, availability, working, location, not_working_reason, not_available_reason FROM properties WHERE id = ${Number(id)}`
     const [row] = await sql`
       UPDATE properties SET
