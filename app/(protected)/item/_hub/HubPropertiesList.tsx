@@ -23,7 +23,7 @@ type Prop = {
   item_group?: string | null; keep_in_list?: boolean
   check_kinds?: string[] | null; kind_checks?: Record<string, { at: string; by: string | null; result: string | null }> | null
 }
-type Row = { key: string; date: string; name: string; type: string; cost: number | null; via: Prop['acquired_via']; prec: string; status: string; avail: string; working: string; location: string; reason: string; stockUse: boolean; availDue: boolean; workDue: boolean; availChk: string; workChk: string; isTotal?: boolean; n?: number; raw?: Prop; chkAt?: string; chkBy?: string; chkRes?: string; chkLate?: boolean; out?: boolean; tasks?: number; nextDue?: string; nextTask?: string; kinds?: { k: string; at: string; bad: boolean; late: boolean }[] }
+type Row = { key: string; date: string; name: string; type: string; acct?: string; cost: number | null; via: Prop['acquired_via']; prec: string; status: string; avail: string; working: string; location: string; reason: string; stockUse: boolean; availDue: boolean; workDue: boolean; availChk: string; workChk: string; isTotal?: boolean; n?: number; raw?: Prop; chkAt?: string; chkBy?: string; chkRes?: string; chkLate?: boolean; out?: boolean; tasks?: number; nextDue?: string; nextTask?: string; kinds?: { k: string; at: string; bad: boolean; late: boolean }[] }
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const dayLabel = (iso: string) => { if (!iso) return '—'; const d = new Date(iso.slice(0, 10) + 'T00:00:00Z'); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]} '${String(d.getUTCFullYear()).slice(2)}` }
 const dateLabel = (iso: string, prec?: string | null) => { if (!iso) return 'Unknown'; const d = new Date(iso.slice(0, 10) + 'T00:00:00Z'); return prec === 'year' ? `about ${d.getUTCFullYear()}` : prec === 'month' ? `about ${MON[d.getUTCMonth()]} '${String(d.getUTCFullYear()).slice(2)}` : dayLabel(iso) }
@@ -39,6 +39,7 @@ const typeOptions = (): [string, string][] => [...propertyTypesNow().map(t => [t
 let setChkFor: (p: Prop) => void = () => {}   // set by the list: the Check it button opens the check sheet
 const COLS: Record<string, EngineCol<Row>> = {
   name: { align: 'left', label: 'Property', w: 130, tip: 'What it is', render: r => (r.isTotal ? null : <span className="block truncate text-gray-900">{r.name}</span>), sort: r => (r.isTotal ? null : r.name.toLowerCase()) },
+  acct: { align: 'left', label: 'Account', w: 110, tip: 'The expense account this property was paid from (Expenses). Blank for one owned before the app.', render: r => (r.isTotal || !r.acct ? null : <span className="block truncate text-gray-600">{r.acct}</span>), sort: r => (r.isTotal ? null : (r.acct ?? '').toLowerCase()) },
   type: { align: 'left', label: 'Type', w: 80, tip: 'The kind of equipment', render: r => (r.isTotal ? null : r.type ? <span className="block truncate text-gray-700">{r.type}</span> : r.raw ? <InlineField kind="select" placeholder="kind?" options={typeOptions()} save={async v => { const t = v === NEW_TYPE ? await addPropertyType() : v; return t ? savePropRow(r, { property_type: t }) : 'No type added.' }} /> : null), sort: r => (r.isTotal ? null : r.type.toLowerCase()) },
   cost: { label: 'Cost', w: 70, tip: 'What it cost', render: r => (r.cost == null ? dash : <span className={r.isTotal ? 'font-semibold text-blue-700' : 'text-gray-800'}>{r.isTotal ? c0(r.cost) : c2(r.cost)}</span>), sort: r => r.cost },
   status: { label: 'Status', w: 74, tip: 'At the shop, not at the shop, or spoilt', render: r => (r.isTotal ? null : <span className={r.status === 'at_shop' ? 'text-gray-700' : 'font-semibold text-red-600'}>{STATUS[r.status] ?? r.status}</span>), sort: r => (r.isTotal ? null : r.status) },
@@ -74,7 +75,7 @@ const taskLate = (d: string) => { const n = new Date().toISOString(); return !!d
 const chkLabel = (chk: string, due: boolean) => (!chk ? <span className="font-bold text-red-600">never</span> : <span className={due ? 'font-semibold text-orange-600' : 'text-emerald-700'}>{dayLabel(chk)}</span>)
 const noReason = (r: Row) => (r.avail === 'not_available' || r.working === 'not_working') && !r.reason
 const PAGES: EnginePage[] = [
-  { title: 'What do we own?', line: 'Newest first. Tap a property to update it.', keys: ['name', 'type', 'cost', 'tasks'], how: [how('Tasks', 'Its open one-off tasks. Red: one is late. They are all in To do.'), how('Date bought', 'The first column: when we got it.'), how('Property', 'What it is.'), how('Type', 'The kind of equipment. Red "none" means it was never set.'), how('Cost', 'What it cost.')] },
+  { title: 'What do we own?', line: 'Newest first. Tap a property to update it.', keys: ['name', 'acct', 'type', 'cost', 'tasks'], how: [how('Account', 'The expense account it was paid from.'), how('Tasks', 'Its open one-off tasks. Red: one is late. They are all in To do.'), how('Date bought', 'The first column: when we got it.'), how('Property', 'What it is.'), how('Type', 'The kind of equipment. Red "none" means it was never set.'), how('Cost', 'What it cost.')] },
   { title: 'Where is it, does it work?', line: 'Its state. Tap a property to change it.', keys: ['status', 'avail', 'working', 'location', 'reason'], how: [how('Status', 'At the shop, not at the shop, or spoilt.'), how('Available, Working', 'Whether it is available and whether it works.'), how('Location', 'Where it is kept.'), how('Reason', 'Why it is away or not working.')] },
   { title: 'Where did it come from?', line: 'How we got it and how long ago.', keys: ['origin', 'owned'], how: [how('Origin', 'Bought: paid for with an expense (see it in Expenses). GMC stock: taken from the shop stock.'), how('Owned', 'How long we have had it.')] },
   { title: 'Confirmed this week?', line: 'Every Thursday: still here? working?', keys: ['availchk', 'workchk'], how: [how('Avail. confirmed', 'The last time someone confirmed it is available. Orange: not yet this Thursday-week. Red: never.'), how('Working confirmed', 'The last time someone confirmed it works or needs repair.')] },
@@ -114,7 +115,7 @@ export default function HubPropertiesList() {
   const [picking, setPicking] = useState(false)
   const stockCount = all.filter(p => isLeftOut(p, lo)).length
   const rows: Row[] = useMemo(() => all.filter(p => showStock || !isLeftOut(p, lo)).map((p): Row => ({
-    key: 'p' + p.id, date: p.acquired_date ? String(p.acquired_date).slice(0, 10) : '', name: p.expense_description?.trim() || p.name, type: p.property_type ?? '', cost: p.amount == null ? null : Number(p.amount), via: p.acquired_via, prec: p.date_precision ?? 'exact',
+    key: 'p' + p.id, date: p.acquired_date ? String(p.acquired_date).slice(0, 10) : '', name: p.expense_description?.trim() || p.name, type: p.property_type ?? '', acct: p.expense_account ?? '', cost: p.amount == null ? null : Number(p.amount), via: p.acquired_via, prec: p.date_precision ?? 'exact',
     status: p.property_status ?? 'at_shop', avail: p.availability ?? '', working: p.working ?? '', location: p.location ?? '', reason: p.not_working_reason ?? p.not_available_reason ?? '', stockUse: isLeftOut(p, lo), raw: p,
     availChk: p.avail_checked_at ? String(p.avail_checked_at) : '', workChk: p.working_checked_at ? String(p.working_checked_at) : '',
     // Out of the shop with a task to bring it back: that task chases it, so the Thursday checks, Not checked and Away do not.
@@ -133,7 +134,7 @@ export default function HubPropertiesList() {
   }, [all, rows, showStock, notCheckedDays, lo])
   const totalOf = (shown: Row[]): Row => {
     const known = shown.filter(r => r.cost != null)
-    return { key: '__total', date: '', name: '', type: '', status: '', avail: '', working: '', location: '', reason: '', via: 'external_expense', prec: 'exact', stockUse: false, availDue: false, workDue: false, availChk: '', workChk: '', isTotal: true, n: shown.length, cost: known.length ? known.reduce((s, r) => s + (r.cost ?? 0), 0) : null }
+    return { key: '__total', date: '', name: '', type: '', acct: '', status: '', avail: '', working: '', location: '', reason: '', via: 'external_expense', prec: 'exact', stockUse: false, availDue: false, workDue: false, availChk: '', workChk: '', isTotal: true, n: shown.length, cost: known.length ? known.reduce((s, r) => s + (r.cost ?? 0), 0) : null }
   }
   const leftCell = (r: Row): ReactNode => r.isTotal
     ? <span className="min-w-0 truncate pl-1 pr-0.5 text-[12px] font-bold text-gray-900">Total · {r.n}</span>
