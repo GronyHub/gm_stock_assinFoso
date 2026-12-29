@@ -8,7 +8,7 @@ import { useSession } from 'next-auth/react'
 import { isOwnerLevel } from '@/lib/roles'
 import PropertyCheckSheet from './PropertyCheckSheet'
 import PropertyLeaveOutSheet from './PropertyLeaveOutSheet'
-import { TypeFilterSheet, AccountsSheet } from './PropertyFilterSheets'
+import { TypeFilterSheet, AccountsSheet, AddPropertySheet } from './PropertyFilterSheets'
 import { byGroupOrName, isLeftOut } from '@/lib/propertyLeaveOut'
 import PropertyTasks from './PropertyTasks'
 
@@ -114,7 +114,7 @@ export default function HubPropertiesList() {
   const all = useMemo(() => (Array.isArray(data) ? data : []), [data])
   const lo = propertyLeaveOutNow()
   const [picking, setPicking] = useState(false)
-  const [typeF, setTypeF] = useState(''), [acctF, setAcctF] = useState(''), [typeSheet, setTypeSheet] = useState(false), [acctSheet, setAcctSheet] = useState(false)
+  const [typeF, setTypeF] = useState(''), [acctF, setAcctF] = useState(''), [typeSheet, setTypeSheet] = useState(false), [acctSheet, setAcctSheet] = useState(false), [addFiltered, setAddFiltered] = useState(false)
   const stockCount = all.filter(p => isLeftOut(p, lo)).length
   const rows: Row[] = useMemo(() => all.filter(p => (showStock || !isLeftOut(p, lo)) && (!typeF || p.property_type === typeF) && (!acctF || (p.expense_account ?? '') === acctF)).map((p): Row => ({
     key: 'p' + p.id, date: p.acquired_date ? String(p.acquired_date).slice(0, 10) : '', name: p.expense_description?.trim() || p.name, type: p.property_type ?? '', acct: p.expense_account ?? '', cost: p.amount == null ? null : Number(p.amount), via: p.acquired_via, prec: p.date_precision ?? 'exact',
@@ -150,13 +150,14 @@ export default function HubPropertiesList() {
   const addBtn = <button type="button" onClick={() => setAdding(true)} className="chip-sm shrink-0 rounded-full bg-green-500 px-2.5 py-0.5 text-[11px] font-bold text-white">＋ Property</button>
   return (
     <>
-      <div className="list-compact"><ListEngine<Row> lawsArea="properties" searchText={r => `${r.name} ${r.type} ${r.location} ${r.status} ${r.avail} ${r.working} ${r.reason}`} persistKey="properties" fixDays={k => (k === 'notchecked' ? { value: notCheckedDays, def: 30 } : undefined)} rows={rows} rowKey={r => r.key} leftHeader="Date bought" leftWidth={68} frozen={["name"]} leftSort={r => (r.isTotal ? '' : r.date)}
+      <div className="list-compact">{(typeF || acctF) && <div className="flex items-center gap-2 bg-green-50 px-2 py-1 text-[12px]"><span className="min-w-0 flex-1 truncate text-green-900">Showing {typeF ? `type ${typeF}` : ''}{typeF && acctF ? ' and ' : ''}{acctF ? `account ${acctF}` : ''}</span><button type="button" onClick={() => setAddFiltered(true)} className="!min-h-0 shrink-0 rounded bg-green-600 px-2 py-1 font-bold text-white">＋ Add one</button></div>}<ListEngine<Row> lawsArea="properties" searchText={r => `${r.name} ${r.type} ${r.location} ${r.status} ${r.avail} ${r.working} ${r.reason}`} persistKey="properties" fixDays={k => (k === 'notchecked' ? { value: notCheckedDays, def: 30 } : undefined)} rows={rows} rowKey={r => r.key} leftHeader="Date bought" leftWidth={68} frozen={["name"]} leftSort={r => (r.isTotal ? '' : r.date)}
         leftCell={leftCell} cols={COLS} pages={PAGES} chips={chips} levelLabels={{ flag: 'FLAGS', state: 'STATE', origin: 'ORIGIN', type: 'TYPE', check: 'CHECKED FOR' }} totalOf={totalOf} titleExtra={<span className="flex shrink-0 items-center gap-1">{addBtn}{pill}{filterBtn(!!typeF, typeF ? `Type: ${typeF}` : 'Type ▾', () => setTypeSheet(true))}{filterBtn(!!acctF, acctF ? `Account: ${acctF}` : 'Accounts ▾', () => setAcctSheet(true))}{groupsBtn}</span>}
         onRowClick={r => { if (!r.isTotal && r.raw) setSel(r.raw) }}
         rowFill={r => (r.isTotal ? 'bg-amber-50 font-bold' : r.stockUse ? 'bg-gray-50' : undefined)}
         edgeClass={r => (r.isTotal ? 'border-l-transparent' : !r.type || noReason(r) || r.availDue || r.workDue ? 'border-l-orange-400' : r.status !== 'at_shop' || r.avail === 'not_available' || r.working === 'not_working' ? 'border-l-red-400' : 'border-l-transparent')}
         emptyText={loading ? 'Loading…' : failed ? 'The list could not be loaded. Close the page and open it again; if it stays, tell Grony.' : 'No properties match.'} />
       </div>
+      {addFiltered && <AddPropertySheet type={typeF} account={acctF} onClose={() => setAddFiltered(false)} onSaved={() => { setAddFiltered(false); dropJson('/api/properties'); reload() }} />}
       {typeSheet && <TypeFilterSheet counts={typeCounts} value={typeF} onPick={t => { setTypeF(t); setTypeSheet(false) }} onClose={() => setTypeSheet(false)} />}
       {acctSheet && <AccountsSheet value={acctF} onPick={a => { setAcctF(a); setAcctSheet(false) }} onChanged={() => { dropJson('/api/properties'); reload() }} onClose={() => setAcctSheet(false)} />}
       {picking && <PropertyLeaveOutSheet all={all} value={lo} onClose={() => { dropJson('/api/properties?left_out_expenses=1'); setPicking(false) }} />}

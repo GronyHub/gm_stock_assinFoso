@@ -15,7 +15,10 @@ export async function GET() {
       SELECT e.expense_account AS name, COUNT(DISTINCT p.id)::int AS properties, COUNT(DISTINCT e.id)::int AS expenses
       FROM expenses e JOIN properties p ON p.expense_id = e.id
       WHERE e.expense_account IS NOT NULL AND TRIM(e.expense_account) <> ''
-      GROUP BY e.expense_account ORDER BY LOWER(e.expense_account)`
+      GROUP BY e.expense_account
+      UNION ALL
+      SELECT p.account_name AS name, COUNT(*)::int AS properties, 0 AS expenses FROM properties p WHERE p.expense_id IS NULL AND p.account_name IS NOT NULL GROUP BY p.account_name
+      ORDER BY 1`
     const listed = (await sql`SELECT name FROM accounts ORDER BY LOWER(name)`).map(r => String(r.name))
     return success({ accounts: rows, listed })
   } catch (e) { return handleError('property-accounts GET', e) }
@@ -38,13 +41,14 @@ export async function POST(req: NextRequest) {
       if (!from || !to) return badRequest('Choose the account to merge and the one to keep.')
       if (from.toLowerCase() === to.toLowerCase()) return badRequest('Those are the same account.')
       const moved = await sql`UPDATE expenses SET expense_account = ${to} WHERE expense_account = ${from} RETURNING id`
+      await sql`UPDATE properties SET account_name = ${to} WHERE account_name = ${from}`.catch(() => {})
       await sql`DELETE FROM accounts WHERE name = ${from}`
       await sql`INSERT INTO accounts (name) VALUES (${to}) ON CONFLICT (name) DO NOTHING`
       return success({ moved: moved.length, into: to })
     }
     if (b.action === 'delete') {
       const name = clean(b.name)
-      const [u] = await sql`SELECT COUNT(*)::int AS n FROM expenses WHERE expense_account = ${name}`
+      const [u] = await sql`SELECT (SELECT COUNT(*) FROM expenses WHERE expense_account = ${name}) + (SELECT COUNT(*) FROM properties WHERE account_name = ${name}) AS n`
       if (Number(u?.n ?? 0) > 0) return badRequest(`${name} is used by ${u.n} expense${u.n === 1 ? '' : 's'}. Merge it into another account instead.`)
       await sql`DELETE FROM accounts WHERE name = ${name}`
       return success({ deleted: name })

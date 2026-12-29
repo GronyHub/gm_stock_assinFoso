@@ -77,3 +77,45 @@ export function AccountsSheet({ value, onPick, onChanged, onClose }: { value: st
     </div>
   )
 }
+
+// Adds a property from a filtered list (30 Dec 2026): it keeps the type and account of the filter. The date bought is optional: without one,
+// Grony gets a task to fill it in. Owned before the app, so no money is recorded. Status can be "not at the shop".
+export function AddPropertySheet({ type, account, onClose, onSaved }: { type: string; account: string; onClose: () => void; onSaved: () => void }) {
+  const [name, setName] = useState(''), [status, setStatus] = useState('at_shop'), [acct, setAcct] = useState(account), [t, setT] = useState(type)
+  const [date, setDate] = useState(''), [prec, setPrec] = useState<'exact' | 'month' | 'year'>('exact'), [busy, setBusy] = useState(false), [err, setErr] = useState('')
+  const [accts, setAccts] = useState<string[]>([])
+  useEffect(() => { fetch('/api/property-accounts', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { if (j) setAccts(Array.from(new Set([...(j.accounts ?? []).map((a: { name: string }) => a.name), ...(j.listed ?? [])]))) }).catch(() => {}) }, [])
+  const box = 'w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-[15px]'
+  async function save() {
+    if (name.trim().length < 2) { setErr('Write what it is.'); return }
+    setBusy(true); setErr('')
+    const dateOk = date.trim() !== ''
+    const body = { mode: 'new', name, property_type: t || null, account_name: acct.trim() || null, property_status: status, owned_before: true,
+      date_precision: dateOk ? prec : 'unknown', acquired_date: dateOk ? date : '' }
+    const r = await fetch('/api/properties', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null)
+    const j = await r?.json().catch(() => ({})) ?? {}; setBusy(false)
+    if (!r || !r.ok) { setErr(j.error ?? 'Could not save.'); return }
+    onSaved()
+  }
+  return (
+    <div className="fixed inset-0 z-[90] flex items-end bg-black/40" onClick={onClose}>
+      <div role="dialog" aria-label="Add a property" className="mx-auto flex max-h-[88vh] w-full max-w-md flex-col gap-2 overflow-y-auto rounded-t-2xl bg-white p-3 text-gray-900" onClick={e => e.stopPropagation()}>
+        <p className="text-[15px] font-bold">Add a property</p>
+        <input value={name} onChange={e => setName(e.target.value)} placeholder="What is it? For example: HP LaserJet P112" className={box} />
+        <label className="block text-[12px] font-bold uppercase text-gray-500">Type<input value={t} onChange={e => setT(e.target.value)} list="pa-types" className={box + ' mt-0.5 normal-case font-normal'} /></label>
+        <datalist id="pa-types"><option value="Printer" /><option value="Computer" /><option value="Security" /><option value="Electricity" /><option value="Stationery" /><option value="Computer accessories" /><option value="Cleaning Items" /></datalist>
+        <label className="block text-[12px] font-bold uppercase text-gray-500">Account<input value={acct} onChange={e => setAcct(e.target.value)} list="pa-accts" className={box + ' mt-0.5 normal-case font-normal'} /></label>
+        <datalist id="pa-accts">{accts.map(a => <option key={a} value={a} />)}</datalist>
+        <label className="block text-[12px] font-bold uppercase text-gray-500">Where it is<select value={status} onChange={e => setStatus(e.target.value)} className={box + ' mt-0.5'}><option value="at_shop">At the shop</option><option value="not_at_shop">Not at the shop</option><option value="spoilt">Spoilt</option></select></label>
+        <div>
+          <p className="text-[12px] font-bold uppercase text-gray-500">Date bought (optional)</p>
+          <div className="flex gap-1.5"><select value={prec} onChange={e => setPrec(e.target.value as 'exact' | 'month' | 'year')} className="rounded-lg border border-gray-300 px-1 py-1.5 text-[14px]"><option value="exact">Date</option><option value="month">Month</option><option value="year">Year</option></select>
+            <input type={prec === 'exact' ? 'date' : prec === 'month' ? 'month' : 'number'} value={date} onChange={e => setDate(e.target.value)} placeholder={prec === 'year' ? '2025' : ''} className={box} /></div>
+          {!date && <p className="mt-1 text-[12px] text-gray-600">Leave it empty: Grony gets a task to fill it in.</p>}
+        </div>
+        {err && <p className="text-[13px] font-semibold text-red-600">{err}</p>}
+        <div className="flex gap-2"><button type="button" disabled={busy} onClick={() => void save()} className="flex-1 rounded-xl bg-green-600 py-2.5 text-[15px] font-bold text-white disabled:opacity-40">{busy ? 'Saving…' : 'Add it'}</button><button type="button" onClick={onClose} className="rounded-xl bg-gray-100 px-4 py-2.5 text-[15px] font-bold text-gray-700">Cancel</button></div>
+      </div>
+    </div>
+  )
+}

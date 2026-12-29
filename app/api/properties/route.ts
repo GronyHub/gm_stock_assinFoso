@@ -53,7 +53,7 @@ export async function GET(req: Request) {
              COALESCE(p.vendor_name, e.vendor_name) AS vendor_name,
              p.property_status, p.property_type, p.availability, p.working, p.location,
              p.not_working_reason, p.not_available_reason, p.source, p.entered_by, p.stock_use, p.keep_in_list, COALESCE(gi.cf_group, gn.cf_group) AS item_group, p.check_kinds, kc.kind_checks, p.avail_checked_at, p.working_checked_at,
-             e.expense_account, e.description AS expense_description,
+             COALESCE(e.expense_account, p.account_name) AS expense_account, e.description AS expense_description,
              lc.at AS last_check_at, lc.by AS last_check_by, lc.result AS last_check_result, lc.photo_url AS last_check_photo, lc.note AS last_check_note,
              COALESCE(ot.n, 0) AS open_tasks, ot.next_due, ot.next_task, COALESCE(ot.coming_back, false) AS coming_back
       FROM properties p
@@ -115,7 +115,7 @@ export async function POST(req: Request) {
 
 // A property entered on the Properties page (the only place a property is entered). Bought: it also records the money going out as an expense. Owned before the app: no expense, so no account balance moves.
 // The date can be exact, a month, a year, or unknown (only for a property owned before the app).
-async function createProperty(b: { name?: string; property_type?: string | null; acquired_date?: string; date_precision?: string; amount?: number | string | null; vendor_name?: string | null; owned_before?: boolean }, session: { user?: { name?: string | null; username?: string | null } | null }) {
+async function createProperty(b: { name?: string; property_type?: string | null; acquired_date?: string; date_precision?: string; amount?: number | string | null; vendor_name?: string | null; owned_before?: boolean; account_name?: string | null; property_status?: string | null }, session: { user?: { name?: string | null; username?: string | null } | null }) {
   const name = String(b.name ?? '').trim()
   if (!name) return badRequest('What is it? Give the property a name.')
   // A space (Front counter, Shop floor) was never bought: no date, no cost, no expense.
@@ -146,8 +146,14 @@ async function createProperty(b: { name?: string; property_type?: string | null;
       const [existing] = await sql`SELECT 1 FROM cash_at_bank WHERE entry_date = ${date}`.catch(() => [null])
       if (!existing) await sql`INSERT INTO cash_at_bank (entry_date) VALUES (${date})`.catch(() => {})
     }
-    const [row] = await sql`INSERT INTO properties (name, acquired_date, date_precision, acquired_via, expense_id, amount, vendor_name, property_type, property_status, source, entered_by)
-      VALUES (${name}, ${date}, ${prec}, ${owned ? 'owned_before' : 'external_expense'}, ${expenseId}, ${amount}, ${b.vendor_name ?? null}, ${b.property_type || null}, 'at_shop', 'app', ${by}) RETURNING id, name, acquired_date, date_precision`
+    // A property with no expense keeps its account name itself (it has no expense to carry it). Status: at the shop, or not at the shop.
+    const status = ['at_shop', 'not_at_shop', 'spoilt'].includes(String(b.property_status)) ? String(b.property_status) : 'at_shop'
+    const acct = String(b.account_name ?? '').trim().replace(/\s+/g, ' ').slice(0, 120) || null
+    await sql`ALTER TABLE properties ADD COLUMN IF NOT EXISTS account_name TEXT`.catch(() => {})
+    const [row] = await sql`INSERT INTO properties (name, acquired_date, date_precision, acquired_via, expense_id, amount, vendor_name, property_type, property_status, source, entered_by, account_name)
+      VALUES (${name}, ${date}, ${prec}, ${owned ? 'owned_before' : 'external_expense'}, ${expenseId}, ${amount}, ${b.vendor_name ?? null}, ${b.property_type || null}, ${status}, 'app', ${by}, ${expenseId == null ? acct : null}) RETURNING id, name, acquired_date, date_precision`
+    // No date bought yet: Grony fills it in, as a task on this property.
+    if (prec === 'unknown') await sql`INSERT INTO custom_tasks (title, notes, assigned_to, task_type, created_by, submenu, property_id) VALUES (${`Fill in the date bought: ${name}`}, ${'Added without a date. Open the property and set when it was bought (or the month or year).'}, 'grony', 'Property task', ${by ?? 'app'}, 'Properties', ${row.id})`.catch(() => {})
     await logActivity(by ?? 'Unknown', 'added property', `${name}${owned ? ' (owned before the app)' : ` · ₵${amount}`}`, 600)
     return success(row)
   } catch (e) {
