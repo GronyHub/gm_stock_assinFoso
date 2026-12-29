@@ -40,6 +40,8 @@ const typeOptions = (): [string, string][] => [...propertyTypesNow().map(t => [t
 let setChkFor: (p: Prop) => void = () => {}   // set by the list: the Check it button opens the check sheet
 const COLS: Record<string, EngineCol<Row>> = {
   name: { align: 'left', label: 'Property', w: 130, tip: 'What it is', render: r => (r.isTotal ? null : <span className="block truncate text-gray-900">{r.name}</span>), sort: r => (r.isTotal ? null : r.name.toLowerCase()) },
+  // The state at a glance (31 Dec 2026): one dot per fact. Red: not available (away). Yellow: faulty. Green: available and working. Grey: not recorded.
+  dots: { label: 'State', w: 40, tip: 'Green: available and working. Yellow: faulty. Red: away. Red and yellow: away and faulty (at repairs somewhere else). Grey: state not recorded yet.', render: r => (r.isTotal ? null : <StateDots avail={r.avail} working={r.working} status={r.status} />), sort: r => (r.isTotal ? null : (r.avail === 'not_available' ? 0 : 1) + (r.working === 'not_working' ? 0 : 2)) },
   acct: { align: 'left', label: 'Account', w: 110, tip: 'The expense account this property was paid from (Expenses). Blank for one owned before the app.', render: r => (r.isTotal || !r.acct ? null : <span className="block truncate text-gray-600">{r.acct}</span>), sort: r => (r.isTotal ? null : (r.acct ?? '').toLowerCase()) },
   type: { align: 'left', label: 'Type', w: 80, tip: 'The kind of equipment', render: r => (r.isTotal ? null : r.type ? <span className="block truncate text-gray-700">{r.type}</span> : r.raw ? <InlineField kind="select" placeholder="kind?" options={typeOptions()} save={async v => { const t = v === NEW_TYPE ? await addPropertyType() : v; return t ? savePropRow(r, { property_type: t }) : 'No type added.' }} /> : null), sort: r => (r.isTotal ? null : r.type.toLowerCase()) },
   cost: { label: 'Cost', w: 70, tip: 'What it cost', render: r => (r.cost == null ? dash : <span className={r.isTotal ? 'font-semibold text-blue-700' : 'text-gray-800'}>{r.isTotal ? c0(r.cost) : c2(r.cost)}</span>), sort: r => r.cost },
@@ -76,7 +78,7 @@ const taskLate = (d: string) => { const n = new Date().toISOString(); return !!d
 const chkLabel = (chk: string, due: boolean) => (!chk ? <span className="font-bold text-red-600">never</span> : <span className={due ? 'font-semibold text-orange-600' : 'text-emerald-700'}>{dayLabel(chk)}</span>)
 const noReason = (r: Row) => (r.avail === 'not_available' || r.working === 'not_working') && !r.reason
 const PAGES: EnginePage[] = [
-  { title: 'What do we own?', line: 'Newest first. Tap a property to update it.', keys: ['name', 'acct', 'type', 'cost', 'tasks'], how: [how('Account', 'The expense account it was paid from.'), how('Tasks', 'Its open one-off tasks. Red: one is late. They are all in To do.'), how('Date bought', 'The first column: when we got it.'), how('Property', 'What it is.'), how('Type', 'The kind of equipment. Red "none" means it was never set.'), how('Cost', 'What it cost.')] },
+  { title: 'What do we own?', line: 'Newest first. Tap a property to update it.', keys: ['name', 'dots', 'acct', 'type', 'cost', 'tasks'], how: [how('Account', 'The expense account it was paid from.'), how('Tasks', 'Its open one-off tasks. Red: one is late. They are all in To do.'), how('Date bought', 'The first column: when we got it.'), how('Property', 'What it is.'), how('Type', 'The kind of equipment. Red "none" means it was never set.'), how('Cost', 'What it cost.')] },
   { title: 'Where is it, does it work?', line: 'Its state. Tap a property to change it.', keys: ['status', 'avail', 'working', 'location', 'reason'], how: [how('Status', 'At the shop, not at the shop, or spoilt.'), how('Available, Working', 'Whether it is available and whether it works.'), how('Location', 'Where it is kept.'), how('Reason', 'Why it is away or not working.')] },
   { title: 'Where did it come from?', line: 'How we got it and how long ago.', keys: ['origin', 'owned'], how: [how('Origin', 'Bought: paid for with an expense (see it in Expenses). GMC stock: taken from the shop stock.'), how('Owned', 'How long we have had it.')] },
   { title: 'Confirmed this week?', line: 'Every Thursday: still here? working?', keys: ['availchk', 'workchk'], how: [how('Avail. confirmed', 'The last time someone confirmed it is available. Orange: not yet this Thursday-week. Red: never.'), how('Working confirmed', 'The last time someone confirmed it works or needs repair.')] },
@@ -186,6 +188,18 @@ const KIND: Record<string, { label: string; tone: string }> = {
 }
 const NOTE_KINDS = ['note', 'repair_sent', 'repaired', 'moved', 'lost', 'found', 'sold']
 const when = (iso: string) => { const d = new Date(iso); return `${d.getDate()} ${MON[d.getMonth()]} '${String(d.getFullYear()).slice(2)}, ${d.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }).replace(' ', '')}` }
+// The dots of one property (see the State column's tip).
+function StateDots({ avail, working, status }: { avail: string; working: string; status: string }) {
+  const d = (c: string, k: string) => <span key={k} className={`inline-block h-2.5 w-2.5 rounded-full ${c}`} />
+  if (!avail && !working) return <span className="inline-flex gap-0.5">{d('bg-gray-300', 'g')}</span>
+  const away = avail === 'not_available' || status === 'not_at_shop' || status === 'spoilt'
+  const faulty = working === 'not_working'
+  const dots: ReactNode[] = []
+  if (away) dots.push(d('bg-red-600', 'r'))
+  if (faulty) dots.push(d('bg-amber-400', 'y'))
+  if (!away && !faulty) dots.push(working === 'working' ? d('bg-emerald-500', 'g') : d('bg-gray-300', 'g'))
+  return <span className="inline-flex items-center gap-0.5">{dots}</span>
+}
 const rowIn = 'min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 py-1 text-[14px] text-gray-900 disabled:bg-gray-50 disabled:text-gray-500'
 // One setting per row: its name on the left, its box on the right, so all of them show at once.
 function Row({ label, children }: { label: string; children: ReactNode }) {
