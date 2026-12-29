@@ -128,13 +128,13 @@ export default function HubExpensesList({ search = '', accountsOpen = false, onA
   }
   return (
     <>
-      <ListEngine<Row> titleExtra={<>{separate && propBought > 0 ? <button type="button" onClick={() => window.postMessage({ type: 'open-properties' }, window.location.origin)} className="chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">🏠 {propBought} property ›</button> : undefined}<button type="button" onClick={() => setByAcct(v => !v)} aria-pressed={byAcct} className={`chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold ${byAcct ? 'bg-white text-slate-800' : 'text-white'}`}>{byAcct ? 'Grouped by account' : 'Group by account'}</button></>} sidePage={{ label: 'Analytics', render: () => <PageAnalytics page="expenses" /> }} lawsArea="expenses" slots persistKey="expenses" rows={groupedRows} rowKey={r => r.key} leftHeader="Date" leftWidth={68} frozen={["expense"]} leftSort={r => (r.isTotal ? '' : r.date)}
+      <div className="list-compact"><ListEngine<Row> titleExtra={<>{separate && propBought > 0 ? <button type="button" onClick={() => window.postMessage({ type: 'open-properties' }, window.location.origin)} className="chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">🏠 {propBought} property ›</button> : undefined}<button type="button" onClick={() => setByAcct(v => !v)} aria-pressed={byAcct} className={`chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold ${byAcct ? 'bg-white text-slate-800' : 'text-white'}`}>{byAcct ? 'Grouped by account' : 'Group by account'}</button></>} sidePage={{ label: 'Analytics', render: () => <PageAnalytics page="expenses" /> }} lawsArea="expenses" slots persistKey="expenses" rows={groupedRows} rowKey={r => r.key} leftHeader="Date" leftWidth={68} frozen={["expense"]} leftSort={r => (r.isTotal ? '' : r.date)}
         leftCell={leftCell} cols={COLS} pages={PAGES} chips={chips} levelLabels={{ exp: 'EXPENSES', prop: 'PROPERTY', rel: 'RELATED', acct: 'ACCOUNTS' }} totalOf={totalOf} belowChips={accountBar}
         groupKey={r => (r.isTotal ? '' : (r.account || '(no account)'))} groupRow={(f, n) => ({ ...f, key: 'g:' + (f.account || '(no account)'), isTotal: true, n, amount: null, raw: undefined })}
         onRowClick={r => { if (!r.isTotal && r.raw) setEditing(r.raw) }}
         rowFill={r => (r.isTotal && !r.key.startsWith('g:') ? 'bg-amber-50 font-bold' : undefined)}
         edgeClass={r => (r.isTotal ? 'border-l-transparent' : r.noVendor ? 'border-l-red-400' : r.bundled || r.noLoc || r.delivery ? 'border-l-orange-400' : 'border-l-transparent')}
-        emptyText={loading ? 'Loading…' : 'No expenses match.'} />
+        emptyText={loading ? 'Loading…' : 'No expenses match.'} /></div>
       {accountsOpen && <AccountsManager onClose={() => { onAccountsClose?.(); reload() }} onAccountCreated={reload} />}
       {editing && (
         <div className="fixed inset-0 z-[85] flex items-end bg-black/40" onClick={() => setEditing(null)}>
