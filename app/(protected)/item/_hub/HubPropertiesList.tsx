@@ -197,6 +197,7 @@ function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: (
   const [keep, setKeep] = useState(!!p.keep_in_list)
   const [acct, setAcct] = useState(p.expense_account ?? '')
   const [accountNames, setAccountNames] = useState<string[]>([])
+  const [acctSheet, setAcctSheet] = useState(false)
   useEffect(() => { fetch('/api/property-accounts', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { if (j) setAccountNames(Array.from(new Set([...(j.accounts ?? []).map((x: { name: string }) => x.name), ...(j.listed ?? [])])).sort()) }).catch(() => {}) }, [])
   const groupOut = byGroupOrName(p, propertyLeaveOutNow())   // its group or name is left out of the list
   const [dPrec, setDPrec] = useState<'exact' | 'month' | 'year' | 'unknown'>((p.date_precision as 'exact') || 'exact')
@@ -243,6 +244,7 @@ function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: (
   const due = isDue(p.avail_checked_at, p.acquired_date) || isDue(p.working_checked_at, p.acquired_date)
   return (
     <div className="fixed inset-0 z-[85] flex items-end bg-black/40" onClick={onClose}>
+      {acctSheet && <AccountsSheet value={acct} onPick={a => { setAcctSheet(false); if (a) { setAcct(a); void patch({ account: a }, onSaved) } }} onChanged={() => { dropJson('/api/properties'); onChanged() }} onClose={() => setAcctSheet(false)} />}
       <div className="max-h-[92vh] w-full space-y-4 overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
@@ -274,6 +276,7 @@ function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: (
           <Row label="Account">
             <input value={acct} disabled={!canEditPropertyTypesNow()} onChange={e => setAcct(e.target.value)} onBlur={() => { if (acct.trim() && acct.trim() !== (p.expense_account ?? '')) void patch({ account: acct.trim() }, onSaved) }} list="pp-accts" placeholder="What it was bought under" className={rowIn} />
             <datalist id="pp-accts">{accountNames.map(x => <option key={x} value={x} />)}</datalist>
+            {canEditPropertyTypesNow() && <button type="button" onClick={() => setAcctSheet(true)} aria-label="Open the accounts list" className="!min-h-0 h-7 w-7 shrink-0 rounded border border-gray-300 bg-white text-[12px] text-gray-700">▼</button>}
           </Row>
           {!space && <>
           <Row label="Status">
