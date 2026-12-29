@@ -42,7 +42,7 @@ export default function HubPropCosts() {
       if (p.expense_id != null && byId.has(p.expense_id)) got.set(p.expense_id, { e: byId.get(p.expense_id)!, link: 'Bought' })
       for (const e of exps) if (e.is_related_expense && e.related_to_property_id === p.id && !got.has(e.id)) got.set(e.id, { e, link: 'Related' })
       const list = Array.from(got.values()).sort((x, y) => String(y.e.expense_date).localeCompare(String(x.e.expense_date)))
-      if (list.length === 0) { out.push({ key: 'none' + p.id, propId: p.id, prop: name, date: '', what: 'No expenses recorded yet', account: '', amount: null, vendor: '', link: '', reason: '' }); continue }
+      if (list.length === 0) continue   // only properties with an expense are listed
       for (const { e, link } of list) out.push({ key: `e${p.id}-${e.id}`, propId: p.id, prop: name, date: String(e.expense_date).slice(0, 10), what: e.description?.trim() || e.expense_account, account: e.expense_account || '(no account)', amount: e.amount == null ? null : Number(e.amount), vendor: e.vendor_name ?? '', link, reason: e.related_expense_reasons ?? '', raw: e })
     }
     return out
@@ -66,7 +66,7 @@ export default function HubPropCosts() {
           groupKey={r => (r.isTotal ? '' : String(r.propId))} groupRow={(f, n) => ({ ...f, key: 'g:' + f.propId, isTotal: true, n, amount: null, raw: undefined })}
           onRowClick={r => { if (!r.isTotal && r.raw) setEditing(r.raw) }}
           rowFill={r => (r.isTotal && !r.key.startsWith('g:') ? 'bg-amber-50 font-bold' : undefined)}
-          emptyText={lp || le ? 'Loading…' : 'No properties yet.'} />
+          emptyText={lp || le ? 'Loading…' : 'No property has an expense yet.'} />
       </div>
       {editing && (
         <div className="fixed inset-0 z-[85] flex items-end bg-black/40" onClick={() => setEditing(null)}>
