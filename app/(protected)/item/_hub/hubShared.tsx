@@ -165,7 +165,7 @@ export type OuterTab = 'today' | 'loss' | 'uk' | 'ch'
 // CHView is unioned in too even though C&H is its own separate top-level
 // tab, not part of the Grony Cash merge -- it just reuses this same shared
 // state/pane machinery rather than needing its own parallel copy.
-export type LossView = 'home' | 'items' | 'sales' | 'pl' | 'cab' | 'vendors' | 'customers' | 'dailySummary'
+export type LossView = 'home' | 'items' | 'sales' | 'pl' | 'cab' | 'vendors' | 'customers' | 'dailySummary' | 'propCosts'
   | 'purchaseOrders' | 'services'
   // The full Counts page (CountsTab.tsx -- records list with edit/delete,
   // Manual Count, Analytics) -- previously only reachable indirectly as a

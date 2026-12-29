@@ -51,7 +51,7 @@ export async function GET(req: Request) {
     await sql`ALTER TABLE properties ADD COLUMN IF NOT EXISTS account_name TEXT`.catch(() => {})   // read by the list below, so it must exist before the first read
     await sql`ALTER TABLE properties ADD COLUMN IF NOT EXISTS photo_url TEXT`.catch(() => {})
     const rows = await sql`
-      SELECT p.id, p.item_id, p.name, p.acquired_date, p.date_precision, p.acquired_via, p.expense_id, p.amount,
+      SELECT p.id, p.item_id, p.name, p.acquired_date, p.date_precision, p.acquired_via, p.expense_id, p.amount, p.photo_url,
              COALESCE(p.vendor_name, e.vendor_name) AS vendor_name,
              p.property_status, p.property_type, p.availability, p.working, p.location,
              p.not_working_reason, p.not_available_reason, p.source, p.entered_by, p.stock_use, p.keep_in_list, COALESCE(gi.cf_group, gn.cf_group) AS item_group, p.check_kinds, kc.kind_checks, p.avail_checked_at, p.working_checked_at,

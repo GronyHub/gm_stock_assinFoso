@@ -11,6 +11,7 @@ import PropertyLeaveOutSheet from './PropertyLeaveOutSheet'
 import { TypeFilterSheet, AccountsSheet, AddPropertySheet } from './PropertyFilterSheets'
 import { byGroupOrName, isLeftOut } from '@/lib/propertyLeaveOut'
 import PropertyTasks from './PropertyTasks'
+import PropertyPhoto from './PropertyPhoto'
 
 // Properties: the equipment the shop owns, on the shared list engine. Date bought first, then the property's name. Everyone can see it and keep its state up to date
 // (status, available, working, where, why); what it cost is shown. The money side (the expense that bought it) lives in Expenses, so nothing is repeated here.
@@ -22,6 +23,7 @@ type Prop = {
   last_check_at?: string | null; last_check_by?: string | null; last_check_result?: string | null; last_check_photo?: string | null; last_check_note?: string | null
   open_tasks?: number; next_due?: string | null; next_task?: string | null; coming_back?: boolean
   item_group?: string | null; keep_in_list?: boolean
+  photo_url?: string | null
   check_kinds?: string[] | null; kind_checks?: Record<string, { at: string; by: string | null; result: string | null }> | null
 }
 type Row = { key: string; date: string; name: string; type: string; acct?: string; cost: number | null; via: Prop['acquired_via']; prec: string; status: string; avail: string; working: string; location: string; reason: string; stockUse: boolean; availDue: boolean; workDue: boolean; availChk: string; workChk: string; isTotal?: boolean; n?: number; raw?: Prop; chkAt?: string; chkBy?: string; chkRes?: string; chkLate?: boolean; out?: boolean; tasks?: number; nextDue?: string; nextTask?: string; kinds?: { k: string; at: string; bad: boolean; late: boolean }[] }
@@ -246,6 +248,7 @@ function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: (
   const [events, setEvents] = useState<Ev[] | null>(null)
   const [noteKind, setNoteKind] = useState('note')
   const [note, setNote] = useState('')
+  const [noteDate, setNoteDate] = useState(''), [noteTime, setNoteTime] = useState('')
   const loadEvents = () => { fetch(`/api/properties/${p.id}/events`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : [])).then(d => setEvents(Array.isArray(d) ? d : [])).catch(() => setEvents([])) }
   useEffect(loadEvents, [p.id]) // eslint-disable-line react-hooks/exhaustive-deps
   async function patch(body: Record<string, unknown>, after: () => void) {
@@ -265,11 +268,11 @@ function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: (
   const due = isDue(p.avail_checked_at, p.acquired_date) || isDue(p.working_checked_at, p.acquired_date)
   async function addNote() {
     setBusy(true); setErr('')
-    const r = await fetch(`/api/properties/${p.id}/events`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: noteKind, note }) })
+    const r = await fetch(`/api/properties/${p.id}/events`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: noteKind, note, at: noteDate ? (noteTime ? `${noteDate}T${noteTime}` : noteDate) : undefined }) })
     const d = await r.json().catch(() => ({}))
     setBusy(false)
     if (!r.ok) { setErr(d.error || 'Could not add the note.'); return }
-    setNote(''); setNoteKind('note'); loadEvents()
+    setNote(''); setNoteKind('note'); setNoteDate(''); setNoteTime(''); loadEvents()
   }
   return (
     <div className="fixed inset-0 z-[85] flex items-end bg-black/40" onClick={onClose}>
@@ -345,10 +348,13 @@ function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: (
         <div className="space-y-2 border-t border-gray-200 pt-3">
           <p className="text-sm font-bold text-gray-900">History</p>
           <div className="space-y-2 rounded-xl bg-gray-50 p-3">
+            <PropertyPhoto id={p.id} url={p.photo_url ?? null} onChanged={() => { loadEvents(); onChanged() }} />
             <div className="flex flex-wrap gap-1.5">
               {NOTE_KINDS.map(k => <button key={k} type="button" onClick={() => setNoteKind(k)} aria-pressed={noteKind === k} className={`chip-sm rounded-full border px-2.5 py-0.5 text-[12px] font-semibold ${noteKind === k ? 'border-slate-800 bg-slate-800 text-white' : 'border-gray-300 bg-white text-gray-700'}`}>{KIND[k].label}</button>)}
             </div>
             <textarea value={note} onChange={e => setNote(e.target.value)} rows={2} placeholder="What happened to it? For example: sent to the repair shop, ink tank replaced…" className={box} />
+            <div className="grid grid-cols-2 gap-2"><input type="date" value={noteDate} onChange={e => setNoteDate(e.target.value)} aria-label="When it happened (date, optional)" className={box} /><input type="time" value={noteTime} onChange={e => setNoteTime(e.target.value)} aria-label="When it happened (time, optional)" disabled={!noteDate} className={box} /></div>
+            <p className="text-[12px] text-gray-500">Leave the date empty to record it as now. Pick a date (and time) for something that happened earlier.</p>
             <button type="button" disabled={busy || note.trim().length < 3} onClick={() => void addNote()} className="w-full rounded-xl bg-slate-800 py-2.5 text-[15px] font-bold text-white disabled:opacity-40">Add to its history</button>
           </div>
           <ul className="space-y-1.5">

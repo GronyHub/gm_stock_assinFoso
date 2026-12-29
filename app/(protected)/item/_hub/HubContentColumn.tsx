@@ -4,6 +4,7 @@ import { ListOrClassic } from './HubListKit'
 import HubBillsList from './HubBillsList'
 import HubPOList from './HubPOList'
 import HubPropertiesList from './HubPropertiesList'
+import HubPropCosts from './HubPropCosts'
 import { HubVendorsList, HubCustomersList } from './HubPartiesList'
 import FlagQuotaLine from '../_components/FlagQuotaLine'
 import { MyAssignmentsSummary } from '../_components/MyAssignmentsSummary'
@@ -161,6 +162,11 @@ export default function HubContentColumn({ h }: { h: HubCtx }) {
             <div className="px-4 pt-4 max-w-sm">
               <ActivityDurationsPanel group="cash" />
             </div>
+          </TabErrorBoundary>
+        )}
+        {outerTab === 'loss' && lossView === 'propCosts' && (
+          <TabErrorBoundary>
+            <div className="pt-1 sm:px-4 sm:pt-2"><HubPropCosts /></div>
           </TabErrorBoundary>
         )}
         {outerTab === 'loss' && lossView === 'properties' && (

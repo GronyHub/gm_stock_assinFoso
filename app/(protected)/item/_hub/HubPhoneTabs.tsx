@@ -54,7 +54,7 @@ export default function HubPhoneTabs({ h, moreOpen, onToggleMore, onNavigate }: 
         { key: 'expenses', lock: true, icon: '💸', label: 'Non Prop. Exp.', active: here(paneActive(modeActive('expenses') || lossView === 'expenseOrders')), go: page(() => goItemsMode('expenses')) },
       ] : []),
       // Prop. Exp.: its data is refused to staff, so only the owner and Joe get the tab, padlocked like the other owner-only tabs (15 Dec 2026).
-      ...(isOwnerOrJoe ? [{ key: 'properties', lock: true, icon: '🏠', label: 'Prop. Exp.', active: here(paneActive(lossView === 'properties')), go: page(() => pickLossView('properties')) }] : []),
+      ...(isOwnerOrJoe ? [{ key: 'properties', lock: true, icon: '🏠', label: 'Prop. Exp.', active: here(paneActive(lossView === 'properties')), go: page(() => pickLossView('properties')) }, { key: 'propcosts', lock: true, icon: '🧾', label: 'Prop. Costs', active: here(paneActive(lossView === 'propCosts')), go: page(() => pickLossView('propCosts')) }] : []),
       { key: 'cash', icon: '🏦', label: 'Cash left', active: here(paneActive((modeActive('log') && h.logLens === 'cash') || lossView === 'cab')), go: page(() => { h.setLogLens('cash'); goItemsMode('log') }), line: true },
       { key: 'profit', icon: '📊', label: 'Profit', active: here(paneActive(modeActive('log') && h.logLens === 'profit')), go: page(() => { h.setLogLens('profit'); goItemsMode('log') }) },
       { key: 'lossdate', icon: '📉', label: 'GDS LOSS', active: here(paneActive(lossView === 'pl' && h.plSubView === 'loss_by_date')), go: page(() => h.goLossSubView('loss_by_date')) },
