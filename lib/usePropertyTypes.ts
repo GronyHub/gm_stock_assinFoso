@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { setTeamName, teamName } from './taskPage'
+import { DEFAULT_LEAVE_OUT, type PropertyLeaveOut } from './propertyLeaveOut'
 import { DEFAULT_PROPERTY_CHECKS, type PropertyChecks } from './propertyKinds'
 
 // The shop's property types (Printer, Computer...): a shop setting the owner and Joe can add to from any Type picker. Loaded once and shared.
@@ -12,6 +13,7 @@ function load() {
   if (!loading) loading = fetch('/api/shop-settings', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => {
     const d = j?.data ?? j
     setTeamName(d?.teamName)
+    if (d?.propertyLeaveOut?.groups) leaveOut = d.propertyLeaveOut
     if (d?.propertyChecks?.kinds) checks = d.propertyChecks
     if (d?.topRow) topRow = { ...topRow, ...d.topRow }
     if (d?.bottomBar) bottomBar = d.bottomBar
@@ -20,6 +22,15 @@ function load() {
     listeners.forEach(f => f())
   }).catch(() => { cached = { types: DEFAULT, canEdit: false } })
   return loading
+}
+// The item groups and names that are not properties (Properties > Left out).
+let leaveOut: PropertyLeaveOut = DEFAULT_LEAVE_OUT
+export const propertyLeaveOutNow = () => leaveOut
+export async function savePropertyLeaveOut(v: PropertyLeaveOut): Promise<boolean> {
+  const r = await fetch('/api/shop-settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ propertyLeaveOut: v }) }).catch(() => null)
+  const j = await r?.json().catch(() => null)
+  if (!r || !r.ok) { window.alert(j?.error ?? 'Could not save.'); return false }
+  leaveOut = (j?.data ?? j).propertyLeaveOut; listeners.forEach(f => f()); return true
 }
 // The kinds of check and which each type gets (a shop setting, changed on a property by the owner and Joe). usePropertyTypes() re-draws when it changes.
 let checks: PropertyChecks = DEFAULT_PROPERTY_CHECKS

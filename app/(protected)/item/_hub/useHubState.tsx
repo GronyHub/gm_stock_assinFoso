@@ -1,4 +1,5 @@
 'use client'
+import { propertyLeaveOutNow } from '@/lib/usePropertyTypes'
 import { LAW_AREAS, lawInArea } from '@/lib/lawAreas'
 import { setPendingLaw } from '@/lib/pendingLaw'
 import { openBankConfirm } from '../_components/DayMoney'
@@ -3758,7 +3759,9 @@ export function useHubState() {
 
       // Offer to mark this specific draw as a property -- only makes sense
       // for a real GMC stock draw of a physical good, not a service tap.
-      if (liveSaleType === 'GMC' && tapItem.product_type !== 'service' && data.tap?.id) {
+      // Nor for a group the owner left out of Properties (paper, ink, stationery...).
+      const propGroup = items.find(i => i.id === tapItem.id)?.cf_group
+      if (liveSaleType === 'GMC' && tapItem.product_type !== 'service' && data.tap?.id && !(propGroup && propertyLeaveOutNow().groups.includes(propGroup))) {
         setGmcPropertyPrompt({ tapId: data.tap.id, itemId: tapItem.id, itemName: tapItem.name, amount: priceNum * qtyNum })
       }
 

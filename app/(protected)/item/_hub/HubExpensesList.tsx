@@ -70,8 +70,10 @@ export default function HubExpensesList({ search = '', accountsOpen = false, onA
   const [creating, setCreating] = useState<{ expense_account: string; description?: string | null; vendor_name?: string | null; amount?: string | number | null; expense_date?: string } | null>(null)   // a new expense, started from an earlier one
   const { data: shopSet } = useJson<{ propertiesSeparate?: boolean; data?: { propertiesSeparate?: boolean } }>('/api/shop-settings', {})
   const separate = shopSet?.propertiesSeparate ?? shopSet?.data?.propertiesSeparate ?? true   // Properties are entered and listed on the Properties page (a shop setting, on by default)
-  const propBought = (Array.isArray(data) ? data : []).filter(e => e.is_property).length
-  const list = useMemo(() => (Array.isArray(data) ? data : []).filter(e => !separate || !e.is_property).slice().sort((x, y) => String(y.expense_date).localeCompare(String(x.expense_date)) || y.id - x.id), [data, separate])   // newest first
+  const { data: outRaw } = useJson<number[]>('/api/properties?left_out_expenses=1', [])   // bought as a property, but left out of the Properties list: an ordinary expense
+  const outIds = useMemo(() => new Set(Array.isArray(outRaw) ? outRaw : []), [outRaw])
+  const propBought = (Array.isArray(data) ? data : []).filter(e => e.is_property && !outIds.has(e.id)).length
+  const list = useMemo(() => (Array.isArray(data) ? data : []).filter(e => !separate || !e.is_property || outIds.has(e.id)).slice().sort((x, y) => String(y.expense_date).localeCompare(String(x.expense_date)) || y.id - x.id), [data, separate, outIds])   // newest first
   const rows: Row[] = useMemo(() => {
     const needle = search.trim().toLowerCase()
     return list

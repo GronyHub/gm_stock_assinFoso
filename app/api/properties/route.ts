@@ -2,6 +2,8 @@ import { requireAuth, getActorName, badRequest, success, handleError } from '@/l
 import sql from '@/lib/db'
 import { logActivity } from '@/lib/logger'
 import { ensurePropertyChecks } from '@/lib/propertyChecks'
+import { getSetting } from '@/lib/shopSettings'
+import { DEFAULT_LEAVE_OUT, isLeftOut } from '@/lib/propertyLeaveOut'
 import { BASE_KIND, SPACE } from '@/lib/propertyKinds'
 import { ensurePropertyTaskCols } from '@/lib/propertyTasks'
 
@@ -42,7 +44,7 @@ export async function GET(req: Request) {
 
   try {
     // stock_use: a property row that is really stock used up in the shop (envelopes, staple pins...). The Properties list hides these unless asked.
-    if (!stockUseReady) { await sql`ALTER TABLE properties ADD COLUMN IF NOT EXISTS stock_use boolean NOT NULL DEFAULT false`; await sql`ALTER TABLE properties ADD COLUMN IF NOT EXISTS avail_checked_at timestamptz`; await sql`ALTER TABLE properties ADD COLUMN IF NOT EXISTS working_checked_at timestamptz`; await sql`CREATE TABLE IF NOT EXISTS property_events (id serial PRIMARY KEY, property_id integer NOT NULL REFERENCES properties(id) ON DELETE CASCADE, at timestamptz NOT NULL DEFAULT now(), kind text NOT NULL, note text, by text)`; stockUseReady = true }
+    if (!stockUseReady) { await sql`ALTER TABLE properties ADD COLUMN IF NOT EXISTS stock_use boolean NOT NULL DEFAULT false`; await sql`ALTER TABLE properties ADD COLUMN IF NOT EXISTS keep_in_list boolean NOT NULL DEFAULT false`; await sql`ALTER TABLE properties ADD COLUMN IF NOT EXISTS avail_checked_at timestamptz`; await sql`ALTER TABLE properties ADD COLUMN IF NOT EXISTS working_checked_at timestamptz`; await sql`CREATE TABLE IF NOT EXISTS property_events (id serial PRIMARY KEY, property_id integer NOT NULL REFERENCES properties(id) ON DELETE CASCADE, at timestamptz NOT NULL DEFAULT now(), kind text NOT NULL, note text, by text)`; stockUseReady = true }
     await ensureOwned()
     await ensurePropertyChecks()
     await ensurePropertyTaskCols()
@@ -50,12 +52,14 @@ export async function GET(req: Request) {
       SELECT p.id, p.item_id, p.name, p.acquired_date, p.date_precision, p.acquired_via, p.expense_id, p.amount,
              COALESCE(p.vendor_name, e.vendor_name) AS vendor_name,
              p.property_status, p.property_type, p.availability, p.working, p.location,
-             p.not_working_reason, p.not_available_reason, p.source, p.entered_by, p.stock_use, p.check_kinds, kc.kind_checks, p.avail_checked_at, p.working_checked_at,
+             p.not_working_reason, p.not_available_reason, p.source, p.entered_by, p.stock_use, p.keep_in_list, COALESCE(gi.cf_group, gn.cf_group) AS item_group, p.check_kinds, kc.kind_checks, p.avail_checked_at, p.working_checked_at,
              e.expense_account, e.description AS expense_description,
              lc.at AS last_check_at, lc.by AS last_check_by, lc.result AS last_check_result, lc.photo_url AS last_check_photo, lc.note AS last_check_note,
              COALESCE(ot.n, 0) AS open_tasks, ot.next_due, ot.next_task, COALESCE(ot.coming_back, false) AS coming_back
       FROM properties p
       LEFT JOIN expenses e ON e.id = p.expense_id
+      LEFT JOIN items gi ON gi.id = p.item_id
+      LEFT JOIN LATERAL (SELECT cf_group FROM items WHERE p.item_id IS NULL AND cf_group IS NOT NULL AND LOWER(TRIM(canonical_name)) = LOWER(TRIM(COALESCE(NULLIF(TRIM(e.description), ''), p.name))) LIMIT 1) gn ON true
       LEFT JOIN LATERAL (SELECT at, by, result, photo_url, note FROM property_events WHERE property_id = p.id AND kind = 'checked' ORDER BY at DESC, id DESC LIMIT 1) lc ON true
       LEFT JOIN (SELECT property_id, jsonb_object_agg(k, jsonb_build_object('at', at, 'by', by, 'result', result)) AS kind_checks
         FROM (SELECT DISTINCT ON (property_id, COALESCE(check_kind, ${BASE_KIND})) property_id, COALESCE(check_kind, ${BASE_KIND}) AS k, at, by, result FROM property_events WHERE kind = 'checked'
@@ -65,7 +69,12 @@ export async function GET(req: Request) {
         FROM custom_tasks WHERE property_id IS NOT NULL AND NOT COALESCE(done, false) GROUP BY property_id) ot ON ot.property_id = p.id
       ORDER BY p.acquired_date DESC NULLS LAST, p.id DESC
     `
-    return success(rows)
+    // left_out: by the owner's groups and names, or on its own (see lib/propertyLeaveOut.ts).
+    const lo = await getSetting('property_leave_out', DEFAULT_LEAVE_OUT)
+    const out = rows.map(r => ({ ...r, left_out: isLeftOut(r as never, lo) })) as (Record<string, unknown> & { left_out: boolean; expense_id: number | null })[]
+    // Only the expenses of the left-out ones: they are ordinary expenses again on the Expenses page.
+    if (searchParams.get('left_out_expenses') === '1') return success(out.filter(r => r.left_out && r.expense_id != null).map(r => r.expense_id))
+    return success(out)
   } catch (e) {
     return handleError('GET /api/properties', e)
   }

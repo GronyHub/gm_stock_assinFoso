@@ -93,12 +93,12 @@ export function InlineField({ kind = 'text', options, placeholder, label, width,
   const [err, setErr] = useState('')
   const go = async (val: string) => { setBusy(true); setErr(''); const e = await save(val); setBusy(false); if (e) setErr(e) }
   const stop = (e: React.SyntheticEvent) => e.stopPropagation()
-  if (kind === 'button') return <span onClick={stop} className="flex flex-col items-end"><button type="button" disabled={busy} onClick={() => void go('')} className="rounded bg-green-600 px-2 py-0.5 text-[11px] font-bold text-white disabled:opacity-50">{busy ? '…' : label ?? 'Confirm'}</button>{err && <span className="text-[10px] text-red-600">{err}</span>}</span>
+  if (kind === 'button') return <span onClick={stop} className="flex flex-col items-end"><button type="button" disabled={busy} onClick={() => void go('')} className="!min-h-0 !min-w-0 h-6 whitespace-nowrap rounded bg-green-600 px-2 text-[11px] font-bold leading-none text-white disabled:opacity-50">{busy ? '…' : label ?? 'Confirm'}</button>{err && <span className="text-[10px] text-red-600">{err}</span>}</span>
   return (
     <span onClick={stop} className="flex min-w-0 items-center gap-0.5" style={width ? { width } : undefined}>
       {kind === 'select'
         ? <select value={v} disabled={busy} onChange={e => { setV(e.target.value); if (e.target.value) void go(e.target.value) }} className="!min-h-0 h-6 min-w-0 flex-1 rounded border border-amber-400 bg-white px-0.5 text-[11px]"><option value="">{placeholder ?? 'Choose'}</option>{(options ?? []).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-        : <><input type={kind} inputMode={kind === 'number' ? 'decimal' : undefined} value={v} disabled={busy} placeholder={placeholder} onChange={e => setV(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && v.trim()) void go(v.trim()) }} className="!min-h-0 h-6 min-w-0 flex-1 rounded border border-amber-400 bg-white px-1 text-[11px]" /><button type="button" aria-label="Save" disabled={busy || !v.trim()} onClick={() => void go(v.trim())} className="h-6 shrink-0 rounded bg-green-600 px-1.5 text-[11px] font-bold text-white disabled:opacity-40">✓</button></>}
+        : <><input type={kind} inputMode={kind === 'number' ? 'decimal' : undefined} value={v} disabled={busy} placeholder={placeholder} onChange={e => setV(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && v.trim()) void go(v.trim()) }} className="!min-h-0 h-6 min-w-0 flex-1 rounded border border-amber-400 bg-white px-1 text-[11px]" /><button type="button" aria-label="Save" hidden={!v.trim()} disabled={busy || !v.trim()} onClick={() => void go(v.trim())} className="!min-h-0 !min-w-0 h-6 shrink-0 rounded bg-green-600 px-1.5 text-[11px] font-bold text-white disabled:opacity-40">✓</button></>}
       {err && <span className="shrink-0 text-[10px] text-red-600" title={err}>!</span>}
     </span>
   )

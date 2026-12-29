@@ -165,7 +165,7 @@ export default function HubContentColumn({ h }: { h: HubCtx }) {
         )}
         {outerTab === 'loss' && lossView === 'properties' && (
           <TabErrorBoundary>
-            <div className="px-4 pt-2 space-y-2"><HubPropertiesList /></div>
+            <div className="pt-1 sm:px-4 sm:pt-2"><HubPropertiesList /></div>
           </TabErrorBoundary>
         )}
         {outerTab === 'loss' && MANAGE_VIEW_KEYS.has(lossView) && lossView !== 'properties' && (

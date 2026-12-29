@@ -6,6 +6,8 @@ import { isOwnerLevel } from '@/lib/roles'
 import { isManagerName } from '@/lib/signers'
 import { invalidateCache } from '@/lib/cacheStore'
 import { clearMyDayCache } from '@/lib/myDay'
+import { getSetting } from '@/lib/shopSettings'
+import { DEFAULT_LEAVE_OUT, isLeftOut } from '@/lib/propertyLeaveOut'
 import { ensurePropertyTaskCols, finishPropertyTask, propertyEvent } from '@/lib/propertyTasks'
 
 type T = { id: number; title: string; property_id: number; assigned_to: string | null; created_by: string | null; done: boolean; due: string | null; due_time: string | null; notes: string | null; remind_min: number | null; vendor: string | null; after_done: string | null; back_on: string | null }
@@ -25,8 +27,11 @@ export async function GET(req: NextRequest) {
     const rows = await sql`SELECT c.id, c.property_id, COALESCE(NULLIF(TRIM(e.description), ''), p.name) AS prop, c.title, c.notes, LOWER(c.assigned_to) AS assigned_to, LOWER(c.created_by) AS created_by, substr(c.due_date::text, 1, 10) AS due, c.due_time, c.remind_min, c.vendor, c.after_done, substr(c.back_on::text, 1, 10) AS back_on
       FROM custom_tasks c JOIN properties p ON p.id = c.property_id LEFT JOIN expenses e ON e.id = p.expense_id WHERE (${id} = 0 OR c.property_id = ${id}) AND NOT COALESCE(c.done, false) ORDER BY c.due_date NULLS LAST, c.due_time NULLS LAST, c.id`
     const vendors = (await sql`SELECT DISTINCT display_name AS n FROM vendors WHERE display_name IS NOT NULL ORDER BY 1`).map(r => String(r.n))
+    const lo = await getSetting('property_leave_out', DEFAULT_LEAVE_OUT)
     return success({ tasks: rows.map(r => ({ ...r, canEdit: mgr || r.created_by === me, canTick: mgr || r.assigned_to === me })), staff: await people(), vendors,
-      ...(id ? {} : { properties: await sql`SELECT p.id, COALESCE(NULLIF(TRIM(e.description), ''), p.name) AS name FROM properties p LEFT JOIN expenses e ON e.id = p.expense_id WHERE p.stock_use IS NOT TRUE ORDER BY 2` }) })
+      ...(id ? {} : { properties: (await sql`SELECT p.id, COALESCE(NULLIF(TRIM(e.description), ''), p.name) AS name, p.stock_use, p.keep_in_list, COALESCE(gi.cf_group, gn.cf_group) AS item_group FROM properties p LEFT JOIN expenses e ON e.id = p.expense_id
+      LEFT JOIN items gi ON gi.id = p.item_id
+      LEFT JOIN LATERAL (SELECT cf_group FROM items WHERE p.item_id IS NULL AND cf_group IS NOT NULL AND LOWER(TRIM(canonical_name)) = LOWER(TRIM(COALESCE(NULLIF(TRIM(e.description), ''), p.name))) LIMIT 1) gn ON true ORDER BY 2`).filter(r => !isLeftOut(r as never, lo)).map(r => ({ id: r.id, name: r.name })) }) })
   } catch (e) { return handleError('property-tasks GET', e) }
 }
 

@@ -1,5 +1,5 @@
 'use client'
-import { usePropertyTypes, propertyTypesNow, canEditPropertyTypesNow, addPropertyType, NEW_TYPE, propertyChecksNow, savePropertyChecks } from '@/lib/usePropertyTypes'
+import { usePropertyTypes, propertyTypesNow, canEditPropertyTypesNow, addPropertyType, NEW_TYPE, propertyChecksNow, savePropertyChecks, propertyLeaveOutNow } from '@/lib/usePropertyTypes'
 import { kindsFor, SPACE } from '@/lib/propertyKinds'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
@@ -7,6 +7,8 @@ import { c0, c2, dash, dropJson, how, useJson, InlineField, patchRecord } from '
 import { useSession } from 'next-auth/react'
 import { isOwnerLevel } from '@/lib/roles'
 import PropertyCheckSheet from './PropertyCheckSheet'
+import PropertyLeaveOutSheet from './PropertyLeaveOutSheet'
+import { byGroupOrName, isLeftOut } from '@/lib/propertyLeaveOut'
 import PropertyTasks from './PropertyTasks'
 
 // Properties: the equipment the shop owns, on the shared list engine. Date bought first, then the property's name. Everyone can see it and keep its state up to date
@@ -18,6 +20,7 @@ type Prop = {
   not_working_reason: string | null; not_available_reason: string | null; stock_use?: boolean; avail_checked_at?: string | null; working_checked_at?: string | null; expense_account?: string | null; expense_description?: string | null
   last_check_at?: string | null; last_check_by?: string | null; last_check_result?: string | null; last_check_photo?: string | null; last_check_note?: string | null
   open_tasks?: number; next_due?: string | null; next_task?: string | null; coming_back?: boolean
+  item_group?: string | null; keep_in_list?: boolean
   check_kinds?: string[] | null; kind_checks?: Record<string, { at: string; by: string | null; result: string | null }> | null
 }
 type Row = { key: string; date: string; name: string; type: string; cost: number | null; via: Prop['acquired_via']; prec: string; status: string; avail: string; working: string; location: string; reason: string; stockUse: boolean; availDue: boolean; workDue: boolean; availChk: string; workChk: string; isTotal?: boolean; n?: number; raw?: Prop; chkAt?: string; chkBy?: string; chkRes?: string; chkLate?: boolean; out?: boolean; tasks?: number; nextDue?: string; nextTask?: string; kinds?: { k: string; at: string; bad: boolean; late: boolean }[] }
@@ -107,25 +110,27 @@ export default function HubPropertiesList() {
   setChkFor = setChk
   const set = propertyChecksNow()
   const all = useMemo(() => (Array.isArray(data) ? data : []), [data])
-  const stockCount = all.filter(p => p.stock_use).length
-  const rows: Row[] = useMemo(() => all.filter(p => showStock || !p.stock_use).map((p): Row => ({
+  const lo = propertyLeaveOutNow()
+  const [picking, setPicking] = useState(false)
+  const stockCount = all.filter(p => isLeftOut(p, lo)).length
+  const rows: Row[] = useMemo(() => all.filter(p => showStock || !isLeftOut(p, lo)).map((p): Row => ({
     key: 'p' + p.id, date: p.acquired_date ? String(p.acquired_date).slice(0, 10) : '', name: p.expense_description?.trim() || p.name, type: p.property_type ?? '', cost: p.amount == null ? null : Number(p.amount), via: p.acquired_via, prec: p.date_precision ?? 'exact',
-    status: p.property_status ?? 'at_shop', avail: p.availability ?? '', working: p.working ?? '', location: p.location ?? '', reason: p.not_working_reason ?? p.not_available_reason ?? '', stockUse: !!p.stock_use, raw: p,
+    status: p.property_status ?? 'at_shop', avail: p.availability ?? '', working: p.working ?? '', location: p.location ?? '', reason: p.not_working_reason ?? p.not_available_reason ?? '', stockUse: isLeftOut(p, lo), raw: p,
     availChk: p.avail_checked_at ? String(p.avail_checked_at) : '', workChk: p.working_checked_at ? String(p.working_checked_at) : '',
     // Out of the shop with a task to bring it back: that task chases it, so the Thursday checks, Not checked and Away do not.
     out: isOut(p), tasks: p.open_tasks ?? 0, nextDue: p.next_due?.trim() ?? '', nextTask: p.next_task ?? '',
     availDue: !isOut(p) && !isSpace(p) && isDue(p.avail_checked_at, p.acquired_date), workDue: !isOut(p) && !isSpace(p) && isDue(p.working_checked_at, p.acquired_date),
     chkAt: p.last_check_at ? String(p.last_check_at) : '', chkBy: p.last_check_by ?? '', chkRes: p.last_check_result ?? '',
     kinds: kindState(p, set, notCheckedDays), chkLate: !isOut(p) && kindState(p, set, notCheckedDays).some(x => x.late),
-  })), [all, showStock, notCheckedDays, set])
+  })), [all, showStock, notCheckedDays, set, lo])
   const chips = useMemo(() => {
     const kinds = new Map<string, number>()
-    for (const p of all) if (p.property_type && (showStock || !p.stock_use)) kinds.set(p.property_type, (kinds.get(p.property_type) ?? 0) + 1)
+    for (const p of all) if (p.property_type && (showStock || !isLeftOut(p, lo))) kinds.set(p.property_type, (kinds.get(p.property_type) ?? 0) + 1)
     const types: EngineChip<Row>[] = Array.from(kinds.keys()).sort().map(t => ({ key: 'type:' + t, level: 'type', kind: 'info' as const, label: t, test: (r: Row) => !r.isTotal && r.type === t, fix: fix(`${t}s`, `Every ${t.toLowerCase()} we own.`, ['name', 'cost', 'status', 'avail', 'working', 'location']) }))
     const late: EngineChip<Row> = { key: 'notchecked', level: 'flag', kind: 'flag', label: `Not checked ${notCheckedDays}d`, test: r => !r.isTotal && !!r.chkLate, fix: fix(`Not checked in ${notCheckedDays} days`, 'Tap Check it: OK or Faulty, with a note and a photo.', ['name', 'check', 'chkby', 'kinds']) }
     const checks: EngineChip<Row>[] = propertyChecksNow().kinds.map(k => ({ key: 'chk:' + k, level: 'check', kind: 'info' as const, label: k, test: (r: Row) => !r.isTotal && !!r.kinds?.some(x => x.k === k), fix: fix(`Checked for ${k.toLowerCase()}`, 'Tap Check it to record a check.', ['name', 'check', 'chkby', 'kinds']) })).filter(c => rows.some(c.test))
     return [...BASE_CHIPS, late, ...checks, ...types]
-  }, [all, rows, showStock, notCheckedDays])
+  }, [all, rows, showStock, notCheckedDays, lo])
   const totalOf = (shown: Row[]): Row => {
     const known = shown.filter(r => r.cost != null)
     return { key: '__total', date: '', name: '', type: '', status: '', avail: '', working: '', location: '', reason: '', via: 'external_expense', prec: 'exact', stockUse: false, availDue: false, workDue: false, availChk: '', workChk: '', isTotal: true, n: shown.length, cost: known.length ? known.reduce((s, r) => s + (r.cost ?? 0), 0) : null }
@@ -134,17 +139,19 @@ export default function HubPropertiesList() {
     ? <span className="min-w-0 truncate pl-2 pr-1 text-[12px] font-bold text-gray-900">Total · {r.n}</span>
     : <span className={`min-w-0 truncate pl-2 pr-1 text-[12px] font-semibold ${r.stockUse ? 'text-gray-400' : 'text-blue-700'}`}>{dateLabel(r.date, r.prec)}</span>
   const pill = (
-    <button type="button" onClick={() => setShowStock(v => !v)} aria-pressed={showStock} className={`chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold ${showStock ? 'bg-white text-slate-800' : 'text-white'}`}>Stock use {stockCount}</button>
+    <button type="button" onClick={() => setShowStock(v => !v)} aria-pressed={showStock} className={`chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold ${showStock ? 'bg-white text-slate-800' : 'text-white'}`}>Left out {stockCount}</button>
   )
+  const groupsBtn = canEditPropertyTypesNow() ? <button type="button" onClick={() => setPicking(true)} aria-label="Choose what is not a property" title="Choose the item groups and names that are not properties" className="chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">⚙</button> : null
   const addBtn = <button type="button" onClick={() => setAdding(true)} className="chip-sm shrink-0 rounded-full bg-green-500 px-2.5 py-0.5 text-[11px] font-bold text-white">＋ Property</button>
   return (
     <>
       <ListEngine<Row> lawsArea="properties" searchText={r => `${r.name} ${r.type} ${r.location} ${r.status} ${r.avail} ${r.working} ${r.reason}`} persistKey="properties" fixDays={k => (k === 'notchecked' ? { value: notCheckedDays, def: 30 } : undefined)} rows={rows} rowKey={r => r.key} leftHeader="Date bought" leftWidth={104} frozen={["name"]} leftSort={r => (r.isTotal ? '' : r.date)}
-        leftCell={leftCell} cols={COLS} pages={PAGES} chips={chips} levelLabels={{ flag: 'FLAGS', state: 'STATE', origin: 'ORIGIN', type: 'TYPE', check: 'CHECKED FOR' }} totalOf={totalOf} titleExtra={<span className="flex shrink-0 items-center gap-1">{addBtn}{pill}</span>}
+        leftCell={leftCell} cols={COLS} pages={PAGES} chips={chips} levelLabels={{ flag: 'FLAGS', state: 'STATE', origin: 'ORIGIN', type: 'TYPE', check: 'CHECKED FOR' }} totalOf={totalOf} titleExtra={<span className="flex shrink-0 items-center gap-1">{addBtn}{pill}{groupsBtn}</span>}
         onRowClick={r => { if (!r.isTotal && r.raw) setSel(r.raw) }}
         rowFill={r => (r.isTotal ? 'bg-amber-50 font-bold' : r.stockUse ? 'bg-gray-50' : undefined)}
         edgeClass={r => (r.isTotal ? 'border-l-transparent' : !r.type || noReason(r) || r.availDue || r.workDue ? 'border-l-orange-400' : r.status !== 'at_shop' || r.avail === 'not_available' || r.working === 'not_working' ? 'border-l-red-400' : 'border-l-transparent')}
         emptyText={loading ? 'Loading…' : 'No properties match.'} />
+      {picking && <PropertyLeaveOutSheet all={all} value={lo} onClose={() => { dropJson('/api/properties?left_out_expenses=1'); setPicking(false) }} />}
       {adding && <NewPropertySheet onClose={() => setAdding(false)} onSaved={() => { dropJson('/api/properties'); dropJson('/api/expenses'); setAdding(false); reload() }} />}
       {chk && <PropertyCheckSheet kinds={kindsFor(set, chk.property_type, chk.check_kinds)} kindChecks={chk.kind_checks ?? {}} p={{ ...chk, name: chk.expense_description?.trim() || chk.name }} onClose={() => setChk(null)} onSaved={() => { dropJson('/api/properties'); setChk(null); reload() }} />}
       {sel && <PropertySheet key={sel.id} p={sel} onChanged={() => { dropJson('/api/properties'); reload() }} onClose={() => setSel(null)} onSaved={() => { dropJson('/api/properties'); dropJson('/api/expenses'); setSel(null); reload() }} />}
@@ -173,6 +180,8 @@ function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: (
   const [whyNW, setWhyNW] = useState(p.not_working_reason ?? '')
   const [whyAway, setWhyAway] = useState(p.not_available_reason ?? '')
   const [stock, setStock] = useState(!!p.stock_use)
+  const [keep, setKeep] = useState(!!p.keep_in_list)
+  const groupOut = byGroupOrName(p, propertyLeaveOutNow())   // its group or name is left out of the list
   const [dPrec, setDPrec] = useState<'exact' | 'month' | 'year' | 'unknown'>((p.date_precision as 'exact') || 'exact')
   const [dVal, setDVal] = useState(p.acquired_date ? String(p.acquired_date).slice(0, p.date_precision === 'month' ? 7 : p.date_precision === 'year' ? 4 : 10) : '')
   const [busy, setBusy] = useState(false)
@@ -193,7 +202,7 @@ function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: (
   // The Thursday check in one tap: it is here and it works, as shown.
   const allGood = () => patch({ availability: 'available', working: 'working', notWorkingReason: null, confirm: 'both' }, onSaved)
   function save() {
-    const body: Record<string, unknown> = { property_type: type || null, property_status: status, stock_use: stock }
+    const body: Record<string, unknown> = { property_type: type || null, property_status: status, stock_use: stock, keep_in_list: keep }
     if (p.expense_id == null && p.acquired_via !== 'gmc_stock') { body.date_precision = dPrec; body.acquired_date = dVal }
     if (avail) {
       body.availability = avail
@@ -285,8 +294,12 @@ function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: (
             <datalist id="pp-away">{NOT_AVAILABLE_REASONS.map(x => <option key={x} value={x} />)}</datalist>
           </div>
         )}
+        {groupOut && <label className="flex items-center gap-3 rounded-xl bg-amber-50 p-3 text-base font-semibold text-gray-800">
+          <input type="checkbox" checked={keep} onChange={e => { setKeep(e.target.checked); if (e.target.checked) setStock(false) }} className="h-5 w-5" />
+          <span>Keep it in the list<span className="block text-[12px] font-normal text-gray-600">{p.item_group && propertyLeaveOutNow().groups.includes(p.item_group) ? `The group ${p.item_group}` : 'Its name'} is left out of Properties. Tick this to show only this one.</span></span>
+        </label>}
         <label className="flex items-center gap-3 rounded-xl bg-gray-50 p-3 text-base font-semibold text-gray-800">
-          <input type="checkbox" checked={stock} onChange={e => setStock(e.target.checked)} className="h-5 w-5" />
+          <input type="checkbox" checked={stock} onChange={e => { setStock(e.target.checked); if (e.target.checked) setKeep(false) }} className="h-5 w-5" />
           This is stock used in the shop, not equipment (keep it out of the list)
         </label>
         </>}

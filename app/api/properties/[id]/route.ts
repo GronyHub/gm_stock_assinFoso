@@ -32,6 +32,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     notWorkingReason?: string | null
     notAvailableReason?: string | null
     stock_use?: boolean
+    keep_in_list?: boolean            // show it whatever its item group or name says
     check_kinds?: string[] | null     // the kinds of check of this one property; null = the ones of its type (owner and Joe)
     acquired_date?: string | null     // only for a property with no expense (owned before the app): its date can be corrected
     date_precision?: 'exact' | 'month' | 'year' | 'unknown'
@@ -70,6 +71,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
         not_working_reason = CASE WHEN ${body.notWorkingReason !== undefined} THEN ${body.notWorkingReason ?? null} ELSE not_working_reason END,
         not_available_reason = CASE WHEN ${body.notAvailableReason !== undefined} THEN ${body.notAvailableReason ?? null} ELSE not_available_reason END,
         stock_use = CASE WHEN ${body.stock_use !== undefined} THEN ${body.stock_use ?? false} ELSE stock_use END,
+        keep_in_list = CASE WHEN ${body.keep_in_list !== undefined} THEN ${body.keep_in_list ?? false} ELSE keep_in_list END,
         avail_checked_at = CASE WHEN ${body.confirm === 'availability' || body.confirm === 'both'} THEN NOW() ELSE avail_checked_at END,
         working_checked_at = CASE WHEN ${body.confirm === 'working' || body.confirm === 'both'} THEN NOW() ELSE working_checked_at END,
         updated_at = NOW()

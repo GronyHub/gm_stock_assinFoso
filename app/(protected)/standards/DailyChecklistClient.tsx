@@ -362,7 +362,7 @@ function PropsSheet({ t, ev, isToday, canEdit, onClose, onSaved }: { t: CheckTil
   const [editing, setEditing] = useState(false)
   const { busy, err, setErr, run } = useRun(onSaved, onClose)
   useEffect(() => {
-    fetch('/api/properties').then(r => r.json()).then((d: unknown) => setProps(Array.isArray(d) ? (d as (Prop & { property_type?: string | null })[]).filter(x => x.property_type !== 'Space') : [])).catch(() => setProps([]))
+    fetch('/api/properties').then(r => r.json()).then((d: unknown) => setProps(Array.isArray(d) ? (d as (Prop & { property_type?: string | null; left_out?: boolean })[]).filter(x => x.property_type !== 'Space' && !x.left_out) : [])).catch(() => setProps([]))
   }, [])
   const words = (t.prop_filter ?? '').split(',').map(w => w.trim().toLowerCase()).filter(Boolean)
   const list = useMemo(() => (props ?? []).filter(p => !words.length || words.some(w => p.name.toLowerCase().includes(w))), [props, t.prop_filter]) // eslint-disable-line react-hooks/exhaustive-deps
