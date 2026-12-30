@@ -154,9 +154,11 @@ async function createProperty(b: { name?: string; property_type?: string | null;
     let expenseId: number | null = null
     if (!owned) {
       const entry = await sql`SELECT COALESCE(MAX(entry_number::int), 0) + 1 AS next FROM expenses WHERE entry_number ~ '^[0-9]+$'`
-      await sql`INSERT INTO accounts (name) VALUES (${name}) ON CONFLICT (name) DO NOTHING`.catch(() => {})
+      // The property goes under the account chosen for it (default: its own name, as before).
+      const expAcct = String(b.account_name ?? '').trim().replace(/\s+/g, ' ').slice(0, 120) || name
+      await sql`INSERT INTO accounts (name) VALUES (${expAcct}) ON CONFLICT (name) DO NOTHING`.catch(() => {})
       const [e] = await sql`INSERT INTO expenses (zoho_expense_id, expense_date, expense_account, description, vendor_name, amount, total, is_property, source, entry_number, entered_by)
-        VALUES (${`APP-${Date.now()}-${entry[0].next}`}, ${date}, ${name}, ${null}, ${b.vendor_name ?? null}, ${amount}, ${amount}, true, 'app', ${String(entry[0].next)}, ${by}) RETURNING id`
+        VALUES (${`APP-${Date.now()}-${entry[0].next}`}, ${date}, ${expAcct}, ${null}, ${b.vendor_name ?? null}, ${amount}, ${amount}, true, 'app', ${String(entry[0].next)}, ${by}) RETURNING id`
       expenseId = e.id
       const [existing] = await sql`SELECT 1 FROM cash_at_bank WHERE entry_date = ${date}`.catch(() => [null])
       if (!existing) await sql`INSERT INTO cash_at_bank (entry_date) VALUES (${date})`.catch(() => {})
