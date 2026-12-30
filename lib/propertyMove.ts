@@ -31,3 +31,16 @@ export async function restoreProperty(propertyId: number, by: string, account: s
   await sql`INSERT INTO property_events (property_id, kind, note, by) VALUES (${propertyId}, 'moved', ${note}, ${by})`
   return true
 }
+
+// A related expense is filed under its property's own account, so that property becomes an account on its own (owner, 31 Dec 2026).
+// The account is named after the property. Returns that name, or null when the property is not there.
+export async function ownAccountFor(propertyId: number): Promise<string | null> {
+  const [p] = await sql`SELECT p.name, p.expense_id, e.description FROM properties p LEFT JOIN expenses e ON e.id = p.expense_id WHERE p.id = ${propertyId}`
+  if (!p) return null
+  const label = String(p.description ?? '').trim() || String(p.name ?? '').trim()
+  if (!label) return null
+  if (p.expense_id != null) await sql`UPDATE expenses SET expense_account = ${label} WHERE id = ${p.expense_id}`
+  else await sql`UPDATE properties SET account_name = ${label} WHERE id = ${propertyId}`
+  await sql`INSERT INTO accounts (name) VALUES (${label}) ON CONFLICT (name) DO NOTHING`
+  return label
+}

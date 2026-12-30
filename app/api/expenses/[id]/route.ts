@@ -5,7 +5,7 @@ import { hasFeature, getUserPermissionsMap } from '@/lib/permissions'
 import { logActivity } from '@/lib/logger'
 import { NextRequest } from 'next/server'
 import { once } from '@/lib/once'
-import { ensureArchiveCols, archiveProperty } from '@/lib/propertyMove'
+import { ensureArchiveCols, archiveProperty, ownAccountFor } from '@/lib/propertyMove'
 
 const ensureSchema = once(async () => {
   await sql`ALTER TABLE expenses ADD COLUMN IF NOT EXISTS related_item_id INTEGER`.catch(() => {})
@@ -109,6 +109,12 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
       } catch (e) {
         return handleError('PUT /api/expenses/[id] property update', e)
       }
+    }
+
+    // Related to a property: the property becomes its own account, and this expense is filed under it.
+    if (row.is_related_expense && row.related_to_property_id) {
+      const label = await ownAccountFor(Number(row.related_to_property_id))
+      if (label) { await sql`UPDATE expenses SET expense_account = ${label} WHERE id = ${row.id}`; row.expense_account = label }
     }
 
     const actor = session.user?.name || (session.user as any)?.username || 'Unknown'

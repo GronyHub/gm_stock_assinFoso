@@ -6,6 +6,7 @@ import { logActivity } from '@/lib/logger'
 import { ensureDbInitialized } from '@/lib/api/dbInitCache'
 import { NextRequest } from 'next/server'
 import { once } from '@/lib/once'
+import { ownAccountFor } from '@/lib/propertyMove'
 
 const ensureSchema = once(async () => {
   await sql`ALTER TABLE expenses ADD COLUMN IF NOT EXISTS expense_group TEXT`.catch(() => {})
@@ -154,6 +155,11 @@ export async function POST(req: NextRequest) {
     // purchase orders, vendors, customers).
     await logActivity(enteredBy ?? 'Unknown', 'added expense',
       confidential ? `${expense_account} on ${expense_date}` : `${expense_account} · ₵${Number(amount).toFixed(2)} on ${expense_date}`, 600)
+    // Related to a property: the property becomes its own account, and this expense is filed under it.
+    if (row?.is_related_expense && row?.related_to_property_id) {
+      const label = await ownAccountFor(Number(row.related_to_property_id))
+      if (label) { await sql`UPDATE expenses SET expense_account = ${label} WHERE id = ${row.id}`; row.expense_account = label }
+    }
     return success({ ...row, property_status: isProp ? 'at_shop' : null })
   } catch (e) {
     return handleError('expenses POST', e)
