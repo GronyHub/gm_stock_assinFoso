@@ -25,6 +25,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
 
   const { id } = await params
   const body = await req.json() as {
+    vendor_name?: string | null       // who was paid: the property's vendor, and its expense's vendor (owner and Joe)
     property_status?: string
     property_type?: string | null
     availability?: 'available' | 'not_available'
@@ -62,6 +63,13 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
       const u = typeof body.photo_url === 'string' && body.photo_url ? body.photo_url.slice(0, 500) : null
       await sql`UPDATE properties SET photo_url = ${u}, updated_at = NOW() WHERE id = ${Number(id)}`
       await sql`INSERT INTO property_events (property_id, kind, note, by) VALUES (${Number(id)}, 'note', ${u ? 'Photo added' : 'Photo removed'}, ${getActorName(session)})`
+      return success({ ok: true })
+    }
+    if (body.vendor_name !== undefined) {
+      if (!isOwnerLevel(session.user as never)) return badRequest('Only the owner or Joe changes a vendor.')
+      const v = typeof body.vendor_name === 'string' && body.vendor_name.trim() ? body.vendor_name.trim().slice(0, 120) : null
+      await sql`UPDATE properties SET vendor_name = ${v}, updated_at = NOW() WHERE id = ${Number(id)}`
+      await sql`UPDATE expenses SET vendor_name = ${v} WHERE id = (SELECT expense_id FROM properties WHERE id = ${Number(id)})`
       return success({ ok: true })
     }
     if (body.name !== undefined) {
