@@ -191,6 +191,7 @@ export default function HubPropertiesList() {
         onRowClick={r => { if (!r.isTotal && r.isExp && r.xraw) setEditingExp(r.xraw); else if (!r.isTotal && r.raw) setSel(r.raw) }}
         groupKey={r => (r.isTotal ? '' : (r.acct || '(no account)'))}
         groupRow={(f, n) => ({ ...f, key: 'g:' + (f.acct || '(no account)'), isTotal: true, n, cost: null, raw: undefined })}
+        bandFill={r => (r.isTotal && r.key.startsWith('g:') ? bandFill(r.acct) : undefined)}
         rowFill={r => (r.isTotal && r.key.startsWith('g:') ? bandFill(r.acct) : r.isTotal && !r.key.startsWith('g:') ? 'bg-amber-50 font-bold' : r.stockUse ? 'bg-gray-50' : undefined)}
         edgeClass={r => (r.isTotal ? 'border-l-transparent' : r.isExp ? (r.vendor ? 'border-l-transparent' : 'border-l-red-400') : !r.type || noReason(r) || r.availDue || r.workDue ? 'border-l-orange-400' : r.status !== 'at_shop' || r.avail === 'not_available' || r.working === 'not_working' ? 'border-l-red-400' : 'border-l-transparent')}
         emptyText={loading ? 'Loading…' : failed ? 'The list could not be loaded. Close the page and open it again; if it stays, tell Grony.' : 'No properties match.'} />
