@@ -40,15 +40,7 @@ export function AccountsSheet({ value, onPick, onChanged, onClose, scope = 'prop
     if (!r || !r.ok) { setErr(j.error ?? 'Could not save.'); return false }
     load(); onChanged(); return true
   }
-  // Not a property (31 Dec 2026): every expense of this account moves to Non Prop. Exp. at once, and back when untick.
-  const notProp = (name: string) => (propertyLeaveOutNow().accounts ?? []).includes(nameKey(name))
-  const toggleNotProp = async (name: string, n: number) => { const cur = propertyLeaveOutNow(), k = nameKey(name), on = !notProp(name), cnt = `${n} expense${n === 1 ? '' : 's'}`
-    const ask = on ? `Move the ${cnt} of "${name}" to Non Prop. Exp.? They leave the Properties list.` : `Bring the ${cnt} of "${name}" back to Properties?`
-    if (!window.confirm(ask)) return
-    const accounts = on ? [...(cur.accounts ?? []), k] : (cur.accounts ?? []).filter(x => x !== k); setBusy(true); const ok = await savePropertyLeaveOut({ ...cur, accounts }); if (ok) await fetch('/api/property-leave-out/apply', { method: 'POST' }).catch(() => null); setBusy(false); if (ok) { dropJson('/api/expenses'); dropJson('/api/properties'); onChanged() } }
-  // An account marked Not prop is no longer a property account: it moves to its own section at the bottom, and its expenses are on Non Prop. Exp.
-  const shown = rows.filter(r => (expScope ? (r.ordinary > 0 || (r.total === 0 && r.properties === 0)) : !notProp(r.name)) && r.name.toLowerCase().includes(q.trim().toLowerCase()))
-  const notPropRows = expScope ? [] : rows.filter(r => notProp(r.name))
+  const shown = rows.filter(r => (expScope ? (r.ordinary > 0 || (r.total === 0 && r.properties === 0)) : true) && r.name.toLowerCase().includes(q.trim().toLowerCase()))
   // Every account, used or only in the pick-list: a new one can be a merge target too. Type to search it.
   const everyName = Array.from(new Set([...rows.map(r => r.name), ...listed])).sort((x, y) => x.localeCompare(y))
   const unused = listed.filter(n => !rows.some(r => r.name === n))
@@ -68,23 +60,13 @@ export function AccountsSheet({ value, onPick, onChanged, onClose, scope = 'prop
               {owner && (<>
                 <input value={mergeInto[a.name] ?? ''} onChange={e => setMergeInto(m => ({ ...m, [a.name]: e.target.value }))} list="acct-all" placeholder="Merge into…" aria-label={`Merge ${a.name} into`} className="!min-h-0 h-6 w-28 shrink-0 rounded border border-gray-300 px-1 text-[11px]" />
                 <button type="button" disabled={busy || !mergeInto[a.name]} onClick={async () => { const to = mergeInto[a.name]; if (!window.confirm(`Merge "${a.name}" into "${to}"? Its ${a.expenses} expense${a.expenses === 1 ? '' : 's'} will move to "${to}". This cannot be undone easily.`)) return; if (await send({ action: 'merge', from: a.name, to })) setMergeInto(m => ({ ...m, [a.name]: '' })) }} className="!min-h-0 h-6 shrink-0 rounded bg-[#14213D] px-1.5 text-[11px] font-bold text-white disabled:opacity-30">Merge</button>
-                {!expScope && <button type="button" disabled={busy} aria-label={`Not a property: ${a.name}`} aria-pressed={notProp(a.name)} title="Not a property: moves its expenses to Non Prop. Exp. (asks first)" onClick={() => void toggleNotProp(a.name, a.expenses)} className={`!min-h-0 h-6 w-6 shrink-0 rounded border-2 text-[13px] font-bold leading-none disabled:opacity-40 ${notProp(a.name) ? 'border-amber-500 bg-amber-500 text-white' : 'border-gray-400 bg-white text-transparent'}`}>✓</button>}
+                
                 <button type="button" disabled={busy} onClick={async () => { const to = window.prompt(`Rename "${a.name}" to:`, a.name)?.trim(); if (!to || to === a.name) return; if (!window.confirm(`Rename "${a.name}" to "${to}" on its ${a.expenses} expense${a.expenses === 1 ? '' : 's'} and ${a.properties} propert${a.properties === 1 ? 'y' : 'ies'}?`)) return; await send({ action: 'rename', from: a.name, to }) }} className="!min-h-0 h-6 shrink-0 rounded border border-gray-400 px-1.5 text-[11px] font-bold text-gray-800 disabled:opacity-40">Rename</button>
                 {a.total === 0 && a.properties === 0 && <button type="button" disabled={busy} onClick={() => void send({ action: 'delete', name: a.name })} className="!min-h-0 h-6 shrink-0 rounded bg-red-600 px-1.5 text-[11px] font-bold text-white disabled:opacity-40">Del</button>}
               </>)}
             </div>
           ))}
           {shown.length === 0 && <p className="p-4 text-center text-[13px] text-gray-500">No account matches.</p>}
-          {notPropRows.length > 0 && <div className="border-t-2 border-amber-400 bg-amber-50/40 px-2 py-1">
-            <p className="py-1 text-[11px] font-bold uppercase text-amber-900">Not a property · on Non Prop. Exp.</p>
-            {notPropRows.map(a => (
-              <div key={a.name} className="flex items-center gap-1 py-1 text-[12px]">
-                <span className="min-w-0 flex-1 truncate font-semibold text-gray-800">{a.name}</span>
-                <span className="shrink-0 text-[11px] text-gray-500">{a.expenses} exp.</span>
-                {owner && <button type="button" disabled={busy} aria-label={`Not a property: ${a.name}`} aria-pressed={true} title="Tick off to bring its expenses back to Properties (asks first)" onClick={() => void toggleNotProp(a.name, a.expenses)} className="!min-h-0 h-6 w-6 shrink-0 rounded border-2 border-amber-500 bg-amber-500 text-[13px] font-bold leading-none text-white disabled:opacity-40">✓</button>}
-              </div>
-            ))}
-          </div>}
           <datalist id="acct-all">{everyName.map(n => <option key={n} value={n} />)}</datalist>
           {owner && unused.length > 0 && <div className="px-3 py-2"><p className="text-[12px] font-bold uppercase text-gray-500">In the pick-list, not used yet</p>{unused.map(n => <div key={n} className="flex items-center justify-between py-1 text-[14px]"><span>{n}</span><button type="button" disabled={busy} onClick={() => void send({ action: 'delete', name: n })} className="rounded bg-red-600 px-2 py-0.5 text-[12px] font-bold text-white">Delete</button></div>)}</div>}
         </div>
