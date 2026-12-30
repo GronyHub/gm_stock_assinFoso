@@ -5,6 +5,7 @@ import { hasFeature, getUserPermissionsMap } from '@/lib/permissions'
 import { logActivity } from '@/lib/logger'
 import { NextRequest } from 'next/server'
 import { once } from '@/lib/once'
+import { ensureArchiveCols, archiveProperty } from '@/lib/propertyMove'
 
 const ensureSchema = once(async () => {
   await sql`ALTER TABLE expenses ADD COLUMN IF NOT EXISTS related_item_id INTEGER`.catch(() => {})
@@ -81,6 +82,12 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
     // the properties table's CHECK constraint), never lives in
     // expense_properties (retired in favor of the standalone properties
     // table so a GMC stock draw can create a property without an expense).
+    // Property ticked: the record is a property again (restored from history if it was moved out). Property unticked: it moves to history.
+    await ensureArchiveCols()
+    if (!row.is_property) {
+      const [pr] = await sql`SELECT id FROM properties WHERE expense_id = ${row.id} AND archived_at IS NULL`
+      if (pr) await archiveProperty(Number(pr.id), session.user?.name || 'Unknown', 'manual', 'Moved to Non Prop. Exp.')
+    }
     if (row.is_property) {
       try {
         await sql`
@@ -96,7 +103,8 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
             location = COALESCE(EXCLUDED.location, properties.location),
             not_working_reason = COALESCE(EXCLUDED.not_working_reason, properties.not_working_reason),
             not_available_reason = COALESCE(EXCLUDED.not_available_reason, properties.not_available_reason),
-            updated_at = NOW()
+            updated_at = NOW(),
+            archived_at = NULL, archive_reason = NULL
         `
       } catch (e) {
         return handleError('PUT /api/expenses/[id] property update', e)

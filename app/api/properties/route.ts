@@ -2,10 +2,12 @@ import { requireAuth, getActorName, badRequest, success, handleError } from '@/l
 import sql from '@/lib/db'
 import { logActivity } from '@/lib/logger'
 import { ensurePropertyChecks } from '@/lib/propertyChecks'
-import { getSetting } from '@/lib/shopSettings'
+import { getSetting, setSetting } from '@/lib/shopSettings'
 import { DEFAULT_LEAVE_OUT, isLeftOut } from '@/lib/propertyLeaveOut'
 import { BASE_KIND, SPACE } from '@/lib/propertyKinds'
 import { ensurePropertyTaskCols } from '@/lib/propertyTasks'
+import { ensureArchiveCols } from '@/lib/propertyMove'
+import { applyLeaveOut } from '@/lib/propertyApply'
 
 // Properties are their own table now (see migration in
 // .claude/PROPERTIES_TABLE_MIGRATION.md) -- a property acquired externally
@@ -35,7 +37,8 @@ export async function GET(req: Request) {
   // {id, name} for every property, not the full record.
   if (searchParams.get('minimal') === '1') {
     try {
-      const rows = await sql`SELECT id, name FROM properties ORDER BY name ASC`
+      await ensureArchiveCols()
+      const rows = await sql`SELECT id, name FROM properties WHERE archived_at IS NULL ORDER BY name ASC`
       return success(rows)
     } catch (e) {
       return handleError('GET /api/properties minimal', e)
@@ -50,6 +53,15 @@ export async function GET(req: Request) {
     await ensurePropertyTaskCols()
     await sql`ALTER TABLE properties ADD COLUMN IF NOT EXISTS account_name TEXT`.catch(() => {})   // read by the list below, so it must exist before the first read
     await sql`ALTER TABLE properties ADD COLUMN IF NOT EXISTS photo_url TEXT`.catch(() => {})
+    await ensureArchiveCols()
+    // One-time move (31 Dec 2026): the leave-out rules archive their properties, so the Properties list no longer hides them with a chip.
+    if (!(await getSetting<boolean>('property_archive_v1', false))) { await applyLeaveOut(); await setSetting('property_archive_v1', true, 'system') }
+    // Archived = not a property any more: they are on the Properties history page only (see /api/properties?archived=1).
+    if (searchParams.get('archived') === '1') {
+      const gone = await sql`SELECT p.id, p.name, p.property_type, p.archived_at, p.archive_reason, COALESCE(e.expense_account, p.account_name) AS expense_account, e.amount, e.expense_date
+        FROM properties p LEFT JOIN expenses e ON e.id = p.expense_id WHERE p.archived_at IS NOT NULL ORDER BY p.archived_at DESC, p.id DESC`
+      return success(gone)
+    }
     const rows = await sql`
       SELECT p.id, p.item_id, p.name, p.acquired_date, p.date_precision, p.acquired_via, p.expense_id, p.amount, p.photo_url,
              COALESCE(p.vendor_name, e.vendor_name) AS vendor_name,
@@ -70,6 +82,7 @@ export async function GET(req: Request) {
       LEFT JOIN (SELECT property_id, COUNT(*)::int AS n, bool_or(after_done = 'back') AS coming_back,
           MIN(substr(due_date::text, 1, 10) || ' ' || COALESCE(due_time, '')) AS next_due, (array_agg(title ORDER BY due_date NULLS LAST, due_time NULLS LAST, id))[1] AS next_task
         FROM custom_tasks WHERE property_id IS NOT NULL AND NOT COALESCE(done, false) GROUP BY property_id) ot ON ot.property_id = p.id
+      WHERE p.archived_at IS NULL
       ORDER BY p.acquired_date DESC NULLS LAST, p.id DESC
     `
     // left_out: by the owner's groups and names, or on its own (see lib/propertyLeaveOut.ts).

@@ -12,6 +12,7 @@ import { TypeFilterSheet, AccountsSheet, AddPropertySheet } from './PropertyFilt
 import { byGroupOrName, isLeftOut } from '@/lib/propertyLeaveOut'
 import PropertyTasks from './PropertyTasks'
 import PropertyPhoto from './PropertyPhoto'
+import ArchivedSheet from './ArchivedSheet'
 
 // Properties: the equipment the shop owns, on the shared list engine. Date bought first, then the property's name. Everyone can see it and keep its state up to date
 // (status, available, working, where, why); what it cost is shown. The money side (the expense that bought it) lives in Expenses, so nothing is repeated here.
@@ -105,7 +106,9 @@ export default function HubPropertiesList() {
   const { data, loading, failed, reload } = useJson<Prop[]>('/api/properties', [])
   const { data: fdRaw } = useJson<{ fixDays?: Record<string, number>; data?: { fixDays?: Record<string, number> } }>('/api/fix-howto', {})
   const notCheckedDays = (fdRaw?.fixDays ?? fdRaw?.data?.fixDays ?? {})['properties|notchecked'] ?? 30   // a setting, changed in the To do table's Days column
-  const [showStock, setShowStock] = useState(false)
+  const [showArchived, setShowArchived] = useState(false)
+  const { data: goneRaw, reload: reloadGone } = useJson<unknown[]>('/api/properties?archived=1', [])
+  const goneCount = Array.isArray(goneRaw) ? goneRaw.length : 0
   const [sel, setSel] = useState<Prop | null>(null)
   const [adding, setAdding] = useState(false)
   const [chk, setChk] = useState<Prop | null>(null)
@@ -115,10 +118,9 @@ export default function HubPropertiesList() {
   const lo = propertyLeaveOutNow()
   const [picking, setPicking] = useState(false)
   const [typeF, setTypeF] = useState(''), [acctF, setAcctF] = useState(''), [typeSheet, setTypeSheet] = useState(false), [acctSheet, setAcctSheet] = useState(false), [addFor, setAddFor] = useState<{ type: string; account: string } | null>(null)
-  const stockCount = all.filter(p => isLeftOut(p, lo)).length
   const [byAcct, setByAcct] = useState(true)
   const [showWritten, setShowWritten] = useState(false)   // written off (spoilt, never returns): hidden unless chosen   // grouped by account: each account is a heading with its properties under it (31 Dec 2026)
-  const rowsRaw: Row[] = useMemo(() => all.filter(p => (showStock || !isLeftOut(p, lo)) && (showWritten || p.property_status !== 'spoilt') && (!typeF || p.property_type === typeF) && (!acctF || (p.expense_account ?? '') === acctF)).map((p): Row => ({
+  const rowsRaw: Row[] = useMemo(() => all.filter(p => (showWritten || p.property_status !== 'spoilt') && (!typeF || p.property_type === typeF) && (!acctF || (p.expense_account ?? '') === acctF)).map((p): Row => ({
     key: 'p' + p.id, date: p.acquired_date ? String(p.acquired_date).slice(0, 10) : '', name: p.expense_description?.trim() || p.name, type: p.property_type ?? '', acct: p.expense_account ?? '', cost: p.amount == null ? null : Number(p.amount), via: p.acquired_via, prec: p.date_precision ?? 'exact',
     status: p.property_status ?? 'at_shop', avail: p.availability ?? '', working: p.working ?? '', location: p.location ?? '', reason: p.not_working_reason ?? p.not_available_reason ?? '', stockUse: isLeftOut(p, lo), raw: p,
     availChk: p.avail_checked_at ? String(p.avail_checked_at) : '', workChk: p.working_checked_at ? String(p.working_checked_at) : '',
@@ -127,17 +129,17 @@ export default function HubPropertiesList() {
     availDue: !isOut(p) && !isSpace(p) && isDue(p.avail_checked_at, p.acquired_date), workDue: !isOut(p) && !isSpace(p) && isDue(p.working_checked_at, p.acquired_date),
     chkAt: p.last_check_at ? String(p.last_check_at) : '', chkBy: p.last_check_by ?? '', chkRes: p.last_check_result ?? '',
     kinds: kindState(p, set, notCheckedDays), chkLate: !isOut(p) && kindState(p, set, notCheckedDays).some(x => x.late),
-  })), [all, showStock, notCheckedDays, set, lo, typeF, acctF, showWritten])
+  })), [all, notCheckedDays, set, lo, typeF, acctF, showWritten])
   // Grouped by account: rows sorted by account, then newest first, so each account's properties sit together under its heading.
   const rows: Row[] = useMemo(() => (byAcct ? [...rowsRaw].sort((a, b) => (a.acct ?? '').toLowerCase().localeCompare((b.acct ?? '').toLowerCase()) || b.date.localeCompare(a.date)) : rowsRaw), [rowsRaw, byAcct])
   const chips = useMemo(() => {
     const kinds = new Map<string, number>()
-    for (const p of all) if (p.property_type && (showStock || !isLeftOut(p, lo))) kinds.set(p.property_type, (kinds.get(p.property_type) ?? 0) + 1)
+    for (const p of all) if (p.property_type) kinds.set(p.property_type, (kinds.get(p.property_type) ?? 0) + 1)
     const types: EngineChip<Row>[] = Array.from(kinds.keys()).sort().map(t => ({ key: 'type:' + t, level: 'type', kind: 'info' as const, label: t, test: (r: Row) => !r.isTotal && r.type === t, fix: fix(`${t}s`, `Every ${t.toLowerCase()} we own.`, ['name', 'cost', 'status', 'avail', 'working', 'location']) }))
     const late: EngineChip<Row> = { key: 'notchecked', level: 'flag', kind: 'flag', label: `Not checked ${notCheckedDays}d`, test: r => !r.isTotal && !!r.chkLate, fix: fix(`Not checked in ${notCheckedDays} days`, 'Tap Check it: OK or Faulty, with a note and a photo.', ['name', 'check', 'chkby', 'kinds']) }
     const checks: EngineChip<Row>[] = propertyChecksNow().kinds.map(k => ({ key: 'chk:' + k, level: 'check', kind: 'info' as const, label: k, test: (r: Row) => !r.isTotal && !!r.kinds?.some(x => x.k === k), fix: fix(`Checked for ${k.toLowerCase()}`, 'Tap Check it to record a check.', ['name', 'check', 'chkby', 'kinds']) })).filter(c => rows.some(c.test))
     return [...BASE_CHIPS, late, ...checks, ...types]
-  }, [all, rows, showStock, notCheckedDays, lo])
+  }, [all, rows, notCheckedDays, lo])
   const totalOf = (shown: Row[]): Row => {
     const known = shown.filter(r => r.cost != null)
     return { key: '__total', date: '', name: '', type: '', acct: '', status: '', avail: '', working: '', location: '', reason: '', via: 'external_expense', prec: 'exact', stockUse: false, availDue: false, workDue: false, availChk: '', workChk: '', isTotal: true, n: shown.length, cost: known.length ? known.reduce((s, r) => s + (r.cost ?? 0), 0) : null }
@@ -148,10 +150,10 @@ export default function HubPropertiesList() {
     ? <span className="min-w-0 truncate pl-1 pr-0.5 text-[12px] font-bold text-gray-900">Total · {r.n}</span>
     : <span className={`min-w-0 truncate pl-1 pr-0.5 text-[12px] font-semibold ${r.stockUse ? 'text-gray-400' : 'text-blue-700'}`}>{dateLabel(r.date, r.prec)}</span>
   const pill = (
-    <button type="button" onClick={() => setShowStock(v => !v)} aria-pressed={showStock} className={`chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold ${showStock ? 'bg-white text-slate-800' : 'text-white'}`}>Left out {stockCount}</button>
+    <button type="button" onClick={() => setShowArchived(true)} className="chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">Moved to Non Prop. {goneCount}</button>
   )
   const groupsBtn = canEditPropertyTypesNow() ? <button type="button" onClick={() => setPicking(true)} aria-label="Choose what is not a property" title="Choose the item groups and names that are not properties" className="chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">⚙</button> : null
-  const typeCounts = useMemo(() => { const m = new Map<string, number>(); for (const p of all) if (p.property_type && (showStock || !isLeftOut(p, lo))) m.set(p.property_type, (m.get(p.property_type) ?? 0) + 1); return Array.from(m.entries()).sort((a, b) => a[0].localeCompare(b[0])) }, [all, showStock, lo])
+  const typeCounts = useMemo(() => { const m = new Map<string, number>(); for (const p of all) if (p.property_type) m.set(p.property_type, (m.get(p.property_type) ?? 0) + 1); return Array.from(m.entries()).sort((a, b) => a[0].localeCompare(b[0])) }, [all])
   const filterBtn = (on: boolean, label: string, onClick: () => void) => <button type="button" onClick={onClick} aria-pressed={on} className={`chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold ${on ? 'bg-white text-slate-800' : 'text-white'}`}>{label}</button>
   const addBtn = <button type="button" onClick={() => setAdding(true)} className="chip-sm shrink-0 rounded-full bg-green-500 px-2.5 py-0.5 text-[11px] font-bold text-white">＋ Property</button>
   return (
@@ -168,6 +170,7 @@ export default function HubPropertiesList() {
       {addFor && <AddPropertySheet type={addFor.type} account={addFor.account} onClose={() => setAddFor(null)} onSaved={() => { setAddFor(null); dropJson('/api/properties'); reload() }} />}
       {typeSheet && <TypeFilterSheet counts={typeCounts} value={typeF} onPick={t => { setTypeF(t); setTypeSheet(false) }} onClose={() => setTypeSheet(false)} />}
       {acctSheet && <AccountsSheet value={acctF} onPick={a => { setAcctF(a); setAcctSheet(false) }} onChanged={() => { dropJson('/api/properties'); reload() }} onClose={() => setAcctSheet(false)} />}
+      {showArchived && <ArchivedSheet onClose={() => setShowArchived(false)} onChanged={() => { dropJson('/api/properties'); dropJson('/api/properties?archived=1'); reload(); reloadGone() }} />}
       {picking && <PropertyLeaveOutSheet all={all} value={lo} onClose={() => { dropJson('/api/properties?left_out_expenses=1'); setPicking(false) }} />}
       {adding && <NewPropertySheet onClose={() => setAdding(false)} onSaved={() => { dropJson('/api/properties'); dropJson('/api/expenses'); setAdding(false); reload() }} />}
       {chk && <PropertyCheckSheet kinds={kindsFor(set, chk.property_type, chk.check_kinds)} kindChecks={chk.kind_checks ?? {}} p={{ ...chk, name: chk.expense_description?.trim() || chk.name }} onClose={() => setChk(null)} onSaved={() => { dropJson('/api/properties'); setChk(null); reload() }} />}
@@ -261,6 +264,15 @@ function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: (
   }
   const f = { place, fault, loc }
   // Save writes the state, the type, the shop stock and the keep tick together. Saving counts as the Thursday check.
+  async function moveOut() {
+    if (!window.confirm(`Move "${p.expense_description?.trim() || p.name}" to Non Prop. Exp.? It leaves Properties. Its history is kept under Moved to Non Prop.`)) return
+    setBusy(true); setErr('')
+    const r = await fetch(`/api/properties/${p.id}/move`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: 'nonprop' }) })
+    const d = await r.json().catch(() => ({}))
+    setBusy(false)
+    if (!r.ok) { setErr(d.error || 'Could not move it.'); return }
+    dropJson('/api/expenses'); onSaved()
+  }
   function save() { void patch({ property_type: type || null, stock_use: stock, keep_in_list: keep, confirm: 'both', ...stateBody(st, f) }, onSaved) }
   const space = type === SPACE
   const away = st === 'away_working' || st === 'away_faulty' || st === 'written'
@@ -343,6 +355,7 @@ function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: (
         </div>}
         {err && <p className="text-center text-[12px] font-medium text-red-600">{err}</p>}
         <button type="button" disabled={busy} onClick={save} className="w-full rounded-lg bg-purple-600 py-2.5 text-[14px] font-semibold text-white disabled:opacity-40">{busy ? 'Saving…' : 'Save'}</button>
+        {canEditPropertyTypesNow() && <button type="button" disabled={busy} onClick={() => void moveOut()} className="w-full rounded-lg bg-white py-2.5 text-[14px] font-semibold text-gray-800 ring-1 ring-gray-300 disabled:opacity-40">Move to Non Prop. Exp.</button>}
         <PropertyKinds p={p} type={type} onChanged={() => { loadEvents(); onChanged() }} />
         <PropertyTasks id={p.id} name={p.expense_description?.trim() || p.name} onChanged={() => { loadEvents(); onChanged() }} onStateChanged={onSaved} />
         <div className="space-y-2 border-t border-gray-200 pt-3">

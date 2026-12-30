@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { requireAuth, badRequest, success, handleError } from '@/lib/api'
 import sql from '@/lib/db'
 import { isOwnerLevel } from '@/lib/roles'
+import { ensureArchiveCols } from '@/lib/propertyMove'
 
 // The expense accounts the properties were paid from (30 Dec 2026). An account is the text on each expense; the accounts table is the short pick-list
 // for new expenses. Merge changes the expenses of one account to another; delete only removes an account nothing uses.
@@ -13,15 +14,16 @@ export async function GET() {
   try {
     // properties: bought with an expense of this account, or kept under it with no expense.
     // expenses: the expenses that bought a property. ordinary: the expenses on Non Prop. Exp. (not a property). total: all of them.
+    await ensureArchiveCols()
     const byExp = await sql`
       SELECT e.expense_account AS name, COUNT(DISTINCT p.id)::int AS properties,
              COUNT(DISTINCT e.id) FILTER (WHERE p.id IS NOT NULL)::int AS expenses,
              COUNT(DISTINCT e.id) FILTER (WHERE NOT COALESCE(e.is_property, false))::int AS ordinary,
              COUNT(DISTINCT e.id)::int AS total
-      FROM expenses e LEFT JOIN properties p ON p.expense_id = e.id
+      FROM expenses e LEFT JOIN properties p ON p.expense_id = e.id AND p.archived_at IS NULL
       WHERE e.expense_account IS NOT NULL AND TRIM(e.expense_account) <> ''
       GROUP BY e.expense_account`
-    const byProp = await sql`SELECT p.account_name AS name, COUNT(*)::int AS properties FROM properties p WHERE p.expense_id IS NULL AND p.account_name IS NOT NULL GROUP BY p.account_name`
+    const byProp = await sql`SELECT p.account_name AS name, COUNT(*)::int AS properties FROM properties p WHERE p.expense_id IS NULL AND p.archived_at IS NULL AND p.account_name IS NOT NULL GROUP BY p.account_name`
     const merged = new Map<string, { name: string; properties: number; expenses: number; ordinary: number; total: number }>()
     for (const r of byExp) merged.set(String(r.name), { name: String(r.name), properties: Number(r.properties), expenses: Number(r.expenses), ordinary: Number(r.ordinary), total: Number(r.total) })
     for (const r of byProp) { const m = merged.get(String(r.name)) ?? { name: String(r.name), properties: 0, expenses: 0, ordinary: 0, total: 0 }; m.properties += Number(r.properties); merged.set(m.name, m) }

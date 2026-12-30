@@ -53,7 +53,10 @@ export default function ExpenseForm({ expense, template, onSaved, onCancel, onRe
   const account = (pick === NEW ? newAccount : pick).trim()
   const ready = !!amount && Number(amount) > 0 && !!account && !!description.trim()
   // An account that exists on this expense but not in the list yet (the list is still loading) must still be selectable.
-  const accountOptions = accounts.includes(pick) || !pick || pick === NEW ? accounts : [pick, ...accounts]
+  // A property is kept under a property account (the account it is paid from, Accounts on Properties). Ticking Property shows only those.
+  const { data: propAccRaw } = useJson<{ accounts?: { name: string; properties: number }[]; listed?: string[] }>('/api/property-accounts', {})
+  const propAccounts = useMemo(() => Array.from(new Set([...(propAccRaw?.accounts ?? []).filter(a => a.properties > 0).map(a => a.name), ...(propAccRaw?.listed ?? [])])).sort((x, y) => x.localeCompare(y)), [propAccRaw])
+  const accountOptions = isProp ? propAccounts : accounts.includes(pick) || !pick || pick === NEW ? accounts : [pick, ...accounts]
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
@@ -113,9 +116,9 @@ export default function ExpenseForm({ expense, template, onSaved, onCancel, onRe
         <input id="ef-amount" type="number" min="0" step="0.01" inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0.00" className={`${box} text-xl font-bold`} />
       </div>
       <div>
-        <label className={lab} htmlFor="ef-account">Account</label>
+        <label className={lab} htmlFor="ef-account">{isProp ? 'Property account (the property goes under it)' : 'Account'}</label>
         <select id="ef-account" value={pick} onChange={e => setPick(e.target.value)} className={box}>
-          <option value="">Choose an account…</option>
+          <option value="">{isProp ? 'Choose a property account…' : 'Choose an account…'}</option>
           {accountOptions.map(a => <option key={a} value={a}>{a}</option>)}
           <option value={NEW}>+ A new account…</option>
         </select>
