@@ -124,10 +124,14 @@ export default function HubPropertiesList() {
   const goneCount = Array.isArray(goneRaw) ? goneRaw.length : 0
   const [sel, setSel] = useState<Prop | null>(null)
   const [adding, setAdding] = useState(false)
+  const [kindF, setKindF] = useState<'all' | 'prop' | 'exp' | 'rel'>('all')   // a legend radio: properties, ordinary expenses, or related expenses only
   const [stateF, setStateF] = useState<StateKey | ''>('')   // a legend radio: only the properties in that state
   // One legend radio: picks a state. The list then shows only the properties in it (expenses have no state, so they are hidden).
   const stateRadio = (k: StateKey | '', label: string, dot: string) => (
     <label key={label} className="inline-flex cursor-pointer items-center gap-0.5 whitespace-nowrap"><input type="radio" name="prop-state" checked={stateF === k} onChange={() => setStateF(k)} className="h-3 w-3" /><span className={`inline-block h-1.5 w-1.5 rounded-full ${dot}`} />{label}</label>
+  )
+  const kindRadio = (k: 'all' | 'prop' | 'exp' | 'rel', label: string) => (
+    <label key={k} className="inline-flex cursor-pointer items-center gap-0.5 whitespace-nowrap font-semibold text-gray-900"><input type="radio" name="prop-kind" checked={kindF === k} onChange={() => setKindF(k)} className="h-3 w-3" />{label}</label>
   )
   const [acctEdit, setAcctEdit] = useState<string | null>(null)   // an account heading was tapped: its merge, rename and delete
   const [addChoice, setAddChoice] = useState(false), [editingExp, setEditingExp] = useState<Exp | null>(null), [creatingExp, setCreatingExp] = useState(false)
@@ -140,7 +144,7 @@ export default function HubPropertiesList() {
   const [typeF, setTypeF] = useState(''), [acctF, setAcctF] = useState(''), [typeSheet, setTypeSheet] = useState(false), [acctSheet, setAcctSheet] = useState(false), [addFor, setAddFor] = useState<{ type: string; account: string } | null>(null)
   const [byAcct, setByAcct] = useState(true)
   // Written off (spoilt) properties are hidden unless the Written off radio is picked.   // grouped by account: each account is a heading with its properties under it (31 Dec 2026)
-  const propRowsRaw: Row[] = useMemo(() => all.filter(p => (stateF === 'written' || p.property_status !== 'spoilt') && (!typeF || p.property_type === typeF) && (!acctF || (p.expense_account ?? '') === acctF) && (!stateF || stateOf(p) === stateF)).map((p): Row => ({
+  const propRowsRaw: Row[] = useMemo(() => all.filter(p => (kindF === 'all' || kindF === 'prop') && (stateF === 'written' || p.property_status !== 'spoilt') && (!typeF || p.property_type === typeF) && (!acctF || (p.expense_account ?? '') === acctF) && (!stateF || stateOf(p) === stateF)).map((p): Row => ({
     key: 'p' + p.id, vendor: p.vendor_name ?? '', date: p.acquired_date ? String(p.acquired_date).slice(0, 10) : '', name: p.expense_description?.trim() || p.name, type: p.property_type ?? '', acct: p.expense_account ?? '', cost: p.amount == null ? null : Number(p.amount), via: p.acquired_via, prec: p.date_precision ?? 'exact',
     status: p.property_status ?? 'at_shop', avail: p.availability ?? '', working: p.working ?? '', location: p.location ?? '', reason: p.not_working_reason ?? p.not_available_reason ?? '', stockUse: isLeftOut(p, lo), raw: p,
     availChk: p.avail_checked_at ? String(p.avail_checked_at) : '', workChk: p.working_checked_at ? String(p.working_checked_at) : '',
@@ -149,9 +153,10 @@ export default function HubPropertiesList() {
     availDue: !isOut(p) && !isSpace(p) && isDue(p.avail_checked_at, p.acquired_date), workDue: !isOut(p) && !isSpace(p) && isDue(p.working_checked_at, p.acquired_date),
     chkAt: p.last_check_at ? String(p.last_check_at) : '', chkBy: p.last_check_by ?? '', chkRes: p.last_check_result ?? '',
     kinds: kindState(p, set, notCheckedDays), chkLate: !isOut(p) && kindState(p, set, notCheckedDays).some(x => x.late),
-  })), [all, notCheckedDays, set, lo, typeF, acctF, stateF])
+  })), [all, notCheckedDays, set, lo, typeF, acctF, stateF, kindF])
   // Expenses that are not properties: shown with the properties, unless a type is picked (an expense has no type).
-  const xRowsRaw: Row[] = useMemo(() => (typeF || stateF ? [] : expRows.filter(e => !acctF || (e.expense_account ?? '') === acctF).map(xRow)), [expRows, typeF, acctF, stateF])
+  // Expense: ordinary expenses not marked Related. Related: only those marked Related.
+  const xRowsRaw: Row[] = useMemo(() => (typeF || stateF || kindF === 'prop' ? [] : expRows.filter(e => (kindF === 'all' || (kindF === 'rel' ? !!e.is_related_expense : !e.is_related_expense)) && (!acctF || (e.expense_account ?? '') === acctF)).map(xRow)), [expRows, typeF, acctF, stateF, kindF])
   const rowsRaw: Row[] = useMemo(() => [...propRowsRaw, ...xRowsRaw], [propRowsRaw, xRowsRaw])
   // The heading's fill. Yellow: an account with a property AND expenses marked Related (filed under it). Blue: properties only.
   // Green: ordinary expenses, with no property and no Related expense.
@@ -193,6 +198,7 @@ export default function HubPropertiesList() {
   return (
     <>
       <div className="list-compact">{(typeF || acctF) && <div className="flex items-center gap-2 bg-green-50 px-2 py-1 text-[12px]"><span className="min-w-0 flex-1 truncate text-green-900">Showing {typeF ? `type ${typeF}` : ''}{typeF && acctF ? ' and ' : ''}{acctF ? `account ${acctF}` : ''}</span><button type="button" onClick={() => setAddFor({ type: typeF, account: acctF })} className="!min-h-0 shrink-0 rounded bg-green-600 px-2 py-1 font-bold text-white">＋ Add one</button></div>}<ListEngine<Row> stickyBelow={<div className="bg-white"><div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-2 pb-0.5 text-[10px] leading-none text-gray-700">
+          {kindRadio('all', 'Everything')}{kindRadio('prop', 'Property')}{kindRadio('exp', 'Expense')}{kindRadio('rel', 'Related')}<span className="mx-1 text-gray-300">|</span>
           {stateRadio('', 'All', 'bg-gray-400')}{stateRadio('shop_working', 'Shop/Working', 'bg-emerald-500')}{stateRadio('shop_faulty', 'Shop/Faulty', 'bg-amber-400')}{stateRadio('away_working', 'Away/Working', 'bg-red-600')}{stateRadio('away_faulty', 'Away/Faulty', 'bg-orange-500')}{stateRadio('written', 'Written off', 'bg-gray-900')}{stateRadio('none', 'Not recorded', 'bg-gray-300')}
           <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-gray-500">Headings: <span className="mx-0.5 inline-block h-1.5 w-1.5 rounded-full bg-blue-600" />property <span className="mx-0.5 inline-block h-1.5 w-1.5 rounded-full bg-green-600" />expense <span className="mx-0.5 inline-block h-1.5 w-1.5 rounded-full bg-yellow-400" />related</span>
         </div></div>} lawsArea="properties" searchText={r => `${r.name} ${r.type} ${r.location} ${r.status} ${r.avail} ${r.working} ${r.reason}`} persistKey="properties" fixDays={k => (k === 'notchecked' ? { value: notCheckedDays, def: 30 } : undefined)} rows={rows} rowKey={r => r.key} leftHeader="Date" leftWidth={68} frozen={["name"]} leftSort={r => (r.isTotal ? '' : r.date)}
