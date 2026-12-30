@@ -63,7 +63,7 @@ export function AccountsSheet({ value, onPick, onChanged, onClose, scope = 'prop
         <div className="min-h-0 flex-1 overflow-y-auto">
           {shown.map(a => (
             <div key={a.name} className={`flex items-center gap-1 border-b border-gray-100 px-2 py-1 text-[12px] ${value === a.name ? 'bg-blue-50' : ''}`}>
-              <button type="button" onClick={() => onPick(a.name)} className="!min-h-0 min-w-0 flex-1 truncate text-left font-semibold text-gray-900">{a.name}</button>
+              <button type="button" onClick={() => onPick(a.name)} className="!min-h-0 min-w-0 flex-1 break-words text-left font-semibold leading-tight text-gray-900">{a.name}</button>
               <span className="shrink-0 text-right text-[11px] leading-tight text-gray-500">{expScope ? `${a.ordinary} exp.` : `${a.properties}p · ${a.expenses}e`}</span>
               {owner && (<>
                 <input value={mergeInto[a.name] ?? ''} onChange={e => setMergeInto(m => ({ ...m, [a.name]: e.target.value }))} list="acct-all" placeholder="Merge into…" aria-label={`Merge ${a.name} into`} className="!min-h-0 h-6 w-28 shrink-0 rounded border border-gray-300 px-1 text-[11px]" />
