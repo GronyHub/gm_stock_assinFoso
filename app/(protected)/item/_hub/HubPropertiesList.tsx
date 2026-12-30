@@ -139,8 +139,8 @@ export default function HubPropertiesList() {
   const [picking, setPicking] = useState(false)
   const [typeF, setTypeF] = useState(''), [acctF, setAcctF] = useState(''), [typeSheet, setTypeSheet] = useState(false), [acctSheet, setAcctSheet] = useState(false), [addFor, setAddFor] = useState<{ type: string; account: string } | null>(null)
   const [byAcct, setByAcct] = useState(true)
-  const [showWritten, setShowWritten] = useState(false)   // written off (spoilt, never returns): hidden unless chosen   // grouped by account: each account is a heading with its properties under it (31 Dec 2026)
-  const propRowsRaw: Row[] = useMemo(() => all.filter(p => (showWritten || p.property_status !== 'spoilt') && (!typeF || p.property_type === typeF) && (!acctF || (p.expense_account ?? '') === acctF) && (!stateF || stateOf(p) === stateF)).map((p): Row => ({
+  // Written off (spoilt) properties are hidden unless the Written off radio is picked.   // grouped by account: each account is a heading with its properties under it (31 Dec 2026)
+  const propRowsRaw: Row[] = useMemo(() => all.filter(p => (stateF === 'written' || p.property_status !== 'spoilt') && (!typeF || p.property_type === typeF) && (!acctF || (p.expense_account ?? '') === acctF) && (!stateF || stateOf(p) === stateF)).map((p): Row => ({
     key: 'p' + p.id, vendor: p.vendor_name ?? '', date: p.acquired_date ? String(p.acquired_date).slice(0, 10) : '', name: p.expense_description?.trim() || p.name, type: p.property_type ?? '', acct: p.expense_account ?? '', cost: p.amount == null ? null : Number(p.amount), via: p.acquired_via, prec: p.date_precision ?? 'exact',
     status: p.property_status ?? 'at_shop', avail: p.availability ?? '', working: p.working ?? '', location: p.location ?? '', reason: p.not_working_reason ?? p.not_available_reason ?? '', stockUse: isLeftOut(p, lo), raw: p,
     availChk: p.avail_checked_at ? String(p.avail_checked_at) : '', workChk: p.working_checked_at ? String(p.working_checked_at) : '',
@@ -149,7 +149,7 @@ export default function HubPropertiesList() {
     availDue: !isOut(p) && !isSpace(p) && isDue(p.avail_checked_at, p.acquired_date), workDue: !isOut(p) && !isSpace(p) && isDue(p.working_checked_at, p.acquired_date),
     chkAt: p.last_check_at ? String(p.last_check_at) : '', chkBy: p.last_check_by ?? '', chkRes: p.last_check_result ?? '',
     kinds: kindState(p, set, notCheckedDays), chkLate: !isOut(p) && kindState(p, set, notCheckedDays).some(x => x.late),
-  })), [all, notCheckedDays, set, lo, typeF, acctF, showWritten, stateF])
+  })), [all, notCheckedDays, set, lo, typeF, acctF, stateF])
   // Expenses that are not properties: shown with the properties, unless a type is picked (an expense has no type).
   const xRowsRaw: Row[] = useMemo(() => (typeF || stateF ? [] : expRows.filter(e => !acctF || (e.expense_account ?? '') === acctF).map(xRow)), [expRows, typeF, acctF, stateF])
   const rowsRaw: Row[] = useMemo(() => [...propRowsRaw, ...xRowsRaw], [propRowsRaw, xRowsRaw])
@@ -182,20 +182,18 @@ export default function HubPropertiesList() {
     : r.isTotal
     ? <span className="min-w-0 truncate pl-1 pr-0.5 text-[12px] font-bold text-gray-900">Total · {r.n}</span>
     : <span className={`min-w-0 truncate pl-1 pr-0.5 text-[12px] font-semibold ${r.stockUse ? 'text-gray-400' : 'text-blue-700'}`}>{dateLabel(r.date, r.prec)}</span>
-  const pill = (
-    <button type="button" onClick={() => setShowArchived(true)} className="chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">Moved to Non Prop. {goneCount}</button>
-  )
   const groupsBtn = canEditPropertyTypesNow() ? <button type="button" onClick={() => setPicking(true)} aria-label="Choose what is not a property" title="Choose the item groups and names that are not properties" className="chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">⚙</button> : null
   const typeCounts = useMemo(() => { const m = new Map<string, number>(); for (const p of all) if (p.property_type) m.set(p.property_type, (m.get(p.property_type) ?? 0) + 1); return Array.from(m.entries()).sort((a, b) => a[0].localeCompare(b[0])) }, [all])
+  const rowBtn = (on: boolean, label: string, onClick: () => void) => <button type="button" onClick={onClick} aria-pressed={on} className={`chip-xs shrink-0 whitespace-nowrap rounded-full border px-2 text-[11px] font-bold ${on ? 'border-slate-800 bg-slate-800 text-white' : 'border-gray-300 bg-white text-gray-800'}`}>{label}</button>
   const filterBtn = (on: boolean, label: string, onClick: () => void) => <button type="button" onClick={onClick} aria-pressed={on} className={`chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold ${on ? 'bg-white text-slate-800' : 'text-white'}`}>{label}</button>
   const addBtn = <button type="button" onClick={() => setAddChoice(true)} className="chip-sm shrink-0 rounded-full bg-green-500 px-2.5 py-0.5 text-[11px] font-bold text-white">＋ Property</button>
   return (
     <>
       <div className="list-compact">{(typeF || acctF) && <div className="flex items-center gap-2 bg-green-50 px-2 py-1 text-[12px]"><span className="min-w-0 flex-1 truncate text-green-900">Showing {typeF ? `type ${typeF}` : ''}{typeF && acctF ? ' and ' : ''}{acctF ? `account ${acctF}` : ''}</span><button type="button" onClick={() => setAddFor({ type: typeF, account: acctF })} className="!min-h-0 shrink-0 rounded bg-green-600 px-2 py-1 font-bold text-white">＋ Add one</button></div>}<ListEngine<Row> stickyBelow={<div className="bg-white"><div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-2 pb-0.5 text-[10px] leading-none text-gray-700">
           {stateRadio('', 'All', 'bg-gray-400')}{stateRadio('shop_working', 'Shop/Working', 'bg-emerald-500')}{stateRadio('shop_faulty', 'Shop/Faulty', 'bg-amber-400')}{stateRadio('away_working', 'Away/Working', 'bg-red-600')}{stateRadio('away_faulty', 'Away/Faulty', 'bg-orange-500')}{stateRadio('written', 'Written off', 'bg-gray-900')}{stateRadio('none', 'Not recorded', 'bg-gray-300')}
-          <span className="inline-flex items-center gap-0.5 whitespace-nowrap"><span className="inline-block h-1.5 w-1.5 rounded-full bg-blue-600" />Blue: properties</span><span className="inline-flex items-center gap-0.5 whitespace-nowrap"><span className="inline-block h-1.5 w-1.5 rounded-full bg-green-600" />Green: expenses</span><span className="inline-flex items-center gap-0.5 whitespace-nowrap"><span className="inline-block h-1.5 w-1.5 rounded-full bg-yellow-400" />Yellow: property with related expenses</span>
+          <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-gray-500">Headings: <span className="mx-0.5 inline-block h-1.5 w-1.5 rounded-full bg-blue-600" />property <span className="mx-0.5 inline-block h-1.5 w-1.5 rounded-full bg-green-600" />expense <span className="mx-0.5 inline-block h-1.5 w-1.5 rounded-full bg-yellow-400" />related</span>
         </div></div>} lawsArea="properties" searchText={r => `${r.name} ${r.type} ${r.location} ${r.status} ${r.avail} ${r.working} ${r.reason}`} persistKey="properties" fixDays={k => (k === 'notchecked' ? { value: notCheckedDays, def: 30 } : undefined)} rows={rows} rowKey={r => r.key} leftHeader="Date" leftWidth={68} frozen={["name"]} leftSort={r => (r.isTotal ? '' : r.date)}
-        leftCell={leftCell} cols={COLS} pages={byAcct ? PAGES.map(pg => ({ ...pg, keys: pg.keys.filter(k => k !== 'acct') })) : PAGES} chips={chips} levelLabels={{ flag: 'FLAGS', state: 'STATE', origin: 'ORIGIN', type: 'TYPE', check: 'CHECKED FOR', exp: 'EXPENSES' }} totalOf={totalOf} titleExtra={<span className="flex shrink-0 items-center gap-1">{addBtn}{pill}{filterBtn(!!acctF, acctF ? `Account: ${acctF}` : 'Accounts ▾', () => setAcctSheet(true))}{filterBtn(byAcct, byAcct ? 'Grouped by account' : 'Group by account', () => setByAcct(v => !v))}{filterBtn(showWritten, `Written off ${all.filter(p => p.property_status === 'spoilt').length}`, () => setShowWritten(v => !v))}{groupsBtn}</span>}
+        leftCell={leftCell} cols={COLS} pages={byAcct ? PAGES.map(pg => ({ ...pg, keys: pg.keys.filter(k => k !== 'acct') })) : PAGES} chips={chips} levelLabels={{ flag: 'FLAGS', state: 'STATE', origin: 'ORIGIN', type: 'TYPE', check: 'CHECKED FOR', exp: 'EXPENSES' }} totalOf={totalOf} titleExtra={<span className="flex shrink-0 items-center gap-1">{addBtn}</span>} chipTools={<span className="flex shrink-0 items-center gap-1">{rowBtn(!!acctF, acctF ? `Account: ${acctF.length > 14 ? acctF.slice(0, 13) + '…' : acctF}` : 'Accounts ▾', () => setAcctSheet(true))}{rowBtn(byAcct, byAcct ? 'Grouped by account ✓' : 'Group by account', () => setByAcct(v => !v))}{groupsBtn}</span>}
         onRowClick={r => { if (r.isTotal && r.key.startsWith('g:')) setAcctEdit(r.acct ?? ''); else if (!r.isTotal && r.isExp && r.xraw) setEditingExp(r.xraw); else if (!r.isTotal && r.raw) setSel(r.raw) }}
         groupKey={r => (r.isTotal ? '' : (r.acct || '(no account)'))}
         groupRow={(f, n) => ({ ...f, key: 'g:' + (f.acct || '(no account)'), isTotal: true, n, cost: null, raw: undefined })}
@@ -208,7 +206,7 @@ export default function HubPropertiesList() {
       {typeSheet && <TypeFilterSheet counts={typeCounts} value={typeF} onPick={t => { setTypeF(t); setTypeSheet(false) }} onClose={() => setTypeSheet(false)} />}
       {acctSheet && <AccountsSheet value={acctF} onPick={a => { setAcctF(a); setAcctSheet(false) }} onChanged={() => { dropJson('/api/properties'); reload() }} onClose={() => setAcctSheet(false)} />}
       {showArchived && <ArchivedSheet onClose={() => setShowArchived(false)} onChanged={() => { dropJson('/api/properties'); dropJson('/api/properties?archived=1'); reload(); reloadGone() }} />}
-      {picking && <PropertyLeaveOutSheet all={all} value={lo} onClose={() => { dropJson('/api/properties?left_out_expenses=1'); setPicking(false) }} />}
+      {picking && <PropertyLeaveOutSheet all={all} value={lo} movedCount={goneCount} onMoved={() => { setPicking(false); setShowArchived(true) }} onClose={() => { dropJson('/api/properties?left_out_expenses=1'); setPicking(false) }} />}
       {acctEdit !== null && <AccountsSheet only={acctEdit} value="" onPick={() => setAcctEdit(null)} onChanged={() => { dropJson('/api/properties'); dropJson('/api/expenses'); reload() }} onClose={() => setAcctEdit(null)} />}
       {addChoice && (
         <div className="fixed inset-0 z-[85] flex items-end bg-black/40" onClick={() => setAddChoice(false)}>

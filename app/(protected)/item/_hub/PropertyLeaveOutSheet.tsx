@@ -6,7 +6,7 @@ import { nameKey, propLabel, type PropertyLeaveOut } from '@/lib/propertyLeaveOu
 
 // "What is not a property?" (30 Dec 2026): tick the item groups and the names that stay out of the Properties list. Nothing is deleted.
 type P = { id: number; name: string; expense_description?: string | null; item_group?: string | null }
-export default function PropertyLeaveOutSheet({ all, value, onClose }: { all: P[]; value: PropertyLeaveOut; onClose: () => void }) {
+export default function PropertyLeaveOutSheet({ all, value, onClose, onMoved, movedCount }: { all: P[]; value: PropertyLeaveOut; onClose: () => void; onMoved?: () => void; movedCount?: number }) {
   const { data: raw } = useJson<(string | null)[]>('/api/items/groups', [])
   const [groups, setGroups] = useState(value.groups), [names, setNames] = useState(value.names), [tab, setTab] = useState<'groups' | 'names'>('groups'), [q, setQ] = useState(''), [busy, setBusy] = useState(false)
   const groupRows = useMemo(() => {
@@ -26,6 +26,7 @@ export default function PropertyLeaveOutSheet({ all, value, onClose }: { all: P[
       <div role="dialog" aria-label="What is not a property" className="mx-auto flex max-h-[88vh] w-full max-w-md flex-col rounded-t-2xl bg-white text-gray-900" onClick={e => e.stopPropagation()}>
         <div className="space-y-2 border-b border-gray-200 px-3 py-2">
           <p className="text-[15px] font-bold">What is not a property?</p>
+          {onMoved && <button type="button" onClick={onMoved} className="mt-1 block text-[12px] font-semibold text-blue-700 underline">See the {movedCount ?? 0} moved to Non Prop. Exp. (their history)</button>}
           <p className="text-[12px] text-gray-600">Tick what must stay out of the Properties list. Nothing is deleted, and you can untick it any time.</p>
           <div className="grid grid-cols-2 gap-1.5">{([['groups', `Item groups · ${groups.length}`], ['names', `Names · ${names.length}`]] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => { setTab(k); setQ('') }} className={`rounded-lg py-1.5 text-[13px] font-bold ${tab === k ? 'bg-[#14213D] text-white' : 'bg-gray-100 text-gray-700'}`}>{l}</button>)}</div>
           <input value={q} onChange={e => setQ(e.target.value)} placeholder={tab === 'groups' ? 'Find a group' : 'Find a name'} className="w-full rounded-lg border border-gray-300 px-2 py-1.5 text-[14px]" />
