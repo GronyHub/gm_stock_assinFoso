@@ -37,15 +37,11 @@ const COLS: Record<string, EngineCol<Row>> = {
   relprop: { align: 'left', label: 'Related property', w: 110, tip: 'The property a related expense belongs to', render: r => (r.isTotal ? null : r.relProp ? <span className="block truncate text-gray-700">{r.relProp}</span> : dash) },
   relreason: { align: 'left', label: 'Why related', w: 120, tip: 'The reason it was marked related', render: r => (r.isTotal ? null : r.raw?.related_expense_reasons ? <span className="block truncate text-gray-700">{r.raw.related_expense_reasons}</span> : dash) },
   edesc: { align: 'left', label: 'What for', w: 130, tip: 'What it was for. Missing: type it here', render: r => (r.isTotal || !r.raw ? null : r.desc.trim() ? <span className="block truncate text-gray-700">{r.desc}</span> : <InlineField placeholder="what for?" save={v => patchRecord(`/api/expenses/${r.raw!.id}`, { description: v }, ['/api/expenses'])} />) },
-  novendor: { label: 'Vendor', w: 52, tip: 'Fix task: no vendor', render: r => (r.isTotal ? null : flagCell(r.noVendor)) },
-  bundled: { label: 'Bundled', w: 56, tip: 'Fix task: several purchases lumped into one line', render: r => (r.isTotal ? null : flagCell(r.bundled, 'text-orange-600')) },
-  delivery: { label: 'Delivery', w: 56, tip: 'Fix task: a delivery not marked as related to a bill or a property', render: r => (r.isTotal ? null : flagCell(r.delivery, 'text-orange-600')) },
 }
 const PAGES: EnginePage[] = [
   { title: 'What was spent?', line: 'Newest first. Tap an expense to change it.', keys: ['amount'], how: [how('Date', 'The first column: when it was spent.'), how('Expense', 'What it was for. It stays beside the date, like the property name on Properties.'), how('Account', 'The account it was charged to. Tap an account chip above to see only that account.'), how('Amount', 'What was spent.')] },
   { title: 'To whom, and which group?', line: 'Who was paid, who entered it, and where it came from.', keys: ['vendor', 'by', 'source'], how: [how('Vendor', 'Who was paid. Red "none" means none was recorded.'), how('Entered by', 'Who entered it.'), how('Source', 'Where the record came from.')] },
   { title: 'Property or related?', line: 'Kind, state and place are on the Properties page.', keys: ['property', 'related', 'relprop', 'relreason'], how: [how('Property', 'Yes when the expense bought a property, equipment the shop keeps. Its type, state and place are on the Properties page.'), how('Related', 'Yes when it is a related expense.'), how('Related property', 'The property it belongs to.'), how('Why related', 'The reason it was marked related.')] },
-  { title: "What's wrong?", line: 'Tap an expense with a ⚠ to fix it.', keys: ['bundled', 'delivery'], how: [how('Bundled', 'Several purchases in one line.'), how('Delivery', 'A delivery not marked as related to its bill or property.')] },
 ]
 const fix = (title: string, line: string, keys: string[]): EnginePage => ({ title, line, keys, how: [] })
 const BASE_CHIPS: EngineChip<Row>[] = [
