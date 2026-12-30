@@ -150,6 +150,8 @@ export default function HubPropertiesList() {
   const rowsRaw: Row[] = useMemo(() => [...propRowsRaw, ...xRowsRaw], [propRowsRaw, xRowsRaw])
   // A heading is red when its account holds a property, and blue when it holds only expenses.
   const acctHasProp = useMemo(() => { const m = new Map<string, boolean>(); for (const r of propRowsRaw) if (r.acct) m.set(r.acct, true); return m }, [propRowsRaw])
+  // An account named after its property (made its own account): the heading shows that property's price.
+  const ownCost = useMemo(() => { const m = new Map<string, number>(); for (const r of propRowsRaw) if (r.acct && r.cost != null && r.name.trim().toLowerCase() === r.acct.trim().toLowerCase()) m.set(r.acct, r.cost); return m }, [propRowsRaw])
   // Grouped by account: rows sorted by account, then newest first, so each account's properties sit together under its heading.
   const rows: Row[] = useMemo(() => (byAcct ? [...rowsRaw].sort((a, b) => (a.acct ?? '').toLowerCase().localeCompare((b.acct ?? '').toLowerCase()) || b.date.localeCompare(a.date)) : rowsRaw), [rowsRaw, byAcct])
   const chips = useMemo(() => {
@@ -169,7 +171,7 @@ export default function HubPropertiesList() {
     return { key: '__total', date: '', name: '', type: '', acct: '', status: '', avail: '', working: '', location: '', reason: '', via: 'external_expense', prec: 'exact', stockUse: false, availDue: false, workDue: false, availChk: '', workChk: '', isTotal: true, n: shown.length, cost: known.length ? known.reduce((s, r) => s + (r.cost ?? 0), 0) : null }
   }
   const leftCell = (r: Row): ReactNode => r.isTotal && r.key.startsWith('g:')
-    ? <span className={`relative z-10 flex items-center gap-1 whitespace-nowrap pl-1 pr-2 text-[12px] font-bold ${acctHasProp.get(r.acct ?? '') ? 'text-red-600' : 'text-blue-700'}`}>{r.acct || '(no account)'} · {r.n}<button type="button" onClick={e => { e.stopPropagation(); setAddFor({ type: '', account: r.acct ?? '' }) }} aria-label={`Add a property under ${r.acct || 'no account'}`} className="!min-h-0 !min-w-0 !h-4 !w-4 shrink-0 rounded-full bg-green-600 text-[11px] font-bold leading-none text-white">＋</button></span>   // a heading may run past its narrow column: the cells beside it are empty on a heading row
+    ? <span className={`relative z-10 flex items-center gap-1 whitespace-nowrap pl-1 pr-2 text-[12px] font-bold ${acctHasProp.get(r.acct ?? '') ? 'text-red-600' : 'text-blue-700'}`}>{r.acct || '(no account)'} · {r.n}{ownCost.get(r.acct ?? '') != null ? ` · ${c2(ownCost.get(r.acct ?? '')!)}` : ''}<button type="button" onClick={e => { e.stopPropagation(); setAddFor({ type: '', account: r.acct ?? '' }) }} aria-label={`Add a property under ${r.acct || 'no account'}`} className="!min-h-0 !min-w-0 !h-4 !w-4 shrink-0 rounded-full bg-green-600 text-[11px] font-bold leading-none text-white">＋</button></span>   // a heading may run past its narrow column: the cells beside it are empty on a heading row
     : r.isTotal
     ? <span className="min-w-0 truncate pl-1 pr-0.5 text-[12px] font-bold text-gray-900">Total · {r.n}</span>
     : <span className={`min-w-0 truncate pl-1 pr-0.5 text-[12px] font-semibold ${r.stockUse ? 'text-gray-400' : 'text-blue-700'}`}>{dateLabel(r.date, r.prec)}</span>
@@ -311,6 +313,12 @@ function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: (
   }
   const f = { place, fault, loc }
   // Save writes the state, the type, the shop stock and the keep tick together. Saving counts as the Thursday check.
+  // Its own account: the account is named after the property, so related costs can be filed under it. Its heading shows its price.
+  async function ownAccount() {
+    const name = p.expense_description?.trim() || p.name
+    if (!window.confirm(`Make "${name}" its own account? Its expense moves to the account "${name}", and its related costs can go under it.`)) return
+    await patch({ account: name }, () => { dropJson('/api/properties'); dropJson('/api/expenses'); onSaved() })
+  }
   async function moveOut() {
     if (!window.confirm(`Move "${p.expense_description?.trim() || p.name}" to Non Prop. Exp.? It leaves Properties. Its history is kept under Moved to Non Prop.`)) return
     setBusy(true); setErr('')
@@ -402,6 +410,7 @@ function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: (
         </div>}
         {err && <p className="text-center text-[12px] font-medium text-red-600">{err}</p>}
         <button type="button" disabled={busy} onClick={save} className="w-full rounded-lg bg-purple-600 py-2.5 text-[14px] font-semibold text-white disabled:opacity-40">{busy ? 'Saving…' : 'Save'}</button>
+        {canEditPropertyTypesNow() && (p.expense_account ?? '') !== (p.expense_description?.trim() || p.name) && <button type="button" disabled={busy} onClick={() => void ownAccount()} className="w-full rounded-lg bg-white py-2.5 text-[14px] font-semibold text-gray-800 ring-1 ring-gray-300 disabled:opacity-40">Make it its own account</button>}
         {canEditPropertyTypesNow() && <button type="button" disabled={busy} onClick={() => void moveOut()} className="w-full rounded-lg bg-white py-2.5 text-[14px] font-semibold text-gray-800 ring-1 ring-gray-300 disabled:opacity-40">Move to Non Prop. Exp.</button>}
         <PropertyKinds p={p} type={type} onChanged={() => { loadEvents(); onChanged() }} />
         <PropertyTasks id={p.id} name={p.expense_description?.trim() || p.name} onChanged={() => { loadEvents(); onChanged() }} onStateChanged={onSaved} />
