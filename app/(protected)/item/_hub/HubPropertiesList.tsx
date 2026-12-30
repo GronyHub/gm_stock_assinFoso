@@ -160,7 +160,10 @@ export default function HubPropertiesList() {
   // An account named after its property (made its own account): the heading shows that property's price.
   const ownCost = useMemo(() => { const m = new Map<string, number>(); for (const r of propRowsRaw) if (r.acct && r.cost != null && r.name.trim().toLowerCase() === r.acct.trim().toLowerCase()) m.set(r.acct, r.cost); return m }, [propRowsRaw])
   // Grouped by account: rows sorted by account, then newest first, so each account's properties sit together under its heading.
-  const rows: Row[] = useMemo(() => (byAcct ? [...rowsRaw].sort((a, b) => (a.acct ?? '').toLowerCase().localeCompare((b.acct ?? '').toLowerCase()) || b.date.localeCompare(a.date)) : rowsRaw), [rowsRaw, byAcct])
+  // Grouped by account: each account's rows together, newest first. Not grouped: every property and expense by date, newest first (no date last).
+  const rows: Row[] = useMemo(() => (byAcct
+    ? [...rowsRaw].sort((a, b) => (a.acct ?? '').toLowerCase().localeCompare((b.acct ?? '').toLowerCase()) || b.date.localeCompare(a.date))
+    : [...rowsRaw].sort((a, b) => (a.date ? 0 : 1) - (b.date ? 0 : 1) || b.date.localeCompare(a.date))), [rowsRaw, byAcct])
   const chips = useMemo(() => {
     const kinds = new Map<string, number>()
     for (const p of all) if (p.property_type) kinds.set(p.property_type, (kinds.get(p.property_type) ?? 0) + 1)
@@ -195,8 +198,8 @@ export default function HubPropertiesList() {
         </div></div>} lawsArea="properties" searchText={r => `${r.name} ${r.type} ${r.location} ${r.status} ${r.avail} ${r.working} ${r.reason}`} persistKey="properties" fixDays={k => (k === 'notchecked' ? { value: notCheckedDays, def: 30 } : undefined)} rows={rows} rowKey={r => r.key} leftHeader="Date" leftWidth={68} frozen={["name"]} leftSort={r => (r.isTotal ? '' : r.date)}
         leftCell={leftCell} cols={COLS} pages={byAcct ? PAGES.map(pg => ({ ...pg, keys: pg.keys.filter(k => k !== 'acct') })) : PAGES} chips={chips} levelLabels={{ flag: 'FLAGS', state: 'STATE', origin: 'ORIGIN', type: 'TYPE', check: 'CHECKED FOR', exp: 'EXPENSES' }} totalOf={totalOf} titleExtra={<span className="flex shrink-0 items-center gap-1">{addBtn}</span>} chipTools={<span className="flex shrink-0 items-center gap-1">{rowBtn(!!acctF, acctF ? `Account: ${acctF.length > 14 ? acctF.slice(0, 13) + '…' : acctF}` : 'Accounts ▾', () => setAcctSheet(true))}{rowBtn(byAcct, byAcct ? 'Grouped by account ✓' : 'Group by account', () => setByAcct(v => !v))}{groupsBtn}</span>}
         onRowClick={r => { if (r.isTotal && r.key.startsWith('g:')) setAcctEdit(r.acct ?? ''); else if (!r.isTotal && r.isExp && r.xraw) setEditingExp(r.xraw); else if (!r.isTotal && r.raw) setSel(r.raw) }}
-        groupKey={r => (r.isTotal ? '' : (r.acct || '(no account)'))}
-        groupRow={(f, n) => ({ ...f, key: 'g:' + (f.acct || '(no account)'), isTotal: true, n, cost: null, raw: undefined })}
+        groupKey={byAcct ? (r => (r.isTotal ? '' : (r.acct || '(no account)'))) : undefined}
+        groupRow={byAcct ? ((f, n) => ({ ...f, key: 'g:' + (f.acct || '(no account)'), isTotal: true, n, cost: null, raw: undefined })) : undefined}
         bandFill={r => (r.isTotal && r.key.startsWith('g:') ? bandFill(r.acct) : undefined)}
         rowFill={r => (r.isTotal && r.key.startsWith('g:') ? bandFill(r.acct) : r.isTotal && !r.key.startsWith('g:') ? 'bg-amber-50 font-bold' : r.stockUse ? 'bg-gray-50' : undefined)}
         edgeClass={r => (r.isTotal ? 'border-l-transparent' : r.isExp ? (r.vendor ? 'border-l-transparent' : 'border-l-red-400') : !r.type || noReason(r) || r.availDue || r.workDue ? 'border-l-orange-400' : r.status !== 'at_shop' || r.avail === 'not_available' || r.working === 'not_working' ? 'border-l-red-400' : 'border-l-transparent')}
