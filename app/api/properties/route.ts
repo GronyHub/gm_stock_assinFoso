@@ -38,7 +38,8 @@ export async function GET(req: Request) {
   if (searchParams.get('minimal') === '1') {
     try {
       await ensureArchiveCols()
-      const rows = await sql`SELECT id, name FROM properties WHERE archived_at IS NULL ORDER BY name ASC`
+      // the account and date tell two properties with the same name apart (the related-expense picker)
+      const rows = await sql`SELECT p.id, p.name, COALESCE(e.expense_account, p.account_name) AS account, p.acquired_date FROM properties p LEFT JOIN expenses e ON e.id = p.expense_id WHERE p.archived_at IS NULL ORDER BY COALESCE(e.expense_account, p.account_name) NULLS LAST, p.name ASC`
       return success(rows)
     } catch (e) {
       return handleError('GET /api/properties minimal', e)

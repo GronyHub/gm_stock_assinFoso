@@ -20,7 +20,9 @@ export default function ExpenseForm({ expense, template, onSaved, onCancel, onRe
   const editing = !!expense
   const base = expense ?? template   // a new expense can start from an earlier one (same account, description, paid to and amount); the date is today
   const { data: past } = useJson<ExpenseRow[]>('/api/expenses', [])
-  const { data: props } = useJson<{ id: number; name: string }[]>('/api/properties?minimal=1', [])
+  const { data: props } = useJson<{ id: number; name: string; account?: string | null; acquired_date?: string | null }[]>('/api/properties?minimal=1', [])
+  // The related property, grouped by its account; each name shows its date, so two with the same name can be told apart.
+  const propGroups = useMemo(() => { const m = new Map<string, { id: number; label: string }[]>(); for (const pr of Array.isArray(props) ? props : []) { const a = pr.account?.trim() || '(no account)'; const d = pr.acquired_date ? new Date(String(pr.acquired_date).slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' }) : 'no date'; m.set(a, [...(m.get(a) ?? []), { id: pr.id, label: `${pr.name} · ${d}` }]) } return Array.from(m.entries()).sort((x, y) => x[0].localeCompare(y[0])) }, [props])
   // The accounts already in use (most used first) and the vendors already paid, so nothing has to be typed twice.
   const { accounts, vendors, groups, types } = useMemo(() => {
     const a = new Map<string, number>(), v = new Map<string, number>(), g = new Map<string, number>(), t = new Map<string, number>()
@@ -149,7 +151,7 @@ export default function ExpenseForm({ expense, template, onSaved, onCancel, onRe
         {related && (<>
           <select value={relProp} onChange={e => setRelProp(e.target.value)} aria-label="Related property" className={box}>
             <option value="">Which property?</option>
-            {(Array.isArray(props) ? props : []).map(pr => <option key={pr.id} value={String(pr.id)}>{pr.name}</option>)}
+            {propGroups.map(([a, items]) => <optgroup key={a} label={a}>{items.map(it => <option key={it.id} value={String(it.id)}>{it.label}</option>)}</optgroup>)}
           </select>
           <input value={relWhy} onChange={e => setRelWhy(e.target.value)} placeholder="Why is it related?" className={box} />
         </>)}
