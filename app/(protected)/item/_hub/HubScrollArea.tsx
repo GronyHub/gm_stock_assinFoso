@@ -678,14 +678,7 @@ export default function HubScrollArea({ h }: { h: HubCtx }) {
                 <input type="text" value={liveEmbeddedSearch} onChange={e => setLiveEmbeddedSearch(e.target.value)} placeholder="Search accounts, expenses, vendors…" aria-label="Search expenses"
                   className="min-w-0 flex-1 rounded-lg border border-gray-300 px-2.5 py-1.5 text-[14px] focus:outline-none focus:ring-1 focus:ring-blue-400" />
                 <button type="button" onClick={() => selectLiveExpensesRadio('new_expense')} className="shrink-0 rounded-lg bg-blue-600 px-3 py-1.5 text-[14px] font-bold text-white">+ New</button>
-                <select aria-label="More" value="" onChange={e => { const v = e.target.value; if (v === 'analytics') h.setLiveExpensesShowAnalytics(a => !a); else if (v === 'accounts') setLiveExpensesShowAccountsManager(true); else if (v === 'orders') selectLiveExpensesRadio('expense_orders'); else if (v === 'help') h.openEmbed('/how-to') }}
-                  className="w-10 shrink-0 rounded-lg border border-gray-300 bg-white px-1 py-1.5 text-center text-[14px] text-gray-800">
-                  <option value="">⋯</option>
-                  <option value="analytics">Analytics</option>
-                  <option value="accounts">Accounts (merge)</option>
-                  <option value="orders">Expense orders</option>
-                  <option value="help">Help</option>
-                </select>
+                <button type="button" onClick={() => selectLiveExpensesRadio('expense_orders')} className="shrink-0 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-[14px] font-bold text-gray-800">Orders</button>
               </PageToolbar>
               )}
               {liveExpensesAddingNew ? (
