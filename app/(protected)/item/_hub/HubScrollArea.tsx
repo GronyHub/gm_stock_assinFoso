@@ -655,7 +655,6 @@ export default function HubScrollArea({ h }: { h: HubCtx }) {
                   has no day-bar/item-line grouping like Sales/Bills. */}
               {titleSlot && !isDesktop ? (<>
                 {createPortal(<>
-                  <PageGuide page="expenses" />
                   <button type="button" aria-label="Search" onClick={() => setPhoneSearch(v => !v)} className="shrink-0 rounded border border-gray-500 px-1.5 py-0.5 text-[12px] text-white">🔍</button>
                   {liveExpensesAddingNew || liveExpensesShowAnalytics || liveExpensesShowOrders
                     ? <button type="button" onClick={() => { h.setLiveExpensesShowAnalytics(false); selectLiveExpensesRadio('all') }} className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[12px] font-bold text-gray-900">← Back</button>
