@@ -17,11 +17,10 @@ type Exp = { id: number; expense_date: string; expense_account: string; descript
   property_status?: string | null; working?: string | null; not_working_reason?: string | null; not_available_reason?: string | null }
 type Row = {
   key: string; account: string; date: string; amount: number | null; desc: string; vendor: string; by: string; location: string
-  relProp?: string; noVendor?: boolean; bundled?: boolean; noLoc?: boolean; delivery?: boolean; property?: boolean; isTotal?: boolean; n?: number; raw?: Exp
+  relProp?: string; noVendor?: boolean; noLoc?: boolean; delivery?: boolean; property?: boolean; isTotal?: boolean; n?: number; raw?: Exp
 }
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const dayLabel = (iso: string) => { const d = new Date(iso + 'T00:00:00Z'); return `${d.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })} ${d.getUTCDate()} ${MON[d.getUTCMonth()]} '${String(d.getUTCFullYear()).slice(2)}` }
-const lev = (a: string, b: string) => { const m = a.length, n = b.length; const d = Array.from({ length: m + 1 }, (_, i) => [i, ...Array(n).fill(0)]); for (let j = 1; j <= n; j++) d[0][j] = j; for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n] }
 const flagCell = (on: boolean | undefined, tone = 'text-red-600') => (on ? <span className={`font-bold ${tone}`}>⚠</span> : dash)
 const COLS: Record<string, EngineCol<Row>> = {
   expense: { align: 'left', label: 'Expense', w: 130, tip: 'What it was for', render: r => (r.isTotal ? null : <span className="block truncate text-gray-900">{r.desc || r.account}</span>), sort: r => (r.isTotal ? null : (r.desc || r.account).toLowerCase()) },
@@ -45,10 +44,8 @@ const DATE_PAGES: EnginePage[] = [{ ...PAGES[0], keys: ['account', ...PAGES[0].k
 const fix = (title: string, line: string, keys: string[]): EnginePage => ({ title, line, keys, how: [] })
 const BASE_CHIPS: EngineChip<Row>[] = [
   { key: 'novendor', level: 'exp', kind: 'flag', label: 'No vendor', test: r => !r.isTotal && !!r.noVendor, sort: { key: 'amount', dir: -1 }, fix: fix('Expenses with no vendor', 'Tap an expense and record who was paid.', ['expense', 'amount', 'account', 'vendor']) },
-  { key: 'bundled', level: 'exp', kind: 'flag', label: 'Bundled', test: r => !!r.bundled, fix: fix('Bundled purchases', 'Tap an expense and split it into its own lines.', ['expense', 'amount', 'account']) },
   { key: 'delivery', level: 'exp', kind: 'flag', label: 'Delivery', test: r => !!r.delivery, fix: fix('Deliveries to resolve', 'Tap and mark it as related to its bill or property.', ['expense', 'amount', 'vendor']) },
   { key: 'nodesc', level: 'exp', kind: 'flag', label: 'No description', test: r => !r.isTotal && !r.desc.trim(), fix: fix('Expenses with no description', 'Type what it was for in the row.', ['expense', 'amount', 'edesc']) },
-  { key: 'nogroup', level: 'exp', kind: 'info', label: 'No group', test: r => !r.isTotal && !r.raw?.expense_group, fix: fix('Expenses with no group', 'Not filed under an expense group.', ['expense', 'account', 'group', 'amount']) },
   { key: 'month', level: 'exp', kind: 'info', label: 'This month', test: r => !r.isTotal && r.date.slice(0, 7) === new Date().toISOString().slice(0, 7), fix: fix('Spent this month', 'Everything spent this month.', ['expense', 'account', 'amount']) },
   { key: 'big', level: 'exp', kind: 'info', label: 'Big', test: r => !r.isTotal && (r.amount ?? 0) >= 500, sort: { key: 'amount', dir: -1 }, fix: fix('Big expenses', 'Expenses of ₵500 or more, largest first.', ['expense', 'account', 'amount']) },
   { key: 'related', level: 'rel', kind: 'info', label: 'Related', test: r => !!r.raw?.is_related_expense, fix: fix('Related expenses', 'Costs that belong to a property or a bill.', ['expense', 'amount', 'related', 'relprop', 'relreason']) },
@@ -73,24 +70,13 @@ export default function HubExpensesList({ search = '', accountsOpen = false, onA
         const account = e.expense_account || '(no account)'
         return {
           key: 'e' + e.id, account, date: String(e.expense_date).slice(0, 10), amount: e.amount == null ? null : Number(e.amount), desc: e.description ?? '', vendor: e.vendor_name ?? '', by: e.entered_by ?? '', location: e.location ?? '',
-          noVendor: !e.vendor_name, bundled: !!e.description && /[,&]|\band\b|\betc\b/i.test(e.description), noLoc: !!e.is_property && e.availability === 'available' && !e.location,
+          noVendor: !e.vendor_name, noLoc: !!e.is_property && e.availability === 'available' && !e.location,
           delivery: (/delivery/i.test(account) || /delivery/i.test(e.description ?? '')) && !e.is_related_expense, property: !!e.is_property, relProp: e.related_to_property_id != null ? propName.get(e.related_to_property_id) : undefined, raw: e,
         }
       })
   }, [list, search, propName])
-  // One chip per account, the biggest spend first. An account whose name is almost the same as another's is a flag (merge them under Accounts in the menu).
-  const chips: EngineChip<Row>[] = useMemo(() => {
-    const total = new Map<string, number>()
-    for (const e of list) { const a = e.expense_account || '(no account)'; total.set(a, (total.get(a) ?? 0) + Number(e.amount ?? 0)) }
-    const names = Array.from(total.keys())
-    const similar = new Set<string>()
-    for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) { const a = names[i].toLowerCase(), b = names[j].toLowerCase(); if (a !== b && lev(a, b) <= 2) { similar.add(names[i]); similar.add(names[j]) } }
-    const acct: EngineChip<Row>[] = names.sort((a, b) => (total.get(b) ?? 0) - (total.get(a) ?? 0) || a.localeCompare(b)).map(a => ({
-      key: 'acct:' + a, level: 'acct', kind: similar.has(a) ? 'flag' as const : 'info' as const, label: a.length > 18 ? a.slice(0, 17) + '…' : a, test: (r: Row) => !r.isTotal && r.account === a,
-      sort: { key: '__left', dir: -1 as const },
-    }))
-    return [...BASE_CHIPS, ...acct]
-  }, [list])
+  // Filters: the flags and the info chips. The account filter is the Accounts button above the list.
+  const chips: EngineChip<Row>[] = BASE_CHIPS
   // Grouped by account (the same as Properties): one heading per account, with a + to add an expense under it.
   const [byAcct, setByAcct] = useState(true)
   const [acctF, setAcctF] = useState(''), [accSheet, setAccSheet] = useState(false)   // the Accounts ▾ filter, as on Properties
@@ -127,18 +113,18 @@ export default function HubExpensesList({ search = '', accountsOpen = false, onA
     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 border-b border-gray-200 bg-white px-2 py-1 text-[11px] text-gray-700">
       <button type="button" onClick={() => (acctF ? setAcctF('') : setAccSheet(true))} title={acctF ? 'Show all accounts' : 'Filter by account'} className={`${chipCls(!!acctF, 'blue')} !py-0 text-[11px]`}>{acctF ? `Account: ${acctF.length > 16 ? acctF.slice(0, 15) + '…' : acctF} ✕` : 'Accounts ▾'}</button>
       <label className="inline-flex items-center gap-1 whitespace-nowrap text-[12px] font-bold text-gray-900"><input type="checkbox" checked={byAcct} onChange={() => setByAcct(v => !v)} className="h-3.5 w-3.5" />Group by account</label>
-      {legendItem('bg-sky-500', 'Related')}{legendItem('bg-gray-300', 'Not related')}{legendItem('bg-red-400', 'No vendor')}{legendItem('bg-orange-400', 'Bundled, delivery or no location')}
+      {legendItem('bg-sky-500', 'Related')}{legendItem('bg-gray-300', 'Not related')}{legendItem('bg-red-400', 'No vendor')}{legendItem('bg-orange-400', 'Delivery or no location')}
     </div>
   )
   return (
     <>
       <div className="list-compact"><ListEngine<Row> noTraining sidePage={{ label: 'Analytics', render: () => <PageAnalytics page="expenses" /> }} lawsArea="expenses" slots persistKey="expenses" rows={groupedRows} rowKey={r => r.key} leftHeader="Date" leftWidth={68} frozen={["expense"]} leftSort={r => (r.isTotal ? '' : r.date)}
         stickyBelow={toolbar}
-        noFlagsColumn leftCell={leftCell} cols={COLS} pages={byAcct ? PAGES : DATE_PAGES} chips={chips} levelLabels={{ exp: 'EXPENSES', prop: 'PROPERTY', rel: 'RELATED', acct: 'ACCOUNTS' }} totalOf={totalOf} belowChips={accountBar}
+        noFlagsColumn leftCell={leftCell} cols={COLS} pages={byAcct ? PAGES : DATE_PAGES} chips={chips} levelLabels={{ exp: 'EXPENSES', prop: 'PROPERTY', rel: 'RELATED', acct: 'ACCOUNTS' }} totalOf={totalOf} belowChips={() => accountBar(acctF ? 'acct:' + acctF : '')}
         groupKey={byAcct ? (r => (r.isTotal ? '' : (r.account || '(no account)'))) : undefined} groupRow={byAcct ? ((f, n) => ({ ...f, key: 'g:' + (f.account || '(no account)'), isTotal: true, n, amount: null, raw: undefined })) : undefined}
         onRowClick={r => { if (!r.isTotal && r.raw) setEditing(r.raw) }}
         rowFill={r => (r.isTotal && !r.key.startsWith('g:') ? 'bg-amber-50 font-bold' : undefined)}
-        edgeClass={r => (r.isTotal ? 'border-l-transparent' : r.noVendor ? 'border-l-red-400' : r.bundled || r.noLoc || r.delivery ? 'border-l-orange-400' : 'border-l-transparent')}
+        edgeClass={r => (r.isTotal ? 'border-l-transparent' : r.noVendor ? 'border-l-red-400' : r.noLoc || r.delivery ? 'border-l-orange-400' : 'border-l-transparent')}
         emptyText={loading ? 'Loading…' : 'No expenses match.'} /></div>
       {accSheet && <AccountsSheet scope="expenses" value={acctF} onPick={a => { setAcctF(a); setAccSheet(false) }} onChanged={() => { dropJson('/api/expenses'); reload() }} onClose={() => setAccSheet(false)} />}
       {accountsOpen && <AccountsManager onClose={() => { onAccountsClose?.(); reload() }} onAccountCreated={reload} />}

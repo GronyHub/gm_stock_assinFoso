@@ -659,7 +659,6 @@ export default function HubScrollArea({ h }: { h: HubCtx }) {
                   {liveExpensesAddingNew || liveExpensesShowAnalytics || liveExpensesShowOrders
                     ? <button type="button" onClick={() => { h.setLiveExpensesShowAnalytics(false); selectLiveExpensesRadio('all') }} className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[12px] font-bold text-gray-900">← Back</button>
                     : <button type="button" onClick={() => selectLiveExpensesRadio('new_expense')} className="shrink-0 rounded bg-blue-600 px-1.5 py-0.5 text-[12px] font-bold text-white">＋ New</button>}
-                <button type="button" onClick={() => selectLiveExpensesRadio('expense_orders')} className="shrink-0 rounded border border-gray-500 px-1.5 py-0.5 text-[12px] font-bold text-white">Orders</button>
                 </>, titleSlot)}
                 {phoneSearch && <div className="border-b border-gray-200 bg-white px-2 py-1">{/* search */}
                   <input type="text" autoFocus value={liveEmbeddedSearch} onChange={e => setLiveEmbeddedSearch(e.target.value)} placeholder="Search accounts, expenses, vendors…" aria-label="Search expenses"
@@ -670,7 +669,6 @@ export default function HubScrollArea({ h }: { h: HubCtx }) {
                 <input type="text" value={liveEmbeddedSearch} onChange={e => setLiveEmbeddedSearch(e.target.value)} placeholder="Search accounts, expenses, vendors…" aria-label="Search expenses"
                   className="min-w-0 flex-1 rounded-lg border border-gray-300 px-2.5 py-1.5 text-[14px] focus:outline-none focus:ring-1 focus:ring-blue-400" />
                 <button type="button" onClick={() => selectLiveExpensesRadio('new_expense')} className="shrink-0 rounded-lg bg-blue-600 px-3 py-1.5 text-[14px] font-bold text-white">+ New</button>
-                <button type="button" onClick={() => selectLiveExpensesRadio('expense_orders')} className="shrink-0 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-[14px] font-bold text-gray-800">Orders</button>
               </PageToolbar>
               )}
               {liveExpensesAddingNew ? (
