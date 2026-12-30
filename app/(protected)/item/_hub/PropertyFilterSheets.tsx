@@ -25,7 +25,8 @@ export function TypeFilterSheet({ counts, value, onPick, onClose }: { counts: [s
 
 type Acc = { name: string; properties: number; expenses: number; ordinary: number; total: number }
 // scope 'expenses' (the Non Prop. Exp. page): only accounts with ordinary expenses, counted as expenses; no property-only controls.
-export function AccountsSheet({ value, onPick, onChanged, onClose, scope = 'properties' }: { value: string; onPick: (a: string) => void; onChanged: () => void; onClose: () => void; scope?: 'properties' | 'expenses' }) {
+// only: the sheet opens on one account (tapping its heading on Prop. & Exp.): just that account, with its merge, rename and delete.
+export function AccountsSheet({ value, onPick, onChanged, onClose, scope = 'properties', only }: { value: string; onPick: (a: string) => void; onChanged: () => void; onClose: () => void; scope?: 'properties' | 'expenses'; only?: string }) {
   const expScope = scope === 'expenses'
   const owner = canEditPropertyTypesNow()   // the same people who edit property types: the owner and Joe
   const [rows, setRows] = useState<Acc[]>([]), [listed, setListed] = useState<string[]>([])
@@ -40,7 +41,7 @@ export function AccountsSheet({ value, onPick, onChanged, onClose, scope = 'prop
     if (!r || !r.ok) { setErr(j.error ?? 'Could not save.'); return false }
     load(); onChanged(); return true
   }
-  const shown = rows.filter(r => (expScope ? (r.ordinary > 0 || (r.total === 0 && r.properties === 0)) : true) && r.name.toLowerCase().includes(q.trim().toLowerCase()))
+  const shown = rows.filter(r => (only ? r.name === only : true) && (expScope ? (r.ordinary > 0 || (r.total === 0 && r.properties === 0)) : true) && r.name.toLowerCase().includes(q.trim().toLowerCase()))
   // Every account, used or only in the pick-list: a new one can be a merge target too. Type to search it.
   const everyName = Array.from(new Set([...rows.map(r => r.name), ...listed])).sort((x, y) => x.localeCompare(y))
   const unused = listed.filter(n => !rows.some(r => r.name === n))
@@ -68,7 +69,7 @@ export function AccountsSheet({ value, onPick, onChanged, onClose, scope = 'prop
           ))}
           {shown.length === 0 && <p className="p-4 text-center text-[13px] text-gray-500">No account matches.</p>}
           <datalist id="acct-all">{everyName.map(n => <option key={n} value={n} />)}</datalist>
-          {owner && unused.length > 0 && <div className="px-3 py-2"><p className="text-[12px] font-bold uppercase text-gray-500">In the pick-list, not used yet</p>{unused.map(n => <div key={n} className="flex items-center justify-between py-1 text-[14px]"><span>{n}</span><button type="button" disabled={busy} onClick={() => void send({ action: 'delete', name: n })} className="rounded bg-red-600 px-2 py-0.5 text-[12px] font-bold text-white">Delete</button></div>)}</div>}
+          {owner && !only && unused.length > 0 && <div className="px-3 py-2"><p className="text-[12px] font-bold uppercase text-gray-500">In the pick-list, not used yet</p>{unused.map(n => <div key={n} className="flex items-center justify-between py-1 text-[14px]"><span>{n}</span><button type="button" disabled={busy} onClick={() => void send({ action: 'delete', name: n })} className="rounded bg-red-600 px-2 py-0.5 text-[12px] font-bold text-white">Delete</button></div>)}</div>}
         </div>
         {err && <p className="px-3 text-[13px] font-semibold text-red-600">{err}</p>}
         {note && <p className="px-3 text-[13px] text-emerald-700">{note}</p>}
