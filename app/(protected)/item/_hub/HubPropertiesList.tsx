@@ -160,7 +160,8 @@ export default function HubPropertiesList() {
   const rowsRaw: Row[] = useMemo(() => [...propRowsRaw, ...xRowsRaw], [propRowsRaw, xRowsRaw])
   // The heading's fill. Yellow: an account with a property AND expenses marked Related (filed under it). Blue: properties only.
   // Green: ordinary expenses, with no property and no Related expense.
-  const acctKind = useMemo(() => { const m = new Map<string, Set<'p' | 'rel' | 'x'>>(); const add = (a: string, k: 'p' | 'rel' | 'x') => { const set = m.get(a) ?? new Set<'p' | 'rel' | 'x'>(); set.add(k); m.set(a, set) }; for (const r of propRowsRaw) if (r.acct) add(r.acct, 'p'); for (const r of xRowsRaw) if (r.acct) add(r.acct, r.xraw?.is_related_expense ? 'rel' : 'x'); return m }, [propRowsRaw, xRowsRaw])
+  // Read from ALL the data (not the rows a radio shows), so a heading keeps its colour when the list is filtered.
+  const acctKind = useMemo(() => { const m = new Map<string, Set<'p' | 'rel' | 'x'>>(); const add = (a: string, k: 'p' | 'rel' | 'x') => { const set = m.get(a) ?? new Set<'p' | 'rel' | 'x'>(); set.add(k); m.set(a, set) }; for (const p of all) if (p.expense_account) add(p.expense_account.trim(), 'p'); for (const e of expRows) if (e.expense_account) add(e.expense_account.trim(), e.is_related_expense ? 'rel' : 'x'); return m }, [all, expRows])
   const bandFill = (a: string | undefined) => { const k = acctKind.get(a ?? ''); return k?.has('p') && k.has('rel') ? 'bg-yellow-300 text-gray-900' : k?.has('p') ? 'bg-blue-600 text-white' : 'bg-green-600 text-white' }
   // An account named after its property (made its own account): the heading shows that property's price.
   const ownCost = useMemo(() => { const m = new Map<string, number>(); for (const r of propRowsRaw) if (r.acct && r.cost != null && r.name.trim().toLowerCase() === r.acct.trim().toLowerCase()) m.set(r.acct, r.cost); return m }, [propRowsRaw])
