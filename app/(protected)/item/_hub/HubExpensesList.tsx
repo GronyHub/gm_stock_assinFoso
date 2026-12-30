@@ -40,6 +40,8 @@ const COLS: Record<string, EngineCol<Row>> = {
 const PAGES: EnginePage[] = [
   { title: 'What was spent?', line: 'Newest first. Tap an expense to change it. Related: a cost that belongs to a property.', keys: ['amount', 'vendor', 'by', 'source', 'related', 'relprop', 'relreason'], how: [how('Amount', 'What was spent.'), how('Vendor', 'Who was paid. Red "none" means none was recorded.'), how('Entered by', 'Who entered it.'), how('Source', 'Where the record came from.'), how('Related', 'Yes when it is a related expense (a cost that belongs to a property or a bill).'), how('Related property', 'The property it belongs to.'), how('Why related', 'The reason it was marked related.')] },
 ]
+// Ungrouped (by date): the account is a column too. Grouped by account: it is the heading, so no column.
+const DATE_PAGES: EnginePage[] = [{ ...PAGES[0], keys: ['account', ...PAGES[0].keys], how: [how('Account', 'The account it was charged to. Tap an account chip above to see only that account.'), ...PAGES[0].how] }]
 const fix = (title: string, line: string, keys: string[]): EnginePage => ({ title, line, keys, how: [] })
 const BASE_CHIPS: EngineChip<Row>[] = [
   { key: 'novendor', level: 'exp', kind: 'flag', label: 'No vendor', test: r => !r.isTotal && !!r.noVendor, sort: { key: 'amount', dir: -1 }, fix: fix('Expenses with no vendor', 'Tap an expense and record who was paid.', ['expense', 'amount', 'account', 'vendor']) },
@@ -62,7 +64,6 @@ export default function HubExpensesList({ search = '', accountsOpen = false, onA
   const [editing, setEditing] = useState<Exp | null>(null)
   const [creating, setCreating] = useState<{ expense_account: string; description?: string | null; vendor_name?: string | null; amount?: string | number | null; expense_date?: string } | null>(null)   // a new expense, started from an earlier one
   // An expense is either a property (on the Properties page) or an ordinary expense (here). Nothing in between.
-  const propBought = (Array.isArray(data) ? data : []).filter(e => e.is_property).length
   const list = useMemo(() => (Array.isArray(data) ? data : []).filter(e => !e.is_property).slice().sort((x, y) => String(y.expense_date).localeCompare(String(x.expense_date)) || y.id - x.id), [data])   // ordinary expenses, newest first
   const rows: Row[] = useMemo(() => {
     const needle = search.trim().toLowerCase()
@@ -120,19 +121,21 @@ export default function HubExpensesList({ search = '', accountsOpen = false, onA
   }
   // One toolbar row above the list: the account filter, the properties link and the grouping, in one style.
   const chipCls = (on: boolean, tone: 'slate' | 'blue' | 'emerald' = 'slate') => `shrink-0 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[12px] font-bold ${on ? (tone === 'blue' ? 'border-blue-600 bg-blue-600 text-white' : tone === 'emerald' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-800 bg-slate-800 text-white') : 'border-gray-300 bg-white text-gray-800'}`
+  const legendItem = (dot: string, label: string) => <span className="inline-flex items-center gap-0.5 whitespace-nowrap"><span className={`inline-block h-1.5 w-1.5 rounded-full ${dot}`} />{label}</span>
+  // One bar above the list: the account filter, the group tick, and the legend (the colours of the Related and No vendor columns).
   const toolbar = (
-    <div className="flex items-center gap-1.5 overflow-x-auto bg-white px-2 py-1.5">
-      <button type="button" onClick={() => (acctF ? setAcctF('') : setAccSheet(true))} title={acctF ? 'Show all accounts' : 'Filter by account'} className={chipCls(!!acctF, 'blue')}>{acctF ? `Account: ${acctF.length > 16 ? acctF.slice(0, 15) + '…' : acctF} ✕` : 'Accounts ▾'}</button>
-      {propBought > 0 && <button type="button" onClick={() => window.postMessage({ type: 'open-properties' }, window.location.origin)} className={chipCls(false, 'emerald')}>🏠 {propBought} properties ›</button>}
-      <button type="button" onClick={() => setByAcct(v => !v)} aria-pressed={byAcct} className={chipCls(byAcct)}>{byAcct ? 'Grouped by account ✓' : 'Group by account'}</button>
+    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 border-b border-gray-200 bg-white px-2 py-1 text-[11px] text-gray-700">
+      <button type="button" onClick={() => (acctF ? setAcctF('') : setAccSheet(true))} title={acctF ? 'Show all accounts' : 'Filter by account'} className={`${chipCls(!!acctF, 'blue')} !py-0 text-[11px]`}>{acctF ? `Account: ${acctF.length > 16 ? acctF.slice(0, 15) + '…' : acctF} ✕` : 'Accounts ▾'}</button>
+      <label className="inline-flex items-center gap-1 whitespace-nowrap text-[12px] font-bold text-gray-900"><input type="checkbox" checked={byAcct} onChange={() => setByAcct(v => !v)} className="h-3.5 w-3.5" />Group by account</label>
+      {legendItem('bg-sky-500', 'Related')}{legendItem('bg-gray-300', 'Not related')}{legendItem('bg-red-400', 'No vendor')}{legendItem('bg-orange-400', 'Bundled, delivery or no location')}
     </div>
   )
   return (
     <>
       <div className="list-compact"><ListEngine<Row> noTraining sidePage={{ label: 'Analytics', render: () => <PageAnalytics page="expenses" /> }} lawsArea="expenses" slots persistKey="expenses" rows={groupedRows} rowKey={r => r.key} leftHeader="Date" leftWidth={68} frozen={["expense"]} leftSort={r => (r.isTotal ? '' : r.date)}
-        stickyBelow={<div className="bg-white">{toolbar}<div className="flex flex-wrap items-center gap-x-2.5 gap-y-0 px-2 pb-0.5 text-[9px] leading-none text-gray-600"><span className="inline-flex items-center gap-0.5 whitespace-nowrap"><span className="inline-block h-1.5 w-1.5 rounded-full bg-sky-500" />Related</span><span className="inline-flex items-center gap-0.5 whitespace-nowrap"><span className="inline-block h-1.5 w-1.5 rounded-full bg-gray-300" />Not related</span><span className="inline-flex items-center gap-0.5 whitespace-nowrap"><span className="inline-block h-1.5 w-1.5 rounded-full bg-red-400" />No vendor</span><span className="inline-flex items-center gap-0.5 whitespace-nowrap"><span className="inline-block h-1.5 w-1.5 rounded-full bg-orange-400" />Bundled, delivery or no location</span></div></div>}
-        noFlagsColumn leftCell={leftCell} cols={COLS} pages={PAGES} chips={chips} levelLabels={{ exp: 'EXPENSES', prop: 'PROPERTY', rel: 'RELATED', acct: 'ACCOUNTS' }} totalOf={totalOf} belowChips={accountBar}
-        groupKey={r => (r.isTotal ? '' : (r.account || '(no account)'))} groupRow={(f, n) => ({ ...f, key: 'g:' + (f.account || '(no account)'), isTotal: true, n, amount: null, raw: undefined })}
+        stickyBelow={toolbar}
+        noFlagsColumn leftCell={leftCell} cols={COLS} pages={byAcct ? PAGES : DATE_PAGES} chips={chips} levelLabels={{ exp: 'EXPENSES', prop: 'PROPERTY', rel: 'RELATED', acct: 'ACCOUNTS' }} totalOf={totalOf} belowChips={accountBar}
+        groupKey={byAcct ? (r => (r.isTotal ? '' : (r.account || '(no account)'))) : undefined} groupRow={byAcct ? ((f, n) => ({ ...f, key: 'g:' + (f.account || '(no account)'), isTotal: true, n, amount: null, raw: undefined })) : undefined}
         onRowClick={r => { if (!r.isTotal && r.raw) setEditing(r.raw) }}
         rowFill={r => (r.isTotal && !r.key.startsWith('g:') ? 'bg-amber-50 font-bold' : undefined)}
         edgeClass={r => (r.isTotal ? 'border-l-transparent' : r.noVendor ? 'border-l-red-400' : r.bundled || r.noLoc || r.delivery ? 'border-l-orange-400' : 'border-l-transparent')}
