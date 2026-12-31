@@ -124,15 +124,13 @@ export default function HubPropertiesList() {
   const goneCount = Array.isArray(goneRaw) ? goneRaw.length : 0
   const [sel, setSel] = useState<Prop | null>(null)
   const [adding, setAdding] = useState(false)
-  const [kindF, setKindF] = useState<'all' | 'prop' | 'exp' | 'rel'>('all')   // a legend radio: properties, ordinary expenses, or related expenses only
-  const [stateF, setStateF] = useState<StateKey | ''>('')   // a legend radio: only the properties in that state
-  // One legend radio: picks a state. The list then shows only the properties in it (expenses have no state, so they are hidden).
-  const stateRadio = (k: StateKey | '', label: string, dot: string) => (
-    <label key={label} className="inline-flex cursor-pointer items-center gap-0.5 whitespace-nowrap"><input type="radio" name="prop-state" checked={stateF === k} onChange={() => setStateF(k)} className="h-3 w-3" /><span className={`inline-block h-1.5 w-1.5 rounded-full ${dot}`} />{label}</label>
-  )
-  // The dot is the heading colour of that kind: blue property, green expense, yellow related.
-  const kindRadio = (k: 'all' | 'prop' | 'exp' | 'rel', label: string, dot?: string) => (
-    <label key={k} className="inline-flex cursor-pointer items-center gap-0.5 whitespace-nowrap font-semibold text-gray-900"><input type="radio" name="prop-kind" checked={kindF === k} onChange={() => setKindF(k)} className="h-3 w-3" />{dot && <span className={`inline-block h-1.5 w-1.5 rounded-full ${dot}`} />}{label}</label>
+  // One choice for the list, from the legend radios (only one is on at a time): everything, one kind of row, or one state.
+  const [view, setView] = useState<'all' | 'prop' | 'exp' | 'rel' | StateKey>('all')
+  const kindF: 'all' | 'prop' | 'exp' | 'rel' = view === 'prop' || view === 'exp' || view === 'rel' ? view : 'all'   // properties, ordinary expenses, related expenses
+  const stateF: StateKey | '' = view === 'all' || view === 'prop' || view === 'exp' || view === 'rel' ? '' : view   // a property state: only the properties in it
+  // One legend radio. The text is its colour: blue property, green expense, yellow related; states in their dot colours.
+  const legendRadio = (k: 'all' | 'prop' | 'exp' | 'rel' | StateKey, label: string, tone: string) => (
+    <label key={k} className={`inline-flex cursor-pointer items-center gap-0.5 whitespace-nowrap font-semibold ${tone}`}><input type="radio" name="prop-view" checked={view === k} onChange={() => setView(k)} className="h-3 w-3" />{label}</label>
   )
   const [acctEdit, setAcctEdit] = useState<string | null>(null)   // an account heading was tapped: its merge, rename and delete
   const [addChoice, setAddChoice] = useState(false), [editingExp, setEditingExp] = useState<Exp | null>(null), [creatingExp, setCreatingExp] = useState(false), [expAcct, setExpAcct] = useState('')   // the account a new expense starts under (from the account menu)
@@ -199,9 +197,9 @@ export default function HubPropertiesList() {
   const addBtn = <button type="button" onClick={() => setAddChoice(true)} className="chip-sm shrink-0 rounded-full bg-green-500 px-2.5 py-0.5 text-[11px] font-bold text-white">＋ Property</button>
   return (
     <>
-      <div className="list-compact">{(typeF || acctF) && <div className="flex items-center gap-2 bg-green-50 px-2 py-1 text-[12px]"><span className="min-w-0 flex-1 truncate text-green-900">Showing {typeF ? `type ${typeF}` : ''}{typeF && acctF ? ' and ' : ''}{acctF ? `account ${acctF}` : ''}</span><button type="button" onClick={() => setAddFor({ type: typeF, account: acctF })} className="!min-h-0 shrink-0 rounded bg-green-600 px-2 py-1 font-bold text-white">＋ Add one</button></div>}<ListEngine<Row> stickyBelow={<div className="bg-white"><div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-2 pb-0.5 text-[10px] leading-none text-gray-700">
-          {kindRadio('all', 'Everything')}{kindRadio('prop', 'Property', 'bg-blue-600')}{kindRadio('exp', 'Expense', 'bg-green-600')}{kindRadio('rel', 'Related', 'bg-yellow-400')}<span className="mx-1 text-gray-300">|</span>
-          {stateRadio('', 'All', 'bg-gray-400')}{stateRadio('shop_working', 'Shop/Working', 'bg-emerald-500')}{stateRadio('shop_faulty', 'Shop/Faulty', 'bg-amber-400')}{stateRadio('away_working', 'Away/Working', 'bg-red-600')}{stateRadio('away_faulty', 'Away/Faulty', 'bg-orange-500')}{stateRadio('written', 'Written off', 'bg-gray-900')}{stateRadio('none', 'Not recorded', 'bg-gray-300')}
+      <div className="list-compact">{(typeF || acctF) && <div className="flex items-center gap-2 bg-green-50 px-2 py-1 text-[12px]"><span className="min-w-0 flex-1 truncate text-green-900">Showing {typeF ? `type ${typeF}` : ''}{typeF && acctF ? ' and ' : ''}{acctF ? `account ${acctF}` : ''}</span><button type="button" onClick={() => setAddFor({ type: typeF, account: acctF })} className="!min-h-0 shrink-0 rounded bg-green-600 px-2 py-1 font-bold text-white">＋ Add one</button></div>}<ListEngine<Row> stickyBelow={<div className="bg-white"><div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 py-1 text-[11px] leading-none">
+          {legendRadio('all', 'Everything', 'text-gray-900')}{legendRadio('prop', 'Property', 'text-blue-700')}{legendRadio('exp', 'Expense', 'text-green-700')}{legendRadio('rel', 'Related', 'text-amber-600')}
+          {legendRadio('shop_working', 'Shop/Working', 'text-emerald-700')}{legendRadio('shop_faulty', 'Shop/Faulty', 'text-amber-600')}{legendRadio('away_working', 'Away/Working', 'text-red-600')}{legendRadio('away_faulty', 'Away/Faulty', 'text-orange-600')}{legendRadio('written', 'Written off', 'text-gray-900')}{legendRadio('none', 'Not recorded', 'text-gray-400')}
         </div></div>} lawsArea="properties" searchText={r => `${r.name} ${r.type} ${r.location} ${r.status} ${r.avail} ${r.working} ${r.reason}`} persistKey="properties" fixDays={k => (k === 'notchecked' ? { value: notCheckedDays, def: 30 } : undefined)} rows={rows} rowKey={r => r.key} leftHeader="Date" leftWidth={68} frozen={["name"]} leftSort={r => (r.isTotal ? '' : r.date)}
         leftCell={leftCell} cols={COLS} pages={byAcct ? PAGES.map(pg => ({ ...pg, keys: pg.keys.filter(k => k !== 'acct') })) : PAGES} chips={chips} levelLabels={{ flag: 'FLAGS', state: 'STATE', origin: 'ORIGIN', type: 'TYPE', check: 'CHECKED FOR', exp: 'EXPENSES' }} totalOf={totalOf} titleExtra={<span className="flex shrink-0 items-center gap-1">{addBtn}</span>} chipTools={<span className="flex shrink-0 items-center gap-1">{rowBtn(!!acctF, acctF ? `Account: ${acctF.length > 14 ? acctF.slice(0, 13) + '…' : acctF}` : 'Accounts ▾', () => setAcctSheet(true))}{rowBtn(byAcct, byAcct ? 'Grouped by account ✓' : 'Group by account', () => setByAcct(v => !v))}{groupsBtn}</span>}
         onRowClick={r => { if (r.isTotal && r.key.startsWith('g:')) setAcctEdit(r.acct ?? ''); else if (!r.isTotal && r.isExp && r.xraw) setEditingExp(r.xraw); else if (!r.isTotal && r.raw) setSel(r.raw) }}
