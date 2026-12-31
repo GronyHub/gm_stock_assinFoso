@@ -26,7 +26,7 @@ export function TypeFilterSheet({ counts, value, onPick, onClose }: { counts: [s
 type Acc = { name: string; properties: number; expenses: number; ordinary: number; total: number }
 // scope 'expenses' (the Non Prop. Exp. page): only accounts with ordinary expenses, counted as expenses; no property-only controls.
 // only: the sheet opens on one account (tapping its heading on Prop. & Exp.): just that account, with its merge, rename and delete.
-export function AccountsSheet({ value, onPick, onChanged, onClose, scope = 'properties', only }: { value: string; onPick: (a: string) => void; onChanged: () => void; onClose: () => void; scope?: 'properties' | 'expenses'; only?: string }) {
+export function AccountsSheet({ value, onPick, onChanged, onClose, scope = 'properties', only, onAddProperty, onAddExpense }: { value: string; onPick: (a: string) => void; onChanged: () => void; onClose: () => void; scope?: 'properties' | 'expenses'; only?: string; onAddProperty?: () => void; onAddExpense?: () => void }) {
   const expScope = scope === 'expenses'
   const owner = canEditPropertyTypesNow()   // the same people who edit property types: the owner and Joe
   const [rows, setRows] = useState<Acc[]>([]), [listed, setListed] = useState<string[]>([])
@@ -54,6 +54,12 @@ export function AccountsSheet({ value, onPick, onChanged, onClose, scope = 'prop
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="Find an account" className="w-full rounded-lg border border-gray-300 px-2 py-1.5 text-[14px]" />
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
+          {only && (onAddProperty || onAddExpense) && (
+            <div className="flex gap-2 border-b border-gray-200 px-3 py-2">
+              {onAddProperty && <button type="button" onClick={onAddProperty} className="flex-1 rounded-lg bg-green-600 py-2 text-[13px] font-bold text-white">＋ Property under it</button>}
+              {onAddExpense && <button type="button" onClick={onAddExpense} className="flex-1 rounded-lg bg-blue-600 py-2 text-[13px] font-bold text-white">＋ Expense under it</button>}
+            </div>
+          )}
           {shown.map(a => (
             <div key={a.name} className={`flex items-center gap-1 border-b border-gray-100 px-2 py-1 text-[12px] ${value === a.name ? 'bg-blue-50' : ''}`}>
               <button type="button" onClick={() => onPick(a.name)} className="!min-h-0 min-w-0 flex-1 break-words text-left font-semibold leading-tight text-gray-900">{a.name}</button>

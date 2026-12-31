@@ -135,7 +135,7 @@ export default function HubPropertiesList() {
     <label key={k} className="inline-flex cursor-pointer items-center gap-0.5 whitespace-nowrap font-semibold text-gray-900"><input type="radio" name="prop-kind" checked={kindF === k} onChange={() => setKindF(k)} className="h-3 w-3" />{dot && <span className={`inline-block h-1.5 w-1.5 rounded-full ${dot}`} />}{label}</label>
   )
   const [acctEdit, setAcctEdit] = useState<string | null>(null)   // an account heading was tapped: its merge, rename and delete
-  const [addChoice, setAddChoice] = useState(false), [editingExp, setEditingExp] = useState<Exp | null>(null), [creatingExp, setCreatingExp] = useState(false)
+  const [addChoice, setAddChoice] = useState(false), [editingExp, setEditingExp] = useState<Exp | null>(null), [creatingExp, setCreatingExp] = useState(false), [expAcct, setExpAcct] = useState('')   // the account a new expense starts under (from the account menu)
   const [chk, setChk] = useState<Prop | null>(null)
   setChkFor = setChk
   const set = propertyChecksNow()
@@ -188,7 +188,7 @@ export default function HubPropertiesList() {
     return { key: '__total', date: '', name: '', type: '', acct: '', status: '', avail: '', working: '', location: '', reason: '', via: 'external_expense', prec: 'exact', stockUse: false, availDue: false, workDue: false, availChk: '', workChk: '', isTotal: true, n: shown.length, cost: known.length ? known.reduce((s, r) => s + (r.cost ?? 0), 0) : null }
   }
   const leftCell = (r: Row): ReactNode => r.isTotal && r.key.startsWith('g:')
-    ? <span className="relative z-10 flex items-center gap-1 whitespace-nowrap pl-1 pr-2 text-[12px] font-bold">{r.acct || '(no account)'} · {r.n}{ownCost.get(r.acct ?? '') != null ? ` · ${c2(ownCost.get(r.acct ?? '')!)}` : ''}<button type="button" onClick={e => { e.stopPropagation(); setAddFor({ type: '', account: r.acct ?? '' }) }} aria-label={`Add a property under ${r.acct || 'no account'}`} className="!min-h-0 !min-w-0 !h-4 !w-4 shrink-0 rounded-full bg-green-600 text-[11px] font-bold leading-none text-white">＋</button></span>   // a heading may run past its narrow column: the cells beside it are empty on a heading row
+    ? <span className="relative z-10 flex items-center gap-1 whitespace-nowrap pl-1 pr-2 text-[12px] font-bold">{r.acct || '(no account)'} · {r.n}{ownCost.get(r.acct ?? '') != null ? ` · ${c2(ownCost.get(r.acct ?? '')!)}` : ''}</span>   // a heading may run past its narrow column: the cells beside it are empty on a heading row
     : r.isTotal
     ? <span className="min-w-0 truncate pl-1 pr-0.5 text-[12px] font-bold text-gray-900">Total · {r.n}</span>
     : <span className={`min-w-0 truncate pl-1 pr-0.5 text-[12px] font-semibold ${r.stockUse ? 'text-gray-400' : 'text-blue-700'}`}>{dateLabel(r.date, r.prec)}</span>
@@ -217,7 +217,7 @@ export default function HubPropertiesList() {
       {acctSheet && <AccountsSheet value={acctF} onPick={a => { setAcctF(a); setAcctSheet(false) }} onChanged={() => { dropJson('/api/properties'); reload() }} onClose={() => setAcctSheet(false)} />}
       {showArchived && <ArchivedSheet onClose={() => setShowArchived(false)} onChanged={() => { dropJson('/api/properties'); dropJson('/api/properties?archived=1'); reload(); reloadGone() }} />}
       {picking && <PropertyLeaveOutSheet all={all} value={lo} movedCount={goneCount} onMoved={() => { setPicking(false); setShowArchived(true) }} onClose={() => { dropJson('/api/properties?left_out_expenses=1'); setPicking(false) }} />}
-      {acctEdit !== null && <AccountsSheet only={acctEdit} value="" onPick={() => setAcctEdit(null)} onChanged={() => { dropJson('/api/properties'); dropJson('/api/expenses'); reload() }} onClose={() => setAcctEdit(null)} />}
+      {acctEdit !== null && <AccountsSheet only={acctEdit} value="" onPick={() => setAcctEdit(null)} onAddProperty={() => { setAddFor({ type: '', account: acctEdit }); setAcctEdit(null) }} onAddExpense={() => { setExpAcct(acctEdit); setCreatingExp(true); setAcctEdit(null) }} onChanged={() => { dropJson('/api/properties'); dropJson('/api/expenses'); reload() }} onClose={() => setAcctEdit(null)} />}
       {addChoice && (
         <div className="fixed inset-0 z-[85] flex items-end bg-black/40" onClick={() => setAddChoice(false)}>
           <div className="w-full rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}>
@@ -230,7 +230,7 @@ export default function HubPropertiesList() {
       {creatingExp && (
         <div className="fixed inset-0 z-[85] flex items-end bg-black/40" onClick={() => setCreatingExp(false)}>
           <div className="max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}>
-            <ExpenseForm onCancel={() => setCreatingExp(false)} onSaved={() => { setCreatingExp(false); dropJson('/api/expenses'); reload() }} />
+            <ExpenseForm template={expAcct ? { expense_account: expAcct } : undefined} onCancel={() => { setCreatingExp(false); setExpAcct('') }} onSaved={() => { setCreatingExp(false); setExpAcct(''); dropJson('/api/expenses'); reload() }} />
           </div>
         </div>
       )}
