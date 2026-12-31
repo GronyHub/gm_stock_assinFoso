@@ -314,6 +314,7 @@ function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: (
   useEffect(() => { fetch('/api/property-accounts', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { if (j) setAccountNames(Array.from(new Set([...(j.accounts ?? []).map((x: { name: string }) => x.name), ...(j.listed ?? [])])).sort()) }).catch(() => {}) }, [])
   const groupOut = byGroupOrName(p, propertyLeaveOutNow())   // its group or name is left out of the list
   const [dPrec, setDPrec] = useState<'exact' | 'month' | 'year' | 'unknown'>((p.date_precision as 'exact') || 'exact')
+  const [dAmt, setDAmt] = useState<string>(p.amount != null ? String(p.amount) : '')   // owned before the app: what it cost, when known
   const [dVal, setDVal] = useState(p.acquired_date ? String(p.acquired_date).slice(0, p.date_precision === 'month' ? 7 : p.date_precision === 'year' ? 4 : 10) : '')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -373,10 +374,18 @@ function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: (
           </div>
           <button type="button" onClick={onClose} className="shrink-0 rounded-lg bg-gray-100 px-3 py-1 text-[13px] font-semibold text-gray-700">Close</button>
         </div>
-        {!space && p.expense_id == null && p.acquired_via === 'owned_before' && <div className="flex items-center gap-2 px-1 text-[12px]">
-          <span className="w-[84px] shrink-0 font-semibold text-gray-700">Date bought</span>
-          <select value={dPrec} onChange={e => { setDPrec(e.target.value as 'exact'); setDVal('') }} className={rowIn}><option value="exact">Date</option><option value="month">Month</option><option value="year">Year</option><option value="unknown">Not known</option></select>
-          {dPrec !== 'unknown' && <input type={dPrec === 'exact' ? 'date' : dPrec === 'month' ? 'month' : 'number'} value={dVal} onChange={e => setDVal(e.target.value)} className={rowIn} />}
+        {!space && p.expense_id == null && p.acquired_via === 'owned_before' && <div className="space-y-1.5 rounded-lg bg-gray-50 p-2">
+          <p className="text-[13px] font-semibold text-gray-700">Date and cost: fill in when known</p>
+          <div className="flex items-center gap-2 text-[12px]">
+            <span className="w-[84px] shrink-0 font-semibold text-gray-700">Date bought</span>
+            <select value={dPrec} onChange={e => { setDPrec(e.target.value as 'exact'); setDVal('') }} className={rowIn}><option value="exact">Date</option><option value="month">Month</option><option value="year">Year</option><option value="unknown">Not known</option></select>
+            {dPrec !== 'unknown' && <input type={dPrec === 'exact' ? 'date' : dPrec === 'month' ? 'month' : 'number'} value={dVal} onChange={e => setDVal(e.target.value)} placeholder={dPrec === 'year' ? 'For example 2024' : undefined} className={rowIn} />}
+          </div>
+          <div className="flex items-center gap-2 text-[12px]">
+            <span className="w-[84px] shrink-0 font-semibold text-gray-700">What it cost</span>
+            <input type="number" inputMode="decimal" value={dAmt} onChange={e => setDAmt(e.target.value)} placeholder="₵, if known" className={rowIn} />
+          </div>
+          <button type="button" disabled={busy} onClick={() => void patch({ acquired_date: dVal, date_precision: dPrec, amount: dAmt === '' ? null : dAmt }, () => { dropJson('/api/properties'); onChanged() })} className="w-full rounded-lg bg-slate-800 py-2 text-[13px] font-bold text-white disabled:opacity-40">Save date and cost</button>
         </div>}
         <div className="divide-y divide-gray-200 overflow-hidden rounded-lg border border-gray-200 bg-white">
           <Row label="Name">
@@ -503,7 +512,7 @@ function NewPropertySheet({ onClose, onSaved }: { onClose: () => void; onSaved: 
   const [err, setErr] = useState('')
   async function save() {
     setBusy(true); setErr('')
-    const r = await fetch('/api/properties', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'new', name, account_name: acct || null, property_type: type || null, owned_before: ownedBefore, date_precision: ownedBefore || prec !== 'unknown' ? prec : 'exact', acquired_date: date, amount: amount === '' ? null : amount, vendor_name: vendor || null }) })
+    const r = await fetch('/api/properties', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'new', name, account_name: acct || null, property_type: type || null, owned_before: ownedBefore, date_precision: ownedBefore ? 'unknown' : prec, acquired_date: ownedBefore ? '' : date, amount: amount === '' ? null : amount, vendor_name: vendor || null }) })
     const d = await r.json().catch(() => ({}))
     setBusy(false)
     if (!r.ok) { setErr(d.error || 'Could not save.'); return }
@@ -518,15 +527,15 @@ function NewPropertySheet({ onClose, onSaved }: { onClose: () => void; onSaved: 
         <div><label className={lab}>What is it?</label><input value={name} onChange={e => setName(e.target.value)} placeholder={type === SPACE ? 'For example: Front counter' : 'For example: HP LaserJet printer'} className={box} /></div>
         <div><label className={lab}>Account (the property goes under it)</label><select value={acct} onChange={e => setAcct(e.target.value)} className={box}><option value="">Its own name (the account is named after it)</option>{propAccounts.map(a => <option key={a} value={a}>{a}</option>)}</select></div>
         {type === SPACE ? <p className="rounded-xl bg-gray-50 p-3 text-[13px] text-gray-700">A space is a part of the shop. It needs only a name: no date and no cost.</p> : <>
-        <label className="flex items-start gap-3 rounded-xl bg-gray-50 p-3 text-base font-semibold text-gray-800"><input type="checkbox" checked={ownedBefore} onChange={e => { setOwnedBefore(e.target.checked); if (!e.target.checked && prec === 'unknown') setPrec('exact') }} className="mt-0.5 h-5 w-5" /><span>Owned before the app<span className="block text-[12px] font-normal text-gray-500">Records the property only. No money entry, so no account balance changes.</span></span></label>
-        <div>
+        <label className="flex items-start gap-3 rounded-xl bg-gray-50 p-3 text-base font-semibold text-gray-800"><input type="checkbox" checked={ownedBefore} onChange={e => { setOwnedBefore(e.target.checked); if (e.target.checked) { setPrec('unknown'); setDate('') } else if (prec === 'unknown') setPrec('exact') }} className="mt-0.5 h-5 w-5" /><span>Owned before the app<span className="block text-[12px] font-normal text-gray-500">Records the property only. No money entry, so no account balance changes.</span></span></label>
+        {!ownedBefore && <div>
           <label className={lab}>When did we get it?</label>
           <div className="mb-1.5 flex flex-wrap gap-1.5">
             {([['exact', 'Exact date'], ['month', 'About a month'], ['year', 'About a year'], ...(ownedBefore ? [['unknown', "Don't know"]] : [])] as [typeof prec, string][]).map(([k, l]) => <button key={k} type="button" onClick={() => { setPrec(k); setDate('') }} aria-pressed={prec === k} className={`rounded-full px-3 py-1 text-[13px] font-semibold ${prec === k ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'}`}>{l}</button>)}
           </div>
           {prec !== 'unknown' && <input type={dateType} value={date} onChange={e => setDate(e.target.value)} placeholder={prec === 'year' ? 'For example 2024' : undefined} className={box} />}
           {prec !== 'exact' && prec !== 'unknown' && <p className="mt-1 text-[12px] text-gray-500">It shows as &quot;about&quot; in the list, and you can correct it later.</p>}
-        </div>
+        </div>}
         <div><label className={lab}>{ownedBefore ? 'What it cost (optional)' : 'What it cost (₵)'}</label><input type="number" inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} className={box} /></div>
         <div><label className={lab}>Bought from (optional)</label><input value={vendor} onChange={e => setVendor(e.target.value)} className={box} /></div>
         </>}

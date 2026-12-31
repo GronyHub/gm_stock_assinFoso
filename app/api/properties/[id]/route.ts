@@ -41,6 +41,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     check_kinds?: string[] | null     // the kinds of check of this one property; null = the ones of its type (owner and Joe)
     acquired_date?: string | null     // only for a property with no expense (owned before the app): its date can be corrected
     date_precision?: 'exact' | 'month' | 'year' | 'unknown'
+    amount?: number | string | null   // what it cost: only for a property with no expense (owned before the app)
     confirm?: 'availability' | 'working' | 'both'   // the Thursday check: stamps when someone confirmed it
   }
 
@@ -128,6 +129,13 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
       const date = prec === 'unknown' ? null : prec === 'month' ? raw.slice(0, 7) + '-01' : prec === 'year' ? raw.slice(0, 4) + '-01-01' : raw
       if (prec !== 'unknown' && !/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) return badRequest('Enter the date.')
       await sql`UPDATE properties SET acquired_date = ${date}, date_precision = ${prec}, updated_at = NOW() WHERE id = ${Number(id)} AND expense_id IS NULL`
+      // A date known now: the task to fill it in is done.
+      if (prec !== 'unknown') await sql`UPDATE custom_tasks SET done = true WHERE property_id = ${Number(id)} AND title LIKE 'Fill in the date bought%' AND NOT COALESCE(done, false)`.catch(() => {})
+    }
+    if (body.amount !== undefined) {
+      const amt = body.amount === '' || body.amount == null ? null : Number(body.amount)
+      if (amt != null && (!isFinite(amt) || amt < 0)) return badRequest('The cost is not a number.')
+      await sql`UPDATE properties SET amount = ${amt}, updated_at = NOW() WHERE id = ${Number(id)} AND expense_id IS NULL`
     }
 
     const parts: string[] = []
