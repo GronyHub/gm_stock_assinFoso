@@ -160,7 +160,17 @@ export default function HubPropertiesList() {
   // Expenses that are not properties: shown with the properties, unless a type is picked (an expense has no type).
   // Expense: ordinary expenses not marked Related. Related: only those marked Related.
   const xRowsRaw: Row[] = useMemo(() => (typeF || stateF || kindF === 'prop' ? [] : expRows.filter(e => (kindF === 'all' || kindF === 'exp' || (kindF === 'rel' && !!e.is_related_expense)) && (!acctF || (e.expense_account ?? '') === acctF)).map(xRow)), [expRows, typeF, acctF, stateF, kindF])
-  const rowsRaw: Row[] = useMemo(() => [...propRowsRaw, ...xRowsRaw], [propRowsRaw, xRowsRaw])
+  // Which accounts a radio shows: Property = the accounts that hold a property; Expense = the accounts that hold none;
+  // Related = the related accounts. Every row in a shown account is kept.
+  const propAccts = useMemo(() => new Set(all.map(p => (p.expense_account ?? '').trim()).filter(Boolean)), [all])
+  const relAcct = useMemo(() => new Set(all.filter(p => relatedIds.has(p.id)).map(p => (p.expense_description?.trim() || p.name).trim())), [all, relatedIds])
+  const rowsRaw: Row[] = useMemo(() => {
+    const both = [...propRowsRaw, ...xRowsRaw]
+    if (kindF === 'prop') return both.filter(r => propAccts.has((r.acct ?? '').trim()))
+    if (kindF === 'exp') return both.filter(r => !propAccts.has((r.acct ?? '').trim()))
+    if (kindF === 'rel') return both.filter(r => relAcct.has((r.acct ?? '').trim()))
+    return both
+  }, [propRowsRaw, xRowsRaw, kindF, propAccts, relAcct])
   // The heading's fill. Yellow: an account with a property AND expenses marked Related (filed under it). Blue: properties only.
   // Green: ordinary expenses, with no property and no Related expense.
   // Read from ALL the data (not the rows a radio shows), so a heading keeps its colour when the list is filtered.
