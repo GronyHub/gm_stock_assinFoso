@@ -142,6 +142,8 @@ export default function HubPropertiesList() {
   const [picking, setPicking] = useState(false)
   const [typeF, setTypeF] = useState(''), [acctF, setAcctF] = useState(''), [typeSheet, setTypeSheet] = useState(false), [acctSheet, setAcctSheet] = useState(false), [addFor, setAddFor] = useState<{ type: string; account: string } | null>(null)
   const [byAcct, setByAcct] = useState(true)
+  // Property, Expense or Related: the list is always by account (the tick does not apply to these three).
+  const grouped = byAcct || kindF === 'prop' || kindF === 'exp' || kindF === 'rel'
   // Written off (spoilt) properties are hidden unless the Written off radio is picked.   // grouped by account: each account is a heading with its properties under it (31 Dec 2026)
   // A property is 'related' when an expense is marked Related to it: its account holds the related costs.
   const relatedIds = useMemo(() => new Set(expRows.filter(e => e.is_related_expense && e.related_to_property_id != null).map(e => Number(e.related_to_property_id))), [expRows])
@@ -170,9 +172,9 @@ export default function HubPropertiesList() {
   const ownInfo = useMemo(() => { const m = new Map<string, { date: string; cost: number | null }>(); for (const p of all) { const label = (p.expense_description?.trim() || p.name).trim().toLowerCase(), acct = (p.expense_account ?? '').trim(); if (acct && label === acct.toLowerCase()) m.set(acct, { date: p.acquired_date ? String(p.acquired_date).slice(0, 10) : '', cost: p.amount == null ? null : Number(p.amount) }) } return m }, [all])
   // Grouped by account: rows sorted by account, then newest first, so each account's properties sit together under its heading.
   // Grouped by account: each account's rows together, newest first. Not grouped: every property and expense by date, newest first (no date last).
-  const rows: Row[] = useMemo(() => (byAcct
+  const rows: Row[] = useMemo(() => (grouped
     ? [...rowsRaw].sort((a, b) => (a.acct ?? '').toLowerCase().localeCompare((b.acct ?? '').toLowerCase()) || b.date.localeCompare(a.date))
-    : [...rowsRaw].sort((a, b) => (a.date ? 0 : 1) - (b.date ? 0 : 1) || b.date.localeCompare(a.date))), [rowsRaw, byAcct])
+    : [...rowsRaw].sort((a, b) => (a.date ? 0 : 1) - (b.date ? 0 : 1) || b.date.localeCompare(a.date))), [rowsRaw, grouped])
   const chips = useMemo(() => {
     const kinds = new Map<string, number>()
     for (const p of all) if (p.property_type) kinds.set(p.property_type, (kinds.get(p.property_type) ?? 0) + 1)
@@ -206,10 +208,10 @@ export default function HubPropertiesList() {
           {legendRadio('shop_working', 'Shop/Working', 'text-emerald-700')}{legendRadio('shop_faulty', 'Shop/Faulty', 'text-amber-600')}{legendRadio('away_working', 'Away/Working', 'text-red-600')}{legendRadio('away_faulty', 'Away/Faulty', 'text-orange-600')}{legendRadio('written', 'Written off', 'text-gray-900')}{legendRadio('none', 'Not recorded', 'text-gray-400')}
         </div></div>} lawsArea="properties" searchText={r => `${r.name} ${r.type} ${r.location} ${r.status} ${r.avail} ${r.working} ${r.reason}`} persistKey="properties" fixDays={k => (k === 'notchecked' ? { value: notCheckedDays, def: 30 } : undefined)} rows={rows} rowKey={r => r.key} leftHeader="Date" leftWidth={62} frozen={["name"]} leftSort={r => (r.isTotal ? '' : r.date)}
         rowHeight={r => { if (r.isTotal) return 24; const lines = Math.max(1, Math.ceil(r.name.length / 19)); return lines > 1 ? lines * 15 + 8 : 24 }}   // a long name takes the lines it needs, so no text is cut off
-        leftCell={leftCell} cols={COLS} pages={byAcct ? PAGES.map(pg => ({ ...pg, keys: pg.keys.filter(k => k !== 'acct') })) : PAGES} chips={chips} levelLabels={{ flag: 'FLAGS', state: 'STATE', origin: 'ORIGIN', type: 'TYPE', check: 'CHECKED FOR', exp: 'EXPENSES' }} totalOf={totalOf} titleExtra={<span className="flex shrink-0 items-center gap-1">{addBtn}</span>} chipTools={<span className="flex shrink-0 items-center gap-1">{rowBtn(!!acctF, acctF ? `Account: ${acctF.length > 14 ? acctF.slice(0, 13) + '…' : acctF}` : 'Accounts ▾', () => setAcctSheet(true))}{rowBtn(byAcct, byAcct ? 'Grouped by account ✓' : 'Group by account', () => setByAcct(v => !v))}{groupsBtn}</span>}
+        leftCell={leftCell} cols={COLS} pages={grouped ? PAGES.map(pg => ({ ...pg, keys: pg.keys.filter(k => k !== 'acct') })) : PAGES} chips={chips} levelLabels={{ flag: 'FLAGS', state: 'STATE', origin: 'ORIGIN', type: 'TYPE', check: 'CHECKED FOR', exp: 'EXPENSES' }} totalOf={totalOf} titleExtra={<span className="flex shrink-0 items-center gap-1">{addBtn}</span>} chipTools={<span className="flex shrink-0 items-center gap-1">{rowBtn(!!acctF, acctF ? `Account: ${acctF.length > 14 ? acctF.slice(0, 13) + '…' : acctF}` : 'Accounts ▾', () => setAcctSheet(true))}{rowBtn(byAcct, byAcct ? 'Grouped by account ✓' : 'Group by account', () => setByAcct(v => !v))}{groupsBtn}</span>}
         onRowClick={r => { if (r.isTotal && r.key.startsWith('g:')) setAcctEdit(r.acct ?? ''); else if (!r.isTotal && r.isExp && r.xraw) setEditingExp(r.xraw); else if (!r.isTotal && r.raw) setSel(r.raw) }}
-        groupKey={byAcct ? (r => (r.isTotal ? '' : (r.acct || '(no account)'))) : undefined}
-        groupRow={byAcct ? ((f, n) => ({ ...f, key: 'g:' + (f.acct || '(no account)'), isTotal: true, n, cost: null, raw: undefined })) : undefined}
+        groupKey={grouped ? (r => (r.isTotal ? '' : (r.acct || '(no account)'))) : undefined}
+        groupRow={grouped ? ((f, n) => ({ ...f, key: 'g:' + (f.acct || '(no account)'), isTotal: true, n, cost: null, raw: undefined })) : undefined}
         bandFill={r => (r.isTotal && r.key.startsWith('g:') ? bandFill(r.acct) : undefined)}
         rowFill={r => (r.isTotal && r.key.startsWith('g:') ? bandFill(r.acct) : r.isTotal && !r.key.startsWith('g:') ? 'bg-amber-50 font-bold' : r.isExp ? '[&_*]:!text-green-800' : r.related ? '[&_*]:!text-amber-700' : r.stockUse ? 'bg-gray-50' : '[&_*]:!text-blue-800')}
         edgeClass={r => (r.isTotal ? 'border-l-transparent' : r.isExp ? (r.vendor ? 'border-l-transparent' : 'border-l-red-400') : !r.type || noReason(r) || r.availDue || r.workDue ? 'border-l-orange-400' : r.status !== 'at_shop' || r.avail === 'not_available' || r.working === 'not_working' ? 'border-l-red-400' : 'border-l-transparent')}
