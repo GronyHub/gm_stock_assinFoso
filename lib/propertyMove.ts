@@ -39,8 +39,7 @@ export async function ownAccountFor(propertyId: number): Promise<string | null> 
   if (!p) return null
   const label = String(p.description ?? '').trim() || String(p.name ?? '').trim()
   if (!label) return null
-  if (p.expense_id != null) await sql`UPDATE expenses SET expense_account = ${label} WHERE id = ${p.expense_id}`
-  else await sql`UPDATE properties SET account_name = ${label} WHERE id = ${propertyId}`
+  // The property stays under its own account; only the name of the related account is returned (the related expenses are filed under it).
   await sql`INSERT INTO accounts (name) VALUES (${label}) ON CONFLICT (name) DO NOTHING`
   return label
 }
