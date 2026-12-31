@@ -30,7 +30,7 @@ type Prop = {
   check_kinds?: string[] | null; kind_checks?: Record<string, { at: string; by: string | null; result: string | null }> | null
 }
 // An ordinary expense (not a property) on the same list: a row with isExp, its vendor, who entered it, where it came from and whether it is related.
-type Exp = { id: number; expense_date: string; expense_account: string; description: string | null; vendor_name: string | null; amount: string | number | null; is_property?: boolean; is_related_expense?: boolean; entered_by?: string | null; source?: string | null; source_sheet?: string | null }
+type Exp = { id: number; expense_date: string; expense_account: string; description: string | null; vendor_name: string | null; amount: string | number | null; is_property?: boolean; is_related_expense?: boolean; related_to_property_id?: number | null; entered_by?: string | null; source?: string | null; source_sheet?: string | null }
 type Row = { isExp?: boolean; xraw?: Exp; vendor?: string; by?: string; source?: string; related?: boolean; key: string; date: string; name: string; type: string; acct?: string; cost: number | null; via: Prop['acquired_via']; prec: string; status: string; avail: string; working: string; location: string; reason: string; stockUse: boolean; availDue: boolean; workDue: boolean; availChk: string; workChk: string; isTotal?: boolean; n?: number; raw?: Prop; chkAt?: string; chkBy?: string; chkRes?: string; chkLate?: boolean; out?: boolean; tasks?: number; nextDue?: string; nextTask?: string; kinds?: { k: string; at: string; bad: boolean; late: boolean }[] }
 const xRow = (e: Exp): Row => ({ key: 'x' + e.id, isExp: true, xraw: e, date: String(e.expense_date).slice(0, 10), name: e.description?.trim() || e.expense_account, type: '', acct: e.expense_account || '', cost: e.amount == null ? null : Number(e.amount), via: 'external_expense', prec: 'exact', status: '', avail: '', working: '', location: '', reason: '', stockUse: false, availDue: false, workDue: false, availChk: '', workChk: '', out: false, tasks: 0, nextDue: '', nextTask: '', chkAt: '', chkBy: '', chkRes: '', kinds: [], chkLate: false, vendor: e.vendor_name ?? '', by: e.entered_by ?? '', source: e.source_sheet ?? e.source ?? '', related: !!e.is_related_expense })
 const MON = ['Ja', 'Fe', 'Ma', 'Ap', 'My', 'Jn', 'Jl', 'Au', 'Se', 'Oc', 'No', 'De']   // two-letter months: the date column stays narrow
@@ -143,8 +143,10 @@ export default function HubPropertiesList() {
   const [typeF, setTypeF] = useState(''), [acctF, setAcctF] = useState(''), [typeSheet, setTypeSheet] = useState(false), [acctSheet, setAcctSheet] = useState(false), [addFor, setAddFor] = useState<{ type: string; account: string } | null>(null)
   const [byAcct, setByAcct] = useState(true)
   // Written off (spoilt) properties are hidden unless the Written off radio is picked.   // grouped by account: each account is a heading with its properties under it (31 Dec 2026)
-  const propRowsRaw: Row[] = useMemo(() => all.filter(p => (kindF === 'all' || kindF === 'prop') && (stateF === 'written' || p.property_status !== 'spoilt') && (!typeF || p.property_type === typeF) && (!acctF || (p.expense_account ?? '') === acctF) && (!stateF || stateOf(p) === stateF)).map((p): Row => ({
-    key: 'p' + p.id, vendor: p.vendor_name ?? '', date: p.acquired_date ? String(p.acquired_date).slice(0, 10) : '', name: p.expense_description?.trim() || p.name, type: p.property_type ?? '', acct: p.expense_account ?? '', cost: p.amount == null ? null : Number(p.amount), via: p.acquired_via, prec: p.date_precision ?? 'exact',
+  // A property is 'related' when an expense is marked Related to it: its account holds the related costs.
+  const relatedIds = useMemo(() => new Set(expRows.filter(e => e.is_related_expense && e.related_to_property_id != null).map(e => Number(e.related_to_property_id))), [expRows])
+  const propRowsRaw: Row[] = useMemo(() => all.filter(p => (kindF === 'all' || kindF === 'prop' || (kindF === 'rel' && relatedIds.has(p.id))) && (stateF === 'written' || p.property_status !== 'spoilt') && (!typeF || p.property_type === typeF) && (!acctF || (p.expense_account ?? '') === acctF) && (!stateF || stateOf(p) === stateF)).map((p): Row => ({
+    key: 'p' + p.id, related: relatedIds.has(p.id), vendor: p.vendor_name ?? '', date: p.acquired_date ? String(p.acquired_date).slice(0, 10) : '', name: p.expense_description?.trim() || p.name, type: p.property_type ?? '', acct: p.expense_account ?? '', cost: p.amount == null ? null : Number(p.amount), via: p.acquired_via, prec: p.date_precision ?? 'exact',
     status: p.property_status ?? 'at_shop', avail: p.availability ?? '', working: p.working ?? '', location: p.location ?? '', reason: p.not_working_reason ?? p.not_available_reason ?? '', stockUse: isLeftOut(p, lo), raw: p,
     availChk: p.avail_checked_at ? String(p.avail_checked_at) : '', workChk: p.working_checked_at ? String(p.working_checked_at) : '',
     // Out of the shop with a task to bring it back: that task chases it, so the Thursday checks, Not checked and Away do not.
@@ -152,10 +154,10 @@ export default function HubPropertiesList() {
     availDue: !isOut(p) && !isSpace(p) && isDue(p.avail_checked_at, p.acquired_date), workDue: !isOut(p) && !isSpace(p) && isDue(p.working_checked_at, p.acquired_date),
     chkAt: p.last_check_at ? String(p.last_check_at) : '', chkBy: p.last_check_by ?? '', chkRes: p.last_check_result ?? '',
     kinds: kindState(p, set, notCheckedDays), chkLate: !isOut(p) && kindState(p, set, notCheckedDays).some(x => x.late),
-  })), [all, notCheckedDays, set, lo, typeF, acctF, stateF, kindF])
+  })), [all, notCheckedDays, set, lo, typeF, acctF, stateF, kindF, relatedIds])
   // Expenses that are not properties: shown with the properties, unless a type is picked (an expense has no type).
   // Expense: ordinary expenses not marked Related. Related: only those marked Related.
-  const xRowsRaw: Row[] = useMemo(() => (typeF || stateF || kindF === 'prop' ? [] : expRows.filter(e => (kindF === 'all' || (kindF === 'rel' ? !!e.is_related_expense : !e.is_related_expense)) && (!acctF || (e.expense_account ?? '') === acctF)).map(xRow)), [expRows, typeF, acctF, stateF, kindF])
+  const xRowsRaw: Row[] = useMemo(() => (typeF || stateF || kindF === 'prop' ? [] : expRows.filter(e => (kindF === 'all' || kindF === 'exp' || (kindF === 'rel' && !!e.is_related_expense)) && (!acctF || (e.expense_account ?? '') === acctF)).map(xRow)), [expRows, typeF, acctF, stateF, kindF])
   const rowsRaw: Row[] = useMemo(() => [...propRowsRaw, ...xRowsRaw], [propRowsRaw, xRowsRaw])
   // The heading's fill. Yellow: an account with a property AND expenses marked Related (filed under it). Blue: properties only.
   // Green: ordinary expenses, with no property and no Related expense.
@@ -207,7 +209,7 @@ export default function HubPropertiesList() {
         groupKey={byAcct ? (r => (r.isTotal ? '' : (r.acct || '(no account)'))) : undefined}
         groupRow={byAcct ? ((f, n) => ({ ...f, key: 'g:' + (f.acct || '(no account)'), isTotal: true, n, cost: null, raw: undefined })) : undefined}
         bandFill={r => (r.isTotal && r.key.startsWith('g:') ? bandFill(r.acct) : undefined)}
-        rowFill={r => (r.isTotal && r.key.startsWith('g:') ? bandFill(r.acct) : r.isTotal && !r.key.startsWith('g:') ? 'bg-amber-50 font-bold' : r.isExp ? (r.related ? '[&_*]:!text-amber-700' : '[&_*]:!text-green-800') : r.stockUse ? 'bg-gray-50' : '[&_*]:!text-blue-800')}
+        rowFill={r => (r.isTotal && r.key.startsWith('g:') ? bandFill(r.acct) : r.isTotal && !r.key.startsWith('g:') ? 'bg-amber-50 font-bold' : r.isExp ? '[&_*]:!text-green-800' : r.related ? '[&_*]:!text-amber-700' : r.stockUse ? 'bg-gray-50' : '[&_*]:!text-blue-800')}
         edgeClass={r => (r.isTotal ? 'border-l-transparent' : r.isExp ? (r.vendor ? 'border-l-transparent' : 'border-l-red-400') : !r.type || noReason(r) || r.availDue || r.workDue ? 'border-l-orange-400' : r.status !== 'at_shop' || r.avail === 'not_available' || r.working === 'not_working' ? 'border-l-red-400' : 'border-l-transparent')}
         emptyText={loading ? 'Loading…' : failed ? 'The list could not be loaded. Close the page and open it again; if it stays, tell Grony.' : 'No properties match.'} />
       </div>
