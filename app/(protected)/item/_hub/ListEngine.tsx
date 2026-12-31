@@ -132,6 +132,7 @@ export type EngineProps<T> = {
   hideAllChip?: boolean                            // no All chip: the list is only ever the rows it was given, narrowed by the other chips
   startFilter?: string                             // the chip that is on when the list opens (the chips stay)
   lockFilter?: string                              // the list is one fixed view (a chip forced on, the chips hidden): a page of its own
+  showAll?: boolean                              // every row loads at once (no Show more)
   searchText?: (r: T) => string                    // gives the list a search: a 🔍 button on the title strip opens a box that keeps the rows (and, under a parent, the children) whose text contains what was typed
   leftSort?: (r: T) => string | number           // makes the first column's header sort
   groupKey?: (r: T) => string                    // rows in a run with the same key get one thin band above them (only while no sort is chosen)
@@ -194,7 +195,8 @@ export default function ListEngine<T>(props00: EngineProps<T>) {
   useEffect(() => { if (p.startFilter) setFilter(p.startFilter) }, [p.startFilter]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (p.lockFilter) setFilter(p.lockFilter) }, [p.lockFilter]) // eslint-disable-line react-hooks/exhaustive-deps
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null)
-  const [shown, setShown] = useState(80)
+  const [shown0, setShown] = useState(80)
+  const shown = p.showAll ? Number.MAX_SAFE_INTEGER : shown0   // showAll: every row loads at once, no Show more
   const [helpOpen, setHelpOpen] = useState(false)
   const [pageIdx, setPageIdx] = useState(0)
   const [openKeys, setOpenKeys] = useState<Set<string>>(new Set())
@@ -803,7 +805,7 @@ export default function ListEngine<T>(props00: EngineProps<T>) {
         </div>
       </div>}
       {!lawsPage && visible.length === 0 && <p className="py-6 text-center text-sm text-gray-400">{p.emptyText ?? 'Nothing matches this filter.'}</p>}
-      {!lawsPage && shown < visible.length && <button type="button" onClick={() => setShown(n => n + 80)} className="w-full py-3 text-sm font-semibold text-blue-600">Show more ({visible.length - shown} left)</button>}
+      {!lawsPage && !p.showAll && shown < visible.length && <button type="button" onClick={() => setShown(n => n + 80)} className="w-full py-3 text-sm font-semibold text-blue-600">Show more ({visible.length - shown} left)</button>}
 {lawCard && (lawCard.law
         ? <TaskRuleCard law={lawCard.law} fix={owner && lawCard.chip ? fixEditFor(lawCard.chip) : undefined} onClose={() => setLawCard(null)} onChanged={() => { dropJson(`/api/page-laws?cats=${encodeURIComponent(lawCats)}`); reloadLaws() }} extra={<>{ownerTools(lawCard.chip, true)}{colBtn(lawCard.chip)}{srcBtn(lawCard.chip)}<FlagLawCard embedded catchupOn={!!lawCard.law && catchupLaws.includes(lawCard.law.id)} onCatchup={undefined} posNow={lawCard.chip ? (own?.owners?.[`${p.persistKey ?? ''}|${lawCard.chip.key}`] ?? '') : ''} shareNow={lawCard.chip ? sharePos(lawCard.chip.key) : []} posText={posText} onPos={lawCard.chip && p.persistKey && !colOf(lawCard.chip.key) ? async (pos: string | null) => { await fetch('/api/flag-owners', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ listKey: p.persistKey, chipKey: lawCard.chip!.key, position: pos }) }); dropJson('/api/flag-owners'); reloadOwners() } : undefined} onShare={lawCard.chip && p.persistKey && !colOf(lawCard.chip.key) ? async (list: string[]) => { await fetch('/api/flag-owners', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ listKey: p.persistKey, chipKey: lawCard.chip!.key, share: list }) }); dropJson('/api/flag-owners'); reloadOwners() } : undefined} historyKey={lawCard.law?.flag_key || lawCard.chip?.key || ''} onNewLaw={owner && lawCard.chip ? async () => { const m = await import('../../laws/LawsClient'); const a0 = lawAreaList[0]; setLawDraft({ ...m.lawBlank(a0?.match[0]?.cat ?? ''), law_type: 'flag', flag_key: lawCard.chip!.key, assignment: 'managers', title: lawCard.chip!.label, text: `Fix the "${lawCard.chip!.label}" fix task.` }); setLawCard(null) } : undefined} onEditLaw={undefined} onMine={lawCard.chip && (sharePos(lawCard.chip.key).length > 1 || sharePos(lawCard.chip.key)[0] === 'staff') && (own?.me?.length ?? 0) > 0 ? () => { keepMine.current = true; setFilter(lawCard.chip!.key); setMineOn(true); setMenu(null); setLawCard(null) } : undefined} law={lawCard.law} chipLabel={lawCard.chip?.label} openCount={lawCard.chip ? everyRow.filter(lawCard.chip.test).length : null} owner={owner} choices={pageLaws} onClose={() => setLawCard(null)}
         onShow={lawCard.chip ? () => { setFilter(lawCard.chip!.key); setMenu(null); setLawCard(null) } : undefined}
