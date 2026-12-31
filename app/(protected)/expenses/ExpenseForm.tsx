@@ -53,7 +53,8 @@ export default function ExpenseForm({ expense, template, onSaved, onCancel, onRe
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const account = (pick === NEW ? newAccount : pick).trim()
-  const ready = !!amount && Number(amount) > 0 && !!account && !!description.trim()
+  // A new expense needs what it was for. An old one may not have it (a property converted from its record can be saved without).
+  const ready = !!amount && Number(amount) > 0 && !!account && (!!expense || !!description.trim())
   // An account that exists on this expense but not in the list yet (the list is still loading) must still be selectable.
   // A property is kept under a property account (the account it is paid from, Accounts on Properties). Ticking Property shows only those.
   const { data: propAccRaw } = useJson<{ accounts?: { name: string; properties: number }[]; listed?: string[] }>('/api/property-accounts', {})
