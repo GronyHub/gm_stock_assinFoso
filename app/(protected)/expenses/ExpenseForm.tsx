@@ -202,6 +202,7 @@ export default function ExpenseForm({ expense, template, onSaved, onCancel, onRe
         <p className="text-center text-xs text-gray-500">Entered by {expense.entered_by || 'unknown'} · source {expense.source_sheet ?? expense.source ?? 'app'}</p>
       )}
       {error && <p className="text-center text-sm font-medium text-red-600">{error}</p>}
+      {!ready && !saving && <p className="text-center text-sm font-semibold text-red-600">To save, fill in: {[!(Number(amount) > 0) && 'amount', !account && 'account', !expense && !description.trim() && 'what it was for'].filter(Boolean).join(', ')}</p>}
       <button type="submit" disabled={!ready || saving} className="w-full rounded-xl bg-purple-600 py-4 text-base font-semibold text-white transition active:bg-purple-700 disabled:opacity-40">
         {saving ? 'Saving…' : editing ? 'Save changes' : 'Save expense'}
       </button>
