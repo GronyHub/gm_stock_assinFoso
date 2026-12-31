@@ -51,6 +51,9 @@ export default function ExpenseForm({ expense, template, onSaved, onCancel, onRe
   const [newGroup, setNewGroup] = useState('')
   const [expType, setExpType] = useState(expense?.cf_expense_type ?? '')
   const [saving, setSaving] = useState(false)
+  // Split: an ordinary expense in several parts, each with its own description, amount and account.
+  const [splitOn, setSplitOn] = useState(false)
+  const [parts, setParts] = useState<{ description: string; amount: string; account: string }[]>([])
   const [error, setError] = useState('')
   const account = (pick === NEW ? newAccount : pick).trim()
   // A new expense needs what it was for. An old one may not have it (a property converted from its record can be saved without).
@@ -157,6 +160,47 @@ export default function ExpenseForm({ expense, template, onSaved, onCancel, onRe
           <input value={relWhy} onChange={e => setRelWhy(e.target.value)} placeholder="Why is it related?" className={box} />
         </>)}
       </div>
+      {editing && expense && !isProp && (() => {
+        const origAmt = Math.round(Number(expense.amount ?? 0) * 100) / 100
+        const partsSum = Math.round(parts.reduce((t, x) => t + (Number(x.amount) || 0), 0) * 100) / 100
+        const remaining = Math.round((origAmt - partsSum) * 100) / 100
+        const splitOk = parts.length >= 2 && parts.every(x => Number(x.amount) > 0 && x.account.trim()) && partsSum === origAmt
+        const setPart = (i: number, patch: Partial<{ description: string; amount: string; account: string }>) => setParts(ps => ps.map((x, k) => (k === i ? { ...x, ...patch } : x)))
+        async function saveSplit() {
+          setSaving(true); setError('')
+          const r = await fetch(`/api/expenses/${expense!.id}/split`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ parts: parts.map(x => ({ description: x.description, amount: Number(x.amount), account: x.account.trim() })) }) })
+          const d = await r.json().catch(() => ({}))
+          setSaving(false)
+          if (!r.ok) { setError(d.error || 'Could not split the expense.'); return }
+          dropJson('/api/expenses'); onSaved()
+        }
+        return (
+          <div className="space-y-2 rounded-xl bg-gray-50 p-3">
+            {!splitOn ? (
+              <button type="button" onClick={() => { setSplitOn(true); setParts([{ description, amount: String(origAmt), account: pick }]) }} className="w-full rounded-xl bg-white py-2.5 text-base font-semibold text-gray-800 ring-1 ring-gray-300">Split this into parts</button>
+            ) : (<>
+              <p className="text-sm font-bold text-gray-900">Split into parts (each part goes to its own account)</p>
+              {parts.map((x, i) => (
+                <div key={i} className="space-y-1.5 rounded-lg bg-white p-2">
+                  <div className="flex gap-2">
+                    <input value={x.description} onChange={e => setPart(i, { description: e.target.value })} placeholder="What for" className={box} />
+                    <input type="number" inputMode="decimal" value={x.amount} onChange={e => setPart(i, { amount: e.target.value })} placeholder="₵" className={`${box} w-28`} />
+                  </div>
+                  <div className="flex gap-2">
+                    <input list="split-accounts" value={x.account} onChange={e => setPart(i, { account: e.target.value })} placeholder="Account" className={box} />
+                    {parts.length > 2 && <button type="button" onClick={() => setParts(ps => ps.filter((_, k) => k !== i))} className="shrink-0 rounded-xl bg-red-50 px-3 text-sm font-semibold text-red-700">Remove</button>}
+                  </div>
+                </div>
+              ))}
+              <datalist id="split-accounts">{accounts.map(a => <option key={a} value={a} />)}</datalist>
+              <p className={`text-center text-sm font-semibold ${remaining === 0 ? 'text-emerald-700' : 'text-red-600'}`}>{remaining === 0 ? 'The parts add up to the total.' : `₵${remaining.toFixed(2)} ${remaining > 0 ? 'still to share out' : 'too much'} (total ₵${origAmt.toFixed(2)})`}</p>
+              <button type="button" onClick={() => setParts(ps => [...ps, { description: '', amount: '', account: '' }])} className="w-full rounded-xl bg-white py-2 text-sm font-semibold text-gray-800 ring-1 ring-gray-300">＋ Add a part</button>
+              <button type="button" disabled={!splitOk || saving} onClick={() => void saveSplit()} className="w-full rounded-xl bg-purple-600 py-2.5 text-base font-semibold text-white disabled:opacity-40">{saving ? 'Saving…' : 'Save the split'}</button>
+              <button type="button" onClick={() => { setSplitOn(false); setParts([]) }} className="w-full text-sm font-semibold text-gray-600">Cancel the split</button>
+            </>)}
+          </div>
+        )
+      })()}
       {editing && expense && <ExpenseHistory expenseId={expense.id} />}
       {editing && expense && (expense.entered_by || expense.source_sheet || expense.source) && (
         <p className="text-center text-xs text-gray-500">Entered by {expense.entered_by || 'unknown'} · source {expense.source_sheet ?? expense.source ?? 'app'}</p>
