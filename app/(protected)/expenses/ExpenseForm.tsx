@@ -33,7 +33,7 @@ export default function ExpenseForm({ expense, template, onSaved, onCancel, onRe
       if (e.cf_expense_type) t.set(e.cf_expense_type, (t.get(e.cf_expense_type) ?? 0) + 1)
     }
     const top = (m: Map<string, number>) => Array.from(m.entries()).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])).map(([k]) => k)
-    return { accounts: top(a), vendors: top(v), groups: top(g), types: top(t) }
+    return { accounts: Array.from(a.keys()).sort((x, y) => x.localeCompare(y, 'en', { sensitivity: 'base' })), vendors: top(v), groups: top(g), types: top(t) }
   }, [past])
   const [amount, setAmount] = useState(base?.amount != null && base.amount !== '' ? String(Number(base.amount)) : '')
   const [pick, setPick] = useState(base?.expense_account ?? '')
@@ -123,12 +123,8 @@ export default function ExpenseForm({ expense, template, onSaved, onCancel, onRe
       </div>
       <div>
         <label className={lab} htmlFor="ef-account">{isProp ? 'Property account (the property goes under it)' : 'Account'}</label>
-        <select id="ef-account" value={pick} onChange={e => setPick(e.target.value)} className={box}>
-          <option value="">{isProp ? 'Choose a property account…' : 'Choose an account…'}</option>
-          {accountOptions.map(a => <option key={a} value={a}>{a}</option>)}
-          <option value={NEW}>+ A new account…</option>
-        </select>
-        {pick === NEW && <input value={newAccount} onChange={e => setNewAccount(e.target.value)} placeholder="Name of the new account" autoFocus className={`${box} mt-2`} />}
+        <input id="ef-account" list="ef-account-list" value={pick === NEW ? newAccount : pick} onChange={e => setPick(e.target.value)} autoComplete="off" placeholder={isProp ? 'Type or pick a property account…' : 'Type or pick an account…'} className={box} />
+        <datalist id="ef-account-list">{[...accountOptions].sort((x, y) => x.localeCompare(y, 'en', { sensitivity: 'base' })).map(a => <option key={a} value={a} />)}</datalist>
       </div>
       <div>
         <label className={lab} htmlFor="ef-desc">What was it for?</label>
