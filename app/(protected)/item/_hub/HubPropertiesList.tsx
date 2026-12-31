@@ -337,12 +337,6 @@ function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: (
   }
   const f = { place, fault, loc }
   // Save writes the state, the type, the shop stock and the keep tick together. Saving counts as the Thursday check.
-  // Its own account: the account is named after the property, so related costs can be filed under it. Its heading shows its price.
-  async function ownAccount() {
-    const name = p.expense_description?.trim() || p.name
-    if (!window.confirm(`Make "${name}" its own account? Its expense moves to the account "${name}", and its related costs can go under it.`)) return
-    await patch({ account: name }, () => { dropJson('/api/properties'); dropJson('/api/expenses'); onSaved() })
-  }
   async function moveOut() {
     if (!window.confirm(`Move "${p.expense_description?.trim() || p.name}" to Non Prop. Exp.? It leaves Properties. Its history is kept under Moved to Non Prop.`)) return
     setBusy(true); setErr('')
@@ -435,7 +429,6 @@ function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: (
         </div>}
         {err && <p className="text-center text-[12px] font-medium text-red-600">{err}</p>}
         <button type="button" disabled={busy} onClick={save} className="w-full rounded-lg bg-purple-600 py-2.5 text-[14px] font-semibold text-white disabled:opacity-40">{busy ? 'Saving…' : 'Save'}</button>
-        {canEditPropertyTypesNow() && (p.expense_account ?? '') !== (p.expense_description?.trim() || p.name) && <button type="button" disabled={busy} onClick={() => void ownAccount()} className="w-full rounded-lg bg-white py-2.5 text-[14px] font-semibold text-gray-800 ring-1 ring-gray-300 disabled:opacity-40">Make it its own account</button>}
         {canEditPropertyTypesNow() && <button type="button" disabled={busy} onClick={() => void moveOut()} className="w-full rounded-lg bg-white py-2.5 text-[14px] font-semibold text-gray-800 ring-1 ring-gray-300 disabled:opacity-40">Move to Non Prop. Exp.</button>}
         <PropertyKinds p={p} type={type} onChanged={() => { loadEvents(); onChanged() }} />
         <PropertyTasks id={p.id} name={p.expense_description?.trim() || p.name} onChanged={() => { loadEvents(); onChanged() }} onStateChanged={onSaved} />
