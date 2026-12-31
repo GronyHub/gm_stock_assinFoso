@@ -135,7 +135,8 @@ export type EngineProps<T> = {
   searchText?: (r: T) => string                    // gives the list a search: a 🔍 button on the title strip opens a box that keeps the rows (and, under a parent, the children) whose text contains what was typed
   leftSort?: (r: T) => string | number           // makes the first column's header sort
   groupKey?: (r: T) => string                    // rows in a run with the same key get one thin band above them (only while no sort is chosen)
-  groupRow?: (first: T, n: number) => T          // the band's row, made from the first row of the run and how many rows it holds
+  groupRow?: (first: T, n: number) => T | null   // null: no band for this run (the row stands alone)
+  // the band's row, made from the first row of the run and how many rows it holds
   levelLabels?: Record<string, string>           // names for the chip levels (for example day / sale): shown once per group, in small capitals
   extrasLabel?: string                           // the label before the "elsewhere" chips
   persistKey?: string                            // keeps the chip, the sort, the swipe page and Days/Sales across a refresh of the page (this tab only)
@@ -526,7 +527,7 @@ export default function ListEngine<T>(props00: EngineProps<T>) {
     if (gk) for (const r of tops) runN.set(gk(r), (runN.get(gk(r)) ?? 0) + 1)
     let lastG: string | null = null
     for (const r of tops) {
-      if (gk) { const g = gk(r); if (g !== lastG) { out.push({ row: p.groupRow!(r, runN.get(g) ?? 0), depth: 0, band: true }); lastG = g } }
+      if (gk) { const g = gk(r); if (g !== lastG) { const br = p.groupRow!(r, runN.get(g) ?? 0); if (br) out.push({ row: br, depth: 0, band: true }); lastG = g } }
       out.push({ row: r, depth: 0 })
       const ks = kids(r)
       if (ks.length === 0) continue
