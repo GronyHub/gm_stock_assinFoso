@@ -13,6 +13,7 @@ import { byGroupOrName, isLeftOut } from '@/lib/propertyLeaveOut'
 import PropertyTasks from './PropertyTasks'
 import PropertyPhoto from './PropertyPhoto'
 import ExpenseForm from '../../expenses/ExpenseForm'
+import SplitParts from '../../expenses/SplitParts'
 import ArchivedSheet from './ArchivedSheet'
 
 // Properties: the equipment the shop owns, on the shared list engine. Date bought first, then the property's name. Everyone can see it and keep its state up to date
@@ -337,6 +338,7 @@ function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: (
   const [noteKind, setNoteKind] = useState('note')
   const [note, setNote] = useState('')
   const [noteDate, setNoteDate] = useState(''), [noteTime, setNoteTime] = useState('')
+  const [splitOn, setSplitOn] = useState(false)   // split the expense that bought it into parts
   const loadEvents = () => { fetch(`/api/properties/${p.id}/events`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : [])).then(d => setEvents(Array.isArray(d) ? d : [])).catch(() => setEvents([])) }
   useEffect(loadEvents, [p.id]) // eslint-disable-line react-hooks/exhaustive-deps
   async function patch(body: Record<string, unknown>, after: () => void) {
@@ -441,6 +443,8 @@ function PropertySheet({ p, onClose, onSaved, onChanged }: { p: Prop; onClose: (
         </div>}
         {err && <p className="text-center text-[12px] font-medium text-red-600">{err}</p>}
         <button type="button" disabled={busy} onClick={save} className="w-full rounded-lg bg-purple-600 py-2.5 text-[14px] font-semibold text-white disabled:opacity-40">{busy ? 'Saving…' : 'Save'}</button>
+        {canEditPropertyTypesNow() && p.expense_id != null && !splitOn && <button type="button" onClick={() => setSplitOn(true)} className="w-full rounded-lg bg-white py-2.5 text-[14px] font-semibold text-gray-800 ring-1 ring-gray-300">Split its expense into parts</button>}
+        {splitOn && p.expense_id != null && <SplitParts expenseId={p.expense_id} amount={p.amount} description={p.expense_description ?? ''} account={p.expense_account ?? ''} onDone={() => { setSplitOn(false); onSaved() }} onCancel={() => setSplitOn(false)} />}
         {canEditPropertyTypesNow() && <button type="button" disabled={busy} onClick={() => void moveOut()} className="w-full rounded-lg bg-white py-2.5 text-[14px] font-semibold text-gray-800 ring-1 ring-gray-300 disabled:opacity-40">Move to Non Prop. Exp.</button>}
         <PropertyKinds p={p} type={type} onChanged={() => { loadEvents(); onChanged() }} />
         <PropertyTasks id={p.id} name={p.expense_description?.trim() || p.name} onChanged={() => { loadEvents(); onChanged() }} onStateChanged={onSaved} />
