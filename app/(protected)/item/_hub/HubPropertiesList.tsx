@@ -15,6 +15,7 @@ import PropertyPhoto from './PropertyPhoto'
 import ExpenseForm from '../../expenses/ExpenseForm'
 import SplitParts from '../../expenses/SplitParts'
 import ArchivedSheet from './ArchivedSheet'
+import SetGroupSheet, { type GroupRow } from './SetGroupSheet'
 
 // Properties: the equipment the shop owns, on the shared list engine. Date bought first, then the property's name. Everyone can see it and keep its state up to date
 // (status, available, working, where, why); what it cost is shown. The money side (the expense that bought it) lives in Expenses, so nothing is repeated here.
@@ -148,6 +149,9 @@ export default function HubPropertiesList() {
   const all = useMemo(() => (Array.isArray(data) ? data : []), [data])
   const lo = propertyLeaveOutNow()
   const [picking, setPicking] = useState(false)
+  const [settingGroups, setSettingGroups] = useState(false)   // the Set groups sheet: related expenses, ticked and grouped in bulk
+  const groupRows: GroupRow[] = useMemo(() => expRows.filter(e => e.is_related_expense && e.related_to_property_id != null).map(e => ({ id: e.id, propId: Number(e.related_to_property_id), prop: e.expense_account || '(no account)', desc: e.description?.trim() || e.expense_account, date: String(e.expense_date), amount: e.amount == null ? null : Number(e.amount), group: e.related_group ?? '' })), [expRows])
+  const noGroupCount = groupRows.filter(r => !r.group).length
   const [typeF, setTypeF] = useState(''), [acctF, setAcctF] = useState(''), [typeSheet, setTypeSheet] = useState(false), [acctSheet, setAcctSheet] = useState(false), [addFor, setAddFor] = useState<{ type: string; account: string } | null>(null)
   const [byAcct, setByAcct] = useState(true)
   // Property, Expense or Related: the list is always by account (the tick does not apply to these three).
@@ -229,7 +233,7 @@ export default function HubPropertiesList() {
         showAll
         noFlagsColumn
         rowHeight={r => { if (r.isTotal) return 20; const lines = Math.max(1, Math.ceil(r.name.length / 26)); return lines > 1 ? lines * 13 + 4 : 19 }}   // compact: a single line is 19px; a long name takes only the lines it needs
-        leftCell={leftCell} cols={COLS} pages={grouped ? PAGES.map(pg => ({ ...pg, keys: pg.keys.filter(k => k !== 'acct') })) : PAGES} chips={chips} levelLabels={{ flag: 'FLAGS', state: 'STATE', origin: 'ORIGIN', type: 'TYPE', check: 'CHECKED FOR', exp: 'EXPENSES' }} totalOf={totalOf} titleExtra={<span className="flex shrink-0 items-center gap-1">{addBtn}</span>} chipTools={<span className="flex shrink-0 items-center gap-1"><input list="prop-groups" value={groupF} onChange={e => setGroupF(e.target.value)} placeholder="Group…" aria-label="Filter by related group" className="h-6 w-28 rounded-full border border-gray-300 bg-white px-2 text-[11px] text-gray-900" /><datalist id="prop-groups">{Array.from(new Set(expRows.filter(e => e.related_group).map(e => e.related_group as string))).sort((x, y) => x.localeCompare(y, 'en', { sensitivity: 'base' })).map(g => <option key={g} value={g} />)}</datalist>{rowBtn(!!acctF, acctF ? `Account: ${acctF.length > 14 ? acctF.slice(0, 13) + '…' : acctF}` : 'Accounts ▾', () => setAcctSheet(true))}{rowBtn(byAcct, byAcct ? 'Grouped by account ✓' : 'Group by account', () => setByAcct(v => !v))}{groupsBtn}</span>}
+        leftCell={leftCell} cols={COLS} pages={grouped ? PAGES.map(pg => ({ ...pg, keys: pg.keys.filter(k => k !== 'acct') })) : PAGES} chips={chips} levelLabels={{ flag: 'FLAGS', state: 'STATE', origin: 'ORIGIN', type: 'TYPE', check: 'CHECKED FOR', exp: 'EXPENSES' }} totalOf={totalOf} titleExtra={<span className="flex shrink-0 items-center gap-1">{addBtn}</span>} chipTools={<span className="flex shrink-0 items-center gap-1"><input list="prop-groups" value={groupF} onChange={e => setGroupF(e.target.value)} placeholder="Group…" aria-label="Filter by related group" className="h-6 w-28 rounded-full border border-gray-300 bg-white px-2 text-[11px] text-gray-900" /><datalist id="prop-groups">{Array.from(new Set(expRows.filter(e => e.related_group).map(e => e.related_group as string))).sort((x, y) => x.localeCompare(y, 'en', { sensitivity: 'base' })).map(g => <option key={g} value={g} />)}</datalist>{rowBtn(!!acctF, acctF ? `Account: ${acctF.length > 14 ? acctF.slice(0, 13) + '…' : acctF}` : 'Accounts ▾', () => setAcctSheet(true))}{rowBtn(byAcct, byAcct ? 'Grouped by account ✓' : 'Group by account', () => setByAcct(v => !v))}{rowBtn(false, noGroupCount ? `Set groups (${noGroupCount} to do)` : 'Set groups', () => setSettingGroups(true))}{groupsBtn}</span>}
         onRowClick={r => { if (r.isTotal && r.key.startsWith('g:')) setAcctEdit(r.acct ?? ''); else if (!r.isTotal && r.isExp && r.xraw) setEditingExp(r.xraw); else if (!r.isTotal && r.raw) setSel(r.raw) }}
         groupKey={grouped ? (r => (r.isTotal ? '' : (r.acct || '(no account)'))) : undefined}
         groupRow={grouped ? ((f, n) => ({ ...f, key: 'g:' + (f.acct || '(no account)'), isTotal: true, n, cost: null, raw: undefined })) : undefined}
@@ -242,6 +246,7 @@ export default function HubPropertiesList() {
       {typeSheet && <TypeFilterSheet counts={typeCounts} value={typeF} onPick={t => { setTypeF(t); setTypeSheet(false) }} onClose={() => setTypeSheet(false)} />}
       {acctSheet && <AccountsSheet value={acctF} onPick={a => { setAcctF(a); setAcctSheet(false) }} onChanged={() => { dropJson('/api/properties'); reload() }} onClose={() => setAcctSheet(false)} />}
       {showArchived && <ArchivedSheet onClose={() => setShowArchived(false)} onChanged={() => { dropJson('/api/properties'); dropJson('/api/properties?archived=1'); reload(); reloadGone() }} />}
+      {settingGroups && <SetGroupSheet rows={groupRows} onClose={() => setSettingGroups(false)} />}
       {picking && <PropertyLeaveOutSheet all={all} value={lo} movedCount={goneCount} onMoved={() => { setPicking(false); setShowArchived(true) }} onClose={() => { dropJson('/api/properties?left_out_expenses=1'); setPicking(false) }} />}
       {acctEdit !== null && <AccountsSheet only={acctEdit} value="" onPick={() => setAcctEdit(null)} onAddProperty={() => { setAddFor({ type: '', account: acctEdit }); setAcctEdit(null) }} onAddExpense={() => { setExpAcct(acctEdit); setCreatingExp(true); setAcctEdit(null) }} onChanged={() => { dropJson('/api/properties'); dropJson('/api/expenses'); reload() }} onClose={() => setAcctEdit(null)} />}
       {addChoice && (
