@@ -11,7 +11,7 @@ export type ExpenseRow = {
   id: number; expense_date: string; expense_account: string; description: string | null; vendor_name: string | null; amount: string | number | null
   is_property?: boolean; property_type?: string | null; availability?: string | null; location?: string | null; is_related_expense?: boolean
   expense_group?: string | null; cf_expense_type?: string | null; property_status?: string | null; working?: string | null; not_working_reason?: string | null; not_available_reason?: string | null
-  related_to_property_id?: number | null; related_expense_reasons?: string | null; entered_by?: string | null; source?: string | null; source_sheet?: string | null
+  related_to_property_id?: number | null; related_expense_reasons?: string | null; related_group?: string | null; entered_by?: string | null; source?: string | null; source_sheet?: string | null
 }
 const NEW = '__new__'
 const box = 'w-full rounded-xl border border-gray-300 bg-white px-3 py-3 text-base text-gray-900 placeholder-gray-400 outline-none focus:ring-2 focus:ring-blue-400'
@@ -48,6 +48,7 @@ export default function ExpenseForm({ expense, template, onSaved, onCancel, onRe
   const [related, setRelated] = useState(!!expense?.is_related_expense)
   const [relProp, setRelProp] = useState(expense?.related_to_property_id != null ? String(expense.related_to_property_id) : '')
   const [relWhy, setRelWhy] = useState(expense?.related_expense_reasons ?? '')
+  const [relGroup, setRelGroup] = useState(expense?.related_group ?? '')   // the group a related expense belongs to (required)
   const [group, setGroup] = useState(expense?.expense_group ?? '')
   const [newGroup, setNewGroup] = useState('')
   const [expType, setExpType] = useState(expense?.cf_expense_type ?? '')
@@ -57,7 +58,9 @@ export default function ExpenseForm({ expense, template, onSaved, onCancel, onRe
   const [error, setError] = useState('')
   const account = (pick === NEW ? newAccount : pick).trim()
   // A new expense needs what it was for. An old one may not have it (a property converted from its record can be saved without).
-  const ready = !!amount && Number(amount) > 0 && !!account && (!!expense || !!description.trim())
+  const ready = !!amount && Number(amount) > 0 && !!account && (!!expense || !!description.trim()) && (!related || !relProp || !!relGroup.trim())
+  // The groups already used for this property, so a repeat is picked rather than typed again.
+  const groupsForProp = useMemo(() => { const set = new Set<string>(); for (const e of Array.isArray(past) ? past : []) if (relProp && Number(e.related_to_property_id) === Number(relProp) && e.related_group) set.add(e.related_group); return Array.from(set).sort((x, y) => x.localeCompare(y, 'en', { sensitivity: 'base' })) }, [past, relProp])
   // An account that exists on this expense but not in the list yet (the list is still loading) must still be selectable.
   // A property is kept under a property account (the account it is paid from, Accounts on Properties). Ticking Property shows only those.
   const { data: propAccRaw } = useJson<{ accounts?: { name: string; properties: number }[]; listed?: string[] }>('/api/property-accounts', {})
@@ -73,7 +76,7 @@ export default function ExpenseForm({ expense, template, onSaved, onCancel, onRe
       const fields = {
         expense_date: date, expense_account: account, description: description.trim(), vendor_name: vendor.trim() || null, amount: Number(amount),
         expense_group: groupName || null, cf_expense_type: expType.trim() || null,
-        is_related_expense: related, related_to_property_id: related && relProp ? Number(relProp) : null, related_expense_reasons: related ? relWhy.trim() || null : null,
+        is_related_expense: related, related_to_property_id: related && relProp ? Number(relProp) : null, related_expense_reasons: related ? relWhy.trim() || null : null, related_group: related && relProp ? (relGroup.trim() || null) : null,
       }
       // Only whether it is a property. Its kind, status, availability and place are kept on the Properties page.
       const propFields = { is_property: isProp }
@@ -153,6 +156,8 @@ export default function ExpenseForm({ expense, template, onSaved, onCancel, onRe
             <option value="">Which property?</option>
             {propGroups.map(([a, items]) => <optgroup key={a} label={a}>{items.map(it => <option key={it.id} value={String(it.id)}>{it.label}</option>)}</optgroup>)}
           </select>
+          <input list="ef-groups" value={relGroup} onChange={e => setRelGroup(e.target.value)} placeholder="Group (required): pick one or type a new one" className={box} />
+          <datalist id="ef-groups">{groupsForProp.map(g => <option key={g} value={g} />)}</datalist>
           <input value={relWhy} onChange={e => setRelWhy(e.target.value)} placeholder="Why is it related?" className={box} />
         </>)}
       </div>
@@ -168,7 +173,7 @@ export default function ExpenseForm({ expense, template, onSaved, onCancel, onRe
         <p className="text-center text-xs text-gray-500">Entered by {expense.entered_by || 'unknown'} · source {expense.source_sheet ?? expense.source ?? 'app'}</p>
       )}
       {error && <p className="text-center text-sm font-medium text-red-600">{error}</p>}
-      {!ready && !saving && <p className="text-center text-sm font-semibold text-red-600">To save, fill in: {[!(Number(amount) > 0) && 'amount', !account && 'account', !expense && !description.trim() && 'what it was for'].filter(Boolean).join(', ')}</p>}
+      {!ready && !saving && <p className="text-center text-sm font-semibold text-red-600">To save, fill in: {[!(Number(amount) > 0) && 'amount', !account && 'account', !expense && !description.trim() && 'what it was for', related && relProp && !relGroup.trim() && 'group'].filter(Boolean).join(', ')}</p>}
       <button type="submit" disabled={!ready || saving} className="w-full rounded-xl bg-purple-600 py-4 text-base font-semibold text-white transition active:bg-purple-700 disabled:opacity-40">
         {saving ? 'Saving…' : editing ? 'Save changes' : 'Save expense'}
       </button>

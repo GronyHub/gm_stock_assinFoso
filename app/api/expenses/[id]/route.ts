@@ -13,6 +13,7 @@ const ensureSchema = once(async () => {
   await sql`ALTER TABLE expenses ADD COLUMN IF NOT EXISTS is_related_expense BOOLEAN DEFAULT false`.catch(() => {})
   await sql`ALTER TABLE expenses ADD COLUMN IF NOT EXISTS related_to_property_id INTEGER`.catch(() => {})
   await sql`ALTER TABLE expenses ADD COLUMN IF NOT EXISTS related_expense_reasons TEXT`.catch(() => {})
+  await sql`ALTER TABLE expenses ADD COLUMN IF NOT EXISTS related_group TEXT`.catch(() => {})
 })
 
 
@@ -36,7 +37,9 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
   if (error) return error
 
   const { id } = await params
-  const { expense_date, expense_account, description, cf_justify, vendor_name, amount, cf_expense_type, is_property, propertyType, relatedItemId, expense_group, availability, working, location, notWorkingReason, notAvailableReason, is_related_expense, related_to_property_id, related_expense_reasons } = await req.json()
+  const { expense_date, expense_account, description, cf_justify, vendor_name, amount, cf_expense_type, is_property, propertyType, relatedItemId, expense_group, availability, working, location, notWorkingReason, notAvailableReason, is_related_expense, related_to_property_id, related_expense_reasons, related_group } = await req.json()
+  const relGroupVal = is_related_expense && related_to_property_id ? (String(related_group ?? '').trim().replace(/\s+/g, ' ').slice(0, 120) || null) : null
+  if (is_related_expense && related_to_property_id && !relGroupVal) return badRequest('Choose or type the group this related expense belongs to (for example Dampers).')
 
   if (!hasFeature(session.user as any, 'confidential_expenses', await getUserPermissionsMap())) {
     const [existing] = await sql`SELECT expense_account FROM expenses WHERE id = ${Number(id)}`
@@ -69,11 +72,12 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
         expense_group   = CASE WHEN ${expense_group !== undefined} THEN ${expense_group ?? null} ELSE expense_group END,
         is_related_expense = CASE WHEN ${is_related_expense !== undefined} THEN ${is_related_expense ?? null} ELSE is_related_expense END,
         related_to_property_id = CASE WHEN ${related_to_property_id !== undefined} THEN ${related_to_property_id ?? null} ELSE related_to_property_id END,
-        related_expense_reasons = CASE WHEN ${related_expense_reasons !== undefined} THEN ${related_expense_reasons ?? null} ELSE related_expense_reasons END
+        related_expense_reasons = CASE WHEN ${related_expense_reasons !== undefined} THEN ${related_expense_reasons ?? null} ELSE related_expense_reasons END,
+        related_group = CASE WHEN ${related_group !== undefined} THEN ${relGroupVal} ELSE related_group END
       WHERE id = ${Number(id)}
       RETURNING id, expense_date::date AS expense_date, expense_account, description, cf_justify,
                 vendor_name, amount, cf_expense_type, is_property, related_item_id, expense_group,
-                is_related_expense, related_to_property_id, related_expense_reasons
+                is_related_expense, related_to_property_id, related_expense_reasons, related_group
     `
     if (!row) return notFound()
 

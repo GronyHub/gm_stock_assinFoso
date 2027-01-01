@@ -13,6 +13,7 @@ const ensureSchema = once(async () => {
   await sql`ALTER TABLE expenses ADD COLUMN IF NOT EXISTS is_related_expense BOOLEAN DEFAULT false`.catch(() => {})
   await sql`ALTER TABLE expenses ADD COLUMN IF NOT EXISTS related_to_property_id INTEGER`.catch(() => {})
   await sql`ALTER TABLE expenses ADD COLUMN IF NOT EXISTS related_expense_reasons TEXT`.catch(() => {})
+  await sql`ALTER TABLE expenses ADD COLUMN IF NOT EXISTS related_group TEXT`.catch(() => {})
 })
 
 
@@ -47,7 +48,7 @@ export async function GET(req: NextRequest) {
           e.is_property, COALESCE(p.property_status, 'at_shop') AS property_status,
           p.property_type, p.availability, p.working, p.location, p.not_working_reason, p.not_available_reason,
           e.expense_group, e.entered_by, e.source, e.source_sheet,
-          e.is_related_expense, e.related_to_property_id, e.related_expense_reasons
+          e.is_related_expense, e.related_to_property_id, e.related_expense_reasons, e.related_group
         FROM expenses e
         LEFT JOIN properties p ON p.expense_id = e.id
         ORDER BY e.expense_date DESC, e.id DESC
@@ -68,7 +69,7 @@ export async function GET(req: NextRequest) {
           e.is_property, COALESCE(p.property_status, 'at_shop') AS property_status,
           p.property_type, p.availability, p.working, p.location, p.not_working_reason, p.not_available_reason,
           e.expense_group, NULL AS entered_by, e.source, e.source_sheet,
-          e.is_related_expense, e.related_to_property_id, e.related_expense_reasons
+          e.is_related_expense, e.related_to_property_id, e.related_expense_reasons, e.related_group
         FROM expenses e
         LEFT JOIN properties p ON p.expense_id = e.id
         ORDER BY e.expense_date DESC, e.id DESC
@@ -88,7 +89,7 @@ export async function POST(req: NextRequest) {
   const { session, error } = await requireAuth()
   if (error) return error
 
-  const { expense_date, expense_account, description, cf_justify, vendor_name, amount, cf_expense_type, is_property, expense_group, is_related_expense, related_to_property_id, related_expense_reasons } = await req.json()
+  const { expense_date, expense_account, description, cf_justify, vendor_name, amount, cf_expense_type, is_property, expense_group, is_related_expense, related_to_property_id, related_expense_reasons, related_group } = await req.json()
   if (!expense_date || !expense_account || !amount) {
     return badRequest('Missing required fields')
   }
@@ -102,6 +103,8 @@ export async function POST(req: NextRequest) {
   const entryNumber = String(entry[0].next)
   const zohoExpenseId = `APP-${Date.now()}-${entryNumber}`
   const isProp = is_property ?? false
+  const relGroupVal = is_related_expense && related_to_property_id ? (String(related_group ?? '').trim().replace(/\s+/g, ' ').slice(0, 120) || null) : null
+  if (is_related_expense && related_to_property_id && !relGroupVal) return badRequest('Choose or type the group this related expense belongs to (for example Dampers).')
 
   const enteredBy = session!.user?.name || (session!.user as any)?.username || null
 
@@ -111,26 +114,26 @@ export async function POST(req: NextRequest) {
       [row] = await sql`
         INSERT INTO expenses (zoho_expense_id, expense_date, expense_account, description, cf_justify, vendor_name, amount, total,
                               cf_expense_type, is_property, expense_group, source, entry_number, entered_by,
-                              is_related_expense, related_to_property_id, related_expense_reasons)
+                              is_related_expense, related_to_property_id, related_expense_reasons, related_group)
         VALUES (${zohoExpenseId}, ${expense_date}, ${expense_account}, ${description ?? null}, ${cf_justify ?? null}, ${vendor_name ?? null},
                 ${amount}, ${amount}, ${cf_expense_type ?? null}, ${isProp}, ${expense_group ?? null}, 'app', ${entryNumber}, ${enteredBy},
-                ${is_related_expense ?? false}, ${related_to_property_id ?? null}, ${related_expense_reasons ?? null})
+                ${is_related_expense ?? false}, ${related_to_property_id ?? null}, ${related_expense_reasons ?? null}, ${relGroupVal})
         RETURNING id, expense_date::date AS expense_date, expense_account, description, cf_justify,
                   vendor_name, amount, cf_expense_type, is_property, expense_group, entered_by,
-                  is_related_expense, related_to_property_id, related_expense_reasons
+                  is_related_expense, related_to_property_id, related_expense_reasons, related_group
       `
     } catch (e) {
       console.error('expenses insert with entered_by failed, retrying without it:', e)
       ;[row] = await sql`
         INSERT INTO expenses (zoho_expense_id, expense_date, expense_account, description, cf_justify, vendor_name, amount, total,
                               cf_expense_type, is_property, expense_group, source, entry_number,
-                              is_related_expense, related_to_property_id, related_expense_reasons)
+                              is_related_expense, related_to_property_id, related_expense_reasons, related_group)
         VALUES (${zohoExpenseId}, ${expense_date}, ${expense_account}, ${description ?? null}, ${cf_justify ?? null}, ${vendor_name ?? null},
                 ${amount}, ${amount}, ${cf_expense_type ?? null}, ${isProp}, ${expense_group ?? null}, 'app', ${entryNumber},
-                ${is_related_expense ?? false}, ${related_to_property_id ?? null}, ${related_expense_reasons ?? null})
+                ${is_related_expense ?? false}, ${related_to_property_id ?? null}, ${related_expense_reasons ?? null}, ${relGroupVal})
         RETURNING id, expense_date::date AS expense_date, expense_account, description, cf_justify,
                   vendor_name, amount, cf_expense_type, is_property, expense_group,
-                  is_related_expense, related_to_property_id, related_expense_reasons
+                  is_related_expense, related_to_property_id, related_expense_reasons, related_group
       `
     }
 

@@ -31,9 +31,9 @@ type Prop = {
   check_kinds?: string[] | null; kind_checks?: Record<string, { at: string; by: string | null; result: string | null }> | null
 }
 // An ordinary expense (not a property) on the same list: a row with isExp, its vendor, who entered it, where it came from and whether it is related.
-type Exp = { id: number; expense_date: string; expense_account: string; description: string | null; vendor_name: string | null; amount: string | number | null; is_property?: boolean; is_related_expense?: boolean; related_to_property_id?: number | null; entered_by?: string | null; source?: string | null; source_sheet?: string | null }
-type Row = { isExp?: boolean; xraw?: Exp; vendor?: string; by?: string; source?: string; related?: boolean; key: string; date: string; name: string; type: string; acct?: string; cost: number | null; via: Prop['acquired_via']; prec: string; status: string; avail: string; working: string; location: string; reason: string; stockUse: boolean; availDue: boolean; workDue: boolean; availChk: string; workChk: string; isTotal?: boolean; n?: number; raw?: Prop; chkAt?: string; chkBy?: string; chkRes?: string; chkLate?: boolean; out?: boolean; tasks?: number; nextDue?: string; nextTask?: string; kinds?: { k: string; at: string; bad: boolean; late: boolean }[] }
-const xRow = (e: Exp): Row => ({ key: 'x' + e.id, isExp: true, xraw: e, date: String(e.expense_date).slice(0, 10), name: e.description?.trim() || e.expense_account, type: '', acct: e.expense_account || '', cost: e.amount == null ? null : Number(e.amount), via: 'external_expense', prec: 'exact', status: '', avail: '', working: '', location: '', reason: '', stockUse: false, availDue: false, workDue: false, availChk: '', workChk: '', out: false, tasks: 0, nextDue: '', nextTask: '', chkAt: '', chkBy: '', chkRes: '', kinds: [], chkLate: false, vendor: e.vendor_name ?? '', by: e.entered_by ?? '', source: e.source_sheet ?? e.source ?? '', related: !!e.is_related_expense })
+type Exp = { id: number; expense_date: string; expense_account: string; description: string | null; vendor_name: string | null; amount: string | number | null; is_property?: boolean; is_related_expense?: boolean; related_to_property_id?: number | null; related_group?: string | null; entered_by?: string | null; source?: string | null; source_sheet?: string | null }
+type Row = { isExp?: boolean; xraw?: Exp; group?: string; vendor?: string; by?: string; source?: string; related?: boolean; key: string; date: string; name: string; type: string; acct?: string; cost: number | null; via: Prop['acquired_via']; prec: string; status: string; avail: string; working: string; location: string; reason: string; stockUse: boolean; availDue: boolean; workDue: boolean; availChk: string; workChk: string; isTotal?: boolean; n?: number; raw?: Prop; chkAt?: string; chkBy?: string; chkRes?: string; chkLate?: boolean; out?: boolean; tasks?: number; nextDue?: string; nextTask?: string; kinds?: { k: string; at: string; bad: boolean; late: boolean }[] }
+const xRow = (e: Exp): Row => ({ key: 'x' + e.id, isExp: true, xraw: e, group: e.related_group ?? '', date: String(e.expense_date).slice(0, 10), name: e.description?.trim() || e.expense_account, type: '', acct: e.expense_account || '', cost: e.amount == null ? null : Number(e.amount), via: 'external_expense', prec: 'exact', status: '', avail: '', working: '', location: '', reason: '', stockUse: false, availDue: false, workDue: false, availChk: '', workChk: '', out: false, tasks: 0, nextDue: '', nextTask: '', chkAt: '', chkBy: '', chkRes: '', kinds: [], chkLate: false, vendor: e.vendor_name ?? '', by: e.entered_by ?? '', source: e.source_sheet ?? e.source ?? '', related: !!e.is_related_expense })
 const MON = ['Ja', 'Fe', 'Ma', 'Ap', 'My', 'Jn', 'Jl', 'Au', 'Se', 'Oc', 'No', 'De']   // two-letter months: the date column stays narrow
 const dayLabel = (iso: string) => { if (!iso) return '—'; const d = new Date(iso.slice(0, 10) + 'T00:00:00Z'); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]} '${String(d.getUTCFullYear()).slice(2)}` }
 const dateLabel = (iso: string, prec?: string | null) => { if (!iso) return 'Unknown'; const d = new Date(iso.slice(0, 10) + 'T00:00:00Z'); return prec === 'year' ? `about ${d.getUTCFullYear()}` : prec === 'month' ? `about ${MON[d.getUTCMonth()]} '${String(d.getUTCFullYear()).slice(2)}` : dayLabel(iso) }
@@ -75,6 +75,7 @@ const COLS: Record<string, EngineCol<Row>> = {
   vendor: { align: 'left', label: 'Vendor', w: 120, tip: 'Who was paid. Tap to change it: for a property, the expense that bought it changes too.', render: r => (r.isTotal ? null : r.isExp ? (r.xraw ? <InlineField placeholder={r.vendor || 'who was paid?'} save={v => patchRecord(`/api/expenses/${r.xraw!.id}`, { vendor_name: v }, ['/api/expenses', '/api/properties'])} /> : dash) : r.raw ? <InlineField placeholder={r.vendor || 'who was paid?'} save={v => patchRecord(`/api/properties/${r.raw!.id}`, { vendor_name: v }, ['/api/properties', '/api/expenses'])} /> : dash), sort: r => (r.isTotal ? null : (r.vendor ?? '').toLowerCase()) },
   by: { label: 'Entered by', w: 70, tip: 'Who entered the expense', render: r => (r.isTotal || !r.isExp ? null : <span className="text-gray-600">{r.by || '—'}</span>) },
   source: { label: 'Source', w: 80, tip: 'Where the expense record came from', render: r => (r.isTotal || !r.isExp ? null : <span className="block truncate text-gray-500">{r.source || '—'}</span>) },
+  group: { align: 'left', label: 'Group', w: 110, tip: 'The group a related expense belongs to (for example Dampers). Every related expense has one.', render: r => (r.isTotal || !r.isExp ? null : r.group ? <span className="block truncate text-gray-800">{r.group}</span> : r.related ? <span className="font-bold text-red-600">none</span> : dash), sort: r => (r.isTotal || !r.isExp ? null : (r.group ?? '').toLowerCase()) },
   related: { label: 'Related', w: 62, tip: 'Yes when it is a related expense: a cost that belongs to a property. Its account is named after the property.', render: r => (r.isTotal || !r.isExp ? null : r.related ? <span className="rounded bg-sky-100 px-1 font-semibold text-sky-800">Yes</span> : <span className="text-gray-400">No</span>) },
 
 }
@@ -90,7 +91,7 @@ const chkLabel = (chk: string, due: boolean) => (!chk ? <span className="font-bo
 const noReason = (r: Row) => (r.avail === 'not_available' || r.working === 'not_working') && !r.reason
 // One page, with every column standing on its own: the Pages and columns sheet lists each one, so each can be ticked and moved separately.
 const PAGES: EnginePage[] = [
-  { title: 'All columns', line: 'Tap a column heading to read what it is.', keys: ['name', 'acct', 'cost', 'tasks', 'vendor', 'by', 'source', 'related', 'location', 'reason', 'origin', 'owned', 'check', 'chkby', 'kinds', 'availdue', 'workdue', 'noloc', 'noreason'], how: [] },
+  { title: 'All columns', line: 'Tap a column heading to read what it is.', keys: ['name', 'acct', 'cost', 'tasks', 'vendor', 'by', 'source', 'related', 'group', 'location', 'reason', 'origin', 'owned', 'check', 'chkby', 'kinds', 'availdue', 'workdue', 'noloc', 'noreason'], how: [] },
 ]
 const fix = (title: string, line: string, keys: string[]): EnginePage => ({ title, line, keys, how: [] })
 const BASE_CHIPS: EngineChip<Row>[] = [
@@ -123,6 +124,7 @@ export default function HubPropertiesList() {
   const [adding, setAdding] = useState(false)
   // One choice for the list, from the legend radios (only one is on at a time): everything, one kind of row, or one state.
   const [view, setView] = useState<'all' | 'prop' | 'exp' | 'rel' | StateKey>('all')
+  const [groupF, setGroupF] = useState('')   // a related group: only the expenses in it
   const kindF: 'all' | 'prop' | 'exp' | 'rel' = view === 'prop' || view === 'exp' || view === 'rel' ? view : 'all'   // properties, ordinary expenses, related expenses
   const stateF: StateKey | '' = view === 'all' || view === 'prop' || view === 'exp' || view === 'rel' ? '' : view   // a property state: only the properties in it
   // One legend radio. The text is its colour: blue property, green expense, yellow related; states in their dot colours.
@@ -163,11 +165,12 @@ export default function HubPropertiesList() {
   const relAcct = useMemo(() => new Set(all.filter(p => relatedIds.has(p.id)).map(p => (p.expense_description?.trim() || p.name).trim())), [all, relatedIds])
   const rowsRaw: Row[] = useMemo(() => {
     const both = [...propRowsRaw, ...xRowsRaw]
+    if (groupF) return both.filter(r => r.isExp && (r.group ?? '') === groupF)
     if (kindF === 'prop') return both.filter(r => propAccts.has((r.acct ?? '').trim()))
     if (kindF === 'exp') return both.filter(r => !propAccts.has((r.acct ?? '').trim()))
     if (kindF === 'rel') return both.filter(r => relAcct.has((r.acct ?? '').trim()))
     return both
-  }, [propRowsRaw, xRowsRaw, kindF, propAccts, relAcct])
+  }, [propRowsRaw, xRowsRaw, kindF, propAccts, relAcct, groupF])
   // The heading's fill. Yellow: an account with a property AND expenses marked Related (filed under it). Blue: properties only.
   // Green: ordinary expenses, with no property and no Related expense.
   // Read from ALL the data (not the rows a radio shows), so a heading keeps its colour when the list is filtered.
@@ -217,7 +220,7 @@ export default function HubPropertiesList() {
         showAll
         noFlagsColumn
         rowHeight={r => { if (r.isTotal) return 20; const lines = Math.max(1, Math.ceil(r.name.length / 26)); return lines > 1 ? lines * 13 + 4 : 19 }}   // compact: a single line is 19px; a long name takes only the lines it needs
-        leftCell={leftCell} cols={COLS} pages={grouped ? PAGES.map(pg => ({ ...pg, keys: pg.keys.filter(k => k !== 'acct') })) : PAGES} chips={chips} levelLabels={{ flag: 'FLAGS', state: 'STATE', origin: 'ORIGIN', type: 'TYPE', check: 'CHECKED FOR', exp: 'EXPENSES' }} totalOf={totalOf} titleExtra={<span className="flex shrink-0 items-center gap-1">{addBtn}</span>} chipTools={<span className="flex shrink-0 items-center gap-1">{rowBtn(!!acctF, acctF ? `Account: ${acctF.length > 14 ? acctF.slice(0, 13) + '…' : acctF}` : 'Accounts ▾', () => setAcctSheet(true))}{rowBtn(byAcct, byAcct ? 'Grouped by account ✓' : 'Group by account', () => setByAcct(v => !v))}{groupsBtn}</span>}
+        leftCell={leftCell} cols={COLS} pages={grouped ? PAGES.map(pg => ({ ...pg, keys: pg.keys.filter(k => k !== 'acct') })) : PAGES} chips={chips} levelLabels={{ flag: 'FLAGS', state: 'STATE', origin: 'ORIGIN', type: 'TYPE', check: 'CHECKED FOR', exp: 'EXPENSES' }} totalOf={totalOf} titleExtra={<span className="flex shrink-0 items-center gap-1">{addBtn}</span>} chipTools={<span className="flex shrink-0 items-center gap-1"><input list="prop-groups" value={groupF} onChange={e => setGroupF(e.target.value)} placeholder="Group…" aria-label="Filter by related group" className="h-6 w-28 rounded-full border border-gray-300 bg-white px-2 text-[11px] text-gray-900" /><datalist id="prop-groups">{Array.from(new Set(expRows.filter(e => e.related_group).map(e => e.related_group as string))).sort((x, y) => x.localeCompare(y, 'en', { sensitivity: 'base' })).map(g => <option key={g} value={g} />)}</datalist>{rowBtn(!!acctF, acctF ? `Account: ${acctF.length > 14 ? acctF.slice(0, 13) + '…' : acctF}` : 'Accounts ▾', () => setAcctSheet(true))}{rowBtn(byAcct, byAcct ? 'Grouped by account ✓' : 'Group by account', () => setByAcct(v => !v))}{groupsBtn}</span>}
         onRowClick={r => { if (r.isTotal && r.key.startsWith('g:')) setAcctEdit(r.acct ?? ''); else if (!r.isTotal && r.isExp && r.xraw) setEditingExp(r.xraw); else if (!r.isTotal && r.raw) setSel(r.raw) }}
         groupKey={grouped ? (r => (r.isTotal ? '' : (r.acct || '(no account)'))) : undefined}
         groupRow={grouped ? ((f, n) => ({ ...f, key: 'g:' + (f.acct || '(no account)'), isTotal: true, n, cost: null, raw: undefined })) : undefined}
