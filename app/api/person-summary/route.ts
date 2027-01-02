@@ -13,7 +13,8 @@ import { addDays, dayKey, CHECKLIST_START } from '@/lib/dailyChecksShared'
 // (and also get the team average beside each number). The figures for every staff member over one period are worked out together and kept for 20 minutes.
 const MAX_DAYS = 92
 const TTL = 20 * 60 * 1000
-const toMin = (t: unknown) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(t ?? '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null }
+// Times come as "7:40am" / "7:03pm" (staff times) or "07:40" (24 hour). Without the am or pm, 7:03pm read as 7:03am and the day counted as zero.
+const toMin = (t: unknown) => { const m = /^(\d{1,2}):(\d{2})\s*([ap]m)?/i.exec(String(t ?? '')); if (!m) return null; let h = Number(m[1]); const ap = m[3]?.toLowerCase(); if (ap === 'pm' && h < 12) h += 12; if (ap === 'am' && h === 12) h = 0; return h * 60 + Number(m[2]) }
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 // The database driver may hand back a date as a Date object or as text: both become 'YYYY-MM-DD', and a timestamp becomes 'HH:MM' (UTC), without ever throwing.
 const ymdOf = (v: unknown): string => { if (v instanceof Date) return Number.isNaN(v.getTime()) ? '' : v.toISOString().slice(0, 10); const t = String(v ?? ''); return /^\d{4}-\d{2}-\d{2}/.test(t) ? t.slice(0, 10) : (() => { const d = new Date(t); return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10) })() }

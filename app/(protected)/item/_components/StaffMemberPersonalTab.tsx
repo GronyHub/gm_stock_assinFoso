@@ -15,7 +15,7 @@ import dynamic from 'next/dynamic'
 const PersonRecord = dynamic(() => import('./TodayContent'), { ssr: false, loading: () => <p className="py-10 text-center text-xs text-gray-400">Loading…</p> })
 import { PayslipsTab } from '../../staff/StaffClient'
 
-export type TabKey = 'waiting' | 'done' | 'laws' | 'times' | 'violations' | 'payslips' | 'profile' | 'tasks' | 'dressCode' | 'meeting'
+export type TabKey = 'waiting' | 'done' | 'laws' | 'times' | 'violations' | 'payslips' | 'profile' | 'tasks' | 'dressCode' | 'meeting' | 'pin'
 
 const TABS: { key: TabKey; icon: string; label: string }[] = [
   { key: 'waiting', icon: '📋', label: 'Me' },
@@ -28,6 +28,7 @@ const TABS: { key: TabKey; icon: string; label: string }[] = [
   { key: 'tasks', icon: '✅', label: 'Tasks' },
   { key: 'dressCode', icon: '👕', label: 'Dress Code' },
   { key: 'meeting', icon: '🗣️', label: 'Meeting' },
+  { key: 'pin', icon: '🔑', label: 'PIN' },   // managers only, on another person (150: the owner Team page)
 ]
 
 export default function StaffMemberPersonalTab({
@@ -103,7 +104,7 @@ export default function StaffMemberPersonalTab({
     <div className="px-2 pt-2 space-y-2">
       {!hideTabs && <div className="flex items-start gap-1">
       <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto pb-0.5">
-        {TABS.filter(t => (isSelf || (t.key !== 'payslips' && t.key !== 'profile')) && (t.key !== 'violations' || isSelf || canManage) && (t.key !== 'waiting' || isSelf || mayView) && (t.key !== 'done' || isSelf || mayView) && (t.key !== 'laws' || isSelf || mayView)).map(t => (
+        {TABS.filter(t => (isSelf || (t.key !== 'payslips' && t.key !== 'profile')) && (t.key !== 'pin' || (!isSelf && canManage)) && (t.key !== 'violations' || isSelf || canManage) && (t.key !== 'waiting' || isSelf || mayView) && (t.key !== 'done' || isSelf || mayView) && (t.key !== 'laws' || isSelf || mayView)).map(t => (
           <button key={t.key} type="button" ref={el => { if (el && activeTab === t.key) el.scrollIntoView({ inline: 'center', block: 'nearest' }) }} onClick={() => setActiveTab(t.key)}
             className={`shrink-0 flex items-center gap-1 text-[12px] font-semibold px-2.5 py-1.5 rounded-lg transition whitespace-nowrap ${
               activeTab === t.key ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
@@ -137,6 +138,16 @@ export default function StaffMemberPersonalTab({
         {activeTab === 'payslips' && (isSelf || role === 'owner' || username.toLowerCase() === 'joe') && <div className="p-2"><PayslipsTab role={role} username={username} viewingStaff={staffName} /></div>}
         {activeTab === 'profile' && isSelf && <div className="p-2"><ProfileTab /></div>}
         {activeTab === 'tasks' && <div className="p-3"><TasksView /></div>}
+        {activeTab === 'pin' && !isSelf && canManage && (
+          <div className="space-y-2 p-3">
+            <p className="text-[13px] text-gray-600">If {staffName.charAt(0).toUpperCase() + staffName.slice(1)} has forgotten their PIN, reset it. They choose a new one the next time they open their account.</p>
+            <button type="button" onClick={async () => {
+              if (!confirm(`Reset ${staffName.charAt(0).toUpperCase() + staffName.slice(1)}'s PIN? They will choose a new one next time they open their account.`)) return
+              const r = await fetch('/api/profile-pin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'reset', username: staffName }) }).catch(() => null)
+              alert(r && r.ok ? 'The PIN is reset.' : 'Could not reset the PIN.')
+            }} className="w-full rounded-xl bg-amber-100 py-2.5 text-[14px] font-bold text-amber-900">🔑 Reset PIN</button>
+          </div>
+        )}
         {activeTab === 'dressCode' && <DressCodeFlagsPanel filterStaff={staffName} />}
         {activeTab === 'meeting' && (
           <div className="p-3"><StaffMeetingPanel staffRoster={staffRoster} routablePages={routablePages} filterStaff={staffName} /></div>
