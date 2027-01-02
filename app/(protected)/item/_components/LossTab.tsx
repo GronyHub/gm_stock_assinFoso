@@ -859,7 +859,7 @@ export function ItemDetail({ item, groups, allItems, currentAliases, currentMatc
                   <th className="py-0 border-b border-gray-400 text-center border-l border-gray-400 text-[12px]" title="Bought/received">BL</th>
                   <th className="py-0 border-b border-gray-400 text-center border-l border-gray-400 text-[12px]" title="Taken for internal use (credits singles below)">GMC</th>
                   <th className="py-0 border-b border-gray-400 text-center border-l border-gray-400 text-[12px]" title="Sold as whole packs to a real customer">WIC</th>
-                  <th className="py-0 border-b border-gray-400 text-center border-l border-gray-400" title="Running expected stock">EXP</th>
+                  <th className="py-0 border-b border-gray-400 text-center border-l border-gray-400" title="Running expected stock: the last count, plus bills since, minus sales since (from Bills and the Sales Log).">EXP</th>
                   <th className="py-0 border-b border-gray-400 text-center border-l border-gray-400"
                     title="Packs missing at count. Column total shown below the label.">
                     LOSS
@@ -896,7 +896,7 @@ export function ItemDetail({ item, groups, allItems, currentAliases, currentMatc
                   ))}
                   <th className="py-0 border-b border-gray-400 text-center border-l border-gray-400" title="Physical count">CNT</th>
                   <th className="py-0 border-b border-gray-400 text-center border-l border-gray-400" title="Total used across all services">USED</th>
-                  <th className="py-0 border-b border-gray-400 text-center border-l border-gray-400" title="Running expected stock">EXP</th>
+                  <th className="py-0 border-b border-gray-400 text-center border-l border-gray-400" title="Running expected stock: the last count, plus bills since, minus sales since (from Bills and the Sales Log).">EXP</th>
                   <th className="py-0 border-b border-gray-400 text-center border-l border-gray-400" title="Count loss/gain on singles">L/G</th>
                 </tr>
               </thead>
