@@ -33,6 +33,7 @@ export async function measured(measure: string, who: string, ws: string, ref?: n
       case 'sales_value': return Number((await sql`SELECT COALESCE(SUM(price * COALESCE(quantity, 1)), 0)::float AS n FROM live_sale_taps WHERE LOWER(staff_name) = ${who} AND NOT COALESCE(undone, false) AND tapped_at >= ${ws}::date AND tapped_at < (${we}::date + 1)`)[0]?.n ?? 0)
       case 'tasks_done': return n0(await sql`SELECT COUNT(*)::int AS n FROM daily_check_events WHERE LOWER(recorded_by) = ${who} AND day >= ${ws} AND day <= ${we} AND value <> 'Not done' AND COALESCE(extra->>'confirm', '') <> 'rejected'`)
       case 'customers_added': return n0(await sql`SELECT COUNT(*)::int AS n FROM customers WHERE LOWER(added_by) = ${who} AND created_at >= ${ws}::date AND created_at < (${we}::date + 1)`)
+      case 'photos_added': return n0(await sql`SELECT COUNT(DISTINCT details)::int AS n FROM activity_logs WHERE action = 'added item photo' AND LOWER(staff_name) = ${who} AND created_at >= ${ws}::date AND created_at < (${we}::date + 1)`)
       case 'bills_recorded': return n0(await sql`SELECT COUNT(*)::int AS n FROM bills WHERE LOWER(entered_by) = ${who} AND bill_date >= ${ws}::date AND bill_date <= ${we}::date`)
       case 'expenses_recorded': return n0(await sql`SELECT COUNT(*)::int AS n FROM expenses WHERE LOWER(entered_by) = ${who} AND expense_date >= ${ws}::date AND expense_date <= ${we}::date`)
       case 'flags_fixed': {
@@ -52,7 +53,7 @@ export async function measured(measure: string, who: string, ws: string, ref?: n
 // CATCH-UP PAID FIRST. For a target under the catch-up rule (setting catchup_laws), what a person still owed from the week before `ws` is paid out of this week's work
 // first, so the same counts never clear last week's debt AND count toward this week's target (James, 14 Dec 2026: 31 counts cleared 30 owed and also showed 31 of 30).
 // The WhatsApp share is worked out again for its own week, so it never carries over. A week the owner unlocked for that person carries nothing.
-const CARRY = new Set(['counts', 'sales_count', 'tasks_done', 'customers_added', 'bills_recorded', 'expenses_recorded', 'jobs_done'])
+const CARRY = new Set(['counts', 'sales_count', 'tasks_done', 'customers_added', 'bills_recorded', 'expenses_recorded', 'jobs_done', 'photos_added'])
 export async function carriedDebt(l: Law, measure: string, who: string, ws: string): Promise<number> {
   if (!CARRY.has(measure)) return 0
   const laws = await getSetting<number[]>('catchup_laws', [])

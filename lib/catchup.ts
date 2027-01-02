@@ -8,7 +8,7 @@ import { isManagerName } from '@/lib/signers'
 // and there are two shop settings: whether a locked person can clock in at all, and the unlock the owner can give one person for the week. Managers are never locked.
 // How much is left: last week's target (scaled for the days that person worked) minus what they did. Work done in the new week counts toward it, except for the WhatsApp share,
 // which is worked out again for last week itself (a message sent late still counts for the week of the sale).
-const SUPPORTED = new Set(['counts', 'sales_count', 'whatsapp_pct', 'tasks_done', 'customers_added', 'bills_recorded', 'expenses_recorded', 'jobs_done'])
+const SUPPORTED = new Set(['counts', 'sales_count', 'whatsapp_pct', 'tasks_done', 'customers_added', 'bills_recorded', 'expenses_recorded', 'jobs_done', 'photos_added'])
 export type Debt = { lawId: number; label: string; unit: string; left: number; href?: string }
 const cache = new Map<string, { at: number; data: Debt[] }>()
 

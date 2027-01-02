@@ -6,6 +6,7 @@ export const TARGET_MEASURES: { key: string; label: string; unit: string; href?:
   { key: 'whatsapp_pct', label: 'Share of the person\'s own goods sales (Monday to Sunday) sent to the customer on WhatsApp (%)', unit: '%', href: '/item?mode=log' },
   { key: 'sales_value', label: 'Sales value recorded (₵)', unit: '₵' },
   { key: 'tasks_done', label: 'Checklist tasks done', unit: 'tasks', href: '/todo' },
+  { key: 'photos_added', label: 'Different items given a photo (No photo fix, counted each week)', unit: 'items' },
   { key: 'customers_added', label: 'Customers registered', unit: 'customers', href: '/customers' },
   { key: 'bills_recorded', label: 'Bills recorded', unit: 'bills' },
   { key: 'expenses_recorded', label: 'Expenses recorded', unit: 'expenses' },
