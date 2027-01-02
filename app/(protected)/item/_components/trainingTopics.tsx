@@ -87,6 +87,30 @@ export const TOPICS: Topic[] = [
     ),
   },
   {
+    id: 'onboard-staff',
+    title: 'How do I onboard a new or returning staff member?',
+    group: 'Team onboarding',
+    keywords: 'onboard onboarding new staff starter induction first shift rehire returning joined hire contract course clock in checklist',
+    body: (
+      <div className="space-y-3">
+        <p className="text-sm text-gray-700">Everyone follows the same path. Joe or the owner does the steps; the new person does their own acceptance and quizzes. Work through the steps in order before the first shift.</p>
+        <ol className="space-y-2 text-sm text-gray-700 list-decimal list-inside">
+          <li><strong>Add the person</strong> to the staff list and their Positions. A new person must be in the list before they appear on Me, shares and targets.</li>
+          <li><strong>Start the Starter checklist.</strong> Open the person from Team, then their Profile (the HR record). Tap <em>Start the Starter checklist</em>. This creates the induction list (shop tour and safety, clocking in, dress code, company laws, selling, cash, customer care, machines, prices, penalty points, contract, ID and guarantor) and enrols the person.</li>
+          <li><strong>Choose the first-shift items.</strong> In the same Profile, open <em>Choose the first-shift items</em>. Items ticked there must be done before the person can clock in. The defaults are shop tour and safety, clocking in, dress code, company laws, signed contract, and copy of ID and guarantor.</li>
+          <li><strong>Contract and ID.</strong> Team, then Contract, to read the conditions of service and send the contract. Record the ID and guarantor copy and any expiry dates under <em>ID and contract dates</em>.</li>
+          <li><strong>Walk through the course.</strong> Training, then Session. For each topic, teach it and tick <em>Taught</em>, then have the person do it and tick <em>Practised</em>.</li>
+          <li><strong>Read the rules and pass the quizzes.</strong> Rules lists the company laws; each category has a quiz. Results are kept for each person.</li>
+          <li><strong>Set skill levels.</strong> In Training records, set each skill from not yet, to learning, to can do it, to can teach it.</li>
+          <li><strong>Tick the induction items</strong> as each is done. The Starter line shows what is still missing.</li>
+        </ol>
+        <Callout kind="warn">Clock-in is held until every first-shift item is ticked. The owner and managers are never held. Only people enrolled in the Starter checklist are held, so existing staff are not affected.</Callout>
+        <p className="text-sm text-gray-700"><strong>Returning staff:</strong> the same steps. If their old induction list is still there, check it first. Any item still unticked will hold their clock-in, so tick what they have already done, or take an item off the first-shift list if it no longer applies.</p>
+        <Callout>Not built yet: a written responsibilities and dos and don&apos;ts page for each role, and one list showing every person&apos;s starter progress. Until then, Joe checks each person&apos;s HR record.</Callout>
+      </div>
+    ),
+  },
+  {
     id: 'biz-pane',
     title: "What's inside Biz?",
     group: 'Getting Started',

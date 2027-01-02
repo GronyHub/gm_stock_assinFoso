@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { TOPICS } from '../item/_components/trainingTopics'
 import { MOVED_TOPIC_IDS } from '@/lib/lawAreas'
 
-const OWNER_GROUPS = new Set(['Development Setup', 'Troubleshooting', 'Hosting & Infrastructure', 'Design with Claude AI'])
+const OWNER_GROUPS = new Set(['Development Setup', 'Troubleshooting', 'Hosting & Infrastructure', 'Design with Claude AI', 'Team onboarding'])
 const OWNER_IDS = new Set(['bills-tab'])
 export const isOwnerTopic = (t: { id: string; group: string }) => OWNER_GROUPS.has(t.group) || OWNER_IDS.has(t.id)
 
