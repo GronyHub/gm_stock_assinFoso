@@ -14,6 +14,8 @@ type Row = {
 const isPo = (r: Row) => r.kind === 'po'
 const flag = (on: boolean | undefined, tone = 'text-red-600') => (on ? <span className={`font-bold ${tone}`}>⚠</span> : dash)
 const today = () => new Date().toISOString().slice(0, 10)
+// Where a calculated column comes from (201, 2 Jan 2027): the owner holds the header to read it.
+const ORIGIN_SHORT = { made: 'Ordered minus got, line by line. Nothing is typed in: it changes when a delivery is entered.', links: [] as { label: string; go: () => void }[] }
 const COLS: Record<string, EngineCol<Row>> = {
   value: { label: 'Value', w: 70, tip: 'Quantity ordered times price', render: r => <span className={isPo(r) ? 'font-semibold text-blue-700' : 'text-gray-700'}>{isPo(r) ? c0(r.value) : c2(r.value)}</span>, sort: r => r.value },
   ordered: { label: 'Ordered', w: 58, tip: 'Order date', render: r => (isPo(r) ? <span className="text-gray-700">{dShort(r.ordered)}</span> : null), sort: r => (isPo(r) ? r.ordered ?? null : null) },
@@ -22,7 +24,7 @@ const COLS: Record<string, EngineCol<Row>> = {
   lines: { label: 'Lines', w: 46, tip: 'How many items are ordered', render: r => (isPo(r) ? <span className="text-gray-700">{r.lines}</span> : null) },
   qo: { label: 'Ordered', w: 56, tip: 'Quantity ordered', render: r => <span className="text-gray-800">{r.qo}</span>, sort: r => r.qo },
   qr: { label: 'Got', w: 48, tip: 'Quantity received', render: r => <span className={r.qr >= r.qo ? 'text-green-700' : 'text-gray-800'}>{r.qr}</span>, sort: r => r.qr },
-  left: { label: 'Short', w: 52, tip: 'Still to arrive', render: r => (r.qo - r.qr > 0 ? <span className="font-bold text-orange-600">{r.qo - r.qr}</span> : dash), sort: r => r.qo - r.qr },
+  left: { label: 'Short', w: 52, tip: 'Still to arrive', origin: ORIGIN_SHORT, render: r => (r.qo - r.qr > 0 ? <span className="font-bold text-orange-600">{r.qo - r.qr}</span> : dash), sort: r => r.qo - r.qr },
   overdue: { label: 'Late', w: 46, tip: 'Fix task: past its expected date and not complete', render: r => (isPo(r) ? flag(r.overdue) : null) },
   short: { label: 'Short', w: 50, tip: 'Fix task: not everything has arrived', render: r => (isPo(r) ? flag(r.short, 'text-orange-600') : null) },
   novendor: { label: 'Vendor', w: 52, tip: 'Fix task: no vendor on the order', render: r => (isPo(r) ? flag(r.noVendor) : null) },

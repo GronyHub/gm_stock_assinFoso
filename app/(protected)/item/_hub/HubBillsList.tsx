@@ -26,8 +26,11 @@ const isTop = (r: Row) => r.kind === 'bill' || r.kind === 'order'   // a parent 
 const isLine = (r: Row) => r.kind === 'line' || r.kind === 'oline'
 const today = () => new Date().toISOString().slice(0, 10)
 const flag = (on: boolean | undefined, tone = 'text-red-600') => (on ? <span className={`font-bold ${tone}`}>⚠</span> : dash)
+// Where a calculated column comes from (201, 2 Jan 2027): the owner holds the header to read it.
+const ORIGIN_SHORT = { made: 'Ordered minus got, line by line. Nothing is typed in: it changes when a delivery is entered.', links: [] as { label: string; go: () => void }[] }
+const ORIGIN_TOTAL = { made: 'Worked out, not typed: an order is quantity ordered times price; a bill is the sum of its lines; a line is quantity times price.', links: [] as { label: string; go: () => void }[] }
 const COLS: Record<string, EngineCol<Row>> = {
-  total: { label: 'Total', w: 70, tip: 'A bill: its total. An order: its value (quantity ordered times price). A line: quantity times price.', render: r => <span className={isTop(r) ? 'font-semibold text-blue-700' : 'text-gray-700'}>{isTop(r) ? c0(r.total) : c2(r.total)}</span>, sort: r => r.total },
+  total: { label: 'Total', w: 70, tip: 'A bill: its total. An order: its value (quantity ordered times price). A line: quantity times price.', origin: ORIGIN_TOTAL, render: r => <span className={isTop(r) ? 'font-semibold text-blue-700' : 'text-gray-700'}>{isTop(r) ? c0(r.total) : c2(r.total)}</span>, sort: r => r.total },
   date: { label: 'Date / Ordered', w: 70, names: ['Date', 'Ordered'], tip: 'A bill: the bill date. An order: the date it was ordered.', render: r => (isTop(r) ? <span className="text-gray-700">{dShort(r.date)}</span> : null), sort: r => (isTop(r) ? r.date : null) },
   lines: { label: 'Lines', w: 48, tip: 'How many items are on the bill or order', render: r => (isTop(r) ? (r.lineCount ? <span className="text-gray-700">{r.lineCount}</span> : <span className="text-red-600">0</span>) : null), sort: r => (isTop(r) ? r.lineCount ?? 0 : null) },
   status: { align: 'left', label: 'Status', w: 62, tip: 'Open, paid and so on', render: r => (isTop(r) ? <span className="text-gray-600">{r.status || '—'}</span> : null) },
@@ -36,7 +39,7 @@ const COLS: Record<string, EngineCol<Row>> = {
   expected: { label: 'Expected', w: 62, tip: 'An order: when it should arrive (red when late)', render: r => (isOrder(r) ? (r.expected ? <span className={r.overdue ? 'font-bold text-red-600' : 'text-gray-700'}>{dShort(r.expected)}</span> : dash) : null), sort: r => (isOrder(r) ? r.expected ?? null : null) },
   qo: { label: 'Ordered', w: 58, tip: 'Quantity ordered', render: r => (isOrder(r) || r.kind === 'oline' ? <span className="text-gray-800">{r.qo}</span> : null), sort: r => (isOrder(r) || r.kind === 'oline' ? r.qo ?? 0 : null) },
   qr: { label: 'Got', w: 48, tip: 'Quantity received', render: r => (isOrder(r) || r.kind === 'oline' ? <span className={(r.qr ?? 0) >= (r.qo ?? 0) ? 'text-green-700' : 'text-gray-800'}>{r.qr}</span> : null), sort: r => (isOrder(r) || r.kind === 'oline' ? r.qr ?? 0 : null) },
-  left: { label: 'Short', w: 52, tip: 'Still to arrive', render: r => (isOrder(r) || r.kind === 'oline' ? ((r.qo ?? 0) - (r.qr ?? 0) > 0 ? <span className="font-bold text-orange-600">{(r.qo ?? 0) - (r.qr ?? 0)}</span> : dash) : null), sort: r => (isOrder(r) || r.kind === 'oline' ? (r.qo ?? 0) - (r.qr ?? 0) : null) },
+  left: { label: 'Short', w: 52, tip: 'Still to arrive', origin: ORIGIN_SHORT, render: r => (isOrder(r) || r.kind === 'oline' ? ((r.qo ?? 0) - (r.qr ?? 0) > 0 ? <span className="font-bold text-orange-600">{(r.qo ?? 0) - (r.qr ?? 0)}</span> : dash) : null), sort: r => (isOrder(r) || r.kind === 'oline' ? (r.qo ?? 0) - (r.qr ?? 0) : null) },
   qty: { label: 'Qty', w: 48, tip: 'Quantity bought (or ordered)', render: r => (r.kind === 'line' || r.kind === 'oline' ? (r.qty != null ? <span className="text-gray-800">{r.qty}</span> : dash) : null) },
   price: { label: 'Unit price', w: 62, tip: 'Price per unit', render: r => (r.kind === 'line' || r.kind === 'oline' ? (r.price != null ? <span className="text-blue-700">{c2(r.price)}</span> : dash) : null) },
   novendor: { label: 'Vendor', w: 52, tip: 'Fix task: no vendor recorded', render: r => (isTop(r) ? (r.noVendor ? <span className="font-bold text-red-600">⚠</span> : dash) : null) },
