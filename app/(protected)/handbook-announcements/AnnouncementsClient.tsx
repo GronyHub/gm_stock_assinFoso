@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
+import NoticeBoard from './NoticeBoard'
 
 type Task = { id: number; title: string; notes?: string | null; due_date?: string | null; submenu?: string | null; done: boolean; created_by?: string | null; created_at: string; assigned_to?: string | null; completed_by?: string | null; task_type?: string | null }
 
@@ -24,6 +25,7 @@ export default function AnnouncementsClient() {
         <a href="/item" className="text-sm text-gray-500">&larr; Back to app</a>
         <h1 className="ml-2 mr-auto text-xl font-bold text-[#14213D]">Tasks &amp; notices</h1>
       </div>
+      <NoticeBoard />
       <p className="mb-2 text-xs text-gray-500">Everything saved as an announcement: tasks and notices saved in the app, grouped by where they were written.</p>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search" className="min-w-0 flex-1 rounded-xl border border-gray-300 p-2 text-sm" />
