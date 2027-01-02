@@ -120,17 +120,9 @@ export default function MyDayClient({ onNavigate, forName = '', lens = 'todo', t
       {items === null && (
         <div className="space-y-1 px-1 py-2" aria-label="Loading the tasks">{[0, 1, 2, 3, 4, 5, 6].map(i => <div key={i} className="h-6 animate-pulse rounded bg-gray-100" style={{ width: `${96 - (i % 3) * 9}%` }} />)}<p className="pt-1 text-center text-[12px] text-gray-400">Loading the tasks…</p></div>)}
       {items && !shown.length && <p className="rounded-xl bg-green-50 p-3 text-sm font-bold text-green-800">✅ {team || lens === 'notdone' ? 'Nothing is overdue.' : `Nothing is waiting${everyone ? ' for anyone' : who ? ` for ${name}` : ' for you'}.`}</p>}
-      {density === 'full' ? (items === null ? null :
+      {(items === null ? null :
         <TaskEngineList tools={<>{extraTools}{who && (lens === 'notdone' ? shown.length > 0 : true) && <button type="button" onClick={() => void remind()} title={`Remind ${name}`} aria-label={`Remind ${name}`} className="chip-xs flex h-5 shrink-0 items-center rounded-full border border-white/50 px-1 text-[10px]">🔔<span className="hidden sm:inline"> Remind {name}</span></button>}<button type="button" onClick={() => void load()} title="Refresh" aria-label="Refresh" className="chip-xs flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white/50 p-0 text-[10px]">↻<span className="hidden sm:inline"> Refresh</span></button></>} persistKey={`tlist-${everyone ? 'team' : who || 'me'}`} hideWho={everyone ? false : !!who || !team} emptyText="Nothing waiting." bands={everyone} onChanged={() => void load()} rows={listed.map(i => ({ ...lineOf({ how: howOfItem(i), col: columnOfItem(i), act: actOf(i), lawHref: i.lawId ? `/laws?law=${i.lawId}&embed=1` : undefined, editHref: boss && i.lawId ? `/laws?law=${i.lawId}` : undefined, key: i.key, time: i.time ?? (i.state ? '' : TAG[i.urgency]), title: i.title, who: i.who, type: i.type, category: i.category, page: i.page, detail: i.detail, count: i.count,
             mark: i.state === 'done' ? 'done' : i.state === 'not' ? 'no' : isOver(i) ? 'miss' : undefined, onOpen: canTap(i) ? () => go(i) : undefined }), also: i.also?.join(', ') }))} />
-      ) : (
-      <div className={tileGrid(density)}>
-        {shown.map(i => (
-          <TaskTile key={i.key} density={density} icon={i.icon} time={i.time ?? (i.state ? undefined : TAG[i.urgency])} title={i.title} detail={i.detail} who={i.who} category={i.category} type={i.type} badge={i.count}
-            mark={i.state === 'done' ? 'done' : i.state === 'not' ? 'no' : isOver(i) ? 'miss' : undefined}
-            tone={i.state === 'done' ? 'border-green-400 bg-green-50' : i.state === 'not' ? 'border-gray-300 bg-gray-100' : i.urgency === 'now' ? 'border-red-300 bg-red-50' : i.urgency === 'soon' ? 'border-amber-300 bg-amber-50' : 'border-gray-200 bg-white'}
-            onClick={canTap(i) ? () => go(i) : undefined} />))}
-      </div>
       )}
     </div>
   )
