@@ -65,7 +65,7 @@ const COLS: Record<string, EngineCol<Row>> = {
   dos: { align: 'left', label: 'Do', w: 200, tip: 'What to do', render: r => <span className="block truncate text-gray-700">{r.dos.replace(/\n+/g, ' · ') || '—'}</span> },
   donts: { align: 'left', label: "Don't", w: 200, tip: 'What not to do', render: r => <span className="block truncate text-gray-700">{r.donts.replace(/\n+/g, ' · ') || '—'}</span> },
   topic: { align: 'left', label: 'Topic', w: 96, tip: 'The topic (page) the task belongs to', render: r => <span className="block truncate font-semibold text-indigo-700">{r.topic}</span>, sort: r => r.topic },
-  sub: { align: 'left', label: 'Topic', w: 110, tip: 'The topic the task belongs to', render: r => <span className="block truncate text-gray-600">{r.sub || '—'}</span> },
+  sub: { align: 'left', label: 'Sub-topic', w: 110, tip: 'The sub-topic the task belongs to (under the topic page)', render: r => <span className="block truncate text-gray-600">{r.sub || '—'}</span> },
 }
 // The law columns are blank on a channel's own row, and the channel columns are blank on a law's row.
 const isLaw = (r: Row) => !r.kind || r.kind === 'law'
