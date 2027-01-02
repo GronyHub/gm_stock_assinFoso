@@ -4,7 +4,7 @@ import { snooze } from '@/lib/snooze'
 import { useEffect, useState } from 'react'
 import { useFeatures } from '@/lib/useFeatures'
 
-type Item = { id: number; code: string | null; title: string | null; violation: string; message?: string; confirm?: 'tick' | 'ok' | 'sign'; place?: 'popup' | 'banner'; snooze?: boolean }
+type Item = { aloud?: boolean; id: number; code: string | null; title: string | null; violation: string; message?: string; confirm?: 'tick' | 'ok' | 'sign'; place?: 'popup' | 'banner'; snooze?: boolean }
 const SNOOZE = 'lawReminderSnoozeUntil'
 // The laws must be confirmed before the day ends (the app checks at 19:25), so a snooze never runs past 19:15 Ghana time (UTC).
 const LAST_MIN = 19 * 60 + 15
@@ -14,10 +14,15 @@ const snoozeChoices = () => { const d = new Date(), now = d.getUTCHours() * 60 +
 // of the day. The laws are statutory (nobody signs them): this is the moment they apply, and the tick only says they were read.
 export default function LawReminder() {
   const features = useFeatures()   // Settings > Switches
-  const [data, setData] = useState<{ stage: 'login' | 'first_sale' | 'midday' | 'time'; laws: Item[] } | null>(null)
+  const [data, setData] = useState<{ stage: 'login' | 'first_sale' | 'midday' | 'time' | 'overdue'; laws: Item[] } | null>(null)
   const [agree, setAgree] = useState(false)
   const [busy, setBusy] = useState(false)
   const [signed, setSigned] = useState('')
+  // Read aloud (2 Jan 2027): a reminder the owner set to be read aloud is spoken when it shows.
+  useEffect(() => {
+    if (!data || typeof window === 'undefined' || !('speechSynthesis' in window)) return
+    for (const l of data.laws) if (l.aloud) window.speechSynthesis.speak(new SpeechSynthesisUtterance(`${l.title ?? ''}. ${l.violation ?? ''}`.trim()))
+  }, [data])
   useEffect(() => {
     if (window.location.pathname.startsWith('/login')) return
     let live = true
@@ -43,7 +48,7 @@ export default function LawReminder() {
   const canGo = (!needTick || agree) && (!needSign || signed.trim().length >= 2)
   const canSnooze = data.laws.every(l => l.snooze !== false)
   const banner = data.laws.every(l => l.place === 'banner')
-  const heading = data.stage === 'login' ? '☀️ Before you start work' : data.stage === 'midday' ? '🕐 Reminder again' : data.stage === 'time' ? '⏰ Reminder' : '🛒 After your first sale'
+  const heading = data.stage === 'login' ? '☀️ Before you start work' : data.stage === 'midday' ? '🕐 Reminder again' : data.stage === 'time' ? '⏰ Reminder' : data.stage === 'overdue' ? '⚠️ Overdue' : '🛒 After your first sale'
   const rows = data.laws.map(l => (<li key={l.id} className="rounded-xl bg-gray-50 p-2 text-sm"><b className="text-[#14213D]">{l.code} {l.title}</b>{l.message && <span className="block text-[13px] text-gray-900">{l.message}</span>}{l.violation && <span className="block text-[12px] text-red-700">A violation is: {l.violation}</span>}</li>))
   const tickBox = needTick && <label className={`flex cursor-pointer items-start gap-2 rounded-xl border-2 p-2 ${agree ? 'border-green-500 bg-green-50' : 'border-gray-300'}`}><input type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} className="mt-0.5 h-5 w-5" /><span className="text-sm font-bold text-gray-900">I have read these tasks and rules.</span></label>
   const signBox = needSign && <input value={signed} onChange={e => setSigned(e.target.value)} placeholder="Type your name to confirm" className="w-full rounded-xl border-2 border-gray-300 px-3 py-2 text-sm" />

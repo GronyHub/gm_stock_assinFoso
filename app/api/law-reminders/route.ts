@@ -12,7 +12,7 @@ import { isOwnerLevel } from '@/lib/roles'
 import { NextRequest } from 'next/server'
 
 // Per-task reminder options (setting reminder_cfg, keyed by the task's number). Everything has a default, so a task with none behaves as before.
-export type ReminderCfg = { at?: string; repeat?: 'none' | 'midday' | 'every'; repeatAt?: string; every?: number; confirm?: 'tick' | 'ok' | 'sign'; place?: 'popup' | 'banner'; snooze?: boolean; message?: string; showPenalty?: boolean; days?: string[]; until?: string; who?: 'audience' | 'staff' }
+export type ReminderCfg = { aloud?: boolean; at?: string; repeat?: 'none' | 'midday' | 'every'; repeatAt?: string; every?: number; confirm?: 'tick' | 'ok' | 'sign'; place?: 'popup' | 'banner'; snooze?: boolean; message?: string; showPenalty?: boolean; days?: string[]; until?: string; who?: 'audience' | 'staff' }
 const hm = (t: string | undefined, d: number) => { const m = /^(\d{1,2}):(\d{2})$/.exec(t ?? ''); return m ? Number(m[1]) * 60 + Number(m[2]) : d }
 const DAY3 = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
 
@@ -55,7 +55,7 @@ export async function GET(req: NextRequest) {
     const laws = all.filter(l => { const c = cfgAll[String(l.id)] ?? {}; if (c.days?.length && !c.days.includes(dow)) return false; if (c.who === 'staff' && mgr) return false; return nowMin() <= hm(c.until, 24 * 60) })
     const done = new Set((await sql`SELECT law_id FROM law_reminder_confirms WHERE day = ${day} AND staff = ${me}`).map(r => Number(r.law_id)))
     const reps = new Map((await sql`SELECT law_id, confirmed_at FROM law_reminder_repeats WHERE day = ${day} AND staff = ${me}`).map(r => [Number(r.law_id), new Date(r.confirmed_at as string).getTime()]))
-    const item = (l: Record<string, any>) => { const c = cfgAll[String(l.id)] ?? {}; return { id: Number(l.id), code: l.code, title: l.title, violation: c.showPenalty === false ? '' : (parseViolations(l.violations as never)[0]?.text ?? ''), message: c.message ?? '', confirm: c.confirm ?? 'tick', place: c.place ?? 'popup', snooze: c.snooze !== false } }
+    const item = (l: Record<string, any>) => { const c = cfgAll[String(l.id)] ?? {}; return { id: Number(l.id), code: l.code, title: l.title, violation: c.showPenalty === false ? '' : (parseViolations(l.violations as never)[0]?.text ?? ''), message: c.message ?? '', confirm: c.confirm ?? 'tick', place: c.place ?? 'popup', snooze: c.snooze !== false, aloud: c.aloud === true } }
     const pick = (st: string) => laws.filter(l => l.reminder === st && !done.has(Number(l.id))).map(item)
     const login = pick('login')
     if (login.length) return success({ stage: 'login', laws: login })
@@ -65,6 +65,14 @@ export async function GET(req: NextRequest) {
     // At a set time of day (the shop clock is UTC), once, from that minute.
     const timed = laws.filter(l => l.reminder === 'time' && !done.has(Number(l.id)) && nowMin() >= hm(cfgAll[String(l.id)]?.at, 8 * 60)).map(item)
     if (timed.length) return success({ stage: 'time', laws: timed })
+    // Overdue (2 Jan 2027): a task set to 'when overdue' shows once it is late for me (the duty list marks a task late 15 minutes after it is due).
+    const overdueLaws = laws.filter(l => l.reminder === 'overdue' && !done.has(Number(l.id)))
+    if (overdueLaws.length) {
+      const { dutiesForDate } = await import('@/lib/duties')
+      const late = new Set((await dutiesForDate(day)).filter(d => d.state === 'late' && d.lawId != null && String(d.owner ?? '').toLowerCase() === me).map(d => Number(d.lawId)))
+      const hit = overdueLaws.filter(l => late.has(Number(l.id))).map(item)
+      if (hit.length) return success({ stage: 'overdue', laws: hit })
+    }
     // Repeats: once more at mid-day (default 13:30), or every N minutes, for anyone who has started work (sold, or for time reminders simply been on today).
     const again = laws.filter(l => {
       const c = cfgAll[String(l.id)] ?? {}
