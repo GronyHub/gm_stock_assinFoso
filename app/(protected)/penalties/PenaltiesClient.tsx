@@ -90,17 +90,20 @@ export default function PenaltiesClient({ isOwner }: { isOwner: boolean }) {
           const costs = (e: Entry) => e.points !== 0 && e.counted
           const why = (e: Entry) => e.points === 0 ? (e.source === 'backdate' ? 'counts towards a point (every 5th costs 1)' : 'recorded, no point') : !e.counted ? (counting ? 'warning, no point' : 'pilot, before points started counting') : ''
           const row = (e: Entry) => (
-            <div key={e.id} className={`flex items-start gap-2 rounded-lg px-2 py-1.5 text-xs ${!live(e) ? 'bg-gray-100 text-gray-400 line-through' : e.points < 0 ? 'bg-green-50' : costs(e) ? 'bg-red-50' : 'bg-gray-50'}`}>
-              <span className="min-w-0 flex-1"><b>{cap(e.staff)}</b> · {e.points > 0 ? `+${e.points}` : e.points} · {dlabel(e.day)} · {e.reason}{!costs(e) && why(e) ? <i className="text-gray-500"> ({why(e)})</i> : null}{e.status === 'pending' ? ' (pending)' : ''}</span>
-              {(e.status === 'active') && e.kind === 'violation' && e.points !== 0 && <button type="button" onClick={() => { if (confirm('Take this point back?')) void call(`/api/penalties/${e.id}`, { method: 'PATCH', headers: json, body: JSON.stringify({ action: 'reverse' }) }, 'Point reversed') }} className="shrink-0 font-bold text-red-700 underline">Reverse</button>}
-            </div>)
+            <tr key={e.id} className={`text-xs align-top ${!live(e) ? 'bg-gray-100 text-gray-400 line-through' : e.points < 0 ? 'bg-green-50' : costs(e) ? 'bg-red-50' : 'bg-gray-50'}`}>
+              <td className="px-2 py-1.5 font-bold text-gray-900 whitespace-nowrap">{cap(e.staff)}</td>
+              <td className="px-1 py-1.5 text-right font-semibold tabular-nums whitespace-nowrap">{e.points > 0 ? `+${e.points}` : e.points}</td>
+              <td className="px-1 py-1.5 whitespace-nowrap">{dlabel(e.day)}</td>
+              <td className="px-1 py-1.5">{e.reason}{!costs(e) && why(e) ? <i className="text-gray-500"> ({why(e)})</i> : null}{e.status === 'pending' ? ' (pending)' : ''}</td>
+              <td className="px-1 py-1.5 text-right whitespace-nowrap">{(e.status === 'active') && e.kind === 'violation' && e.points !== 0 && <button type="button" onClick={() => { if (confirm('Take this point back?')) void call(`/api/penalties/${e.id}`, { method: 'PATCH', headers: json, body: JSON.stringify({ action: 'reverse' }) }, 'Point reversed') }} className="shrink-0 font-bold text-red-700 underline">Reverse</button>}</td>
+            </tr>)
           const a = d.recent.filter(costs), b = d.recent.filter(e => !costs(e))
           return (<>
             <p className="mb-1 text-xs font-extrabold uppercase text-[#14213D]">Penalty points that count ({a.length})</p>
-            <div className="mb-4 space-y-1">{a.map(row)}{a.length === 0 && <p className="text-sm text-gray-400">None yet.</p>}</div>
+            <div className="mb-4"><table className="w-full table-fixed border-collapse text-xs"><colgroup><col className="w-[4.5rem]" /><col className="w-[2.8rem]" /><col className="w-[3.4rem]" /><col /><col className="w-[3.8rem]" /></colgroup><thead><tr className="bg-gray-100 text-[9px] font-extrabold uppercase tracking-wide text-gray-500"><th className="text-left px-2 py-1">Who</th><th className="text-right px-1 py-1">Pts</th><th className="text-left px-1 py-1">Day</th><th className="text-left px-1 py-1">What</th><th className="px-1 py-1" /></tr></thead><tbody>{a.map(row)}</tbody></table>{a.length === 0 && <p className="text-sm text-gray-400">None yet.</p>}</div>
             <p className="mb-1 text-xs font-extrabold uppercase text-[#14213D]">Recorded without points ({b.length})</p>
             <p className="mb-1 text-[12px] text-gray-500">On record, but they add nothing to the total: ones that count towards a later point, and pilot or warning ones from before points started counting.</p>
-            <div className="space-y-1">{b.map(row)}{b.length === 0 && <p className="text-sm text-gray-400">None yet.</p>}</div>
+            <div><table className="w-full table-fixed border-collapse text-xs"><colgroup><col className="w-[4.5rem]" /><col className="w-[2.8rem]" /><col className="w-[3.4rem]" /><col /><col className="w-[3.8rem]" /></colgroup><thead><tr className="bg-gray-100 text-[9px] font-extrabold uppercase tracking-wide text-gray-500"><th className="text-left px-2 py-1">Who</th><th className="text-right px-1 py-1">Pts</th><th className="text-left px-1 py-1">Day</th><th className="text-left px-1 py-1">What</th><th className="px-1 py-1" /></tr></thead><tbody>{b.map(row)}</tbody></table>{b.length === 0 && <p className="text-sm text-gray-400">None yet.</p>}</div>
           </>)
         })()}
       </>)}
