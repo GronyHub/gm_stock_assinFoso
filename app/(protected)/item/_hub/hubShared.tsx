@@ -1,6 +1,6 @@
 'use client'
 import { Component, type ReactNode, type CSSProperties } from 'react'
-import { ACTIVE_STAFF_ORDERED, staffLabel } from '@/lib/staffList'
+import { ACTIVE_STAFF_ORDERED, staffLabel, onStaffChange } from '@/lib/staffList'
 import { trimZeros } from '@/lib/fmtNumber'
 import type { GmcOpenOverage } from '@/lib/gmcStock'
 import type { Attachment } from '../_components/attachmentsShared'
@@ -145,6 +145,8 @@ export const LeastPurchasedChart = dynamic(() => import('../_components/LeastPur
 // own page is built from this same roster (see StaffClient.tsx's own STAFF/
 // ALL_STAFF_NAMES constants, which this must stay in sync with).
 export const STAFF_ROSTER = ACTIVE_STAFF_ORDERED.map(staffLabel)
+// Kept in step with the owner's staff list (139): changed in place when it changes.
+onStaffChange(() => { STAFF_ROSTER.splice(0, STAFF_ROSTER.length, ...ACTIVE_STAFF_ORDERED.map(staffLabel)) })
  // the active staff (lib/staffList.ts); Rawlings has left, his records stay in the history views
 
 // 'uk' is Grony's own private top-level tab; 'ch' is Grony/Joe's -- both

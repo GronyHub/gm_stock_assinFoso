@@ -20,3 +20,15 @@ export const STAFF_BADGE_BORDER = (n: string) => `${STAFF_BADGE[n.toLowerCase()]
 // Active staff in the order the app shows them (the staff bar, pickers); anyone new is added after these.
 const SHOW_ORDER = ['joe', 'bino', 'james', 'grony']
 export const ACTIVE_STAFF_ORDERED = [...SHOW_ORDER.filter(n => ACTIVE_STAFF.includes(n)), ...ACTIVE_STAFF.filter(n => !SHOW_ORDER.includes(n))]
+
+// The owner's staff list (139, 1 Jan 2027). Set from the saved setting on the server (lib/staffLive.ts) and on the phone (components/StaffListLoader.tsx).
+// The arrays above are changed in place, so every import of them sees the new list; listeners are told when it changes.
+const staffListeners: Array<() => void> = []
+export const onStaffChange = (f: () => void) => { staffListeners.push(f) }
+export function setStaffLists(active: string[], former: string[]) {
+  ACTIVE_STAFF.splice(0, ACTIVE_STAFF.length, ...active)
+  FORMER_STAFF.splice(0, FORMER_STAFF.length, ...former)
+  EVER_STAFF.splice(0, EVER_STAFF.length, ...active, ...former)
+  ACTIVE_STAFF_ORDERED.splice(0, ACTIVE_STAFF_ORDERED.length, ...active)
+  for (const f of staffListeners) f()
+}

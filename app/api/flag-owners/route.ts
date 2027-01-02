@@ -3,7 +3,7 @@ import { isOwnerLevel } from '@/lib/roles'
 import { actorKey } from '@/lib/clockState'
 import { getSetting, setSetting } from '@/lib/shopSettings'
 import { rotaRolesFor } from '@/lib/rota'
-import { MANAGERS } from '@/lib/signers'
+import { ACTIVE_STAFF } from '@/lib/staffList'
 import { allStaff } from '@/lib/flagShares'
 import { ensureManagers } from '@/lib/managersLive'
 import { NextRequest } from 'next/server'
@@ -32,7 +32,7 @@ export async function GET() {
     if (roles?.closer === me) mine.push('closer')
     const staff = await allStaff()
     if (staff.includes(me)) mine.push(`staff:${me}`)
-    return success({ owners, shares, holders, onDuty: { opener: roles?.opener ?? null, closer: roles?.closer ?? null }, me: mine, managers: MANAGERS, staff })
+    return success({ owners, shares, holders, onDuty: { opener: roles?.opener ?? null, closer: roles?.closer ?? null }, me: mine, managers: [...ACTIVE_STAFF], staff })
   } catch (e) { return handleError('flag-owners GET', e) }
 }
 export async function PATCH(req: NextRequest) {
@@ -43,7 +43,7 @@ export async function PATCH(req: NextRequest) {
     const by = actorKey(session.user as never)
     const b = await req.json().catch(() => ({}))
     if (b.holders) {
-      const clean = (x: unknown) => (Array.isArray(x) ? x.map(v => String(v).toLowerCase()).filter(v => MANAGERS.includes(v)) : [])
+      const clean = (x: unknown) => (Array.isArray(x) ? x.map(v => String(v).toLowerCase()).filter(v => ACTIVE_STAFF.includes(v)) : [])
       await setSetting('position_holders', { ceo: clean(b.holders.ceo), manager: clean(b.holders.manager) }, by)
       await ensureManagers(true)
       return success({ ok: true })
