@@ -34,7 +34,6 @@ import SubPages from './SubPages'
 import AppTasksList from '@/components/AppTasksList'
 import { PersonContract, ContractsOverview } from '@/components/ContractPage'
 import AdvertFilesPage from '@/components/AdvertFilesPage'
-import ShopChecksPage from '@/components/ShopChecksPage'
 const ADVERT_PAGES = ['Adverts', 'Audio adverts', 'Facebook', 'TikTok', 'WhatsApp adverts', 'YouTube', 'Video', 'Cuttings', 'Item photos']
 import LawSearch from '@/components/LawSearch'
 import ActivityDurationsPanel from '../_components/ActivityDurationsPanel'
@@ -79,6 +78,8 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
   const [rulesQuery, setRulesQuery] = useState('')
   useEffect(() => { const r = (e: Event) => { setTeamOpen(false); setViewPerson(null); setRulesQuery(String((e as CustomEvent).detail ?? '')); h.setShop({ tab: 'b:rules' }) }; window.addEventListener('open-rules', r); return () => window.removeEventListener('open-rules', r) }, [h])
   useEffect(() => { const f = (e: Event) => { const n = String((e as CustomEvent).detail ?? ''); if (n) { setTeamOpen(false); h.setShop(null); setViewPerson(n.toLowerCase()) } }; window.addEventListener('open-person', f); return () => window.removeEventListener('open-person', f) })
+  // Past records (245 step 3, 2 Jan 2027): the Properties page's link opens the Shop's Manage tab, where the repair, security, unfortunate-event and equipment histories and forms are.
+  useEffect(() => { const f = () => { setTeamOpen(false); setViewPerson(null); h.setManageGroup('shop'); h.openShop('manage') }; window.addEventListener('open-shop-records', f); return () => window.removeEventListener('open-shop-records', f) }, [h])
   const { initialTab, outerTab, lossView, search, setLiveManageSection, manageSideOptions, fixedCategoryIds, activeStaff, items, waitingBy, embedRef, embedUrl, personal, setPersonal, barH, barRef, shop, setShop, openShop, openPersonal, navSlotEl, isDesktop, role, username, isOwnerOrJoe, canManage, canSeeManage, canSeeTeam, routablePages, liveTapsStatus, liveTodaySalesTotal, salesByStaff, pickItemsMode, renderSectionFlags, goItemsMode, renderTabSwitcher } = h
   const { canSeeUsers, openerViolations, assignments, deadlines, assignedBy, assignedOn, vSettings, goToViolation, globalFlags, propertiesInitialTab, myStaffName, viewingName, staffTimeSignal } = h as any
   // The row's height, so the full-screen pages (Team, Item 360) start just under it.
@@ -253,7 +254,6 @@ export default function HubStaffBarAndOverlays({ h }: { h: HubCtx }) {
                     if (shop.tab === 'b:points') return <WhoPage key="p" id="b:points" title="Points" me={me} boss={boss} everyone={boss ? <iframe key="pen" src="/penalties" title="Penalty Points" className="h-[75vh] w-full border-0" /> : null} person={pt('violations')} />
                     // Adverts (15 Dec 2026): the page is the advert files; its tasks and rules sit in the To do dropdown, like every other page.
                     if (shop.tab === 'b:advertfiles') return <><ChipLine title="Adverts" items={[]} cur="" onPick={() => {}} todo={ADVERT_PAGES} /><AdvertFilesPage /></>
-                    if (shop.tab === 'b:shopchecks') return <><ChipLine title="Shop checks" items={[]} cur="" onPick={() => {}} /><ShopChecksPage /></>
                     if (shop.tab === 'b:training') return <WhoPage key="t" id="b:training" title="Training" me={me} boss={boss} everyone={<HubTrainingList mgr={boss} me={me} />} person={w => <TrainingRecords key={w + 'tr'} person={w} canRecord={boss} />} />
                     // The rest of the Team's pages on the bottom bar (14 Dec 2026): Tasks, Summary, Meeting and Guide. Their branches were lost in an earlier cleanup (04d396b), which left them blank.
                     // Rules (19 Dec 2026): the company's rules, each with the task or tasks that keep it. Rules are added from the To do table of the page they belong to (＋ Rule).
