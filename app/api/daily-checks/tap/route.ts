@@ -1,4 +1,4 @@
-import { managerOnly } from '@/lib/assignment'
+import { managerOnly, assignmentList } from '@/lib/assignment'
 import { requireAuth, badRequest, getActorName, success, handleError } from '@/lib/api'
 import sql from '@/lib/db'
 import { recordActivity } from '@/lib/logger'
@@ -98,9 +98,10 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // A second Done for the same task and day (a double tap) records nothing new.
+    // A second Done for the same task and day (a double tap) records nothing new. A task with several people or roles is ticked by each one separately (2 Jan 2027).
     if (b.value !== 'Not done') {
-      const [have] = await sql`SELECT id, tile_id, day, value, note, extra, recorded_by, recorded_at FROM daily_check_events WHERE tile_id = ${id} AND day = ${dayKey(now)} AND value = 'Done' AND COALESCE(extra->>'confirm', '') <> 'rejected' ORDER BY id LIMIT 1`
+      const multiTile = assignmentList(t.assignment).length > 1
+      const [have] = await sql`SELECT id, tile_id, day, value, note, extra, recorded_by, recorded_at FROM daily_check_events WHERE tile_id = ${id} AND day = ${dayKey(now)} AND value = 'Done' AND COALESCE(extra->>'confirm', '') <> 'rejected' AND (${multiTile ? 1 : 0} = 0 OR LOWER(recorded_by) = ${actor.toLowerCase()}) ORDER BY id LIMIT 1`
       // A task a supervisor must confirm waits for that confirmation once it is ticked.
       if (!have && t.needs_confirm) extra.confirm = 'pending'
       if (have) return success({ ...have, already: true })

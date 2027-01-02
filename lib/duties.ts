@@ -49,6 +49,9 @@ export async function dutiesForDate(date: string): Promise<Duty[]> {
   const evRows = future ? [] : await sql`SELECT tile_id, value, note, recorded_by, recorded_at, extra FROM daily_check_events WHERE day = ${date} ORDER BY recorded_at, id` as unknown as { tile_id: number; value: string; note: string | null; recorded_by: string; recorded_at: string; extra: { overruled?: boolean; confirm?: string; rejected_by?: string; reject_note?: string } | null }[]
   // A tick the supervisor did not accept counts as not done (the task is back to waiting); what the supervisor wrote is kept to show on the tile.
   const latest = new Map<number, (typeof evRows)[number]>(); const rejected = new Map<number, (typeof evRows)[number]>()
+  // (2 Jan 2027) the latest tick of each person on each task: a task with several people or roles is done for each one by that one's own tick.
+  const latestBy = new Map<string, (typeof evRows)[number]>()
+  for (const r of evRows) { const k = `${r.tile_id}|${String(r.recorded_by ?? '').toLowerCase()}`; if (r.extra?.confirm === 'rejected') latestBy.delete(k); else latestBy.set(k, r) }
   for (const r of evRows) { if (r.extra?.confirm === 'rejected') { rejected.set(r.tile_id, r); latest.delete(r.tile_id) } else { latest.set(r.tile_id, r); rejected.delete(r.tile_id) } }
   // A task that depends on a condition is listed when it is asked for today, on an earlier day only if it was actually answered, and ahead (nobody can tell yet).
   const unmet = isToday ? await unmetConditions() : new Set<string>()
@@ -61,10 +64,11 @@ export async function dutiesForDate(date: string): Promise<Duty[]> {
     if (!due.has(t.id)) continue
     const d = due.get(t.id)!
     // (1 Jan 2027) one copy of the task for each person or role it names; each sees their own line. Ticks are still shared (stage 2 gives each their own).
+    const multi = assignmentList(t.assignment).length > 1
     assignmentList(t.assignment).forEach((a, k) => {
     const owner = a === 'opener' ? clock.opener : a === 'closer' ? clock.lastOut : a === 'managers' ? 'joe' : a === 'ceo' ? 'grony' : a.startsWith('person:') ? a.slice(7) : allocatedTo(t.id, d, clock, shifts)
     const role: Duty['role'] = a === 'opener' ? 'Opener' : a === 'closer' ? 'Closer' : a === 'managers' ? 'Joe' : null
-    const ev = latest.get(t.id)
+    const ev = multi && owner ? latestBy.get(`${t.id}|${owner.toLowerCase()}`) : latest.get(t.id)
     const reasoned = !!ev && ev.value === 'Not done' && !!ev.note && ev.note.trim().length >= 4 && !ev.extra?.overruled
     let state: DutyState
     if (future) state = 'plan'
