@@ -435,10 +435,11 @@ export default function ListEngine<T>(props00: EngineProps<T>) {
     const out = p.pages.filter(pg => !hp.has(pg.title)).map(pg => ({ ...pg, keys: inOrder(pg.title, pg.keys.filter(k => !hc.has(k))) })).filter(pg => pg.keys.length > 0 || pg.custom)
     const sorted = out.length ? [...out].sort((a, b) => rank(a.title) - rank(b.title)) : p.pages
     // Arranged by the columns (Customise this page): every column in the owner's one order, and the swipe pages are made by packing them left to right to the width of the screen.
-    if (layout.flat && layout.flatOrder?.length && !sorted.some(pg => pg.custom)) {
+    // (216, 2 Jan 2027) Columns stand on their own: the flat view is the default; a list shows its pages only when the owner turns Arrange by the columns off.
+    if (layout.flat !== false && !sorted.some(pg => pg.custom)) {
       const fz = new Set(p.frozen ?? []), seen = new Set<string>(), keys: string[] = []
       for (const pg of sorted) for (const k of pg.keys) if (!fz.has(k) && !seen.has(k) && (p.cols as Record<string, EngineCol<T> | undefined>)[k]) { seen.add(k); keys.push(k) }
-      const fo = layout.flatOrder, r = (k: string) => { const i = fo.indexOf(k); return i < 0 ? 999 : i }
+      const fo = layout.flatOrder ?? [], r = (k: string) => { const i = fo.indexOf(k); return i < 0 ? 999 : i }
       keys.sort((a, b) => r(a) - r(b))
       const budget = Math.max(200, (typeof window !== 'undefined' ? window.innerWidth : 400) - (p.leftWidth ?? 150) - 24 - (p.frozen ?? []).reduce((a, k) => a + ((p.cols as Record<string, EngineCol<T> | undefined>)[k]?.w ?? 0), 0))
       const packed: EnginePage[] = [], cl = (k: string) => { const c = (p.cols as Record<string, EngineCol<T>>)[k]; return c.title ?? c.label }
@@ -883,7 +884,7 @@ function CustomiseSheet({ sortOptions, pages: pages0, cols, layout, listKey, onS
   const [order, setOrder] = useState<string[]>([...ord0, ...rest])
   const [hp, setHp] = useState<Set<string>>(new Set(layout?.hiddenPages ?? []))
   const [hc, setHc] = useState<Set<string>>(new Set(layout?.hiddenCols ?? []))
-  const [flat, setFlat] = useState(!!layout?.flat)   // arrange by the columns: one list of every column, the pages follow
+  const [flat, setFlat] = useState(layout?.flat !== false)   // arrange by the columns: one list of every column, the pages follow
   const flatKeys0 = Array.from(new Set(pages.flatMap(pg => pg.keys)))
   const [fo, setFo] = useState<string[]>(() => { const o = (layout?.flatOrder ?? []).filter(k => flatKeys0.includes(k)); return [...o, ...flatKeys0.filter(k => !o.includes(k))] })
   const moveFlat = (k: string, d: number) => setFo(a => { const i = a.indexOf(k), j = i + d; if (j < 0 || j >= a.length) return a; const n = [...a]; n[i] = n[j]; n[j] = k; return n })
