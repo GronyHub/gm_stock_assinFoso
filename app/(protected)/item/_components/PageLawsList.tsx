@@ -488,8 +488,8 @@ export default function PageLawsList({
       })
       if (!res.ok) {
         const err = await res.text()
-        console.error('Failed to create task or rule:', err)
-        alert('Failed to create task or rule. Please try again.')
+        console.error('Failed to create task:', err)
+        alert('Failed to create task. Please try again.')
         return
       }
       setGlobalLawText('')
@@ -497,13 +497,13 @@ export default function PageLawsList({
       load()
       onChange?.()
     } catch (e) {
-      console.error('Task or rule creation error:', e)
-      alert('Error creating task or rule. Please try again.')
+      console.error('Task creation error:', e)
+      alert('Error creating task. Please try again.')
     }
   }
 
   async function remove(id: number) {
-    if (!confirm('Delete this task or rule?')) return
+    if (!confirm('Delete this task?')) return
     setLaws(prev => prev.filter(l => l.id !== id))
     await fetch(`/api/page-laws/${id}`, { method: 'DELETE' }).catch(() => {})
     onChange?.()
@@ -980,7 +980,7 @@ export default function PageLawsList({
           </div>
 
           <form onSubmit={addLaw} className="px-2 py-1.5 flex items-center gap-1.5 bg-white border-b border-gray-200">
-            <input value={text} onChange={e => setText(e.target.value)} placeholder="Add a task or rule…"
+            <input value={text} onChange={e => setText(e.target.value)} placeholder="Add a task…"
               className="flex-1 min-w-0 text-xs bg-gray-100 border border-gray-200 rounded-lg px-2.5 py-1.5 outline-none focus:ring-2 focus:ring-blue-400" />
             <button type="submit" disabled={saving || !text.trim()}
               className="shrink-0 text-xs font-semibold px-3 py-1.5 rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-40 transition">
@@ -992,7 +992,7 @@ export default function PageLawsList({
 
       {isItemsLaws && openForm === 'law' && (
         <div className="px-1 py-1 bg-blue-50 border-t border-blue-200 flex flex-col gap-0.5 text-[12px]">
-          <input autoFocus value={globalLawText} onChange={e => setGlobalLawText(e.target.value)} placeholder="New task or rule…"
+          <input autoFocus value={globalLawText} onChange={e => setGlobalLawText(e.target.value)} placeholder="New task…"
             onKeyDown={e => { if (e.key === 'Enter') addGlobalLaw(); if (e.key === 'Escape') setOpenForm?.(null) }}
             className="flex-1 min-w-0 bg-white border border-gray-300 px-1 py-0.5 outline-none focus:ring-1 focus:ring-blue-400" />
           <div className="flex gap-0.5">

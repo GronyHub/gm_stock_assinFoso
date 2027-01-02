@@ -175,7 +175,7 @@ const kindOf = (p: { category?: string | null }) => KINDS.find(k => k.test(Strin
 
 const KIND_LOOK: Record<string, { label: string; cls: string }> = {
   tasks: { label: 'Task', cls: 'bg-green-100 text-green-800' },
-  laws: { label: 'Task or rule', cls: 'bg-indigo-100 text-indigo-800' },
+  laws: { label: 'Task', cls: 'bg-indigo-100 text-indigo-800' },
   clock: { label: 'Clock', cls: 'bg-amber-100 text-amber-900' },
   sales: { label: 'Sale', cls: 'bg-blue-100 text-blue-800' },
   stock: { label: 'Stock', cls: 'bg-teal-100 text-teal-800' },
@@ -378,7 +378,7 @@ function AnnouncementsPanel({ forStaff }: { forStaff?: string }) {
             <option value="">All activities</option>{actions.map(a => <option key={a} value={a}>{a}</option>)}
           </select>
         </div>
-        <input value={find} onChange={e => setFind(e.target.value)} placeholder="Search the record (a task or rule, an item, a name)" aria-label="Search the record" className="w-full rounded-md border border-gray-300 px-1.5 py-0.5 text-[11px]" />
+        <input value={find} onChange={e => setFind(e.target.value)} placeholder="Search the record (a task, an item, a name)" aria-label="Search the record" className="w-full rounded-md border border-gray-300 px-1.5 py-0.5 text-[11px]" />
         {filtering && <p className="flex items-center justify-between text-[12px] text-gray-500"><span>{shown.length} shown{hasMore ? ' so far' : ''}</span><button type="button" onClick={clearAll} className="font-semibold text-blue-700">Clear filters</button></p>}
       </div>
       {posts.length === 0 ? (

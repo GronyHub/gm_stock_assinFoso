@@ -168,7 +168,7 @@ export const TOPICS: Topic[] = [
           <li>Some tiles ask for a photo, a yes/no question, or ticking each person at work. Do exactly what it asks.</li>
           <li>The minutes on a tile count as worked time. Missing a job can cost penalty points.</li>
         </ul>
-        <Callout>Every tile comes from a task or rule in Tasks and rules. Read the task or rule to see why it exists.</Callout>
+        <Callout>Every tile comes from a task in Tasks and rules. Read the task to see why it exists.</Callout>
       </div>
     ),
   },

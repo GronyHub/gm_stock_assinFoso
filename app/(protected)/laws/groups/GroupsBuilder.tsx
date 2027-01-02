@@ -53,7 +53,7 @@ export default function GroupsBuilder() {
         <h1 className="text-base font-extrabold text-gray-900">Question groups</h1>
         {!f && <button type="button" onClick={() => { setF({ ...EMPTY }); setMsg('') }} className="ml-auto rounded-lg bg-[#14213D] px-3 py-1.5 text-xs font-bold text-white">New group</button>}
       </div>
-      <p className="text-[12px] text-gray-600">Group several questions into one tile. The person it is assigned to opens the tile and answers them all. A question taken from a task or rule keeps a Task or rule link, and that task or rule stops appearing as a separate tile.</p>
+      <p className="text-[12px] text-gray-600">Group several questions into one tile. The person it is assigned to opens the tile and answers them all. A question taken from a task keeps a Task link, and that task stops appearing as a separate tile.</p>
       {msg && <p className="rounded-lg bg-green-50 p-2 text-xs font-semibold text-green-800">{msg}</p>}
 
       {!f && groups.map(g => (
@@ -61,7 +61,7 @@ export default function GroupsBuilder() {
           <div className="flex items-start gap-2">
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-gray-900">{g.name}</p>
-              <p className="text-[12px] text-gray-500">{WHO[g.assignment ?? 'managers'] ?? 'The manager'} · from {g.time ?? '—'} · {g.items.length} question{g.items.length === 1 ? '' : 's'}{g.law_id ? '' : ' · no task or rule behind it (cannot cost points)'}</p>
+              <p className="text-[12px] text-gray-500">{WHO[g.assignment ?? 'managers'] ?? 'The manager'} · from {g.time ?? '—'} · {g.items.length} question{g.items.length === 1 ? '' : 's'}{g.law_id ? '' : ' · no task behind it (cannot cost points)'}</p>
             </div>
             <button type="button" onClick={() => edit(g)} className="rounded-lg bg-blue-600 px-2.5 py-1 text-xs font-bold text-white">Edit</button>
             <button type="button" onClick={() => void remove(g)} className="rounded-lg bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700">Remove</button>
@@ -89,7 +89,7 @@ export default function GroupsBuilder() {
             <p className="text-xs font-extrabold uppercase text-gray-500">Questions</p>
             {f.items.map((i, n) => (
               <div key={n} className="space-y-1.5 rounded-lg border border-gray-200 bg-gray-50 p-2">
-                <textarea value={i.text} onChange={e => setItem(n, { text: e.target.value })} rows={2} readOnly={!!i.law_id} title={i.law_id ? 'The wording comes from the task or rule. Edit the task or rule to change it.' : undefined} className={`${inp} ${i.law_id ? 'bg-gray-100 text-gray-600' : ''}`} />
+                <textarea value={i.text} onChange={e => setItem(n, { text: e.target.value })} rows={2} readOnly={!!i.law_id} title={i.law_id ? 'The wording comes from the task. Edit the task to change it.' : undefined} className={`${inp} ${i.law_id ? 'bg-gray-100 text-gray-600' : ''}`} />
                 <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
                   <select value={i.kind} onChange={e => setItem(n, { kind: e.target.value as ItemKind })} className="rounded border border-gray-300 bg-white p-1">{(Object.keys(KIND_LABEL) as ItemKind[]).map(k => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select>
                   {i.kind === 'yesno' && <select value={i.detail_on ?? ''} onChange={e => setItem(n, { detail_on: (e.target.value || null) as 'yes' | 'no' | null })} className="rounded border border-gray-300 bg-white p-1"><option value="">No detail asked</option><option value="yes">Ask what happened on Yes</option><option value="no">Ask what happened on No</option></select>}
@@ -106,10 +106,10 @@ export default function GroupsBuilder() {
           </div>
 
           <div className="space-y-1.5 rounded-lg border border-dashed border-gray-300 p-2">
-            <p className="text-xs font-extrabold uppercase text-gray-500">Add a question from a task or rule</p>
+            <p className="text-xs font-extrabold uppercase text-gray-500">Add a question from a task</p>
             <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search the tasks and rules" className={inp} />
             <div className="flex gap-1.5">
-              <select value={pick} onChange={e => setPick(e.target.value)} className={inp}><option value="">Choose a task or rule…</option>{shown.map(l => <option key={l.id} value={l.id}>{(l.category ?? '') + ' · ' + first(l.text).slice(0, 90)}</option>)}</select>
+              <select value={pick} onChange={e => setPick(e.target.value)} className={inp}><option value="">Choose a task…</option>{shown.map(l => <option key={l.id} value={l.id}>{(l.category ?? '') + ' · ' + first(l.text).slice(0, 90)}</option>)}</select>
               <button type="button" disabled={!pick} onClick={() => { addLaw(Number(pick)); setPick('') }} className="shrink-0 rounded-lg bg-blue-600 px-3 text-xs font-bold text-white disabled:opacity-40">Add</button>
             </div>
             <p className="text-[12px] text-gray-500">The law&apos;s own tile is replaced by this question, so it is never asked twice.</p>
