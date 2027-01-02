@@ -1,5 +1,6 @@
 'use client'
 import { matchDest, type Dest } from '@/lib/voiceCommands'
+import { lawWord, lawWordCap } from '@/lib/lawWord'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CATEGORY_KEYWORDS, DAY_CODES, DAY_NAMES, LAW_CATEGORIES, LAW_FREQUENCIES, LAW_TYPES, PROOFS, UNCATEGORISED, scheduleText } from '@/lib/lawCategories'
 import CustomerServiceCode from '../item/_components/CustomerServiceCode'
@@ -208,9 +209,9 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
   const hits = searching ? (laws ?? []).filter(l => (l.text + ' ' + (l.subcategory ?? '') + ' ' + (l.dos ?? '') + ' ' + (l.donts ?? '')).toLowerCase().includes(q.trim().toLowerCase())) : []
 
   async function remove(l: Law) {
-    if (!confirm('Delete this task? It disappears from Tasks and rules and the page it was written on.')) return
+    if (!confirm(`Delete this ${lawWord(l.law_type)}? It disappears from Tasks and rules and the page it was written on.`)) return
     const r = await fetch(`/api/page-laws/${l.id}`, { method: 'DELETE' })
-    if (r.ok) { flash('Task deleted'); void load() } else flash('Could not delete')
+    if (r.ok) { flash(`${lawWordCap(l.law_type)} deleted`); void load() } else flash('Could not delete')
   }
 
   async function approve(body: { id?: number; category?: string }) {
@@ -265,7 +266,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
             <span className={`inline-block rounded-full px-1.5 py-0.5 text-[12px] font-bold ${typeCls[l.law_type] ?? typeCls.standing}`}>{typeName(l.law_type)}</span>
             {canManage && l.law_type === 'recurring' && groups.length > 0 && (() => {
               const inG = groups.find(g => g.items.some(i => i.law_id === l.id))
-              return (<select value={inG?.id ?? ''} onChange={e => void setGroupOf(l.id, e.target.value ? Number(e.target.value) : null)} title="Ask this task as a question inside a group tile"
+              return (<select value={inG?.id ?? ''} onChange={e => void setGroupOf(l.id, e.target.value ? Number(e.target.value) : null)} title={`Ask this ${lawWord(l.law_type)} as a question inside a group tile`}
                 className={`block w-full rounded border px-1 py-0.5 text-[12px] font-semibold ${inG ? 'border-blue-400 bg-blue-50 text-blue-800' : 'border-gray-300 bg-white text-gray-600'}`}>
                 {!inG && <option value="">Add to a group…</option>}
                 {groups.map(g => <option key={g.id} value={g.id}>{inG?.id === g.id ? 'In: ' : ''}{g.name}</option>)}
@@ -445,7 +446,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
               <button type="button" onClick={() => setDraft(blankFor(area))} className="rounded-lg bg-green-600 px-3 py-1.5 text-sm font-bold text-white">+ Add task</button>
               {all.some(l => l.status === 'draft') && <button type="button" onClick={() => { const ds = all.filter(l => l.status === 'draft'); if (confirm(`Approve all ${ds.length} draft tasks and rules here? Their tasks go into the checklist.`)) void (async () => { for (const l of ds) await approve({ id: l.id }) })() }} className="rounded-lg bg-amber-500 px-3 py-1.5 text-sm font-bold text-white">Approve all drafts ({all.filter(l => l.status === 'draft').length})</button>}
             </div>}
-            {embed && noLaw && <p className="rounded-lg bg-amber-50 px-2 py-1.5 text-[13px] leading-snug text-amber-900"><b>This task has no task yet.</b> Use + Add task below to write the task behind it. It then shows here and on its task in Me.</p>}
+            {embed && noLaw && <p className="rounded-lg bg-amber-50 px-2 py-1.5 text-[13px] leading-snug text-amber-900"><b>This fix task has no task yet.</b> Use + Add task below to write the task behind it. It then shows here and on its task in Me.</p>}
             {embed && area && area.key !== UNCATEGORISED && (
               <div className="flex flex-wrap items-center gap-1.5 text-[12px] font-bold">
                 {([['all', 'All tasks and rules'], ['done', `✅ Done ${rec?.done.length ?? '…'}`], ['missed', `⚠ Not done ${rec?.missed.length ?? '…'}`], ['viol', `⚖ Violations ${rec?.points.length ?? '…'}`]] as const).map(([k, t]) => (
@@ -489,7 +490,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
                         {canManage && <div className="mt-1 flex gap-1">
                           {l.status === 'draft' && <button type="button" onClick={() => void approve({ id: l.id })} title="Approve" className="rounded bg-green-600 px-2 py-1 text-[12px] font-bold text-white">✓</button>}
                           <button type="button" onClick={() => setDraft(toDraft(l))} title="Edit days, time and who" className="rounded bg-blue-50 px-2 py-1 text-[12px] font-bold text-blue-700">✎</button>
-                          <button type="button" onClick={() => void remove(l)} title="Delete this task" aria-label="Delete this task" className="rounded bg-red-50 px-2 py-1 text-[12px] font-bold text-red-700">🗑</button>
+                          <button type="button" onClick={() => void remove(l)} title={`Delete this ${lawWord(l.law_type)}`} aria-label={`Delete this ${lawWord(l.law_type)}`} className="rounded bg-red-50 px-2 py-1 text-[12px] font-bold text-red-700">🗑</button>
                         </div>}
                       </div>
                       {l.law_type !== 'app' && <div className="col-span-4 rounded-md bg-red-50 px-2 py-1 sm:col-span-1 text-[12px] leading-snug text-red-900">

@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { lawWord, lawWordCap } from '@/lib/lawWord'
 import ListEngine, { type EngineChip, type EngineCol, type EnginePage } from './ListEngine'
 import { dash, dropJson, how, useJson } from './HubListKit'
 import dynamic from 'next/dynamic'
@@ -255,8 +256,8 @@ export default function HubLawsList({ area, title, onBack, sheetFor, onSheetClos
   const enginePages = group ? [...GROUP_PAGES.slice(0, 2), ...(group === 'adverts' ? [COVER_PAGE] : []), ...GROUP_PAGES.slice(2)] : pagesFor(multi)
   const json = { 'Content-Type': 'application/json' }
   const remove = async (l: Law) => {
-    if (!confirm('Delete this task? It disappears from Tasks and rules and the page it was written on.')) return
-    const r = await fetch(`/api/page-laws/${l.id}`, { method: 'DELETE' }); setSel(null); if (r.ok) { flash('Task deleted'); refresh() } else flash('Could not delete')
+    if (!confirm(`Delete this ${lawWord(l.law_type)}? It disappears from Tasks and rules and the page it was written on.`)) return
+    const r = await fetch(`/api/page-laws/${l.id}`, { method: 'DELETE' }); setSel(null); if (r.ok) { flash(`${lawWordCap(l.law_type)} deleted`); refresh() } else flash('Could not delete')
   }
   const approve = async (body: { id?: number; category?: string }) => {
     const r = await fetch('/api/page-laws/approve', { method: 'POST', headers: json, body: JSON.stringify(body) }); const d = await r.json().catch(() => ({}))
