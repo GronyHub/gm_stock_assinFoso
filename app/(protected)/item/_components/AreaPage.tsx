@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
-import TaskTile from '@/components/TaskTile'
+import TaskEngineList, { lineOf } from '@/app/(protected)/item/_hub/TaskEngineList'
 import { TileSheet } from '@/app/(protected)/standards/DailyChecklistClient'
 import { inPeriod, type CheckTile, type CheckEvent } from '@/lib/dailyChecksShared'
 import type { Duty } from '@/lib/duties'
@@ -147,14 +147,13 @@ function AreaRecord({ label, icon, areaCategories, subs, onLaw }: { label: strin
       {toast && <p className="rounded-lg bg-gray-900 px-3 py-1.5 text-xs text-white">{toast}</p>}
       {!data.clockedIn && <p className="rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-900">Clock in first. Tasks can be recorded only while you are clocked in at the shop.</p>}
       {duties.length === 0 ? <p className="py-6 text-center text-sm text-gray-500">No {label} tasks today.</p> : (
-        <div className="grid max-w-4xl grid-cols-3 gap-1 sm:grid-cols-4">
-          {duties.map(d => (
-            <TaskTile key={d.key} density="full" time={`${hm(d.shown ?? d.due)}${d.mins ? ` · ${d.mins} min` : ''}`} title={d.title} who={d.by ? d.by.charAt(0).toUpperCase() + d.by.slice(1) : d.role ?? (d.owner ? d.owner.charAt(0).toUpperCase() + d.owner.slice(1) : 'Anyone on shift')}
-              mark={d.state === 'done' ? 'done' : d.state === 'no' ? 'no' : d.state === 'miss' || d.state === 'late' ? 'miss' : undefined}
-              tone={d.state === 'done' ? 'border-green-400 bg-green-50' : d.state === 'no' ? 'border-gray-300 bg-gray-100' : d.state === 'miss' || d.state === 'late' ? 'border-red-300 bg-red-50' : 'border-gray-200 bg-gray-50'}
-              onClick={() => setSheet(mine.get(d.id)!)} onLaw={onLaw && d.lawId ? () => onLaw(Number(d.lawId)) : undefined} />
-          ))}
-        </div>
+        <TaskEngineList persistKey={`area-${label}`} hideWho rows={duties.map(d => lineOf({
+          key: d.key, time: `${hm(d.shown ?? d.due)}${d.mins ? ` · ${d.mins} min` : ''}`, title: d.title,
+          who: d.by ? d.by.charAt(0).toUpperCase() + d.by.slice(1) : d.role ?? (d.owner ? d.owner.charAt(0).toUpperCase() + d.owner.slice(1) : undefined),
+          type: d.typeLabel ?? undefined, category: d.category ?? undefined,
+          mark: d.state === 'done' ? 'done' : d.state === 'no' ? 'no' : d.state === 'miss' || d.state === 'late' ? 'miss' : undefined,
+          onOpen: () => setSheet(mine.get(d.id)!),
+        }))} />
       )}
       {sheet && <TileSheet t={sheet} ev={latest(sheet)} isToday canEdit={false} present={data.present} onClose={() => setSheet(null)} onSaved={m => { setToast(m); setTimeout(() => setToast(''), 3000); load() }} />}
     </div>
