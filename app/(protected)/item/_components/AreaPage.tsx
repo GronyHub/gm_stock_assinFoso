@@ -42,7 +42,7 @@ export default function AreaPage({ areaKey, label, icon, categories, subs, assig
         ))}
       </div>
 
-      {tab === 'rules' && <iframe key={focus} src={`/laws?tile=${areaKey}&embed=1${sq}${focus ? `&focus=${focus}` : ''}`} title={`${label} tasks and rules`} className="h-[72vh] w-full rounded-lg border border-gray-200 sm:h-[78vh]" />}
+      {tab === 'rules' && <div className="rounded-xl bg-gray-50 p-3"><p className="text-[13px] text-gray-700">This page's tasks and rules are in the Rules and tasks table.</p><button type="button" onClick={() => window.dispatchEvent(new CustomEvent('open-rules', { detail: label }))} className="mt-2 rounded-lg bg-[#14213D] px-3 py-1.5 text-[13px] font-bold text-white">Open Rules and tasks</button></div>}
 
       {tab === 'page' && page}
       {tab === 'record' && <AreaRecord label={label} icon={icon} areaCategories={categories} subs={subs} onLaw={canManage ? (id: number) => { setFocus(id); setTab('rules') } : undefined} />}
