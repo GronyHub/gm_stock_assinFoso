@@ -38,7 +38,7 @@ async function patch(body: Record<string, unknown>) {
   return true
 }
 
-export default function RulebookList({ mode, person, boss, tools }: { mode: 'rules' | 'tasks' | 'both'; person?: string; boss: boolean; tools?: ReactNode }) {
+export default function RulebookList({ mode, person, boss, tools, initialQuery }: { mode: 'rules' | 'tasks' | 'both'; person?: string; boss: boolean; tools?: ReactNode; initialQuery?: string }) {
   const [d, setD] = useState<Data | null>(null)
   const [addRule, setAddRule] = useState(false)   // the ＋ Rule form (19 Dec 2026): a rule added by hand under the page it belongs to
   const [sheet, setSheet] = useState<number | null>(null)   // the rule (or task) whose links are being changed
@@ -158,6 +158,7 @@ export default function RulebookList({ mode, person, boss, tools }: { mode: 'rul
               {mode === 'both' && <span title={r.isRule ? 'Rule' : 'Task'} className={`mt-px shrink-0 rounded px-1 text-[9px] font-extrabold leading-[12px] ${r.isRule ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'}`}>{r.isRule ? 'R' : 'T'}</span>}
               <span className="min-w-0 whitespace-normal break-words">{r.title}</span></span>)}
         rowHeight={r => (r.band != null ? 20 : r.empty ? 18 : 6 + LINE * Math.max(1, Math.ceil(r.title.length / (mode === 'rules' ? 28 : mode === 'both' ? 26 : 30)), r.tasks.length))}
+        initialQuery={initialQuery}
         {...(mode === 'both' ? { groupKey: (r: Row) => r.page, groupRow: (r: Row): Row => ({ ...r, key: `band:${r.page}`, band: 1, tasks: [], rule: null }) } : {})} cols={COLS} pages={pages} onRowClick={r => { if (r.band != null || r.empty) return; if (!openTaskCard(r.card)) window.location.href = r.card }}
         emptyText={mode === 'rules' ? 'No rules here.' : mode === 'tasks' ? 'No set tasks here.' : 'No rules or tasks here.'} />
       {sheetRow && <LinkSheet mode={sheetRow.isRule ? 'rules' : 'tasks'} row={sheetRow} data={d} onClose={() => setSheet(null)} onChanged={load} onSettings={id => setSettingsFor(id)} />}

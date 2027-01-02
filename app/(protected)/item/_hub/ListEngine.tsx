@@ -133,6 +133,7 @@ export type EngineProps<T> = {
   startFilter?: string                             // the chip that is on when the list opens (the chips stay)
   lockFilter?: string                              // the list is one fixed view (a chip forced on, the chips hidden): a page of its own
   showAll?: boolean                              // every row loads at once (no Show more)
+  initialQuery?: string                           // (2 Jan 2027) starts with the search box filled (the Rules table opened from a page)
   searchText?: (r: T) => string                    // gives the list a search: a 🔍 button on the title strip opens a box that keeps the rows (and, under a parent, the children) whose text contains what was typed
   leftSort?: (r: T) => string | number           // makes the first column's header sort
   groupKey?: (r: T) => string                    // rows in a run with the same key get one thin band above them (only while no sort is chosen)
@@ -179,7 +180,7 @@ export default function ListEngine<T>(props00: EngineProps<T>) {
   const W_ALL = W_LEFT + FW
   const [filter, setFilter] = useState('all')
   const chipAsked = useRef<string | null>(null)
-  const [searchOpen, setSearchOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(!!p.initialQuery)
   // A fix task opened from elsewhere (a Waiting tile, the checklist): show its rows. The key may be the chip's own or the flag law's (mapped by flagKeyMap).
   useEffect(() => {
     const match = (k: string): string | null => p.chips.some(c => c.key === k) ? k : p.flagKeyMap?.[k] && p.chips.some(c => c.key === p.flagKeyMap![k]) ? p.flagKeyMap[k] : null
@@ -201,7 +202,7 @@ export default function ListEngine<T>(props00: EngineProps<T>) {
   const [pageIdx, setPageIdx] = useState(0)
   const [openKeys, setOpenKeys] = useState<Set<string>>(new Set())
   const [allOpen, setAllOpen] = useState(!!p.startOpen)
-  const [q, setQ] = useState('')
+  const [q, setQ] = useState(p.initialQuery ?? '')
   const [lawsPage, setLawsPageState] = useState(false)   // the laws of this page: a page of its own to the left of the first page, reached by the normal swipe
   // While the laws are open the page's own toolbar (filters, search, buttons) is hidden: html[data-laws-open] hides every [data-page-toolbar] (globals.css).
   useEffect(() => { if (!lawsPage) return; document.documentElement.dataset.lawsOpen = '1'; return () => { delete document.documentElement.dataset.lawsOpen } }, [lawsPage])
