@@ -1,6 +1,7 @@
 import { requireAuth, badRequest, success, handleError } from '@/lib/api'
 import sql from '@/lib/db'
 import { ensureHr, INDUCTION } from '@/lib/hr'
+import { ensureStarter } from '@/lib/starter'
 import { canRecord, meOf } from '@/lib/trainings'
 import { NextRequest } from 'next/server'
 
@@ -28,6 +29,14 @@ export async function POST(req: NextRequest) {
     if (b.id) { await sql`UPDATE staff_hr SET done = ${!!b.done} WHERE id = ${Number(b.id)}`; return success({ ok: true }) }
     const staff = String(b.staff ?? '').toLowerCase().trim()
     if (!staff) return badRequest('Choose a person.')
+    if (b.kind === 'starter-start') {
+      // Enrol the person in the Starter checklist (lib/starter.ts): the induction list is created if they have none yet, and clock-in is held until the first-shift items are ticked.
+      await ensureStarter()
+      await sql`INSERT INTO starter_enrol (staff, enrolled_by) VALUES (${staff}, ${me}) ON CONFLICT (staff) DO NOTHING`
+      const have = await sql`SELECT 1 FROM staff_hr WHERE staff = ${staff} AND kind = 'induction' LIMIT 1`
+      if (!have.length) for (const t of INDUCTION) await sql`INSERT INTO staff_hr (staff, kind, title, created_by) VALUES (${staff}, 'induction', ${t}, ${me})`
+      return success({ ok: true })
+    }
     if (b.kind === 'induction-start') {
       const have = await sql`SELECT 1 FROM staff_hr WHERE staff = ${staff} AND kind = 'induction' LIMIT 1`
       if (have.length) return badRequest('Their induction checklist already exists.')
