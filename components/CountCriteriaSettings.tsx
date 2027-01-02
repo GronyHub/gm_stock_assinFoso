@@ -79,41 +79,63 @@ export default function CountCriteriaSettings() {
         </div>
         {!c ? <p className="p-4 text-sm text-gray-500">Loading…</p> : (
           <div className="min-h-0 flex-1 overflow-y-auto">
-            <Row on={c.dormantOn} onFlip={() => set({ dormantOn: !c.dormantOn })} title="Dormant items leave the count lists">
-              When the last {N('dormantCounts', 1, 10)} counts were all zero and nothing was bought since.
-            </Row>
-            <Row on={c.gmcOn} onFlip={() => set({ gmcOn: !c.gmcOn })} title="Items used in the shop (GMC)">
-              Items taken for the shop's own use are counted every {N('gmcDays', 1, 365)} days.
-            </Row>
-            <Row on={c.steadyOn} onFlip={() => set({ steadyOn: !c.steadyOn })} title="Steady items are counted less often">
-              When the last {N('steadyCounts', 2, 10)} counts were the same number and nothing was bought since, count every {N('steadyDays', 1, 365)} days.
-            </Row>
-            <div className="border-b border-gray-100 px-2 py-1">
-              <p className="text-[12px] font-bold text-gray-900">Everything else</p>
-              <p className="mt-1 text-[11px] text-gray-700">Counted every {N('normalDays', 1, 365)} days.</p>
-            </div>
-            <div className="border-b border-gray-100 bg-amber-50/50 px-2 py-0.5"><p className="text-[11px] font-extrabold uppercase tracking-wide text-amber-900">To fix</p></div>
-            <Row on={c.fixOn} onFlip={() => set({ fixOn: !c.fixOn })} title="Overdue counts are a To count task">
-              An item becomes a To count task when it is {N('fixOverdueDays', 0, 365)} days overdue (0 = as soon as it is due). Items below zero are always included.
-            </Row>
-            <div className="border-b border-gray-100 px-2 py-1">
-              <p className="text-[12px] font-bold text-gray-900">Who it belongs to</p>
-              <div className="mt-0.5 flex flex-wrap gap-1">{([['ceo', 'CEO'], ['manager', 'Manager'], ['opener', 'Opener'], ['closer', 'Closer'], ['staff', 'All staff, each their own share']] as const).map(([k, l]) => (
-                <label key={k} className={`flex items-center gap-1 rounded-full border px-2 py-0 text-[11px] leading-5 ${who.includes(k) ? 'border-green-700 bg-green-50 font-bold text-green-900' : 'border-gray-300 text-gray-700'}`}><input type="checkbox" className="h-4 w-4" checked={who.includes(k)} onChange={() => setWho(w => (w.includes(k) ? w.filter(x => x !== k) : [...w, k]))} />{l}</label>))}</div>
-              <p className="text-[10px] text-gray-500">One position owns the whole task. Two or more, or All staff, share it.</p>
-            </div>
-            <div className="border-b border-gray-100 px-2 py-1">
-              <p className="text-[12px] font-bold text-gray-900">Points if the weekly count is missed</p>
-              {lawId && pts != null ? <p className="mt-1 text-[11px] text-gray-700"><input type="number" inputMode="numeric" min={0} max={20} value={pts} onChange={e => setPts(Number(e.target.value))} className={num} /> point{pts === 1 ? '' : 's'} (0 = no penalty)</p> : <p className="mt-1 text-[10px] text-gray-500">No weekly count task is linked to To count yet, so there are no points to set.</p>}
-            </div>
-            {lawId && <div className="border-b border-gray-100 px-2 py-1">
-              <p className="text-[12px] font-bold text-gray-900">Weekly count and the clock-in</p>
-              <p className="mt-1 text-[11px] text-gray-700">Every staff member counts at least <input type="number" inputMode="numeric" min={1} max={10000} value={target ?? 0} onChange={e => setTarget(Number(e.target.value))} className={num} /> items a week.</p>
-              <label className="mt-2 block text-[12px] font-semibold text-gray-700">If it is not done: the clock-in</label>
-              <select value={gate} onChange={e => setGate(e.target.value as 'none' | 'missed' | 'before')} className="mt-0.5 w-full rounded-lg border border-gray-300 px-2 py-1.5 text-[14px]"><option value="none">Nothing happens to the clock-in</option><option value="missed">Missed it: no clock-in until it is done</option><option value="before">Must be done before clocking in</option></select>
-              <p className="text-[10px] text-gray-500">The catch-up master switch (Someone who has not caught up cannot clock in) is on the To count task card, under ⓘ.</p>
-            </div>}
-            <p className="px-2 py-1 text-[11px] text-gray-500">Starting values: dormant after {d?.dormantCounts} zero counts, shop use every {d?.gmcDays} days, steady after {d?.steadyCounts} equal counts then every {d?.steadyDays} days, everything else every {d?.normalDays} days; To count on, as soon as due. The Daily items (the opening count) are set on each item, not here.</p>
+            <table className="w-full border-collapse text-[12px]">
+              <colgroup><col style={{ width: '36%' }} /><col /></colgroup>
+              <tbody className="divide-y divide-gray-100">
+                <tr>
+                  <td colSpan={2} className="bg-gray-50 px-2 py-1 text-[11px] font-bold text-gray-700">Automatic: how often an item left on Automatic is counted</td>
+                </tr>
+                <tr className={c.dormantOn ? '' : 'opacity-40'}>
+                  <th className="px-2 py-1 text-left align-top font-bold text-gray-900"><label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={c.dormantOn} onChange={() => set({ dormantOn: !c.dormantOn })} />Dormant items leave the count lists</label></th>
+                  <td className="px-2 py-1 text-[11px] text-gray-700">When the last {N('dormantCounts', 1, 10)} counts were all zero and nothing was bought since.</td>
+                </tr>
+                <tr className={c.gmcOn ? '' : 'opacity-40'}>
+                  <th className="px-2 py-1 text-left align-top font-bold text-gray-900"><label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={c.gmcOn} onChange={() => set({ gmcOn: !c.gmcOn })} />Items used in the shop (GMC)</label></th>
+                  <td className="px-2 py-1 text-[11px] text-gray-700">Items taken for the shop&apos;s own use are counted every {N('gmcDays', 1, 365)} days.</td>
+                </tr>
+                <tr className={c.steadyOn ? '' : 'opacity-40'}>
+                  <th className="px-2 py-1 text-left align-top font-bold text-gray-900"><label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={c.steadyOn} onChange={() => set({ steadyOn: !c.steadyOn })} />Steady items are counted less often</label></th>
+                  <td className="px-2 py-1 text-[11px] text-gray-700">When the last {N('steadyCounts', 2, 10)} counts were the same number and nothing was bought since, count every {N('steadyDays', 1, 365)} days.</td>
+                </tr>
+                <tr>
+                  <th className="px-2 py-1 text-left align-top font-bold text-gray-900">Everything else</th>
+                  <td className="px-2 py-1 text-[11px] text-gray-700">Counted every {N('normalDays', 1, 365)} days.</td>
+                </tr>
+                <tr>
+                  <td colSpan={2} className="bg-amber-50/50 px-2 py-1 text-[11px] font-extrabold uppercase tracking-wide text-amber-900">To fix</td>
+                </tr>
+                <tr className={c.fixOn ? '' : 'opacity-40'}>
+                  <th className="px-2 py-1 text-left align-top font-bold text-gray-900"><label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={c.fixOn} onChange={() => set({ fixOn: !c.fixOn })} />Overdue counts are a To count task</label></th>
+                  <td className="px-2 py-1 text-[11px] text-gray-700">An item becomes a To count task when it is {N('fixOverdueDays', 0, 365)} days overdue (0 = as soon as it is due). Items below zero are always included.</td>
+                </tr>
+                <tr>
+                  <th className="px-2 py-1 text-left align-top font-bold text-gray-900">Who it belongs to</th>
+                  <td className="px-2 py-1">
+                    <div className="flex flex-wrap gap-1">{([['ceo', 'CEO'], ['manager', 'Manager'], ['opener', 'Opener'], ['closer', 'Closer'], ['staff', 'All staff, each their own share']] as const).map(([k, l]) => (
+                      <label key={k} className={`flex items-center gap-1 rounded-full border px-2 py-0 text-[11px] leading-5 ${who.includes(k) ? 'border-green-700 bg-green-50 font-bold text-green-900' : 'border-gray-300 text-gray-700'}`}><input type="checkbox" className="h-4 w-4" checked={who.includes(k)} onChange={() => setWho(w => (w.includes(k) ? w.filter(x => x !== k) : [...w, k]))} />{l}</label>))}</div>
+                    <p className="mt-1 text-[10px] text-gray-500">One position owns the whole task. Two or more, or All staff, share it.</p>
+                  </td>
+                </tr>
+                <tr>
+                  <th className="px-2 py-1 text-left align-top font-bold text-gray-900">Points if the weekly count is missed</th>
+                  <td className="px-2 py-1">
+                    {lawId && pts != null ? <p className="text-[11px] text-gray-700"><input type="number" inputMode="numeric" min={0} max={20} value={pts} onChange={e => setPts(Number(e.target.value))} className={num} /> point{pts === 1 ? '' : 's'} (0 = no penalty)</p> : <p className="text-[10px] text-gray-500">No weekly count task is linked to To count yet, so there are no points to set.</p>}
+                  </td>
+                </tr>
+                {lawId && <tr>
+                  <th className="px-2 py-1 text-left align-top font-bold text-gray-900">Weekly count and the clock-in</th>
+                  <td className="px-2 py-1">
+                    <p className="text-[11px] text-gray-700">Every staff member counts at least <input type="number" inputMode="numeric" min={1} max={10000} value={target ?? 0} onChange={e => setTarget(Number(e.target.value))} className={num} /> items a week.</p>
+                    <label className="mt-2 block text-[12px] font-semibold text-gray-700">If it is not done: the clock-in</label>
+                    <select value={gate} onChange={e => setGate(e.target.value as 'none' | 'missed' | 'before')} className="mt-0.5 w-full rounded-lg border border-gray-300 px-2 py-1.5 text-[14px]"><option value="none">Nothing happens to the clock-in</option><option value="missed">Missed it: no clock-in until it is done</option><option value="before">Must be done before clocking in</option></select>
+                    <p className="mt-1 text-[10px] text-gray-500">The catch-up master switch (Someone who has not caught up cannot clock in) is on the To count task card, under ⓘ.</p>
+                  </td>
+                </tr>}
+                <tr>
+                  <td colSpan={2} className="px-2 py-1 text-[11px] text-gray-500">Starting values: dormant after {d?.dormantCounts} zero counts, shop use every {d?.gmcDays} days, steady after {d?.steadyCounts} equal counts then every {d?.steadyDays} days, everything else every {d?.normalDays} days; To count on, as soon as due. The Daily items (the opening count) are set on each item, not here.</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         )}
         <div className="flex gap-2 border-t border-gray-200 p-3">
