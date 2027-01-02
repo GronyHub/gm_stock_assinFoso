@@ -1,3 +1,4 @@
+import { managerOnly } from '@/lib/assignment'
 import { requireAuth, badRequest, success, unauthorized, handleError } from '@/lib/api'
 import { ensureDbInitialized } from '@/lib/api/dbInitCache'
 import sql from '@/lib/db'
@@ -14,7 +15,7 @@ import { appliesOn } from '@/lib/dailyChecksShared'
 // Staff see only the all-staff laws; managers and owners see both sections. Staff never see drafts.
 // A scheduled task given to the Manager is the Manager's: staff do not see it (its "Who does it" decides, not a second question).
 const visibleLaws = (rows: { status?: string; audience?: string; law_type?: string; assignment?: string }[], owner: boolean, manager: boolean) =>
-  rows.filter(r => (owner || r.status !== 'draft') && (manager || owner || (r.audience !== 'managers' && !(r.law_type === 'recurring' && (r.assignment === 'managers' || r.assignment === 'ceo')))))
+  rows.filter(r => (owner || r.status !== 'draft') && (manager || owner || (r.audience !== 'managers' && !(r.law_type === 'recurring' && (managerOnly(r.assignment) || r.assignment === 'ceo')))))
 
 // For laws that have a checklist tile: how often it was really done lately, so the law shows how well it is kept.
 async function withKept<T extends { tile_id?: number | null }>(rows: T[]): Promise<(T & { kept?: { done: number; of: number; last: string | null; missed_last: boolean } })[]> {

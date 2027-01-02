@@ -1,3 +1,4 @@
+import { managerOnly } from '@/lib/assignment'
 import { requireAuth, badRequest, success, handleError, getActorName } from '@/lib/api'
 import sql from '@/lib/db'
 import { ensureDailyChecks, dayKey, creditWork } from '@/lib/dailyChecks'
@@ -30,7 +31,7 @@ export async function POST(req: NextRequest) {
     const g = await groupForTile(Number(b.tile_id))
     if (!g) return badRequest('Unknown question group.')
     { const [tl] = await sql`SELECT assignment FROM daily_check_tiles WHERE id = ${g.tile_id}`
-      if (tl?.assignment === 'managers' && !isOwner && !isOwnerLevel(session.user as never) && !isManagerName(me)) return badRequest('This one is for the manager. Ask Joe or Bino.') }
+      if (managerOnly(tl?.assignment) && !isOwner && !isOwnerLevel(session.user as never) && !isManagerName(me)) return badRequest('This one is for the manager. Ask Joe or Bino.') }
     const actor = getActorName(session)
     let complete = false
     const ansIn = Array.isArray(b.answers) ? b.answers as AnswerIn[] : []

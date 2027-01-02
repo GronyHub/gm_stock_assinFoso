@@ -1,3 +1,4 @@
+import { assignmentList } from '@/lib/assignment'
 import sql from '@/lib/db'
 import { getSetting } from '@/lib/shopSettings'
 import { appliesOn, addDays, dayKey } from '@/lib/dailyChecksShared'
@@ -26,7 +27,7 @@ export async function pendingGates(who0: string, isFirst: boolean): Promise<Gate
   const out: Gated[] = []
   for (const r of rows) {
     if (r.frequency !== 'daily' || ['managers', 'all', 'ceo', 'closer'].includes(r.assignment)) continue
-    if (r.assignment === 'opener' && !isFirst) continue
+    if (assignmentList(r.assignment).every(x => x === 'opener') && !isFirst) continue
     if (r.assignment.startsWith('person:') && r.assignment.slice(7) !== who) continue
     if (!appliesOn(r, today) || done.has(`${r.tile_id}|${today}`)) continue
     const mode = gates[String(r.id)]

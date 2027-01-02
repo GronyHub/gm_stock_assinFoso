@@ -1,3 +1,4 @@
+import { assignmentList } from '@/lib/assignment'
 import sql from '@/lib/db'
 import { getSetting } from '@/lib/shopSettings'
 import { dayKey } from '@/lib/dailyChecksShared'
@@ -26,7 +27,7 @@ export async function blockedFor(who0: string): Promise<Blocked[]> {
     if (l.frequency === 'monthly') continue
     if (l.days && !l.days.split(',').includes(dow)) continue
     const a = l.assignment ?? ''
-    const mine = a.startsWith('person:') ? a.slice(7).toLowerCase() === who : a === 'opener' ? clock.opener === who : a === 'staff' || a === 'everyone'
+    const mine = assignmentList(a).some(x => x.startsWith('person:') ? x.slice(7).toLowerCase() === who : x === 'opener' ? clock.opener === who : x === 'staff' || x === 'everyone')
     if (!mine) continue
     const hours = all[String(l.id)].hours, due = cin + Math.round(hours * 60)
     if (nowMin <= due) continue

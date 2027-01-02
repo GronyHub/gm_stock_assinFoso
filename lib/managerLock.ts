@@ -1,3 +1,4 @@
+import { managerOnly } from '@/lib/assignment'
 import sql from '@/lib/db'
 import { isShopDay } from '@/lib/rota'
 import { addDays, dayKey } from '@/lib/dailyChecksShared'
@@ -83,7 +84,7 @@ async function computeLock(today: string): Promise<LockState> {
     const total = Number(rc?.total ?? 0)
     const cash = rc && rc.cash_counted == null ? { receiptId: Number(rc.id), salesTotal: total, counted: null } : null
     const shortage = rc && rc.cash_counted != null && Number(rc.cash_counted) < total - 0.005 ? { receiptId: Number(rc.id), salesTotal: total, counted: Number(rc.cash_counted), short: Math.round((total - Number(rc.cash_counted)) * 100) / 100 } : null
-    const g = (await listGroups()).find(x => x.bridge === 'closing' && x.assignment === 'managers')
+    const g = (await listGroups()).find(x => x.bridge === 'closing' && managerOnly(x.assignment))
     let questions: LockState['questions'] = null
     if (g && g.tile_id != null) {
       const [old] = await sql`SELECT 1 FROM closing_reports WHERE work_date = ${day}::date`   // answered the earlier way

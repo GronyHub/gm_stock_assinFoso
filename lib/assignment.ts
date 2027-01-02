@@ -15,16 +15,32 @@ export const ASSIGNMENTS = [
 ] as const
 export type Assignment = typeof ASSIGNMENTS[number]['key']
 const PERSON = /^person:[a-z0-9_.-]{1,30}$/
-// Anything that is not a known choice is the manager's (Joe's). The old "all" stays the manager's, as it always was.
-export const cleanAssignment = (v: unknown): string => (typeof v === 'string' && (PERSON.test(v) || ['managers', 'ceo', 'opener', 'closer', 'staff', 'everyone'].includes(v)) ? v : 'managers')
-export const assignmentLabel = (v: string | null | undefined): string => {
-  if (!v || v === 'all') return 'The manager (Joe)'
+const ROLES = ['managers', 'ceo', 'opener', 'closer', 'staff', 'everyone']
+// (1 Jan 2027) A task can name several people or roles, stored as a comma list: "opener,closer" or "person:bino,person:james". Each one owes its own copy.
+// The old "all" stays the manager's, as it always was. A single value is still a list of one.
+export const assignmentList = (v: string | null | undefined): string[] => {
+  const parts = String(v ?? '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean)
+  const out = parts.map(p => (p === 'all' ? 'managers' : p))
+  return Array.from(new Set(out.length ? out : ['managers']))
+}
+const one = (t: string): boolean => PERSON.test(t) || ROLES.includes(t)
+// Anything that is not a known choice is the manager's (Joe's). A list keeps only the valid choices.
+export const cleanAssignment = (v: unknown): string => {
+  const parts = typeof v === 'string' ? assignmentList(v).filter(one) : []
+  return parts.length ? parts.join(',') : 'managers'
+}
+const labelOne = (v: string): string => {
+  if (v === 'all') return 'The manager (Joe)'
   if (v.startsWith('person:')) { const n = v.slice(7); return n.charAt(0).toUpperCase() + n.slice(1) }
   return ASSIGNMENTS.find(a => a.key === v)?.label ?? v
 }
+export const assignmentLabel = (v: string | null | undefined): string => (!v ? 'The manager (Joe)' : assignmentList(v).map(labelOne).join(' and '))
 
 // Does this person carry a task with this assignment today? `closer` is only known once people clock out; until then everyone still in may do it.
 export function owes(assignment: string | null | undefined, name: string, ctx: { opener: string | null; lastOut: string | null }): boolean {
+  return assignmentList(assignment).some(a => owesOne(a, name, ctx))
+}
+function owesOne(assignment: string, name: string, ctx: { opener: string | null; lastOut: string | null }): boolean {
   const n = name.toLowerCase()
   if (!assignment || assignment === 'managers') return n === 'joe'
   if (assignment === 'ceo') return n === 'grony'
@@ -34,3 +50,8 @@ export function owes(assignment: string | null | undefined, name: string, ctx: {
   if (assignment.startsWith('person:')) return n === assignment.slice(7)
   return true
 }
+
+// True when the person is one of the names or roles in the task (a list: any one of them). Used by the checks that read one value.
+export const namedIn = (assignment: string | null | undefined, token: string): boolean => assignmentList(assignment).includes(token)
+// True when the task is for the manager and the CEO only (nobody else owes it).
+export const managerOnly = (assignment: string | null | undefined): boolean => assignmentList(assignment).every(x => x === 'managers' || x === 'ceo')

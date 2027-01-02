@@ -1,4 +1,5 @@
 import sql from '@/lib/db'
+import { assignmentList } from '@/lib/assignment'
 import { LAW_TO_CHIP } from '@/lib/flagChipMap'
 import { getClockState, type ClockState } from '@/lib/clockState'
 import { effectiveDue, appliesOn } from '@/lib/dailyChecksShared'
@@ -58,7 +59,9 @@ export async function dutiesForDate(date: string): Promise<Duty[]> {
   const out: Duty[] = []
   for (const t of tiles) {
     if (!due.has(t.id)) continue
-    const a = !t.assignment || t.assignment === 'all' ? 'managers' : t.assignment, d = due.get(t.id)!
+    const d = due.get(t.id)!
+    // (1 Jan 2027) one copy of the task for each person or role it names; each sees their own line. Ticks are still shared (stage 2 gives each their own).
+    assignmentList(t.assignment).forEach((a, k) => {
     const owner = a === 'opener' ? clock.opener : a === 'closer' ? clock.lastOut : a === 'managers' ? 'joe' : a === 'ceo' ? 'grony' : a.startsWith('person:') ? a.slice(7) : allocatedTo(t.id, d, clock, shifts)
     const role: Duty['role'] = a === 'opener' ? 'Opener' : a === 'closer' ? 'Closer' : a === 'managers' ? 'Joe' : null
     const ev = latest.get(t.id)
@@ -71,8 +74,9 @@ export async function dutiesForDate(date: string): Promise<Duty[]> {
     else if (noClockIn) state = 'later'
     else { const mins = nowMin - d; state = mins >= 15 ? 'late' : mins >= 0 ? 'now' : 'later' }
     const rej = rejected.get(t.id), awaiting = !!ev && state === 'done' && ev.extra?.confirm === 'pending'
-    out.push({ kind: 'task', key: `t${t.id}`, id: t.id, tileKind: t.kind, title: t.title, time: t.time, mins: t.minutes ?? undefined, due: d, shown: Number(t.time.slice(0, 2)) * 60 + Number(t.time.slice(3)), owner: owner ?? null, role, category: t.category, lawType: t.law_type, lawId: t.law_id, state, awaiting,
+    out.push({ kind: 'task', key: `t${t.id}${k ? ':' + k : ''}`, id: t.id, tileKind: t.kind, title: t.title, time: t.time, mins: t.minutes ?? undefined, due: d, shown: Number(t.time.slice(0, 2)) * 60 + Number(t.time.slice(3)), owner: owner ?? null, role, category: t.category, lawType: t.law_type, lawId: t.law_id, state, awaiting,
       by: ev && (state === 'done' || state === 'no') ? ev.recorded_by : undefined, tickedBy: ev && (state === 'done' || state === 'no') ? (ev.extra as { ticked_by?: string } | null)?.ticked_by : undefined, note: awaiting ? 'Done. Waiting for the supervisor to confirm.' : rej && !ev ? `Not accepted${rej.extra?.rejected_by ? ` by ${rej.extra.rejected_by}` : ''}: ${rej.extra?.reject_note ?? 'it was not done'}. Do it again.` : ev?.note ?? null, at: ev && (state === 'done' || state === 'no') ? hhmm(new Date(ev.recorded_at)) : undefined })
+    })
   }
   return out.sort((x, y) => (x.shown ?? x.due) - (y.shown ?? y.due) || x.id - y.id)
 }
@@ -376,14 +380,15 @@ export async function otherDuties(date: string, includeManagerLaws: boolean): Pr
     const hits = tiles.filter(t => t.frequency === 'weekly' ? w === (t.weekday ?? (t.days ? t.days.split(',')[0].trim() : 'mon')) : t.month_day ? Number(date.slice(8)) === Math.min(t.month_day, daysIn(date)) : date.endsWith('-01'))
     const evs = hits.length && !future ? await sql`SELECT tile_id, day, value, note, recorded_by, recorded_at FROM daily_check_events WHERE tile_id = ANY(${hits.map(t => t.id)}) AND day <= ${date} AND COALESCE(extra->>'confirm', '') <> 'rejected'` as unknown as { tile_id: number; day: string; value: string; note: string | null; recorded_by: string; recorded_at: string }[] : []
     for (const t of hits) {
-      const a = !t.assignment || t.assignment === 'all' ? 'managers' : t.assignment
+      assignmentList(t.assignment).forEach((a, k) => {
       const ev = evs.filter(e => e.tile_id === t.id && inPeriod(t.frequency as Frequency, e.day, date)).at(-1)
       const doneNow = !!ev && ev.value !== 'Not done'
       const own = t.time && /^[0-2]\d:[0-5]\d$/.test(t.time) ? Number(t.time.slice(0, 2)) * 60 + Number(t.time.slice(3)) : null
       const nowM = new Date().getUTCHours() * 60 + new Date().getUTCMinutes()
-      out.push({ kind: 'periodic', mgr: t.audience === 'managers', key: `p${t.id}`, id: t.id, title: t.title, time: t.time ?? t.frequency, due: own ?? 23 * 60, shown: own ?? undefined, role: a === 'opener' ? 'Opener' : a === 'closer' ? 'Closer' : a === 'managers' ? 'Joe' : null,
+      out.push({ kind: 'periodic', mgr: t.audience === 'managers', key: `p${t.id}${k ? ':' + k : ''}`, id: t.id, title: t.title, time: t.time ?? t.frequency, due: own ?? 23 * 60, shown: own ?? undefined, role: a === 'opener' ? 'Opener' : a === 'closer' ? 'Closer' : a === 'managers' ? 'Joe' : null,
         owner: a === 'opener' ? (future ? rr?.opener ?? null : openerNow ?? rr?.opener ?? null) : a === 'closer' ? rr?.closer ?? null : a === 'managers' ? 'joe' : a === 'ceo' ? 'grony' : a.startsWith('person:') ? a.slice(7) : null, category: t.category, lawType: t.law_type, lawId: t.law_id,
         state: future ? 'plan' : doneNow ? 'done' : isToday ? (own == null ? 'now' : nowM - own >= 15 ? 'late' : nowM >= own ? 'now' : 'later') : 'miss', by: doneNow ? ev!.recorded_by : undefined, note: t.frequency === 'monthly' && !t.month_day ? 'Sometime this month' : null })
+      })
     }
   } catch { /* leave out */ }
   try {

@@ -1,3 +1,4 @@
+import { managerOnly } from '@/lib/assignment'
 import { NextRequest } from 'next/server'
 import { requireAuth, success, handleError, badRequest } from '@/lib/api'
 import sql from '@/lib/db'
@@ -43,7 +44,7 @@ export async function GET() {
       WHERE l.status = 'live' AND l.law_type = 'recurring' AND l.tile_id IS NOT NULL ORDER BY l.law_time NULLS LAST, l.id` as unknown as Law[]
     const over: Record<number, string> = {}
     for (const o of await sql`SELECT law_id, page FROM law_page_override` as unknown as { law_id: number; page: string }[]) over[o.law_id] = o.page
-    const mine = laws.filter(l => (mgr || (l.audience !== 'managers' && l.assignment !== 'managers' && l.assignment !== 'ceo')) && (SHOP_PAGES as readonly string[]).includes(over[l.id] ?? pageOfLaw(l.category, l.sub) ?? ''))
+    const mine = laws.filter(l => (mgr || (l.audience !== 'managers' && !managerOnly(l.assignment))) && (SHOP_PAGES as readonly string[]).includes(over[l.id] ?? pageOfLaw(l.category, l.sub) ?? ''))
     const ids = mine.map(l => l.tile_id)
     const ev = ids.length ? await sql`SELECT tile_id, day::text AS day, COALESCE(extra->>'ticked_by', recorded_by) AS by, recorded_at::text AS at, extra->>'photo_url' AS photo FROM daily_check_events
       WHERE tile_id = ANY(${ids}) AND value = 'Done' AND day >= (CURRENT_DATE - 6)::text ORDER BY recorded_at` as unknown as Ev[] : []

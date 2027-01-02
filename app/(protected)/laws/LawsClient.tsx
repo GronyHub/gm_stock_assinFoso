@@ -8,7 +8,7 @@ import { dropJson } from '../item/_hub/HubListKit'
 import { STOCK_OPS, type FixExclusion } from '@/lib/fixExclusions'
 import CategoryTraining, { hasTraining, useQuizMine } from './CategoryTraining'
 import GuideVideo from '@/components/GuideVideo'
-import { ASSIGNMENTS, assignmentLabel } from '@/lib/assignment'
+import { ASSIGNMENTS, assignmentLabel, assignmentList } from '@/lib/assignment'
 import { TARGET_MEASURES } from '@/lib/targetMeasures'
 import { FLAGS, FLAG_PAGES } from '@/lib/flagRegistry'
 import { LAW_AREAS, lawInArea, areaForCategory, type LawArea } from '@/lib/lawAreas'
@@ -733,6 +733,7 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
     onSaved(d.id ? 'Task saved' : 'Task added')
   }
   const recurring = d.law_type === 'recurring'
+  const setWho = (token: string, on: boolean) => { const cur = assignmentList(d.assignment); const next = on ? Array.from(new Set([...cur, token])) : cur.filter(x => x !== token); set('assignment', next.length ? next.join(',') : 'managers') }
   const noun = kind ?? (['standing', 'app'].includes(d.law_type) ? 'rule' : 'task')   // the word the form uses; before the choice is made it still says both
   const nounPlain = kind ?? (d.id ? noun : 'task')
   const body = (<>
@@ -776,8 +777,9 @@ function Editor({ d: start, subs, tasks, onClose, onSaved, inline, lockType, kin
               <div><label className={lab}>Minutes</label><input type="number" min={1} max={240} value={d.minutes} onChange={e => set('minutes', e.target.value)} className={inp} /></div>
             </div>
             {d.frequency === 'monthly' && <div><label className={lab}>Day of the month (1 to 31)</label><input type="number" min={1} max={31} value={d.month_day} onChange={e => set('month_day', e.target.value)} placeholder="for example 15" className={inp} /><p className="mt-0.5 text-[12px] text-gray-500">Shown on that date on the Me page. A short month uses its last day. Empty = sometime in the month.</p></div>}
-            <div><label className={lab}>Who does it</label><select value={d.assignment.startsWith('person:') ? 'person' : d.assignment} onChange={e => set('assignment', e.target.value === 'person' ? `person:${people[0] ?? ''}` : e.target.value)} className={inp}>{ASSIGNMENTS.filter(a => a.key !== 'all').map(a => <option key={a.key} value={a.key}>{a.label}</option>)}</select>
-              {d.assignment.startsWith('person:') && <select value={d.assignment.slice(7)} onChange={e => set('assignment', `person:${e.target.value}`)} className={inp + ' mt-1.5'} aria-label="Which person">{people.map(n => <option key={n} value={n}>{n.charAt(0).toUpperCase() + n.slice(1)}</option>)}</select>}
+            <div><label className={lab}>Who does it (tick each one that owes it; each gets their own copy)</label>
+                <div className="mt-1 grid grid-cols-2 gap-x-2 gap-y-1">{ASSIGNMENTS.filter(a => a.key !== 'all' && a.key !== 'person').map(a => <label key={a.key} className="flex items-center gap-1.5 text-[12px] text-gray-800"><input type="checkbox" checked={assignmentList(d.assignment).includes(a.key)} onChange={e => setWho(a.key, e.target.checked)} />{a.label}</label>)}</div>
+                <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">{people.map(n => <label key={n} className="flex items-center gap-1.5 text-[12px] text-gray-800"><input type="checkbox" checked={assignmentList(d.assignment).includes('person:' + n)} onChange={e => setWho('person:' + n, e.target.checked)} />{n.charAt(0).toUpperCase() + n.slice(1)}</label>)}</div>
               <p className="mt-0.5 text-[12px] text-gray-500">If it is left undone at day end, the point goes to these people only.</p></div>
             <div><label className={lab}>How staff prove it</label><select value={d.proof} onChange={e => set('proof', e.target.value)} className={inp}>{PROOFS.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}</select></div>
             {d.proof === 'daily_counts' && <div className="space-y-1 rounded-xl bg-sky-50 p-2 text-[12px] leading-snug text-sky-900">

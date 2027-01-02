@@ -1,3 +1,4 @@
+import { managerOnly } from '@/lib/assignment'
 import { requireAuth, badRequest, getActorName, success, handleError } from '@/lib/api'
 import sql from '@/lib/db'
 import { recordActivity } from '@/lib/logger'
@@ -50,7 +51,7 @@ export async function POST(req: NextRequest) {
       }
     }
     // Anyone clocked in may do a tile that is not named for them (it counts as done for the day); only a tile reserved for the managers needs a manager.
-    if (t.assignment === 'managers' && !isOwnerLevel(session.user as never) && !isManagerName(actorKey(session.user as never))) return badRequest('This one is for the manager. Ask Joe or Bino.')
+    if (managerOnly(t.assignment) && !isOwnerLevel(session.user as never) && !isManagerName(actorKey(session.user as never))) return badRequest('This one is for the manager. Ask Joe or Bino.')
     const me = getActorName(session)
     const forWho = typeof b.for === 'string' ? b.for.trim().toLowerCase() : ''
     if (forWho && forWho !== me.toLowerCase()) {
