@@ -47,7 +47,8 @@ export default function RulebookList({ mode, person, boss, tools, initialQuery }
   const [settingsFor, setSettingsFor] = useState<number | null>(null)   // the task whose settings are being changed
   const load = useCallback(() => { fetch('/api/rule-links', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => setD((j?.data ?? j) as Data)).catch(() => setD({ rules: [], tasks: [], links: [], suggestions: [], canEdit: false })) }, [])
   useEffect(load, [load])
-  const canEdit = boss && !!d?.canEdit
+  // (217, 2 Jan 2027) Read-only: every task and rule setting is in the To do table, not on this list.
+  const canEdit = false
   const forPerson = (l: Law) => {
     if (!person) return true
     if (l.audience === 'managers') return isManagerName(person) || person === 'grony'
@@ -98,7 +99,7 @@ export default function RulebookList({ mode, person, boss, tools, initialQuery }
     // Tasks page
     rule: { align: 'left', label: 'Rule it keeps', w: 260, tip: canEdit ? 'The rule behind this task. Tap to choose it (grey ? = the app suggests it)' : 'The rule behind this task', render: r => <span onClick={e => tapCell(r, e)} className={`block truncate ${canEdit ? 'cursor-pointer' : ''} ${r.rule?.suggested ? 'italic text-gray-400' : 'text-gray-800'}`}>{r.rule ? `${r.rule.suggested ? '? ' : ''}${r.rule.text}` : canEdit ? <span className="not-italic text-blue-600">＋ rule</span> : dash}</span> },
     card: { label: 'Card', w: 36, tip: 'Its card: what, how, why, the video', render: r => <a href={r.card} onClick={e => { e.stopPropagation(); if (openTaskCard(r.card)) e.preventDefault() }} className="font-bold text-blue-700">ⓘ</a> },
-    edit: { label: 'Edit', w: 34, tip: 'Change it, including its schedule (owner and Joe)', render: r => (boss && ((r.flagKey && COLUMN_OF_LAW[r.flagKey]) || r.measure === 'counts') ? <span title="Its settings are in the column: hold the column header on Live" className="text-gray-400">⚙</span> : boss ? <a href={`/laws?law=${r.id}`} onClick={e => e.stopPropagation()} className="font-bold text-blue-700">✎</a> : dash) },
+    edit: { label: 'Edit', w: 34, tip: 'Changed in the To do table (owner and Joe)', render: () => null },   // (217) the Guide list is read-only
   }
   for (const c of Object.values(COLS)) { const r0 = c.render; c.render = r => (r.band != null || r.empty ? null : r0(r)) }   // a page's name band has no cells
   const page = (title: string, line: string, keys: string[], wide = false): EnginePage => ({ title, line, keys, how: [], wide })
