@@ -1,4 +1,5 @@
 'use client'
+import { useEffect } from 'react'
 import HubAreaTopMenu from './HubAreaTopMenu'
 import { ListOrClassic } from './HubListKit'
 import HubBillsList from './HubBillsList'
@@ -188,10 +189,7 @@ export default function HubContentColumn({ h }: { h: HubCtx }) {
               (() => {
                 const staffName = lossView.substring('staffMember_'.length)
                 return (
-                  <StaffMemberPersonalTab
-                    staffName={staffName} username={username} role={role}
-                    canManage={canManage} staffRoster={STAFF_ROSTER}
-                    routablePages={routablePages} categoryIds={fixedCategoryIds} />
+                  <OpenPersonOnce name={staffName} />
                 )
               })()
             ) : myStaffName ? (
@@ -263,4 +261,10 @@ export default function HubContentColumn({ h }: { h: HubCtx }) {
           </TabErrorBoundary>
         )}
           </div></>)
+}
+
+// The desktop opens a person on the same page as the phone (the shared person page in HubStaffBarAndOverlays), instead of the old tab row (155, 2 Jan 2027).
+function OpenPersonOnce({ name }: { name: string }) {
+  useEffect(() => { window.dispatchEvent(new CustomEvent('open-person', { detail: name })) }, [name])
+  return null
 }
