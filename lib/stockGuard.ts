@@ -85,14 +85,14 @@ export async function expectedStockAt(itemId: number, date: string, at?: string 
         WHERE src.converts_to_item_id = ${itemId}
           AND COALESCE(src.product_type, 'goods') <> 'service'
           AND sr.customer_name = 'Grony Multimedia as Customer'
-          AND sr.receipt_date::date > ${c0.d} AND sr.receipt_date::date <= ${date}
+          AND gm_sale_after(sr.receipt_date::date, (SELECT MAX(x.tapped_at) FROM live_sale_taps x WHERE x.receipt_line_id = srl.id AND NOT COALESCE(x.undone, false)), ${c0.d}::date, ${c0.cat}::timestamp) AND NOT gm_sale_after(sr.receipt_date::date, (SELECT MAX(x.tapped_at) FROM live_sale_taps x WHERE x.receipt_line_id = srl.id AND NOT COALESCE(x.undone, false)), ${date}::date, ${atTs}::timestamp)
       ), 0) AS conv_in,
       COALESCE((
         SELECT SUM(srl.quantity)
         FROM sales_receipt_lines srl
         JOIN sales_receipts sr ON sr.id = srl.receipt_id
         WHERE srl.item_id = ${itemId}
-          AND sr.receipt_date::date > ${c0.d} AND sr.receipt_date::date <= ${date}
+          AND gm_sale_after(sr.receipt_date::date, (SELECT MAX(x.tapped_at) FROM live_sale_taps x WHERE x.receipt_line_id = srl.id AND NOT COALESCE(x.undone, false)), ${c0.d}::date, ${c0.cat}::timestamp) AND NOT gm_sale_after(sr.receipt_date::date, (SELECT MAX(x.tapped_at) FROM live_sale_taps x WHERE x.receipt_line_id = srl.id AND NOT COALESCE(x.undone, false)), ${date}::date, ${atTs}::timestamp)
       ), 0) AS direct_used,
       COALESCE((
         SELECT SUM(srl.quantity * COALESCE(src.units_per_pack, 1))
@@ -102,7 +102,7 @@ export async function expectedStockAt(itemId: number, date: string, at?: string 
         WHERE src.converts_to_item_id = ${itemId}
           AND src.product_type = 'service'
           AND (sr.customer_name IS NULL OR sr.customer_name <> 'Grony Multimedia as Customer')
-          AND sr.receipt_date::date > ${c0.d} AND sr.receipt_date::date <= ${date}
+          AND gm_sale_after(sr.receipt_date::date, (SELECT MAX(x.tapped_at) FROM live_sale_taps x WHERE x.receipt_line_id = srl.id AND NOT COALESCE(x.undone, false)), ${c0.d}::date, ${c0.cat}::timestamp) AND NOT gm_sale_after(sr.receipt_date::date, (SELECT MAX(x.tapped_at) FROM live_sale_taps x WHERE x.receipt_line_id = srl.id AND NOT COALESCE(x.undone, false)), ${date}::date, ${atTs}::timestamp)
       ), 0) AS service_used
   `
 

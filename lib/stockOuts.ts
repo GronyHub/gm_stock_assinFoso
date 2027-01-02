@@ -18,8 +18,13 @@ export const ensureStockOuts = once(async () => {
     await sql`CREATE OR REPLACE FUNCTION gm_after_count(ev_date date, ev_time timestamptz, c_date date, c_at timestamp) RETURNS boolean LANGUAGE sql IMMUTABLE AS $f$
       SELECT ev_date > c_date OR (ev_date = c_date AND c_at IS NOT NULL AND c_date >= DATE '2026-08-09' AND ev_time IS NOT NULL
         AND (ev_time AT TIME ZONE 'UTC')::date = ev_date AND ev_time > (c_at AT TIME ZONE 'UTC')) $f$`
+    await sql`CREATE OR REPLACE FUNCTION gm_sale_after(sale_day date, tapped timestamptz, c_date date, c_at timestamp) RETURNS boolean LANGUAGE sql IMMUTABLE AS $f$
+      SELECT sale_day > c_date OR (sale_day = c_date AND c_at IS NOT NULL AND c_date >= DATE '2026-08-09' AND tapped IS NOT NULL
+        AND (tapped AT TIME ZONE 'UTC')::date = sale_day AND tapped > (c_at AT TIME ZONE 'UTC')) $f$`
     const c2 = await sql`INSERT INTO law_migrations (key) VALUES ('stock-summary-count-time-bills-2026-12-14') ON CONFLICT DO NOTHING RETURNING key`
     if (c2.length) await sql.query(STOCK_SUMMARY_VIEW)
+    const c3 = await sql`INSERT INTO law_migrations (key) VALUES ('stock-summary-sales-count-time-2027-01-02') ON CONFLICT DO NOTHING RETURNING key`
+    if (c3.length) await sql.query(STOCK_SUMMARY_VIEW)
   } catch (e) {
     console.error('count time ordering update failed:', e instanceof Error ? e.message : String(e))
     await sql`DELETE FROM law_migrations WHERE key = 'stock-summary-count-time-bills-2026-12-14'`.catch(() => {})
@@ -60,10 +65,16 @@ const STOCK_SUMMARY_VIEW = `CREATE OR REPLACE VIEW item_stock_summary AS
            FROM stock_counts WHERE stock_counts.item_id IS NOT NULL
           ORDER BY stock_counts.item_id, stock_counts.count_date DESC, stock_counts.counted_at DESC NULLS LAST
         ), sales_since AS (
-         SELECT srl.item_id, sum(COALESCE(srl.quantity, 0::numeric)) AS qty_sold
-           FROM sales_receipt_lines srl JOIN sales_receipts sr ON sr.id = srl.receipt_id LEFT JOIN latest_count lc1 ON lc1.item_id = srl.item_id
-          WHERE srl.item_id IS NOT NULL AND sr.receipt_date > COALESCE(lc1.count_date, '1900-01-01'::date)
-          GROUP BY srl.item_id
+         SELECT s.item_id, sum(s.q) AS qty_sold
+           FROM ( SELECT srl.item_id, COALESCE(srl.quantity, 0::numeric) AS q
+                   FROM sales_receipt_lines srl JOIN sales_receipts sr ON sr.id = srl.receipt_id LEFT JOIN latest_count lc1 ON lc1.item_id = srl.item_id
+                  WHERE srl.item_id IS NOT NULL AND sr.receipt_date > COALESCE(lc1.count_date, '1900-01-01'::date)
+                UNION ALL
+                 SELECT srl.item_id, COALESCE(srl.quantity, 0::numeric) AS q
+                   FROM sales_receipt_lines srl JOIN sales_receipts sr ON sr.id = srl.receipt_id JOIN latest_count lc1 ON lc1.item_id = srl.item_id
+                  WHERE srl.item_id IS NOT NULL AND sr.receipt_date = lc1.count_date AND lc1.counted_at IS NOT NULL
+                    AND EXISTS (SELECT 1 FROM live_sale_taps x WHERE x.receipt_line_id = srl.id AND NOT COALESCE(x.undone, false) AND x.tapped_at > (lc1.counted_at AT TIME ZONE 'UTC'::text))) s
+          GROUP BY s.item_id
         ), purchases_since AS (
          SELECT bl.item_id, sum(COALESCE(bl.quantity, 0::numeric)) AS qty_purchased
            FROM bill_lines bl JOIN bills b ON b.id = bl.bill_id LEFT JOIN latest_count lc1 ON lc1.item_id = bl.item_id

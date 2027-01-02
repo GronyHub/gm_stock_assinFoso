@@ -128,14 +128,14 @@ async function computeReconciliation(): Promise<ReconciledCount[]> {
                 WHERE i2.converts_to_item_id = cs.item_id
                   AND COALESCE(i2.product_type, 'goods') <> 'service'
                   AND sr.customer_name = 'Grony Multimedia as Customer'
-                  AND sr.receipt_date::date > cs.prev_d AND sr.receipt_date::date <= cs.eff_d
+                  AND gm_sale_after(sr.receipt_date::date, (SELECT MAX(x.tapped_at) FROM live_sale_taps x WHERE x.receipt_line_id = srl.id AND NOT COALESCE(x.undone, false)), cs.prev_d, cs.prev_cat) AND NOT gm_sale_after(sr.receipt_date::date, (SELECT MAX(x.tapped_at) FROM live_sale_taps x WHERE x.receipt_line_id = srl.id AND NOT COALESCE(x.undone, false)), cs.eff_d, cs.cat)
               ), 0)
             - COALESCE((
                 SELECT SUM(srl.quantity)
                 FROM sales_receipt_lines srl
                 JOIN sales_receipts sr ON sr.id = srl.receipt_id
                 WHERE srl.item_id = cs.item_id
-                  AND sr.receipt_date::date > cs.prev_d AND sr.receipt_date::date <= cs.eff_d
+                  AND gm_sale_after(sr.receipt_date::date, (SELECT MAX(x.tapped_at) FROM live_sale_taps x WHERE x.receipt_line_id = srl.id AND NOT COALESCE(x.undone, false)), cs.prev_d, cs.prev_cat) AND NOT gm_sale_after(sr.receipt_date::date, (SELECT MAX(x.tapped_at) FROM live_sale_taps x WHERE x.receipt_line_id = srl.id AND NOT COALESCE(x.undone, false)), cs.eff_d, cs.cat)
               ), 0)
             - COALESCE((
                 SELECT SUM(srl.quantity * COALESCE(i2.units_per_pack, 1))
@@ -145,7 +145,7 @@ async function computeReconciliation(): Promise<ReconciledCount[]> {
                 WHERE i2.converts_to_item_id = cs.item_id
                   AND i2.product_type = 'service'
                   AND (sr.customer_name IS NULL OR sr.customer_name <> 'Grony Multimedia as Customer')
-                  AND sr.receipt_date::date > cs.prev_d AND sr.receipt_date::date <= cs.eff_d
+                  AND gm_sale_after(sr.receipt_date::date, (SELECT MAX(x.tapped_at) FROM live_sale_taps x WHERE x.receipt_line_id = srl.id AND NOT COALESCE(x.undone, false)), cs.prev_d, cs.prev_cat) AND NOT gm_sale_after(sr.receipt_date::date, (SELECT MAX(x.tapped_at) FROM live_sale_taps x WHERE x.receipt_line_id = srl.id AND NOT COALESCE(x.undone, false)), cs.eff_d, cs.cat)
               ), 0)
           )
         ELSE NULL END AS expected
