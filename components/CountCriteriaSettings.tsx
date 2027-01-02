@@ -30,18 +30,40 @@ export function CountPanel() {
   return (
     <div className="overflow-hidden rounded-xl border border-gray-200 bg-white text-gray-900">
       <p className="border-b border-gray-200 bg-gray-50 px-2 py-0.5 text-[12px] font-bold">Count every column: settings <span className="font-normal text-gray-500">(the same for everyone)</span></p>
-      <p className="px-3 pt-2 text-[12px] font-bold text-gray-700">Automatic: how often an item left on Automatic is counted</p>
-      <Row on={c.dormantOn} onFlip={() => set({ dormantOn: !c.dormantOn })} title="Dormant items leave the count lists">When the last {N('dormantCounts', 1, 10)} counts were all zero and nothing was bought since.</Row>
-      <Row on={c.gmcOn} onFlip={() => set({ gmcOn: !c.gmcOn })} title="Items used in the shop (GMC)">Counted every {N('gmcDays', 1, 365)} days.</Row>
-      <Row on={c.steadyOn} onFlip={() => set({ steadyOn: !c.steadyOn })} title="Steady items are counted less often">When the last {N('steadyCounts', 2, 10)} counts were the same number and nothing was bought since, count every {N('steadyDays', 1, 365)} days.</Row>
-      <div className="border-b border-gray-100 px-2 py-1"><p className="text-[12px] font-bold text-gray-900">Everything else</p><p className="mt-1 text-[11px] text-gray-700">Counted every {N('normalDays', 1, 365)} days.</p></div>
-      <Row on={c.fixOn} onFlip={() => set({ fixOn: !c.fixOn })} title="Overdue counts are a To count task">An item becomes a To count task when it is {N('fixOverdueDays', 0, 365)} days overdue (0 = as soon as it is due). Items below zero are always included.</Row>
-      <div className="border-b border-gray-100 px-2 py-1">
-        <p className="text-[12px] font-bold text-gray-900">Who it belongs to</p>
-        <div className="mt-0.5 flex flex-wrap gap-1">{([['ceo', 'CEO'], ['manager', 'Manager'], ['opener', 'Opener'], ['closer', 'Closer'], ['staff', 'All staff, each their own share']] as const).map(([k, l]) => (
-          <label key={k} className={`flex items-center gap-1 rounded-full border px-2 py-0 text-[11px] leading-5 ${who.includes(k) ? 'border-green-700 bg-green-50 font-bold text-green-900' : 'border-gray-300 text-gray-700'}`}><input type="checkbox" className="h-4 w-4" checked={who.includes(k)} onChange={() => setWho(w => (w.includes(k) ? w.filter(x => x !== k) : [...w, k]))} />{l}</label>))}</div>
-        <p className="text-[10px] text-gray-500">One position owns the whole task. Two or more, or All staff, share it.</p>
-      </div>
+      <table className="w-full border-collapse text-[12px]">
+        <colgroup><col style={{ width: '36%' }} /><col /></colgroup>
+        <tbody className="divide-y divide-gray-100">
+          <tr><td colSpan={2} className="bg-gray-50 px-2 py-1 text-[11px] font-bold text-gray-700">Automatic: how often an item left on Automatic is counted</td></tr>
+          <tr className={c.dormantOn ? '' : 'opacity-40'}>
+            <th className="px-2 py-1 text-left align-top font-bold text-gray-900"><label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={c.dormantOn} onChange={() => set({ dormantOn: !c.dormantOn })} />Dormant items leave the count lists</label></th>
+            <td className="px-2 py-1 text-[11px] text-gray-700">When the last {N('dormantCounts', 1, 10)} counts were all zero and nothing was bought since.</td>
+          </tr>
+          <tr className={c.gmcOn ? '' : 'opacity-40'}>
+            <th className="px-2 py-1 text-left align-top font-bold text-gray-900"><label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={c.gmcOn} onChange={() => set({ gmcOn: !c.gmcOn })} />Items used in the shop (GMC)</label></th>
+            <td className="px-2 py-1 text-[11px] text-gray-700">Counted every {N('gmcDays', 1, 365)} days.</td>
+          </tr>
+          <tr className={c.steadyOn ? '' : 'opacity-40'}>
+            <th className="px-2 py-1 text-left align-top font-bold text-gray-900"><label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={c.steadyOn} onChange={() => set({ steadyOn: !c.steadyOn })} />Steady items are counted less often</label></th>
+            <td className="px-2 py-1 text-[11px] text-gray-700">When the last {N('steadyCounts', 2, 10)} counts were the same number and nothing was bought since, count every {N('steadyDays', 1, 365)} days.</td>
+          </tr>
+          <tr>
+            <th className="px-2 py-1 text-left align-top font-bold text-gray-900">Everything else</th>
+            <td className="px-2 py-1 text-[11px] text-gray-700">Counted every {N('normalDays', 1, 365)} days.</td>
+          </tr>
+          <tr className={c.fixOn ? '' : 'opacity-40'}>
+            <th className="px-2 py-1 text-left align-top font-bold text-gray-900"><label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={c.fixOn} onChange={() => set({ fixOn: !c.fixOn })} />Overdue counts are a To count task</label></th>
+            <td className="px-2 py-1 text-[11px] text-gray-700">An item becomes a To count task when it is {N('fixOverdueDays', 0, 365)} days overdue (0 = as soon as it is due). Items below zero are always included.</td>
+          </tr>
+          <tr>
+            <th className="px-2 py-1 text-left align-top font-bold text-gray-900">Who it belongs to</th>
+            <td className="px-2 py-1">
+              <div className="flex flex-wrap gap-1">{([['ceo', 'CEO'], ['manager', 'Manager'], ['opener', 'Opener'], ['closer', 'Closer'], ['staff', 'All staff, each their own share']] as const).map(([k, l]) => (
+                <label key={k} className={`flex items-center gap-1 rounded-full border px-2 py-0 text-[11px] leading-5 ${who.includes(k) ? 'border-green-700 bg-green-50 font-bold text-green-900' : 'border-gray-300 text-gray-700'}`}><input type="checkbox" className="h-4 w-4" checked={who.includes(k)} onChange={() => setWho(w => (w.includes(k) ? w.filter(x => x !== k) : [...w, k]))} />{l}</label>))}</div>
+              <p className="mt-1 text-[10px] text-gray-500">One position owns the whole task. Two or more, or All staff, share it.</p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
       <div className="flex items-center gap-2 p-2"><button type="button" disabled={busy} onClick={() => void save()} className="flex-1 rounded-xl bg-[#14213D] py-1.5 text-[12px] font-bold text-white disabled:opacity-50">Save column settings</button>{saved && <span className="text-[12px] font-bold text-green-700">✓ Saved</span>}</div>
     </div>
   )
