@@ -15,6 +15,7 @@ import PropertyPhoto from './PropertyPhoto'
 import ExpenseForm from '../../expenses/ExpenseForm'
 import SplitParts from '../../expenses/SplitParts'
 import ArchivedSheet from './ArchivedSheet'
+import PropertyShopChecksSheet from './PropertyShopChecksSheet'
 import SetGroupSheet, { type GroupRow } from './SetGroupSheet'
 
 // Properties: the equipment the shop owns, on the shared list engine. Date bought first, then the property's name. Everyone can see it and keep its state up to date
@@ -128,6 +129,7 @@ export default function HubPropertiesList() {
   const { data: fdRaw } = useJson<{ fixDays?: Record<string, number>; data?: { fixDays?: Record<string, number> } }>('/api/fix-howto', {})
   const notCheckedDays = (fdRaw?.fixDays ?? fdRaw?.data?.fixDays ?? {})['properties|notchecked'] ?? 30   // a setting, changed in the To do table's Days column
   const [showArchived, setShowArchived] = useState(false)
+  const [showShopChecks, setShowShopChecks] = useState(false)   // Shop checks, opened from this page (step 1, 2 Jan 2027)
   const { data: goneRaw, reload: reloadGone } = useJson<unknown[]>('/api/properties?archived=1', [])
   const goneCount = Array.isArray(goneRaw) ? goneRaw.length : 0
   const [sel, setSel] = useState<Prop | null>(null)
@@ -223,6 +225,7 @@ export default function HubPropertiesList() {
   const typeCounts = useMemo(() => { const m = new Map<string, number>(); for (const p of all) if (p.property_type) m.set(p.property_type, (m.get(p.property_type) ?? 0) + 1); return Array.from(m.entries()).sort((a, b) => a[0].localeCompare(b[0])) }, [all])
   const rowBtn = (on: boolean, label: string, onClick: () => void) => <button type="button" onClick={onClick} aria-pressed={on} className={`chip-xs shrink-0 whitespace-nowrap rounded-full border px-2 text-[11px] font-bold ${on ? 'border-slate-800 bg-slate-800 text-white' : 'border-gray-300 bg-white text-gray-800'}`}>{label}</button>
   const filterBtn = (on: boolean, label: string, onClick: () => void) => <button type="button" onClick={onClick} aria-pressed={on} className={`chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold ${on ? 'bg-white text-slate-800' : 'text-white'}`}>{label}</button>
+  const shopChecksBtn = <button type="button" onClick={() => setShowShopChecks(true)} className="chip-sm shrink-0 rounded-full border border-white/60 px-2 text-[11px] font-bold text-white">Shop checks</button>
   const addBtn = <button type="button" onClick={() => setAddChoice(true)} className="chip-sm shrink-0 rounded-full bg-green-500 px-2.5 py-0.5 text-[11px] font-bold text-white">＋ Property</button>
   return (
     <>
@@ -233,7 +236,7 @@ export default function HubPropertiesList() {
         showAll
         noFlagsColumn
         rowHeight={r => { if (r.isTotal) return 20; const lines = Math.max(1, Math.ceil(r.name.length / 26)); return lines > 1 ? lines * 13 + 4 : 19 }}   // compact: a single line is 19px; a long name takes only the lines it needs
-        leftCell={leftCell} cols={COLS} pages={grouped ? PAGES.map(pg => ({ ...pg, keys: pg.keys.filter(k => k !== 'acct') })) : PAGES} chips={chips} levelLabels={{ flag: 'FLAGS', state: 'STATE', origin: 'ORIGIN', type: 'TYPE', check: 'CHECKED FOR', exp: 'EXPENSES' }} totalOf={totalOf} titleExtra={<span className="flex shrink-0 items-center gap-1">{addBtn}</span>} chipTools={<span className="flex shrink-0 items-center gap-1"><input list="prop-groups" value={groupF} onChange={e => setGroupF(e.target.value)} placeholder="Group…" aria-label="Filter by related group" className="h-6 w-28 rounded-full border border-gray-300 bg-white px-2 text-[11px] text-gray-900" /><datalist id="prop-groups">{Array.from(new Set(expRows.filter(e => e.related_group).map(e => e.related_group as string))).sort((x, y) => x.localeCompare(y, 'en', { sensitivity: 'base' })).map(g => <option key={g} value={g} />)}</datalist>{rowBtn(!!acctF, acctF ? `Account: ${acctF.length > 14 ? acctF.slice(0, 13) + '…' : acctF}` : 'Accounts ▾', () => setAcctSheet(true))}{rowBtn(byAcct, byAcct ? 'Grouped by account ✓' : 'Group by account', () => setByAcct(v => !v))}{rowBtn(false, noGroupCount ? `Set groups (${noGroupCount} to do)` : 'Set groups', () => setSettingGroups(true))}{groupsBtn}</span>}
+        leftCell={leftCell} cols={COLS} pages={grouped ? PAGES.map(pg => ({ ...pg, keys: pg.keys.filter(k => k !== 'acct') })) : PAGES} chips={chips} levelLabels={{ flag: 'FLAGS', state: 'STATE', origin: 'ORIGIN', type: 'TYPE', check: 'CHECKED FOR', exp: 'EXPENSES' }} totalOf={totalOf} titleExtra={<span className="flex shrink-0 items-center gap-1">{shopChecksBtn}{addBtn}</span>} chipTools={<span className="flex shrink-0 items-center gap-1"><input list="prop-groups" value={groupF} onChange={e => setGroupF(e.target.value)} placeholder="Group…" aria-label="Filter by related group" className="h-6 w-28 rounded-full border border-gray-300 bg-white px-2 text-[11px] text-gray-900" /><datalist id="prop-groups">{Array.from(new Set(expRows.filter(e => e.related_group).map(e => e.related_group as string))).sort((x, y) => x.localeCompare(y, 'en', { sensitivity: 'base' })).map(g => <option key={g} value={g} />)}</datalist>{rowBtn(!!acctF, acctF ? `Account: ${acctF.length > 14 ? acctF.slice(0, 13) + '…' : acctF}` : 'Accounts ▾', () => setAcctSheet(true))}{rowBtn(byAcct, byAcct ? 'Grouped by account ✓' : 'Group by account', () => setByAcct(v => !v))}{rowBtn(false, noGroupCount ? `Set groups (${noGroupCount} to do)` : 'Set groups', () => setSettingGroups(true))}{groupsBtn}</span>}
         onRowClick={r => { if (r.isTotal && r.key.startsWith('g:')) setAcctEdit(r.acct ?? ''); else if (!r.isTotal && r.isExp && r.xraw) setEditingExp(r.xraw); else if (!r.isTotal && r.raw) setSel(r.raw) }}
         groupKey={grouped ? (r => (r.isTotal ? '' : (r.acct || '(no account)'))) : undefined}
         groupRow={grouped ? ((f, n) => ({ ...f, key: 'g:' + (f.acct || '(no account)'), isTotal: true, n, cost: null, raw: undefined })) : undefined}
@@ -245,6 +248,7 @@ export default function HubPropertiesList() {
       {addFor && <AddPropertySheet type={addFor.type} account={addFor.account} onClose={() => setAddFor(null)} onSaved={() => { setAddFor(null); dropJson('/api/properties'); reload() }} />}
       {typeSheet && <TypeFilterSheet counts={typeCounts} value={typeF} onPick={t => { setTypeF(t); setTypeSheet(false) }} onClose={() => setTypeSheet(false)} />}
       {acctSheet && <AccountsSheet value={acctF} onPick={a => { setAcctF(a); setAcctSheet(false) }} onChanged={() => { dropJson('/api/properties'); reload() }} onClose={() => setAcctSheet(false)} />}
+      {showShopChecks && <PropertyShopChecksSheet onClose={() => setShowShopChecks(false)} />}
       {showArchived && <ArchivedSheet onClose={() => setShowArchived(false)} onChanged={() => { dropJson('/api/properties'); dropJson('/api/properties?archived=1'); reload(); reloadGone() }} />}
       {settingGroups && <SetGroupSheet rows={groupRows} onClose={() => setSettingGroups(false)} />}
       {picking && <PropertyLeaveOutSheet all={all} value={lo} movedCount={goneCount} onMoved={() => { setPicking(false); setShowArchived(true) }} onClose={() => { dropJson('/api/properties?left_out_expenses=1'); setPicking(false) }} />}
