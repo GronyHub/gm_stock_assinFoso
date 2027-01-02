@@ -3,7 +3,7 @@
 const AREA_PAGE: Record<string, string> = {
   items: 'Live', counts: 'Live', log: 'Sales Log', cash: 'Cash left', customers: 'Customers', service: 'Customer relationship', losses: 'GDS LOSS', bills: 'Bills',
   expenses: 'Non Prop. Exp.', po: 'Orders', vendors: 'Vendors', properties: 'Prop. Exp.', adverts: 'Adverts',
-  display: 'Shop checks', clean: 'Shop checks', equipment: 'Shop checks', security: 'Shop checks', staff: 'Team',
+  display: 'Shop checks', clean: 'Shop checks', equipment: 'Prop. Exp.', security: 'Prop. Exp.', staff: 'Team',
 }
 const FLAG_PAGE: Record<string, string> = { live: 'Live', log: 'Sales Log', bills: 'Bills', loss: 'GDS LOSS', team: 'Team', adverts: 'Adverts', expenses: 'Non Prop. Exp.', customers: 'Customers', vendors: 'Vendors', cash: 'Cash left' }
 import { LAW_AREAS, lawInArea } from './lawAreas'
@@ -23,8 +23,9 @@ export const ALL_PAGES = ['Rota', 'Time', 'Count', 'Live', 'Item 360', 'Sales Lo
 export const PAGE_NAMES = [...ALL_PAGES, ...Array.from(new Set([...Object.values(AREA_PAGE), ...Object.values(FLAG_PAGE)])).filter(p => !ALL_PAGES.includes(p)).sort()]
 // Staff items start on the page of their own subtopic instead of Team (any of them can be moved with Page).
 // Shop checks and Adverts are no longer pages of their own: each of their sections is a page (15 Dec 2026). A topic gives its section; a few subtopics are listed.
-const CAT_PAGE: Record<string, string> = { 'Shop display & arrangement': 'Arrangement', 'Cleanliness & safety': 'Cleanliness', 'Equipment, power & repairs': 'Equipment', 'Security & privacy': 'Security', 'Adverts & marketing': 'Adverts' }
-const SUB_PAGE: Record<string, string> = { 'Shop display & arrangement|Customer display': 'Customer display', 'Equipment, power & repairs|Repairs': 'Repair works', 'Equipment, power & repairs|Properties': 'Prop. Exp.', 'Security & privacy|Unfortunate events': 'Unfortunate events',
+// Equipment, repair and security checks sit on Properties now (245 step 2, 2 Jan 2027): their Page is Prop. Exp., and the Shop checks view on Properties shows them.
+const CAT_PAGE: Record<string, string> = { 'Shop display & arrangement': 'Arrangement', 'Cleanliness & safety': 'Cleanliness', 'Equipment, power & repairs': 'Prop. Exp.', 'Security & privacy': 'Prop. Exp.', 'Adverts & marketing': 'Adverts' }
+const SUB_PAGE: Record<string, string> = { 'Shop display & arrangement|Customer display': 'Customer display', 'Equipment, power & repairs|Repairs': 'Prop. Exp.', 'Equipment, power & repairs|Properties': 'Prop. Exp.', 'Security & privacy|Unfortunate events': 'Unfortunate events',
   'Adverts & marketing|Audio adverts': 'Audio adverts', 'Adverts & marketing|Audio': 'Audio adverts', 'Adverts & marketing|Facebook': 'Facebook', 'Adverts & marketing|TikTok': 'TikTok', 'Adverts & marketing|WhatsApp': 'WhatsApp adverts', 'Adverts & marketing|WhatsApp adverts': 'WhatsApp adverts',
   'Adverts & marketing|Video adverts': 'Video', 'Finance|Cuttings': 'Cuttings', 'Staff management|Time and clocking': 'Time', 'Staff management|Attendance': 'Time', 'Staff management|Workload': 'Time', 'Staff management|Rota': 'Rota', 'Staff management|Training': 'Training',
   'Staff management|Meetings': 'Meeting', 'Staff management|Dress code': 'Dress and display', 'Staff management|Behaviour': 'Points' }

@@ -8,7 +8,7 @@ import { staffLabel } from '@/lib/staffList'
 type Task = { id: number; page: string; title: string; time: string; frequency: string; due: boolean; done: boolean; by: string | null; at: string | null; photo: string | null; week: (string | null)[] }
 type Rep = { id: number; kind: string; day: string; note: string; photo: string | null; by: string; fixed: { at: string; by: string | null } | null }
 type D = { pages: string[]; tasks: Task[]; today: string; days: string[]; reports: Rep[] }
-export const SHOP_PAGES = ['Arrangement', 'Cleanliness', 'Customer display', 'Equipment', 'Repair works', 'Security']
+export const SHOP_PAGES = ['Arrangement', 'Cleanliness', 'Customer display', 'Prop. Exp.']
 const hm = (iso: string | null) => { if (!iso) return ''; const d = new Date(iso); return isNaN(+d) ? '' : d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) }
 const DOT: Record<string, string> = { y: 'bg-green-500', n: 'bg-red-500', '-': 'bg-gray-200' }
 
@@ -33,7 +33,7 @@ export default function ShopChecksPage() {
         return (
           <section key={p} className="border-b-2 border-red-500">
             <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : p)} className="flex w-full items-center gap-2 bg-slate-100 px-3 py-1.5 text-left">
-              <span className="min-w-0 flex-1 text-[13px] font-extrabold text-slate-800">{p} Page</span>
+              <span className="min-w-0 flex-1 text-[13px] font-extrabold text-slate-800">{p === 'Prop. Exp.' ? 'Properties: equipment, repairs, security' : `${p} Page`}</span>
               <span className={`text-[12px] font-bold ${dueN.length === 0 ? 'text-gray-400' : doneN === dueN.length ? 'text-green-700' : 'text-red-700'}`}>{dueN.length === 0 ? 'No tasks yet' : `${doneN}/${dueN.length} done`}</span>
               <span aria-hidden="true" className="text-gray-400">{isOpen ? '▾' : '▸'}</span>
             </button>

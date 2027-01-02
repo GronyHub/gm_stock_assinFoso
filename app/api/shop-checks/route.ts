@@ -10,7 +10,7 @@ import { appliesOn } from '@/lib/dailyChecksShared'
 
 // The Shop checks page (15 Dec 2026): for each of its six pages, the tasks that belong to it, whether each was done today (and by whom, with a photo if one was
 // taken), the last 7 days as a strip, and the latest repair and unfortunate-event reports. "Done" is the same tick the Tasks list uses (daily_check_events).
-export const SHOP_PAGES = ['Arrangement', 'Cleanliness', 'Customer display', 'Equipment', 'Repair works', 'Security'] as const
+export const SHOP_PAGES = ['Arrangement', 'Cleanliness', 'Customer display', 'Prop. Exp.'] as const
 type Law = { id: number; text: string; title: string | null; category: string | null; sub: string; frequency: string | null; days: string | null; law_time: string | null; assignment: string | null; audience: string; tile_id: number; needs_photo: boolean | null }
 type Ev = { tile_id: number; day: string; by: string; at: string; photo: string | null }
 
