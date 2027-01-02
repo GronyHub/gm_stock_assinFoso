@@ -22,19 +22,24 @@ export async function pendingGates(who0: string, isFirst: boolean): Promise<Gate
   if (!rows.length) return []
   const today = dayKey()
   { const at = await import('@/lib/autoTiles'); await at.syncDailyCountTiles().catch(() => null); await at.syncActivityTiles().catch(() => null) }
-  const ev = await sql`SELECT tile_id, day::text AS day FROM daily_check_events WHERE tile_id = ANY(${rows.map(r => r.tile_id)}) AND value = 'Done' AND day >= ${addDays(today, -14)}` as unknown as { tile_id: number; day: string }[]
+  const ev = await sql`SELECT tile_id, day::text AS day, LOWER(recorded_by) AS who FROM daily_check_events WHERE tile_id = ANY(${rows.map(r => r.tile_id)}) AND value = 'Done' AND day >= ${addDays(today, -14)}` as unknown as { tile_id: number; day: string; who: string | null }[]
   const done = new Set(ev.map(e => `${e.tile_id}|${e.day.slice(0, 10)}`))
+  // (2 Jan 2027) a task with several people or roles is done for this person only by their own tick
+  const doneBy = new Set(ev.map(e => `${e.tile_id}|${e.day.slice(0, 10)}|${String(e.who ?? '')}`))
+  const doneFor = (tile: number, day: string, multi: boolean) => (multi ? doneBy.has(`${tile}|${day}|${who}`) : done.has(`${tile}|${day}`))
   const out: Gated[] = []
   for (const r of rows) {
     if (r.frequency !== 'daily' || ['managers', 'all', 'ceo', 'closer'].includes(r.assignment)) continue
     if (assignmentList(r.assignment).every(x => x === 'opener') && !isFirst) continue
-    if (r.assignment.startsWith('person:') && r.assignment.slice(7) !== who) continue
-    if (!appliesOn(r, today) || done.has(`${r.tile_id}|${today}`)) continue
+    const tokens = assignmentList(r.assignment), multi = tokens.length > 1
+    if (multi && !tokens.some(x => x === 'staff' || x === 'everyone' || (x.startsWith('person:') && x.slice(7) === who) || (x === 'opener' && isFirst))) continue
+    if (!multi && r.assignment.startsWith('person:') && r.assignment.slice(7) !== who) continue
+    if (!appliesOn(r, today) || doneFor(r.tile_id, today, multi)) continue
     const mode = gates[String(r.id)]
     if (mode === 'missed') {
       let prev: string | null = null
       for (let i = 1; i <= 7 && !prev; i++) { const d = addDays(today, -i); if (new Date(d + 'T12:00:00Z').getUTCDay() !== 0 && appliesOn(r, d)) prev = d }
-      if (!prev || done.has(`${r.tile_id}|${prev}`)) continue
+      if (!prev || doneFor(r.tile_id, prev, multi)) continue
     }
     out.push({ lawId: r.id, tileId: r.tile_id, label: String(r.label).slice(0, 90), mode })
   }

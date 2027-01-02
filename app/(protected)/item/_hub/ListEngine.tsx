@@ -6,7 +6,7 @@ import { CountPanel } from '@/components/CountCriteriaSettings'
 import EditCell from './EditCell'
 import { COLUMN_FIXES } from '@/lib/columnFixes'
 import { LAW_CATEGORIES, DAY_CODES } from '@/lib/lawCategories'
-import { ASSIGNMENTS } from '@/lib/assignment'
+import { ASSIGNMENTS, assignmentLabel } from '@/lib/assignment'
 import { setSlotEl } from '@/lib/engineSlots'
 import { peekPendingLaw, clearPendingLaw } from '@/lib/pendingLaw'
 import { LAW_AREAS, lawInArea } from '@/lib/lawAreas'
@@ -1574,7 +1574,7 @@ export function TodoTable({ rows, onClose, onPick, onInfo, canEdit, onChanged, r
     sc_mday: { label: 'Day of month', w: 60, render: r => (isRec(r) && lf(r).frequency === 'monthly' ? lawCell(r, 'number', String(lf(r).month_day ?? ''), String(lf(r).month_day ?? '—'), v => lawPatch({ id: r.law!.id, month_day: Number(v) })) : dash) },
     sc_proof: { label: 'Proof', w: 74, align: 'left', render: r => (isRec(r) ? lawCell(r, 'select', String(lf(r).proof ?? 'tick'), String(lf(r).proof ?? 'tick'), v => lawPatch({ id: r.law!.id, proof: v }), [['tick', 'A tick'], ['photo', 'A photo'], ['question', 'A question'], ['persons', 'Persons'], ['daily_counts', 'Daily counts']]) : dash) },
     sc_conf: { label: 'Needs confirm', w: 56, render: r => (isRec(r) ? lawTick(r, 'needs_confirm', !!lf(r).needs_confirm) : dash) },
-    sc_assign: { label: 'Assigned to', w: 110, align: 'left', render: r => (isRec(r) ? lawCell(r, 'select', String(lf(r).assignment ?? ''), (ASSIGNMENTS.find(a => a.key === lf(r).assignment)?.label ?? String(lf(r).assignment ?? '—')), v => lawPatch({ id: r.law!.id, assignment: v }), ASSIGNMENTS.map(a => [a.key, a.label] as [string, string])) : dash) },
+    sc_assign: { label: 'Assigned to', w: 110, align: 'left', render: r => (isRec(r) ? lawCell(r, 'select', String(lf(r).assignment ?? ''), (lf(r).assignment ? assignmentLabel(String(lf(r).assignment)) : '—'), v => lawPatch({ id: r.law!.id, assignment: v }), ASSIGNMENTS.map(a => [a.key, a.label] as [string, string])) : dash) },
     m_dos: { label: 'Do', w: 200, align: 'left', render: r => lawCell(r, 'text', String(lf(r).dos ?? ''), String(lf(r).dos || '—').replace(/\s+/g, ' '), v => lawPatch({ id: r.law!.id, dos: v })) },
     m_donts: { label: 'Do not', w: 200, align: 'left', render: r => lawCell(r, 'text', String(lf(r).donts ?? ''), String(lf(r).donts || '—').replace(/\s+/g, ' '), v => lawPatch({ id: r.law!.id, donts: v })) },
     m_notv: { label: 'Not a violation', w: 200, align: 'left', render: r => lawCell(r, 'text', String(lf(r).not_violation ?? ''), String(lf(r).not_violation || '—'), v => lawPatch({ id: r.law!.id, not_violation: v })) },

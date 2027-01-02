@@ -394,7 +394,7 @@ export default function LawsClient({ canManage, initial }: { canManage: boolean;
       </div>}
       {view === 'role' && laws && (() => {
         const all = laws.filter(l => (l.status !== 'draft' || canManage) && inEmbed(l))
-        const groups = ASSIGNMENTS.filter(a => a.key !== 'all').map(a => [a.label, all.filter(l => (l.assignment ?? 'all') === a.key).sort((x, y) => (x.law_time ?? '99').localeCompare(y.law_time ?? '99') || x.id - y.id), true] as [string, Law[], boolean])
+        const groups = ASSIGNMENTS.filter(a => a.key !== 'all').map(a => [a.label, all.filter(l => assignmentList(l.assignment ?? 'all')[0] === a.key).sort((x, y) => (x.law_time ?? '99').localeCompare(y.law_time ?? '99') || x.id - y.id), true] as [string, Law[], boolean])
           .concat([['Everyone clocked in', all.filter(l => (l.assignment ?? 'all') === 'all'), false]])
         const table = (list: Law[]) => (
           <div className="space-y-2 overflow-x-auto">
