@@ -207,9 +207,12 @@ export async function personalDuties(): Promise<Duty[]> {
           const wk = Number(l.flag_per_week) > 0, wp = wk ? wkProg[l.id]?.people.find(x => x.who.toLowerCase() === w.toLowerCase()) : undefined
           if (wk) {
             const from = l.flag_week_from ? `, counting from ${l.flag_week_from}` : ''
-            out.push({ ...base, typeLabel: 'Weekly fix', mgr: isMo, key: `s:flag:${w}:${l.flag_key}`, owner: w, state: wp && wp.fixed >= wp.needed ? 'done' : 'now',
-              title: wp ? `${f.label}: ${wp.fixed} of ${wp.needed} this week` : `${f.label}: ${Number(l.flag_per_week)} a week${from}`,
-              detail: `${know ? `${know}. ` : ''}Fix ${Number(l.flag_per_week)} a week${from}. ${c} of the ${n} open rows are yours. Tap to open the rows.` })
+            // (227, 2 Jan 2027) No photo counts the different items this person photographed this week (the photo log), so the line shows x of 20.
+            const photoNow = l.flag_key === 'nophoto' ? await (await import('./targets')).measured('photos_added', w.toLowerCase(), (await import('./dailyChecksShared')).weekStart((await import('./dailyChecksShared')).dayKey()), null).catch(() => null) : null
+            const fixedNow = photoNow ?? (wp ? wp.fixed : null), neededNow = wp ? wp.needed : Number(l.flag_per_week)
+            out.push({ ...base, typeLabel: 'Weekly fix', mgr: isMo, key: `s:flag:${w}:${l.flag_key}`, owner: w, state: fixedNow != null && fixedNow >= neededNow ? 'done' : 'now',
+              title: fixedNow != null ? `${f.label}: ${fixedNow} of ${neededNow} this week` : `${f.label}: ${Number(l.flag_per_week)} a week${from}`,
+              detail: `${know ? `${know}. ` : ''}Fix ${Number(l.flag_per_week)} a week${from}. ${fixedNow != null ? `${fixedNow} of ${neededNow} done this week. ` : ''}${c} of the ${n} open rows are yours. Tap to open the rows.` })
             continue
           }
           out.push({ ...base, mgr: isMo, key: `s:flag:${w}:${l.flag_key}`, title: single ? `${f.label}: ${n} open${pr ? `, ${pr.fixed} of ${pr.needed} fixed today` : ''}` : `${f.label}: ${c} of the ${n} open rows are yours`, owner: w, state: met ? 'done' : 'now',
