@@ -18,6 +18,10 @@ const cap = (n: string) => n.charAt(0).toUpperCase() + n.slice(1)
 export function TeamBody({ h, onPerson, rotaOnly }: { h: HubCtx; onPerson?: (name: string) => void; rotaOnly?: boolean }) {
   const [clock, setClock] = useState<Clock[] | null>(null)
   const [shifts, setShifts] = useState<Shift[]>([])
+  // Approved absences (175, 2 Jan 2027): a day someone is away shows ABSENT on the rota.
+  const [absences, setAbsences] = useState<{ staff_name: string; start_date: string; end_date: string }[]>([])
+  useEffect(() => { fetch('/api/rota/absences', { cache: 'no-store' }).then(r => (r.ok ? r.json() : [])).then((d: { staff_name: string; start_date: string; end_date: string; absence_type?: string | null }[]) => setAbsences(Array.isArray(d) ? d.filter(a => !['more', 'less', 'change'].includes(String(a.absence_type ?? ''))).map(a => ({ staff_name: a.staff_name, start_date: String(a.start_date).slice(0, 10), end_date: String(a.end_date).slice(0, 10) })) : [])).catch(() => setAbsences([])) }, [])
+  const absentOn = (u: string, d: string) => absences.some(a => a.staff_name.toLowerCase() === u.toLowerCase() && a.start_date <= d && a.end_date >= d)
   const [offset, setOffset] = useState(0)   // weeks from this one
   const todayD = useMemo(() => new Date(), [])
   const week = useMemo(() => { const m = mondayOf(new Date(Date.UTC(todayD.getUTCFullYear(), todayD.getUTCMonth(), todayD.getUTCDate()))); const s = addDays(m, offset * 7); return Array.from({ length: 7 }, (_, i) => ymd(addDays(s, i))) }, [offset, todayD])
@@ -71,7 +75,7 @@ export function TeamBody({ h, onPerson, rotaOnly }: { h: HubCtx; onPerson?: (nam
               <tr key={s.username} className="border-t border-gray-100">
                 <td className="py-1.5 pl-1.5 text-left text-[12px] font-bold text-gray-800">{cap(s.username)}</td>
                 {week.map(d => { const c = cell(s.username, d), off = !c || c.is_off || !c.sched_in
-                  return <td key={d} className={`px-0.5 py-1.5 ${d === today ? 'bg-blue-50' : ''}`}>{off ? <span className="text-gray-300">{c?.is_off ? 'Off' : '—'}</span> : <span className="font-semibold text-gray-900">{hh(c!.sched_in)}<span className="block">{hh(c!.sched_out)}</span>{c!.role && <span className="block text-[9px] font-bold uppercase text-indigo-700">{c!.role}</span>}</span>}</td> })}
+                  return <td key={d} className={`px-0.5 py-1.5 ${d === today ? 'bg-blue-50' : ''}`}>{absentOn(s.username, d) ? <span className="text-[10px] font-extrabold text-red-600">ABSENT</span> : off ? <span className="text-gray-300">{c?.is_off ? 'Off' : '—'}</span> : <span className="font-semibold text-gray-900">{hh(c!.sched_in)}<span className="block">{hh(c!.sched_out)}</span>{c!.role && <span className="block text-[9px] font-bold uppercase text-indigo-700">{c!.role}</span>}</span>}</td> })}
               </tr>))}</tbody>
           </table>
         </div>
